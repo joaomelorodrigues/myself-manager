@@ -60,25 +60,11 @@ class SynologyClient(
     ): UploadBatch {
         if (files.isEmpty()) return UploadBatch(emptyList())
         val session = openSession(username, password, destinationFolder, deviceId, otpCode, deviceName)
-        val results = mutableListOf<UploadOneResult>()
         try {
-            for (file in files) {
-                try {
-                    results += session.upload(file)
-                } catch (e: SynologyException) {
-                    results += UploadOneResult(
-                        fileName = file.fileName,
-                        success = false,
-                        error = e.message ?: "Upload failed",
-                        transient = e is SynologyUnreachable,
-                    )
-                    return UploadBatch(results.toList(), stopped = e, deviceId = session.deviceId)
-                }
-            }
+            return session.uploadEach(files)
         } finally {
             session.close()
         }
-        return UploadBatch(results.toList(), deviceId = session.deviceId)
     }
 
     /**
@@ -158,10 +144,31 @@ class SynologyClient(
             }
         }
 
+        /**
+         * Every file name in the folder. File Station answers in pages of
+         * [LIST_PAGE_SIZE] (`offset`/`limit`, sorted by name), and a folder with
+         * years of daily files is far longer than one page, so this keeps asking
+         * until `total` is reached or a page comes back empty.
+         */
         override suspend fun listNames(): List<String> {
             check(!closed) { "NAS session is closed." }
+            val names = mutableListOf<String>()
+            var offset = 0
+            for (page in 0 until LIST_MAX_PAGES) {
+                val listed = parseListedPage(listPage(offset))
+                names += listed.names
+                offset += listed.entries
+                val total = listed.total
+                val more = listed.entries > 0 &&
+                    if (total != null) offset < total else listed.entries >= LIST_PAGE_SIZE
+                if (!more) break
+            }
+            return names
+        }
+
+        private suspend fun listPage(offset: Int): String {
             val version = apis.listVersion.toString()
-            val body = execute(
+            return execute(
                 HttpMethod.Post,
                 apis.listPath,
                 query = listOf(
@@ -175,9 +182,12 @@ class SynologyClient(
                     "version" to version,
                     "method" to "list",
                     "folder_path" to folder,
+                    "offset" to offset.toString(),
+                    "limit" to LIST_PAGE_SIZE.toString(),
+                    "sort_by" to "name",
+                    "sort_direction" to "asc",
                 ),
             )
-            return parseListedNames(body)
         }
 
         override suspend fun download(name: String): String {
@@ -538,3 +548,31 @@ class SynologyClient(
         return text
     }
 }
+
+/**
+ * Uploads [files] in order on an open session and stops at the first NAS error, as
+ * [SynologyClient.uploadAll] does. The session stays open; the caller closes it.
+ */
+suspend fun NasUploadSession.uploadEach(files: List<NamedBytes>): UploadBatch {
+    val results = mutableListOf<UploadOneResult>()
+    for (file in files) {
+        try {
+            results += upload(file)
+        } catch (e: SynologyException) {
+            results += UploadOneResult(
+                fileName = file.fileName,
+                success = false,
+                error = e.message ?: "Upload failed",
+                transient = e is SynologyUnreachable,
+            )
+            return UploadBatch(results.toList(), stopped = e, deviceId = deviceId)
+        }
+    }
+    return UploadBatch(results.toList(), deviceId = deviceId)
+}
+
+/** Entries asked for per File Station List call. */
+internal const val LIST_PAGE_SIZE = 1000
+
+/** Stops a listing that never ends (a NAS that ignores `offset`). */
+private const val LIST_MAX_PAGES = 1000

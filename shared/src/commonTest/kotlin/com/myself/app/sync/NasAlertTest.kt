@@ -1,5 +1,8 @@
 package com.myself.app.sync
 
+import com.myself.app.store.LocalHealthStore
+import com.myself.app.testing.restoreFileSystem
+import com.myself.app.testing.useFakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,6 +42,21 @@ class NasAlertTest {
     @Test
     fun aWrongFolderIsAnAlert() {
         assertNotNull(nasAlert(configured = true, lastError = "Destination folder does not exist", otpNeeded = false))
+    }
+
+    @Test
+    fun aSuccessfulSignInClearsTheAlertAndALaterFailureBringsItBack() {
+        val store = LocalHealthStore(useFakeFileSystem())
+        try {
+            store.recordError("2026-11-12T08:00:00+00:00", "Synology rejected the username or password (error 400).")
+            assertNotNull(nasAlert(configured = true, lastError = store.snapshot().lastError, otpNeeded = false))
+            store.clearError()
+            assertNull(nasAlert(configured = true, lastError = store.snapshot().lastError, otpNeeded = false))
+            store.recordError("2026-11-12T12:00:00+00:00", "Destination folder does not exist")
+            assertNotNull(nasAlert(configured = true, lastError = store.snapshot().lastError, otpNeeded = false))
+        } finally {
+            restoreFileSystem()
+        }
     }
 
     @Test

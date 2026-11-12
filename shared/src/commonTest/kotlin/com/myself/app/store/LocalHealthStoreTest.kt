@@ -11,6 +11,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocalHealthStoreTest {
@@ -55,5 +56,41 @@ class LocalHealthStoreTest {
         val snapshot = store.snapshot()
         assertEquals("2026-10-21T19:00:00+01:00", snapshot.lastSuccessAt)
         assertEquals("NAS unreachable", snapshot.lastError)
+    }
+
+    @Test
+    fun clearErrorKeepsTheLastSuccessAndALaterFailureIsRecordedAgain() {
+        val store = LocalHealthStore(useFakeFileSystem())
+        store.recordSuccess("2026-11-10T06:00:00+00:00")
+        store.recordError("2026-11-11T06:00:00+00:00", "Synology rejected the username or password (error 400).")
+
+        store.clearError()
+        val cleared = store.snapshot()
+        assertNull(cleared.lastError)
+        assertNull(cleared.lastErrorAt)
+        assertEquals("2026-11-10T06:00:00+00:00", cleared.lastSuccessAt)
+
+        store.recordError("2026-11-12T06:00:00+00:00", "NAS unreachable")
+        assertEquals("NAS unreachable", store.snapshot().lastError)
+        assertEquals("2026-11-10T06:00:00+00:00", store.snapshot().lastSuccessAt)
+    }
+
+    @Test
+    fun daysFoundOnTheNasAreMarkedUploadedInOneGo() {
+        val store = LocalHealthStore(useFakeFileSystem())
+        val old = LocalDate.parse("2020-01-01")
+        val failed = LocalDate.parse("2020-01-02")
+        store.markUploaded(old, "2020-01-02T06:00:00+00:00", 1234)
+        store.markReadFailed(failed, "2020-01-03T06:00:00+00:00", "denied")
+
+        store.markOnNas(listOf(old, failed, LocalDate.parse("2020-01-03")), "2026-11-12T10:00:00+00:00")
+        store.markOnNas(emptyList(), "2026-11-12T10:00:00+00:00")
+
+        val days = store.readLedger().days
+        assertEquals(3, days.size)
+        assertTrue(days.values.all { it.status == LocalHealthStore.STATUS_UPLOADED && it.error == null })
+        assertEquals(1234L, days.getValue(old.toString()).bytes)
+        assertNull(days.getValue(failed.toString()).bytes)
+        assertTrue(store.pendingDates().isEmpty())
     }
 }

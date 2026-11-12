@@ -77,6 +77,8 @@ data class HistoryUi(
     val total: Int = 0,
     val uploaded: Int = 0,
     val emptyDays: Int = 0,
+    /** Days not sent again because their file was already on the NAS. */
+    val alreadyOnNas: Int = 0,
     val errors: Int = 0,
     val earliest: String? = null,
     val through: String? = null,
@@ -399,6 +401,7 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
                 total = cursor.totalDays,
                 uploaded = cursor.uploaded,
                 emptyDays = cursor.emptyDays,
+                alreadyOnNas = cursor.alreadyOnNas,
                 errors = cursor.errorCount,
                 earliest = cursor.earliest.takeIf { it.isNotBlank() },
                 through = cursor.lastInclusive,

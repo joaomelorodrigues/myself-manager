@@ -3,8 +3,10 @@ package com.myself.app.backfill
 import kotlinx.serialization.Serializable
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.hasRecords
+import com.myself.app.export.healthFileName
 import com.myself.app.platform.isAfter
 import com.myself.app.platform.isBefore
+import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -39,6 +41,8 @@ data class BackfillCursor(
     val updatedAt: String,
     val finished: Boolean = false,
     val summaryUploaded: Boolean = false,
+    /** Days left alone because their file was already on the NAS. */
+    val alreadyOnNas: Int = 0,
 )
 
 @Serializable
@@ -52,6 +56,8 @@ data class BackfillSummaryDocument(
     val daysEmpty: Int,
     val daysWithErrors: Int,
     val errors: List<String>,
+    /** Days not read or sent again because `health_<date>.json` was already on the NAS. */
+    val daysAlreadyOnNas: Int = 0,
 )
 
 data class EarliestScan(
@@ -67,6 +73,7 @@ data class BackfillProgress(
     val uploaded: Int,
     val emptyDays: Int,
     val phase: String,
+    val alreadyOnNas: Int = 0,
 )
 
 data class DayUpload(
@@ -104,6 +111,45 @@ fun typesForDay(scan: EarliestScan, date: LocalDate, allTypes: Set<String>): Set
     val unknown = allTypes - scan.dates.keys - scan.absent
     return started + unknown
 }
+
+/**
+ * True when a backfill can leave [date] alone because `health_<date>.json` is already
+ * in the NAS folder ([listed], from one listing at the start of the run).
+ *
+ * Today and yesterday (Lisbon) are always sent again: they can still change. So is a
+ * day still pending on this phone ([pending]): its newer copy has not reached the NAS.
+ */
+fun alreadyOnNas(
+    date: LocalDate,
+    listed: Set<String>,
+    today: LocalDate,
+    pending: Set<LocalDate> = emptySet(),
+): Boolean = date.isBefore(today.minusDays(1)) && date !in pending && healthFileName(date) in listed
+
+/** A backfill's days, split into the ones to read and send and the ones already on the NAS. */
+data class NasSplit(
+    val toRead: List<LocalDate>,
+    val onNas: List<LocalDate>,
+)
+
+/**
+ * Splits [dates] with [alreadyOnNas]. A null [listed] means the NAS could not be
+ * listed: every day is read and sent, as before the NAS was checked.
+ */
+fun splitByNas(
+    dates: List<LocalDate>,
+    listed: Set<String>?,
+    today: LocalDate,
+    pending: Set<LocalDate> = emptySet(),
+): NasSplit {
+    if (listed == null) return NasSplit(dates, emptyList())
+    val (onNas, toRead) = dates.partition { alreadyOnNas(it, listed, today, pending) }
+    return NasSplit(toRead, onNas)
+}
+
+/** Log line for days a backfill did not send again. */
+fun alreadyOnNasNote(days: Int): String =
+    if (days == 1) "1 day was already on the NAS." else "$days days were already on the NAS."
 
 /** A day with no records is not uploaded. Read errors are a separate outcome. */
 fun emptyDayOutcome(document: HealthDayDocument): DayOutcome? {
@@ -178,6 +224,18 @@ fun advanceCursor(
     )
 }
 
+/** Moves the cursor past [days] days whose file is already on the NAS. Not errors, not uploads. */
+fun skipOnNas(cursor: BackfillCursor, days: Int, at: String): BackfillCursor {
+    if (days <= 0) return cursor
+    return cursor.copy(
+        nextDate = LocalDate.parse(cursor.nextDate).plusDays(days).toString(),
+        doneDays = cursor.doneDays + days,
+        alreadyOnNas = cursor.alreadyOnNas + days,
+        currentDate = null,
+        updatedAt = at,
+    )
+}
+
 fun summaryFrom(cursor: BackfillCursor, generatedAt: String): BackfillSummaryDocument =
     BackfillSummaryDocument(
         generatedAt = generatedAt,
@@ -189,6 +247,7 @@ fun summaryFrom(cursor: BackfillCursor, generatedAt: String): BackfillSummaryDoc
         daysEmpty = cursor.emptyDays,
         daysWithErrors = cursor.errorCount,
         errors = cursor.errors,
+        daysAlreadyOnNas = cursor.alreadyOnNas,
     )
 
 fun summaryMessage(cursor: BackfillCursor): String {
@@ -203,6 +262,11 @@ fun summaryMessage(cursor: BackfillCursor): String {
     append(cursor.lastInclusive)
     append(". Uploaded ")
     append(cursor.uploaded)
+    if (cursor.alreadyOnNas > 0) {
+        append(", ")
+        append(cursor.alreadyOnNas)
+        append(" already on the NAS")
+    }
     append(", skipped ")
     append(cursor.emptyDays)
     append(" empty days, ")
