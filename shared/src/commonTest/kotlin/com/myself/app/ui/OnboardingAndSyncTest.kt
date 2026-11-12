@@ -2,6 +2,7 @@ package com.myself.app.ui
 
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlinx.datetime.LocalTime
 
@@ -17,6 +18,22 @@ class OnboardingAndSyncTest {
         assertEquals("Escolhe a data de nascimento no calendário.", profileProblem("31/01/1990", "", ""))
         assertEquals("A altura vai de 100 a 250 cm.", profileProblem("", "1.78", ""))
         assertEquals("O peso vai de 30 a 300 kg.", profileProblem("", "", "abc"))
+    }
+
+    @Test
+    fun skippedProfileKeepsWhatIsValidAndDropsTheRest() {
+        val skipped = onboardingProfile(" Ana ", "F", "31/01/1990", "178", "abc", " correr ")
+        assertEquals("Ana", skipped.name)
+        assertEquals("F", skipped.sex)
+        assertEquals("", skipped.birthDate)
+        assertEquals("178", skipped.heightCm)
+        assertEquals("", skipped.weightKg)
+        assertEquals("correr", skipped.goal)
+        assertTrue(skipped.onboarded)
+        val checked = onboardingProfile("", "", "1990-01-31", "1,78", "74,5", "")
+        assertEquals("1990-01-31", checked.birthDate)
+        assertEquals("", checked.heightCm)
+        assertEquals("74.5", checked.weightKg)
     }
 
     @Test

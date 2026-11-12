@@ -77,7 +77,6 @@ import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import androidx.compose.foundation.layout.heightIn
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
@@ -98,7 +97,6 @@ fun TreinoScreen(
     onOpenPlans: () -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
     onStartPlan: (String, LocalDate) -> Unit = { _, _ -> },
-    onTennis: (Set<DayOfWeek>) -> Unit = {},
     onCancel: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
     onSkip: () -> Unit = {},
@@ -128,7 +126,7 @@ fun TreinoScreen(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onSwap, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
                 onAddRest, onNotes,
             )
-            else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onTennis, onResume)
+            else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onResume)
         }
     }
 }
@@ -140,7 +138,6 @@ private fun Lista(
     onLight: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
     onOpenPlans: () -> Unit,
-    onTennis: (Set<DayOfWeek>) -> Unit,
     onResume: () -> Unit,
 ) {
     val program = programById(state.planId)
@@ -268,7 +265,6 @@ private fun Lista(
                     EffortChoice("Normal", selected = !state.light) { onLight(false) }
                     EffortChoice("Leve", selected = state.light) { onLight(true) }
                 }
-                TennisCard(program, state.tennis, onTennis)
                 TextButton(onClick = { ajustes = false; onOpenPlans() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver planos") }
             }
         }

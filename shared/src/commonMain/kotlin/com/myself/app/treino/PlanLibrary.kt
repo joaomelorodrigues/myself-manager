@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.export.LisbonTime
-import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.localDateNow
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
@@ -187,7 +186,6 @@ fun PlanDetail(
     onBack: () -> Unit,
     onStart: (LocalDate) -> Unit,
 ) {
-    val context = LocalPlatformContext.current
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
@@ -299,7 +297,7 @@ fun PlanDetail(
                     FilterChip(
                         selected = index == dayIndex,
                         onClick = { dayIndex = index },
-                        label = { Text(sessionChipLabel(program, item.id, TennisPrefs.days(context))) },
+                        label = { Text(sessionChipLabel(program, item.id)) },
                         shape = RoundedCornerShape(20.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Blue,

@@ -49,7 +49,6 @@ import com.myself.app.platform.randomUuid
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_info
 import com.myself.app.resources.ic_mente
-import com.myself.app.treino.TennisPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
@@ -69,7 +68,6 @@ data class MenteUi(
     val exerciseId: String? = null,
     val queue: List<String> = emptyList(),
     val step: Int = 0,
-    val light: Boolean = false,
     val breath: Int = 3,
     val engaged: Boolean = false,
     val confirmLeave: Boolean = false,
@@ -79,22 +77,18 @@ class MenteViewModel(app: PlatformContext) : ViewModel() {
     private val context = app
     private val store = MenteStore(app.filesPath)
     private val today get() = LisbonTime.today()
-    private val tennis get() = TennisPrefs.days(context)
     private val _ui = MutableStateFlow(
         MenteUi(
             file = store.read(),
-            light = today.dayOfWeek in tennis,
-            breath = breathMinutes(today, tennis),
+            breath = breathMinutes(today),
         ),
     )
     val ui: StateFlow<MenteUi> = _ui.asStateFlow()
 
-    /** Called when Mente opens: picks up a new day, changed tennis days, or an imported backup. */
+    /** Called when Mente opens: picks up a new day or an imported backup. */
     fun reload() {
         if (_ui.value.page != "hub") return
-        val date = today
-        val days = tennis
-        _ui.update { it.copy(file = store.read(), light = date.dayOfWeek in days, breath = breathMinutes(date, days)) }
+        _ui.update { it.copy(file = store.read(), breath = breathMinutes(today)) }
     }
 
     fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
@@ -125,7 +119,7 @@ class MenteViewModel(app: PlatformContext) : ViewModel() {
     }
 
     fun startSession() {
-        val plan = sessionPlan(today, tennis)
+        val plan = sessionPlan(today)
         _ui.update { it.copy(page = "play", queue = plan, step = 0, exerciseId = plan.first(), engaged = false, confirmLeave = false) }
     }
 
@@ -220,7 +214,6 @@ fun MenteScreen(onClose: () -> Unit) {
                     buildString {
                         append(mindExercise(state.exerciseId ?: "respirar").title)
                         if (state.queue.isNotEmpty()) append(" · ${state.step + 1}/${state.queue.size}")
-                        if (state.light && state.queue.isNotEmpty()) append(" · leve")
                     },
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium,
@@ -258,7 +251,6 @@ fun MenteScreen(onClose: () -> Unit) {
     }
     if (state.page == "hub") {
         MenteHub(
-            light = state.light,
             attempts = state.file.attempts,
             onClose = onClose,
             onSession = model::startSession,
@@ -270,7 +262,6 @@ fun MenteScreen(onClose: () -> Unit) {
 
 @Composable
 fun MenteHub(
-    light: Boolean,
     attempts: List<MenteAttempt>,
     onClose: () -> Unit,
     onSession: () -> Unit,
@@ -292,11 +283,8 @@ fun MenteHub(
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
             )
-            Text(if (light) "Mente leve" else "Sessão do dia", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                if (light) "Hoje há ténis: só respiração e revisão." else "Cerca de 10 min, um exercício de cada vez.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text("Sessão do dia", style = MaterialTheme.typography.headlineSmall)
+            Text("Cerca de 10 min, um exercício de cada vez.", style = MaterialTheme.typography.bodyMedium)
             androidx.compose.material3.Surface(
                 onClick = onSession,
                 shape = RoundedCornerShape(28.dp),

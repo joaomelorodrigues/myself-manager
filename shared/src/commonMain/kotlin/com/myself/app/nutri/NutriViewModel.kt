@@ -121,10 +121,6 @@ class NutriViewModel(private val app: PlatformContext) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) { runCatching { NutriPrefs.syncChoices(context) } }
     }
 
-    fun refreshGymDays() {
-        _ui.update { it.copy(gymDays = runCatching { activeGymDays(app) }.getOrDefault(it.gymDays)) }
-    }
-
     fun section(value: String) = _ui.update { it.copy(section = value, recipeId = null) }
     fun selectDay(code: String) = _ui.update {
         val date = dateForCode(LisbonTime.today(), code)

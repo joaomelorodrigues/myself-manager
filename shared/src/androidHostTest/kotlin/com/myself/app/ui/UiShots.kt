@@ -15,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -61,27 +63,6 @@ import com.myself.app.resources.ic_nav_home
 class UiShots {
     @get:Rule
     val rule = createComposeRule()
-
-    @Test
-    fun tenisDias() = shot("tenis-dias") {
-        Column(Modifier.padding(16.dp)) {
-            com.myself.app.treino.TennisCard(
-                program = programById("corpo-12"),
-                selected = com.myself.app.treino.DEFAULT_TENNIS,
-                onChange = {},
-            )
-        }
-    }
-
-    @Test
-    fun semanaTenis() = shot("semana-tenis") {
-        val program = programById("corpo-12")
-        Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-            Text("Esta semana", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-            WeekMarks(com.myself.app.treino.previewWeek(program, com.myself.app.treino.DEFAULT_TENNIS))
-            Text("Lima é ginásio, âmbar é ténis.", color = com.myself.app.ui.theme.Muted)
-        }
-    }
 
     @Test
     fun mais() = shot("mais") {
@@ -184,7 +165,6 @@ class UiShots {
                 phaseName = "Fase 1 · Base e técnica",
                 light = false,
                 page = "lista",
-                tennis = com.myself.app.treino.DEFAULT_TENNIS,
             ),
             onStart = {},
             onFocus = {},
@@ -478,7 +458,7 @@ class UiShots {
 
     @Test
     fun menteLista() = shot("mente-lista") {
-        com.myself.app.mente.MenteHub(false, emptyList(), {}, {}, {}, {}, initialFilter = "essenciais")
+        com.myself.app.mente.MenteHub(emptyList(), {}, {}, {}, {}, initialFilter = "essenciais")
     }
 
     @Test
@@ -492,13 +472,12 @@ class UiShots {
 
     @Test
     fun menteBemestar() = shot("mente-bemestar") {
-        com.myself.app.mente.MenteHub(false, emptyList(), {}, {}, {}, {}, initialFilter = "bemestar")
+        com.myself.app.mente.MenteHub(emptyList(), {}, {}, {}, {}, initialFilter = "bemestar")
     }
 
     @Test
     fun menteInicio() = shot("mente-inicio") {
         com.myself.app.mente.MenteHub(
-            light = false,
             attempts = com.myself.app.mente.sampleAttempts(),
             onClose = {},
             onSession = {},
@@ -565,6 +544,14 @@ class UiShots {
 
     @Test
     fun onboarding() = shot("onboarding") { OnboardingScreen {} }
+
+    @Test
+    fun onboardingNas() {
+        rule.setContent { HealthSyncTheme { OnboardingScreen {} } }
+        rule.onNodeWithText("Saltar").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas.png"))
+    }
 
     @Test
     fun treinoResumo() = shot("treino-resumo") {

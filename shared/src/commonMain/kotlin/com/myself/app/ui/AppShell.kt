@@ -56,7 +56,6 @@ import com.myself.app.resources.ic_nav_home
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_rede
 import com.myself.app.resources.ic_settings
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import com.myself.app.mente.MenteScreen
@@ -124,7 +123,6 @@ fun AppShell(
     onOpenPlans: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onStartPlan: (String, LocalDate) -> Unit,
-    onTennis: (Set<DayOfWeek>) -> Unit = {},
     onCancelWorkout: () -> Unit = {},
     onResumeWorkout: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
@@ -219,7 +217,7 @@ fun AppShell(
                 Destino.HOJE -> {
                     val program = programById(treino.planId)
                     val today = LisbonTime.today()
-                    val next = nextWorkout(program, treino.startDate, today, treino.tennis)
+                    val next = nextWorkout(program, treino.startDate, today)
                     val nextDay = program.days.first { it.id == next.dayId }
                     val shown = program.days.firstOrNull { it.id == treino.day } ?: nextDay
                     val todayHealth = saude.days.find { it.date == today }
@@ -238,7 +236,7 @@ fun AppShell(
                         sessionTitle = shown.label,
                         heroGif = shown.exercises.firstOrNull()?.gif,
                         exerciseCount = shown.exercises.size,
-                        week = weekStrip(program, treino.startDate, today, treino.history, treino.tennis),
+                        week = weekStrip(program, treino.startDate, today, treino.history),
                         nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
                         nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
                         greeting = greetingFor(profileName),
@@ -268,11 +266,7 @@ fun AppShell(
                             mais = "saude"
                         },
                         dia = diaDeHoje(program, treino, nutri, today),
-                        menteNote = if (today.dayOfWeek in treino.tennis) {
-                            "Mente leve · hoje há ténis"
-                        } else {
-                            "Sessão do dia · cerca de 10 min"
-                        },
+                        menteNote = "Sessão do dia · cerca de 10 min",
                         onMente = { mente = true },
                         proxima = upcoming?.let {
                             ProximaRefeicao(
@@ -310,10 +304,6 @@ fun AppShell(
                     onOpenPlans = onOpenPlans,
                     onOpenDetail = onOpenDetail,
                     onStartPlan = onStartPlan,
-                    onTennis = { days ->
-                        onTennis(days)
-                        nutriModel.refreshGymDays()
-                    },
                 )
                 Destino.NUTRI -> NutriTab(nutriModel)
                 Destino.MAIS -> when (mais) {
@@ -332,7 +322,6 @@ fun AppShell(
                     history = treino.history,
                     program = programById(treino.planId),
                     start = treino.startDate,
-                    tennis = treino.tennis,
                     onStart = {
                         onStartWorkout()
                         destino = Destino.TREINO
@@ -408,7 +397,7 @@ private fun diaDeHoje(
     today: LocalDate,
 ): List<DiaLinha> {
     val lines = mutableListOf<DiaLinha>()
-    val slot = com.myself.app.treino.slotOn(program, treino.startDate, today, treino.tennis)
+    val slot = com.myself.app.treino.slotOn(program, treino.startDate, today)
     if (slot != null) {
         val done = treino.history.any { it.finishedAt != null && it.date == today.toString() && it.day == slot.dayId } ||
             (treino.session.finishedAt != null && treino.session.date == today.toString() && treino.session.day == slot.dayId)

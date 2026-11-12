@@ -1,6 +1,5 @@
 package com.myself.app.mente
 
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -8,16 +7,31 @@ import kotlin.test.assertFalse
 
 class MentePlanTest {
     @Test
-    fun tennisDayIsOnlyBreathAndRecall() {
+    fun wednesdayIsAFullSessionWithProspectiveMemory() {
         val wednesday = LocalDate.parse("2026-11-11")
-        val plan = sessionPlan(wednesday, setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
-        assertEquals(listOf("respirar", "recordar"), plan)
+        assertEquals(listOf("respirar", "campo", "rotacao", "schulte", "recordar", "prospetiva"), sessionPlan(wednesday))
+        val oddWednesday = LocalDate.parse("2026-11-18")
+        assertEquals(listOf("respirar", "campo", "mudanca", "recordar", "prospetiva"), sessionPlan(oddWednesday))
+    }
+
+    @Test
+    fun fridayIsAFullSession() {
+        val friday = LocalDate.parse("2026-11-13")
+        assertEquals(listOf("respirar", "campo", "troca", "gono", "recordar"), sessionPlan(friday))
+    }
+
+    @Test
+    fun breathIsLongerAtTheWeekend() {
+        assertEquals(3, breathMinutes(LocalDate.parse("2026-11-11")))
+        assertEquals(3, breathMinutes(LocalDate.parse("2026-11-13")))
+        assertEquals(10, breathMinutes(LocalDate.parse("2026-11-14")))
+        assertEquals(10, breathMinutes(LocalDate.parse("2026-11-15")))
     }
 
     @Test
     fun mondayIncludesSpeedAndNBack() {
         val monday = LocalDate.parse("2026-11-09")
-        val plan = sessionPlan(monday, setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
+        val plan = sessionPlan(monday)
         assertEquals("respirar", plan.first())
         assertEquals("campo", plan[1])
         assertEquals(true, plan.contains("nback"))
@@ -28,7 +42,7 @@ class MentePlanTest {
     @Test
     fun oddWeekUsesTheExtraCore() {
         val monday = LocalDate.parse("2026-11-16")
-        val plan = sessionPlan(monday, setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
+        val plan = sessionPlan(monday)
         assertEquals(true, plan.contains("span"))
         assertEquals(false, plan.contains("nback"))
     }

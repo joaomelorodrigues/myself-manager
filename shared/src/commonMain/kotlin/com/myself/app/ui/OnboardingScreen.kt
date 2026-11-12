@@ -6,8 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,9 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.myself.app.platform.LocalPlatformContext
-import com.myself.app.platform.dayOfWeekOf
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.value
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -51,7 +46,6 @@ import com.myself.app.settings.NasSettings
 import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.settings.UserProfile
-import com.myself.app.treino.TennisPrefs
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Lime
@@ -62,11 +56,10 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
-private val STEP_TITLES = listOf("Sobre ti", "Ténis", "NAS")
-private val DAY_LABELS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+private val STEP_TITLES = listOf("Sobre ti", "NAS")
+private val LAST_STEP = STEP_TITLES.lastIndex
 
 /** Returns the first problem with the profile fields, or null when they can be saved. */
 internal fun profileProblem(birth: String, height: String, weight: String): String? {
@@ -79,7 +72,31 @@ internal fun profileProblem(birth: String, height: String, weight: String): Stri
     return null
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * The profile as onboarding saves it. "Saltar" skips the checks, so a value that
+ * [profileProblem] would refuse is left blank instead of being stored.
+ */
+internal fun onboardingProfile(
+    name: String,
+    sex: String,
+    birth: String,
+    height: String,
+    weight: String,
+    goal: String,
+): UserProfile {
+    val b = birth.trim()
+    val h = height.trim().replace(',', '.')
+    val w = weight.trim().replace(',', '.')
+    return UserProfile(
+        name.trim(), sex,
+        b.takeIf { profileProblem(it, "", "") == null }.orEmpty(),
+        h.takeIf { profileProblem("", it, "") == null }.orEmpty(),
+        w.takeIf { profileProblem("", "", it) == null }.orEmpty(),
+        goal.trim(),
+        onboarded = true,
+    )
+}
+
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
     val context = LocalPlatformContext.current
@@ -90,7 +107,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var height by rememberSaveable { mutableStateOf("") }
     var weight by rememberSaveable { mutableStateOf("") }
     var goal by rememberSaveable { mutableStateOf("") }
-    var tennis by rememberSaveable { mutableStateOf(setOf<Int>()) }
     var nasUrl by rememberSaveable { mutableStateOf("") }
     var nasUser by rememberSaveable { mutableStateOf("") }
     var nasPassword by rememberSaveable { mutableStateOf("") }
@@ -144,14 +160,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
             note = "Não foi possível guardar o NAS. Tenta outra vez."
             return
         }
-        ProfileStore(context.filesPath).write(
-            UserProfile(
-                name.trim(), sex, birth.trim(),
-                height.trim().replace(',', '.'), weight.trim().replace(',', '.'), goal.trim(),
-                onboarded = true,
-            ),
-        )
-        TennisPrefs.save(context, tennis.map { dayOfWeekOf(it) }.toSet())
+        ProfileStore(context.filesPath).write(onboardingProfile(name, sex, birth, height, weight, goal))
         onDone()
     }
 
@@ -189,22 +198,6 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         }
                         OutlinedTextField(goal, { goal = it }, label = { Text("Objetivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }
-                    1 -> {
-                        Text("Nos dias de ténis o treino e a Mente ficam mais leves.", color = TextSecondary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            DayOfWeek.entries.forEach { day ->
-                                val on = day.value in tennis
-                                DayPill(DAY_LABELS[day.value - 1], on) {
-                                    tennis = if (on) tennis - day.value else tennis + day.value
-                                }
-                            }
-                        }
-                        Text(
-                            if (tennis.isEmpty()) "Sem ténis. Podes mudar depois em Treino." else "${tennis.size} dia(s) por semana.",
-                            color = Muted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
                     else -> {
                         Text("Opcional. Sem NAS, tudo fica só neste telemóvel.", color = TextSecondary)
                         OutlinedTextField(nasUrl, { nasUrl = it; note = null }, label = { Text("Endereço do NAS") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
@@ -236,20 +229,22 @@ fun OnboardingScreen(onDone: () -> Unit) {
                         note = profileProblem(birth, height, weight)
                         if (note == null) step = 1
                     }
-                    1 -> step = 2
                     else -> finish(withNas = nasFilled)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) { Text(if (step < 2) "Continuar" else if (nasFilled) "Ligar e começar" else "Começar") }
+        ) { Text(if (step < LAST_STEP) "Continuar" else if (nasFilled) "Ligar e começar" else "Começar") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             if (step > 0) {
                 TextButton(onClick = { note = null; step -= 1 }, modifier = Modifier.height(48.dp)) { Text("Voltar") }
             } else {
                 Spacer(Modifier.width(1.dp))
             }
-            if (step == 2 && !nasFilled) {
-                Text("Podes ligar o NAS depois em Definições.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterVertically))
+            when {
+                // Nothing here is required: skip without checking what was typed.
+                step < LAST_STEP -> TextButton(onClick = { note = null; step += 1 }, modifier = Modifier.height(48.dp)) { Text("Saltar") }
+                nasFilled -> TextButton(onClick = { note = null; finish(withNas = false) }, modifier = Modifier.height(48.dp)) { Text("Agora não") }
+                else -> Text("Podes ligar o NAS depois em Definições.", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.align(Alignment.CenterVertically))
             }
         }
     }
@@ -269,22 +264,6 @@ private fun StepDots(step: Int) {
                     .clip(RoundedCornerShape(3.dp))
                     .background(if (i <= step) Lime else SurfaceHigh),
             )
-        }
-    }
-}
-
-@Composable
-private fun DayPill(label: String, on: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = if (on) Lime else SurfaceHigh,
-        modifier = Modifier.size(width = 64.dp, height = 48.dp).semantics {
-            contentDescription = (if (on) "$label, ténis" else "$label, sem ténis")
-        },
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, color = if (on) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

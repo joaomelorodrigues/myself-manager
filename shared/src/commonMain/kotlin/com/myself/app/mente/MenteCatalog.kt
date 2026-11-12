@@ -320,17 +320,15 @@ internal fun isoWeekOfYear(date: LocalDate): Int {
     return (thursday.dayOfYear - 1) / 7 + 1
 }
 
-/** About 10 minutes. Even ISO weeks are the original core; odd weeks use exercises 13–17. Tennis days stay light. */
-fun sessionPlan(date: LocalDate, tennis: Set<DayOfWeek>): List<String> {
+/** About 10 minutes. Even ISO weeks are the original core; odd weeks use exercises 13–17. */
+fun sessionPlan(date: LocalDate): List<String> {
     val memory = mutableListOf("recordar")
     when (date.dayOfWeek) {
         DayOfWeek.MONDAY, DayOfWeek.THURSDAY -> memory += "loci"
         DayOfWeek.TUESDAY, DayOfWeek.SATURDAY -> memory += "rostos"
-        DayOfWeek.SUNDAY -> memory += "prospetiva"
-        DayOfWeek.WEDNESDAY -> if (date.dayOfWeek !in tennis) memory += "prospetiva"
+        DayOfWeek.SUNDAY, DayOfWeek.WEDNESDAY -> memory += "prospetiva"
         else -> Unit
     }
-    if (date.dayOfWeek in tennis) return listOf("respirar") + memory
     val extra = weekB(date)
     val core = when (date.dayOfWeek) {
         DayOfWeek.MONDAY -> listOf(if (extra) "span" else "nback")
@@ -344,9 +342,9 @@ fun sessionPlan(date: LocalDate, tennis: Set<DayOfWeek>): List<String> {
     return listOf("respirar", "campo") + core + memory
 }
 
-fun breathMinutes(date: LocalDate, tennis: Set<DayOfWeek>): Int {
+fun breathMinutes(date: LocalDate): Int {
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
-    return if (weekend && date.dayOfWeek !in tennis) 10 else 3
+    return if (weekend) 10 else 3
 }
 
 data class MentePlace(

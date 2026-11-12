@@ -5,7 +5,6 @@ import com.myself.app.platform.isIos
 import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
@@ -66,16 +65,14 @@ fun weekStrip(
     start: LocalDate,
     today: LocalDate,
     finished: List<TreinoSession>,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): List<WeekDot> {
     val labels = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
     val monday = today.mondayOfWeek()
     val done = finished.filter { it.finishedAt != null }.map { it.date to it.day }.toSet()
     return labels.mapIndexed { index, label ->
         val date = monday.plusDays(index.toLong())
-        val slot = slotOn(program, start, date, tennis) ?: previewSlot(program, start, date, tennis)
+        val slot = slotOn(program, start, date) ?: previewSlot(program, start, date)
         val state = when {
-            date.dayOfWeek in tennis -> "tenis"
             slot == null -> "descanso"
             done.contains(date.toString() to slot.dayId) -> "feito"
             date == today -> "hoje"
@@ -90,11 +87,9 @@ private fun previewSlot(
     program: TrainingProgram,
     start: LocalDate,
     date: LocalDate,
-    tennis: Set<DayOfWeek>,
 ): SessionPick? {
     if (!date.isBefore(start)) return null
-    val pattern = adaptPattern(program.pattern, tennis.blockedIndices())
-    val index = pattern[date.dayOfWeek.isoDayNumber - 1]
+    val index = program.pattern[date.dayOfWeek.isoDayNumber - 1]
     if (index < 0) return null
     return SessionPick(1, program.days[index].id, date)
 }
@@ -119,12 +114,11 @@ fun planCalendar(
     start: LocalDate,
     today: LocalDate,
     finished: List<TreinoSession>,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): List<CalendarCell> {
     val done = finished.filter { it.finishedAt != null && it.planId == program.id }.map { it.date to it.day }.toSet()
     return (1..program.weeks).flatMap { week ->
         program.days.map { day ->
-            val date = dateOf(program, start, week, day.id, tennis)
+            val date = dateOf(program, start, week, day.id)
             val mark = when {
                 done.contains(date.toString() to day.id) -> DayMark.DONE
                 date.isAfter(today) -> DayMark.AHEAD
