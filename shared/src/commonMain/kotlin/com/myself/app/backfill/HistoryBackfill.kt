@@ -24,6 +24,12 @@ interface BackfillCursorStore {
  * continues at [BackfillCursor.nextDate]. Empty days are counted and not
  * uploaded. A failed upload keeps that day's file and, when the failure is
  * transient, leaves the cursor on the same day.
+ *
+ * [nasNames] is the NAS folder as listed once at the start of the run. A day whose
+ * file is already there is neither read nor uploaded (see [alreadyOnNas]): it is
+ * handed to [onAlreadyOnNas] and counted in [BackfillCursor.alreadyOnNas]. Yesterday
+ * and the days in [pendingDays] are always sent. A null [nasNames] (the listing
+ * failed) sends every day.
  */
 class HistoryBackfill(
     private val cursors: BackfillCursorStore,
@@ -34,6 +40,9 @@ class HistoryBackfill(
     private val onDiscard: (LocalDate) -> Unit = {},
     private val onProgress: suspend (BackfillProgress) -> Unit = {},
     private val allTypes: Set<String>,
+    private val nasNames: Set<String>? = null,
+    private val pendingDays: Set<LocalDate> = emptySet(),
+    private val onAlreadyOnNas: (List<LocalDate>) -> Unit = {},
 ) {
     private val summaryJson = Json {
         prettyPrint = true
@@ -71,8 +80,25 @@ class HistoryBackfill(
         )
         cursors.save(cursor)
         val end = LocalDate.parse(cursor.lastInclusive)
+        val today = yesterday.plusDays(1)
+        fun onNas(date: LocalDate): Boolean =
+            nasNames != null && alreadyOnNas(date, nasNames, today, pendingDays)
         while (!LocalDate.parse(cursor.nextDate).isAfter(end)) {
             val date = LocalDate.parse(cursor.nextDate)
+            if (onNas(date)) {
+                // A run of days already on the NAS: one ledger write and one cursor save.
+                val run = mutableListOf(date)
+                var next = date.plusDays(1)
+                while (!next.isAfter(end) && onNas(next)) {
+                    run += next
+                    next = next.plusDays(1)
+                }
+                onAlreadyOnNas(run)
+                cursor = skipOnNas(cursor, run.size, at)
+                cursors.save(cursor)
+                progress(cursor, "reading")
+                continue
+            }
             cursor = cursor.copy(currentDate = date.toString(), updatedAt = at)
             cursors.save(cursor)
             progress(cursor, "reading")
@@ -202,6 +228,7 @@ class HistoryBackfill(
                 uploaded = cursor.uploaded,
                 emptyDays = cursor.emptyDays,
                 phase = phase,
+                alreadyOnNas = cursor.alreadyOnNas,
             ),
         )
     }

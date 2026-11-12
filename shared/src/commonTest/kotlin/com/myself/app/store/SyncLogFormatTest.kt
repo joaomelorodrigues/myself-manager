@@ -55,6 +55,28 @@ class SyncLogFormatTest {
     }
 
     @Test
+    fun backfillRowCountsTheDaysAlreadyOnTheNas() {
+        val entry = SyncLogEntry(
+            at = "2026-10-21T16:00:00+01:00",
+            kind = "backfill",
+            success = true,
+            message = "Uploaded 2: 2026-10-20, 2026-10-21. 28 days were already on the NAS.",
+            uploaded = listOf("2026-10-20", "2026-10-21"),
+        )
+        val row = presentSyncLog(listOf(entry), today).single()
+        assertEquals(SyncLogStatus.SUCCESS, row.status)
+        assertEquals("2 days uploaded, 28 already on the NAS", row.summary)
+
+        val nothingNew = SyncLogEntry(
+            at = "2026-10-21T16:00:00+01:00",
+            kind = "backfill",
+            success = true,
+            message = "Nothing to upload. 1 day was already on the NAS.",
+        )
+        assertEquals(nothingNew.message, presentSyncLog(listOf(nothingNew), today).single().summary)
+    }
+
+    @Test
     fun consecutiveIdenticalFailuresCollapse() {
         val failure = SyncLogEntry(
             at = "2026-10-21T16:00:00+01:00",

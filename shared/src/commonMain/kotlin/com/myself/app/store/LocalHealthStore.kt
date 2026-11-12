@@ -102,6 +102,23 @@ class LocalHealthStore(private val root: Path) {
         }
     }
 
+    /**
+     * Days a backfill found already on the NAS: recorded as uploaded without sending
+     * them again. One ledger write for the whole batch.
+     */
+    fun markOnNas(dates: Collection<LocalDate>, at: String) {
+        if (dates.isEmpty()) return
+        synchronized(lock) {
+            val days = readLedgerLocked().days.toMutableMap()
+            for (date in dates) {
+                val key = date.toString()
+                val bytes = days[key]?.takeIf { it.status == STATUS_UPLOADED }?.bytes
+                days[key] = DayLedgerEntry(STATUS_UPLOADED, at, null, bytes)
+            }
+            write(ledgerFile, LedgerFile(days))
+        }
+    }
+
     fun markReadFailed(date: LocalDate, at: String, error: String) {
         synchronized(lock) {
             updateDay(date, DayLedgerEntry(STATUS_READ_FAILED, at, error, null))
@@ -113,6 +130,18 @@ class LocalHealthStore(private val root: Path) {
     fun recordSuccess(at: String) {
         synchronized(lock) {
             write(snapshotFile, SyncSnapshot(lastSuccessAt = at, lastError = null, lastErrorAt = null))
+        }
+    }
+
+    /**
+     * A NAS sign-in just worked, so the last error no longer describes the NAS.
+     * The last success time stays; a later failure is recorded again as usual.
+     */
+    fun clearError() {
+        synchronized(lock) {
+            val previous = snapshotLocked()
+            if (previous.lastError == null && previous.lastErrorAt == null) return@synchronized
+            write(snapshotFile, SyncSnapshot(lastSuccessAt = previous.lastSuccessAt, lastError = null, lastErrorAt = null))
         }
     }
 

@@ -1,10 +1,12 @@
 package com.myself.app.nas
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -140,21 +142,40 @@ fun discoverApis(envelope: SynologyEnvelope?): DiscoveredApis {
     )
 }
 
-fun parseListedNames(body: String): List<String> {
+fun parseListedNames(body: String): List<String> = parseListedPage(body).names
+
+/**
+ * One page of SYNO.FileStation.List.
+ *
+ * @property names file names on this page (folders left out).
+ * @property entries how many entries the page had, folders included, to move `offset` on.
+ * @property total entries in the whole folder, when DSM reports it.
+ */
+data class ListedPage(
+    val names: List<String>,
+    val entries: Int,
+    val total: Int?,
+)
+
+fun parseListedPage(body: String): ListedPage {
     val envelope = parseSynologyEnvelope(body)
     if (!envelope.success) {
-        if (envelope.errorCode == 408 || folderAlreadyExists(envelope.errorCode, body)) return emptyList()
+        if (envelope.errorCode == 408 || folderAlreadyExists(envelope.errorCode, body)) {
+            return ListedPage(emptyList(), entries = 0, total = 0)
+        }
         throw uploadFailure(envelope.errorCode ?: -1, body)
     }
-    val files = lenient.parseToJsonElement(body).jsonObject["data"]
-        ?.jsonObject?.get("files")?.jsonArray
-        ?: return emptyList()
-    return files.mapNotNull { element ->
-        val obj = element.jsonObject
+    val data = lenient.parseToJsonElement(body).jsonObject["data"] as? JsonObject
+    val total = (data?.get("total") as? JsonPrimitive)?.intOrNull
+    val files = data?.get("files") as? JsonArray
+        ?: return ListedPage(emptyList(), entries = 0, total = total)
+    val names = files.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
         val directory = obj["isdir"]?.jsonPrimitive?.booleanOrNull == true
         if (directory) return@mapNotNull null
         obj["name"]?.jsonPrimitive?.contentOrNull
     }
+    return ListedPage(names, entries = files.size, total = total)
 }
 
 fun splitDestination(folder: String): Pair<String, String> {

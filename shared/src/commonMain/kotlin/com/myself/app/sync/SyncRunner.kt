@@ -1,5 +1,7 @@
 package com.myself.app.sync
 
+import com.myself.app.backfill.alreadyOnNasNote
+import com.myself.app.backfill.splitByNas
 import com.myself.app.export.LisbonTime
 import com.myself.app.export.datesForRun
 import com.myself.app.export.encode
@@ -9,6 +11,7 @@ import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
+import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyAuthFailed
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.SynologyDeviceTokenRevoked
@@ -18,12 +21,14 @@ import com.myself.app.nas.SynologyTwoFactorRequired
 import com.myself.app.nas.SynologyUnreachable
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.nas.sanitizeNasMessage
+import com.myself.app.nas.uploadEach
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
 import com.myself.app.platform.length
 import com.myself.app.platform.readBytes
+import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
@@ -45,25 +50,15 @@ data class SyncOutcome(
 
 class SyncRunner(
     context: PlatformContext,
-    private val gateway: HealthGateway = healthGateway(context),
-    private val settingsRepository: SettingsRepository = SettingsRepository(context),
-    private val store: LocalHealthStore = LocalHealthStore(context.filesPath),
+    gateway: HealthGateway = healthGateway(context),
+    settingsRepository: SettingsRepository = SettingsRepository(context),
+    store: LocalHealthStore = LocalHealthStore(context.filesPath),
 ) {
     private val appContext = context.appContext
+    private val health = HealthSync(gateway, settingsRepository.asProfile(), store)
 
     suspend fun run(kind: String, backfillDays: Int?): SyncOutcome = withContext(Dispatchers.IO) {
-        val now = Clock.System.now()
-        val at = LisbonTime.format(now)
-        val outcome = try {
-            execute(kind, backfillDays, now, at)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            val message = sanitizeNasMessage(e.message)
-            store.recordError(at, message)
-            store.appendLog(SyncLogEntry(at, kind, false, message))
-            SyncOutcome(success = false, retry = false, message = message)
-        }
+        val outcome = health.run(kind, backfillDays, Clock.System.now())
         val sent = try {
             uploadPendingTreinos(appContext)
         } catch (e: CancellationException) {
@@ -73,6 +68,32 @@ class SyncRunner(
         }
         if (sent == 0) outcome else outcome.copy(message = outcome.message.trim() + " Treinos enviados: $sent.")
     }
+}
+
+/**
+ * One health sync: read the Lisbon days for this run, write them to the queue, upload
+ * them, and keep the ledger, the last success or error, and the log up to date.
+ * [SyncRunner] wraps it for the platform schedulers; tests drive it directly.
+ */
+internal class HealthSync(
+    private val gateway: HealthGateway,
+    private val profile: NasProfile,
+    private val store: LocalHealthStore,
+    private val client: (baseUrl: String, trustSelfSigned: Boolean) -> SynologyClient = ::defaultNasClient,
+) {
+    suspend fun run(kind: String, backfillDays: Int?, now: Instant): SyncOutcome {
+        val at = LisbonTime.format(now)
+        return try {
+            execute(kind, backfillDays, now, at)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = sanitizeNasMessage(e.message)
+            store.recordError(at, message)
+            store.appendLog(SyncLogEntry(at, kind, false, message))
+            SyncOutcome(success = false, retry = false, message = message)
+        }
+    }
 
     private suspend fun execute(
         kind: String,
@@ -80,7 +101,7 @@ class SyncRunner(
         now: Instant,
         at: String,
     ): SyncOutcome {
-        val settings = settingsRepository.get()
+        val settings = profile.get()
         if (!settings.isComplete) {
             return finish(
                 kind, at, success = false, retry = false,
@@ -97,11 +118,38 @@ class SyncRunner(
         }
 
         val today = LisbonTime.today(now)
-        val dates = datesForRun(today, store.pendingDates(), backfillDays)
+        val pending = store.pendingDates()
+        val dates = datesForRun(today, pending, backfillDays)
+        // A backfill lists the NAS folder once before reading anything, so days that are
+        // already there are not read or sent again. Regular runs (today, yesterday and
+        // pending days) skip this: those are the days that may have changed.
+        val nas = if (backfillDays != null) lookAtNas(settings, baseUrl) else null
+        try {
+            val split = splitByNas(dates, nas?.check?.names, today, pending)
+            store.markOnNas(split.onNas, at)
+            return readAndUpload(kind, backfillDays, now, at, settings, baseUrl, split.toRead, split.onNas.size, nas)
+        } finally {
+            nas?.session?.close()
+        }
+    }
+
+    private suspend fun readAndUpload(
+        kind: String,
+        backfillDays: Int?,
+        now: Instant,
+        at: String,
+        settings: NasSettings,
+        baseUrl: String,
+        dates: List<LocalDate>,
+        onNas: Int,
+        nas: BackfillNas?,
+    ): SyncOutcome {
         val files = mutableListOf<Pair<LocalDate, Path>>()
         val readFailures = mutableListOf<String>()
         var sawRead = false
         var skippedEmpty = 0
+        val onNasNote = if (onNas > 0) alreadyOnNasNote(onNas) else null
+        val listingNote = nas?.check?.note
 
         for (date in dates) {
             try {
@@ -138,6 +186,8 @@ class SyncRunner(
         }
 
         if (files.isEmpty()) {
+            // The backfill could not sign in to look at the NAS: report that, as an upload would.
+            nas?.loginFailure?.let { return nasFailed(kind, at, settings, it, files) }
             val message = when {
                 readFailures.isNotEmpty() ->
                     "No file uploaded. ${readFailures.joinToString("; ")}" +
@@ -145,55 +195,40 @@ class SyncRunner(
                 skippedEmpty > 0 -> "Skipped $skippedEmpty empty days."
                 else -> "Nothing to upload."
             }
-            return finish(kind, at, success = readFailures.isEmpty(), retry = false, message = message)
+            return finish(
+                kind,
+                at,
+                success = readFailures.isEmpty(),
+                retry = false,
+                message = listOfNotNull(message, onNasNote, listingNote).joinToString(" "),
+            )
         }
 
         val batch = try {
-            val http = NasHttp.client(baseUrl, settings.trustSelfSigned)
-            SynologyClient(baseUrl, http).uploadAll(
+            // The backfill already tried to sign in. Do not try again after a failure:
+            // a second wrong password counts towards DSM's auto-block.
+            nas?.loginFailure?.let { throw it }
+            val named = files.map { (_, file) -> NamedBytes(file.name, file.readBytes()) }
+            nas?.session?.uploadEach(named) ?: nasClient(settings, baseUrl).uploadAll(
                 username = settings.username,
                 password = settings.password,
                 destinationFolder = settings.healthFolder(),
-                files = files.map { (_, file) -> NamedBytes(file.name, file.readBytes()) },
+                files = named,
                 deviceId = settings.deviceId,
                 deviceName = settings.deviceName,
             )
-        } catch (e: SynologyDeviceTokenRevoked) {
-            settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            val message = e.message ?: "Synology device token revoked."
-            rememberQueued(files, at, message)
-            return finish(kind, at, false, false, message, queued = files.map { it.first.toString() })
-        } catch (e: SynologyTwoFactorRequired) {
-            settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
-            val message = e.message ?: "Synology needs a one-time code."
-            rememberQueued(files, at, message)
-            return finish(kind, at, false, false, message, queued = files.map { it.first.toString() })
-        } catch (e: SynologyOtpRejected) {
-            settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            val message = e.message ?: "Synology rejected the one-time code."
-            rememberQueued(files, at, message)
-            return finish(kind, at, false, false, message, queued = files.map { it.first.toString() })
-        } catch (e: SynologyAuthFailed) {
-            rememberQueued(files, at, e.message ?: "Synology login failed")
-            return finish(kind, at, false, false, e.message ?: "Synology login failed", queued = files.map { it.first.toString() })
-        } catch (e: SynologyUnreachable) {
-            val message = e.message ?: "NAS unreachable"
-            rememberQueued(files, at, message)
-            return finish(kind, at, false, true, message, queued = files.map { it.first.toString() })
         } catch (e: SynologyException) {
-            val message = sanitizeNasMessage(e.message)
-            rememberQueued(files, at, message)
-            return finish(kind, at, false, false, message, queued = files.map { it.first.toString() })
+            return nasFailed(kind, at, settings, e, files)
         }
 
         when (batch.stopped) {
             is SynologyDeviceTokenRevoked ->
-                settingsRepository.updateSession(deviceId = null, otpNeeded = true)
+                profile.updateSession(deviceId = null, otpNeeded = true)
             is SynologyTwoFactorRequired ->
-                settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+                profile.updateSession(deviceId = settings.deviceId, otpNeeded = true)
             is SynologyOtpRejected ->
-                settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            else -> settingsRepository.updateSession(deviceId = batch.deviceId, otpNeeded = false)
+                profile.updateSession(deviceId = null, otpNeeded = true)
+            else -> signedIn(batch.deviceId)
         }
 
         val byName = batch.results.associateBy { it.fileName }
@@ -238,7 +273,10 @@ class SyncRunner(
             }
             if (readFailures.isNotEmpty()) append("Read notes: ${readFailures.joinToString("; ")}.")
             if (skippedEmpty > 0) append("Skipped $skippedEmpty empty days. ")
+            onNasNote?.let { append(it).append(' ') }
             if (isEmpty()) append("Sync finished.")
+            // Last, because a DSM body in it hides the rest of the line in the log.
+            listingNote?.let { append(' ').append(it) }
         }.trim()
 
         val success = queued.isEmpty()
@@ -259,6 +297,80 @@ class SyncRunner(
         }
         return outcome
     }
+
+    /** One login for the whole backfill: list the folder, then upload with the same session. */
+    private class BackfillNas(
+        val session: NasUploadSession?,
+        val check: NasFolderCheck?,
+        val loginFailure: SynologyException?,
+    )
+
+    private suspend fun lookAtNas(settings: NasSettings, baseUrl: String): BackfillNas {
+        val session = try {
+            nasClient(settings, baseUrl).openSession(
+                username = settings.username,
+                password = settings.password,
+                destinationFolder = settings.healthFolder(),
+                deviceId = settings.deviceId,
+                deviceName = settings.deviceName,
+            )
+        } catch (e: SynologyException) {
+            // Read every day and keep the files, as before; the upload step reports this.
+            return BackfillNas(session = null, check = null, loginFailure = e)
+        }
+        return try {
+            signedIn(session.deviceId)
+            BackfillNas(session, checkNasFolder(session), loginFailure = null)
+        } catch (e: Throwable) {
+            session.close()
+            throw e
+        }
+    }
+
+    /** A NAS login worked: the phone is trusted, no code is needed, and the old error is gone. */
+    private fun signedIn(deviceId: String?) {
+        profile.updateSession(deviceId = deviceId, otpNeeded = false)
+        store.clearError()
+    }
+
+    /** The login or upload failed before any file was sent: keep every file and say why. */
+    private fun nasFailed(
+        kind: String,
+        at: String,
+        settings: NasSettings,
+        e: SynologyException,
+        files: List<Pair<LocalDate, Path>>,
+    ): SyncOutcome {
+        val message = when (e) {
+            is SynologyDeviceTokenRevoked -> {
+                profile.updateSession(deviceId = null, otpNeeded = true)
+                e.message ?: "Synology device token revoked."
+            }
+            is SynologyTwoFactorRequired -> {
+                profile.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+                e.message ?: "Synology needs a one-time code."
+            }
+            is SynologyOtpRejected -> {
+                profile.updateSession(deviceId = null, otpNeeded = true)
+                e.message ?: "Synology rejected the one-time code."
+            }
+            is SynologyAuthFailed -> e.message ?: "Synology login failed"
+            is SynologyUnreachable -> e.message ?: "NAS unreachable"
+            else -> sanitizeNasMessage(e.message)
+        }
+        rememberQueued(files, at, message)
+        return finish(
+            kind,
+            at,
+            success = false,
+            retry = e is SynologyUnreachable,
+            message = message,
+            queued = files.map { it.first.toString() },
+        )
+    }
+
+    private fun nasClient(settings: NasSettings, baseUrl: String): SynologyClient =
+        client(baseUrl, settings.trustSelfSigned)
 
     private fun rememberQueued(files: List<Pair<LocalDate, Path>>, at: String, error: String) {
         for ((date, _) in files) {
@@ -297,14 +409,46 @@ sealed class NasSignIn {
     data class Failed(val message: String, val unreachable: Boolean = false) : NasSignIn()
 }
 
+/** What a sync or sign-in reads from and writes to the saved NAS profile ([SettingsRepository] in the app). */
+interface NasProfile {
+    fun get(): NasSettings
+    fun updateSession(deviceId: String?, otpNeeded: Boolean)
+}
+
+private fun SettingsRepository.asProfile(): NasProfile {
+    val repository = this
+    return object : NasProfile {
+        override fun get(): NasSettings = repository.get()
+        override fun updateSession(deviceId: String?, otpNeeded: Boolean) =
+            repository.updateSession(deviceId, otpNeeded)
+    }
+}
+
+private fun defaultNasClient(baseUrl: String, trustSelfSigned: Boolean): SynologyClient =
+    SynologyClient(baseUrl, NasHttp.client(baseUrl, trustSelfSigned))
+
 /**
  * Login and logout. When [otpCode] is set, DSM is asked to remember this phone
  * (`enable_device_token=yes`, device name from settings) and the returned `did`
  * is stored encrypted. Later calls omit the code and send `device_id`.
+ *
+ * A successful sign-in clears the one-time-code flag and the last sync error, so
+ * Definições and the home alert stop showing a NAS failure that is now fixed.
  */
-suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn {
-    val repository = SettingsRepository(context)
-    val settings = repository.get()
+suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn =
+    signInToNas(
+        profile = SettingsRepository(context).asProfile(),
+        store = LocalHealthStore(context.filesPath),
+        otpCode = otpCode,
+    )
+
+internal suspend fun signInToNas(
+    profile: NasProfile,
+    store: LocalHealthStore,
+    otpCode: String?,
+    client: (baseUrl: String, trustSelfSigned: Boolean) -> SynologyClient = ::defaultNasClient,
+): NasSignIn {
+    val settings = profile.get()
     if (!settings.isComplete) {
         return NasSignIn.Failed("Save the NAS URL, username, password, and folder first.")
     }
@@ -316,8 +460,7 @@ suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn {
     val otp = otpCode?.trim()?.takeIf { it.isNotEmpty() }
     val deviceId = if (otp == null) settings.deviceId else null
     return try {
-        val http = NasHttp.client(baseUrl, settings.trustSelfSigned)
-        val issued = SynologyClient(baseUrl, http).testConnection(
+        val issued = client(baseUrl, settings.trustSelfSigned).testConnection(
             username = settings.username,
             password = settings.password,
             deviceId = deviceId,
@@ -325,13 +468,14 @@ suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn {
             deviceName = settings.deviceName,
         )
         if (otp != null && issued.isNullOrBlank()) {
-            repository.updateSession(deviceId = null, otpNeeded = true)
+            profile.updateSession(deviceId = null, otpNeeded = true)
             NasSignIn.Failed(
                 "Signed in, but the NAS did not return a device id. " +
                     "Background sync would ask for a one-time code again. Enter the code once more.",
             )
         } else {
-            repository.updateSession(deviceId = issued, otpNeeded = false)
+            profile.updateSession(deviceId = issued, otpNeeded = false)
+            store.clearError()
             val message = if (!issued.isNullOrBlank()) {
                 "Connected to ${settings.baseUrl.trim()} as ${settings.username}. " +
                     "This phone is trusted, so later syncs will not ask for a code."
@@ -341,13 +485,13 @@ suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn {
             NasSignIn.Success(message)
         }
     } catch (e: SynologyDeviceTokenRevoked) {
-        repository.updateSession(deviceId = null, otpNeeded = true)
+        profile.updateSession(deviceId = null, otpNeeded = true)
         NasSignIn.OtpRequired(e.message ?: "Synology device token revoked.", revoked = true)
     } catch (e: SynologyOtpRejected) {
-        repository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+        profile.updateSession(deviceId = settings.deviceId, otpNeeded = true)
         NasSignIn.OtpRequired(e.message ?: "Synology rejected that one-time code.", revoked = false)
     } catch (e: SynologyTwoFactorRequired) {
-        repository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+        profile.updateSession(deviceId = settings.deviceId, otpNeeded = true)
         NasSignIn.OtpRequired(e.message ?: "Synology needs a one-time code.", revoked = false)
     } catch (e: SynologyUnreachable) {
         NasSignIn.Failed(e.message ?: "NAS unreachable", unreachable = true)
@@ -369,4 +513,3 @@ internal fun storeUnavailableMessage(gateway: HealthGateway, android: String = H
 
 private const val HEALTH_CONNECT_MISSING =
     "Health Connect is not available. Install or update it, then in Samsung Health turn on Settings → Health Connect sync."
-

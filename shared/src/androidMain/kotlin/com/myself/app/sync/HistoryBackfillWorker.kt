@@ -65,9 +65,11 @@ class HistoryBackfillWorker(
         val total = progress?.totalDays ?: cursor?.totalDays ?: 0
         val uploaded = progress?.uploaded ?: cursor?.uploaded ?: 0
         val current = progress?.currentDate ?: cursor?.currentDate
+        val onNas = progress?.alreadyOnNas ?: cursor?.alreadyOnNas ?: 0
+        val onNasText = if (onNas > 0) " · $onNas já no NAS" else ""
         val text = when {
-            current != null && total > 0 -> "$current · $doneDays de $total dias · $uploaded enviados"
-            total > 0 -> "$doneDays de $total dias · $uploaded enviados"
+            current != null && total > 0 -> "$current · $doneDays de $total dias · $uploaded enviados$onNasText"
+            total > 0 -> "$doneDays de $total dias · $uploaded enviados$onNasText"
             else -> "À procura do registo mais antigo"
         }
         val notification = notification(text, doneDays, total)

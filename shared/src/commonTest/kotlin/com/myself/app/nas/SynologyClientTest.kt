@@ -654,6 +654,110 @@ class SynologyClientTest {
         assertTrue(batch.results.single().success)
     }
 
+    @Test
+    fun listNamesPagesThroughAFolderLongerThanOnePage() = runTest {
+        // 2,345 day files and two sub-folders: three pages of 1,000.
+        val names = (0 until 2345).map { "health_${10000 + it}.json" }
+        val entries = listOf("""{"isdir":true,"name":"Arquivo"}""") +
+            names.map { """{"isdir":false,"name":"$it","path":"/MyHealth/Samsung Health/$it"}""" } +
+            listOf("""{"isdir":true,"name":"Zz"}""")
+        val listCalls = mutableListOf<String>()
+        val client = synology { request ->
+            val path = request.path
+            val body = request.body
+            when {
+                path.contains("query.cgi") -> json(infoJson())
+                body.contains("method=login") -> json("""{"success":true,"data":{"sid":"SIDL"}}""")
+                isCreate(path, body) -> json("""{"success":true}""")
+                path.contains("SYNO.FileStation.List") -> {
+                    listCalls += body
+                    assertTrue(path.contains("method=list"))
+                    assertTrue(path.contains("_sid=SIDL"))
+                    assertFalse(path.contains("folder_path"))
+                    assertTrue(body.contains("folder_path=%2FMyHealth%2FSamsung+Health"))
+                    assertTrue(body.contains("limit=1000"))
+                    assertTrue(body.contains("sort_by=name"))
+                    val offset = Regex("(?:^|&)offset=(\\d+)").find(body)!!.groupValues[1].toInt()
+                    val page = entries.drop(offset).take(1000)
+                    json(
+                        """{"success":true,"data":{"offset":$offset,"total":${entries.size},""" +
+                            """"files":[${page.joinToString(",")}]}}""",
+                    )
+                }
+                path.contains("method=logout") -> json("""{"success":true}""")
+                else -> status(500, path)
+            }
+        }
+        val session = client.openSession("alex", "s3cret", "/MyHealth/Samsung Health")
+        val listed = try {
+            session.listNames()
+        } finally {
+            session.close()
+        }
+        assertEquals(names, listed)
+        assertEquals(3, listCalls.size)
+        assertEquals(
+            listOf("0", "1000", "2000"),
+            listCalls.map { Regex("(?:^|&)offset=(\\d+)").find(it)!!.groupValues[1] },
+        )
+    }
+
+    @Test
+    fun listNamesStopsAfterOnePageWhenDsmSendsEverythingOrNoTotal() = runTest {
+        var calls = 0
+        var withTotal = true
+        val client = synology { request ->
+            val path = request.path
+            val body = request.body
+            when {
+                path.contains("query.cgi") -> json(infoJson())
+                body.contains("method=login") -> json("""{"success":true,"data":{"sid":"SIDL"}}""")
+                isCreate(path, body) -> json("""{"success":true}""")
+                path.contains("SYNO.FileStation.List") -> {
+                    calls += 1
+                    val total = if (withTotal) ""","total":3""" else ""
+                    // DSM ignored the limit and sent all of it; or it left total out of a short page.
+                    json(
+                        """{"success":true,"data":{"offset":0$total,"files":[""" +
+                            """{"isdir":false,"name":"a.json"},{"isdir":false,"name":"b.json"},{"isdir":false,"name":"c.json"}]}}""",
+                    )
+                }
+                path.contains("method=logout") -> json("""{"success":true}""")
+                else -> status(500, path)
+            }
+        }
+        val session = client.openSession("alex", "s3cret", "/data")
+        assertEquals(listOf("a.json", "b.json", "c.json"), session.listNames())
+        assertEquals(1, calls)
+        withTotal = false
+        assertEquals(listOf("a.json", "b.json", "c.json"), session.listNames())
+        assertEquals(2, calls)
+        session.close()
+    }
+
+    @Test
+    fun listingAMissingFolderIsEmptyAndOtherErrorsAreThrown() = runTest {
+        var answer = """{"success":false,"error":{"code":408}}"""
+        val client = synology { request ->
+            val path = request.path
+            val body = request.body
+            when {
+                path.contains("query.cgi") -> json(infoJson())
+                body.contains("method=login") -> json("""{"success":true,"data":{"sid":"SIDL"}}""")
+                isCreate(path, body) -> json("""{"success":true}""")
+                path.contains("SYNO.FileStation.List") -> json(answer)
+                path.contains("method=logout") -> json("""{"success":true}""")
+                else -> status(500, path)
+            }
+        }
+        val session = client.openSession("alex", "s3cret", "/data")
+        assertEquals(emptyList(), session.listNames())
+        answer = """{"success":false,"error":{"code":105}}"""
+        val error = runCatching { session.listNames() }.exceptionOrNull()
+        assertTrue(error is SynologyUploadFailed, error.toString())
+        session.close()
+    }
+
     /** One request as the NAS received it: path with query, body text, and headers. */
     private class Seen(private val data: HttpRequestData, val body: String) {
         val method: String get() = data.method.value

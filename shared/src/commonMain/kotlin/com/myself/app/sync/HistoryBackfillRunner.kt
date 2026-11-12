@@ -41,11 +41,18 @@ data class HistoryProgress(
     val totalDays: Int,
     val uploaded: Int,
     val emptyDays: Int,
+    /** Days left alone because their file was already on the NAS. */
+    val alreadyOnNas: Int = 0,
 )
 
 /**
  * The full-history export: from the earliest health record through yesterday, one
  * Lisbon day per file, resuming from the cursor in `backfill-cursor.json`.
+ *
+ * The NAS folder is listed once per run. Days whose file is already there are not read
+ * or uploaded again (yesterday and days still pending on this phone always are); they
+ * are marked uploaded in the ledger and counted in the summary. If the listing fails,
+ * every day is sent, as before, and the log says so.
  *
  * Android runs it inside `HistoryBackfillWorker` (a foreground WorkManager job, since
  * Health Connect throttles background reads). iOS runs it while the app is open and
@@ -140,13 +147,16 @@ class HistoryBackfillRunner(context: PlatformContext) {
             return done(at, false, false, sanitizeNasMessage(e.message))
         }
         return try {
+            // Signed in: the phone is trusted again and the last error no longer applies.
             settingsRepository.updateSession(deviceId = session.deviceId, otpNeeded = false)
+            store.clearError()
             val scan = try {
                 gateway.findEarliest()
             } catch (e: HealthPermissionException) {
                 return done(at, false, false, e.message ?: "Health Connect permission denied.")
             }
             val yesterday = LisbonTime.today().minusDays(1)
+            val listing = checkNasFolder(session)
             val backfill = HistoryBackfill(
                 cursors = object : BackfillCursorStore {
                     override fun load() = store.readBackfill()
@@ -164,6 +174,9 @@ class HistoryBackfillRunner(context: PlatformContext) {
                     store.deleteDayFile(date)
                 },
                 onDiscard = { date -> store.deleteDayFile(date) },
+                nasNames = listing.names,
+                pendingDays = store.pendingDates(),
+                onAlreadyOnNas = { dates -> store.markOnNas(dates, at) },
                 onProgress = { progress ->
                     onProgress(
                         HistoryProgress(
@@ -172,13 +185,14 @@ class HistoryBackfillRunner(context: PlatformContext) {
                             totalDays = progress.totalDays,
                             uploaded = progress.uploaded,
                             emptyDays = progress.emptyDays,
+                            alreadyOnNas = progress.alreadyOnNas,
                         ),
                     )
                 },
                 allTypes = gateway.recordTypeNames.toSet(),
             )
             val result = backfill.run(scan, yesterday, at)
-            val clean = sanitizeNasMessage(result.message)
+            val clean = sanitizeNasMessage(listOfNotNull(result.message, listing.note).joinToString(" "))
             val finishedClean = result.success && !result.retry && result.cursor.errorCount == 0
             if (finishedClean) store.recordSuccess(at) else store.recordError(at, clean)
             store.appendLog(SyncLogEntry(at, KIND, finishedClean, clean))
