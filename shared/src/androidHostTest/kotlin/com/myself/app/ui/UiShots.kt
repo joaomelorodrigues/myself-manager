@@ -15,11 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -577,15 +579,60 @@ class UiShots {
     )
 
     @Test
-    fun onboarding() = shot("onboarding") { OnboardingScreen {} }
+    fun onboarding() = shot("onboarding") { OnboardingFlow({}, today = SHOT_TODAY) }
 
     @Test
-    fun onboardingNas() {
-        rule.setContent { HealthSyncTheme { OnboardingScreen {} } }
-        rule.onNodeWithText("Saltar").performClick()
+    fun onboardingNome() = shot("onboarding-nome") { OnboardingFlow({}, OnboardingStep.Name, SHOT_TODAY) }
+
+    @Test
+    fun onboardingNomeEscrito() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Name, SHOT_TODAY) } }
+        rule.onNodeWithContentDescription("Nome").performTextInput("Alex Rivera")
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas.png"))
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nome-escrito.png"))
     }
+
+    @Test
+    fun onboardingSexo() = shot("onboarding-sexo") { OnboardingFlow({}, OnboardingStep.Sex, SHOT_TODAY) }
+
+    @Test
+    fun onboardingSexoEscolhido() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Sex, SHOT_TODAY) } }
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Feminino").performClick()
+        rule.mainClock.advanceTimeBy(260)
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-sexo-escolhido.png"))
+    }
+
+    @Test
+    fun onboardingNascimento() = shot("onboarding-nascimento") { OnboardingFlow({}, OnboardingStep.Birth, SHOT_TODAY) }
+
+    @Test
+    fun onboardingPeso() = shot("onboarding-peso") { OnboardingFlow({}, OnboardingStep.Weight, SHOT_TODAY) }
+
+    @Test
+    fun onboardingAltura() = shot("onboarding-altura") { OnboardingFlow({}, OnboardingStep.Height, SHOT_TODAY) }
+
+    @Test
+    fun onboardingObjetivo() = shot("onboarding-objetivo") { OnboardingFlow({}, OnboardingStep.Goal, SHOT_TODAY) }
+
+    @Test
+    fun onboardingObjetivoOutro() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Goal, SHOT_TODAY) } }
+        rule.onNodeWithText("Outro").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("O teu objetivo").performTextInput("Correr uma meia maratona")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-objetivo-outro.png"))
+    }
+
+    /** A small phone (iPhone SE size): the cards scroll and the last one fades under the button. */
+    @Test
+    @Config(qualifiers = "w360dp-h620dp-xhdpi")
+    fun onboardingObjetivoPequeno() = shot("onboarding-objetivo-pequeno") { OnboardingFlow({}, OnboardingStep.Goal, SHOT_TODAY) }
+
+    @Test
+    fun onboardingNas() = shot("onboarding-nas") { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY) }
 
     @Test
     fun treinoResumo() = shot("treino-resumo") {
@@ -614,6 +661,7 @@ class UiShots {
 
     companion object {
         private val dir = File("build/outputs/roborazzi")
+        private val SHOT_TODAY = LocalDate.parse("2026-11-12")
 
         @JvmStatic
         @BeforeClass

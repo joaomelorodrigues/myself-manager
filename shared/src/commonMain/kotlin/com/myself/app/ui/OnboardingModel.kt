@@ -1,0 +1,125 @@
+package com.myself.app.ui
+
+import com.myself.app.platform.formatFixed
+import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.monthValue
+import com.myself.app.settings.UserProfile
+import com.myself.app.ui.theme.rulerSnap
+import kotlinx.datetime.LocalDate
+import kotlin.math.roundToInt
+
+/** The onboarding screens, one question each, in order. */
+enum class OnboardingStep {
+    Welcome, Name, Sex, Birth, Weight, Height, Goal, Nas;
+
+    /** Screens with a question that "Saltar" can skip (everything between the welcome and the NAS). */
+    val skippable: Boolean get() = this != Welcome && this != Nas
+
+    companion object {
+        /** Steps counted by the progress bar (the welcome screen is not one). */
+        val counted: Int = entries.size - 1
+    }
+}
+
+/**
+ * What the person has confirmed so far, in the stored [UserProfile] format: `birth`
+ * as `yyyy-MM-dd`, `heightCm`/`weightKg` as plain numbers with a dot, `sex` "", "M" or "F".
+ * The pickers keep their own position; only "Continuar" copies it here.
+ */
+data class OnboardingAnswers(
+    val name: String = "",
+    val sex: String = "",
+    val birth: String = "",
+    val weightKg: String = "",
+    val heightCm: String = "",
+    val goal: String = "",
+) {
+    /** "Saltar": the question is left unanswered, even if it was answered before. */
+    fun skip(step: OnboardingStep): OnboardingAnswers = when (step) {
+        OnboardingStep.Name -> copy(name = "")
+        OnboardingStep.Sex -> copy(sex = "")
+        OnboardingStep.Birth -> copy(birth = "")
+        OnboardingStep.Weight -> copy(weightKg = "")
+        OnboardingStep.Height -> copy(heightCm = "")
+        OnboardingStep.Goal -> copy(goal = "")
+        OnboardingStep.Welcome, OnboardingStep.Nas -> this
+    }
+
+    fun toProfile(): UserProfile = onboardingProfile(name, sex, birth, heightCm, weightKg, goal)
+}
+
+/** Birth dates offered by the wheel: a hundred years back, up to today. */
+fun birthRange(today: LocalDate): ClosedRange<LocalDate> = LocalDate(today.year - 100, 1, 1)..today
+
+val DEFAULT_BIRTH = LocalDate(1990, 1, 1)
+
+/** The wheel's starting date: the saved one when it is valid, otherwise 1 Jan 1990. */
+fun birthStart(saved: String, today: LocalDate): LocalDate {
+    val range = birthRange(today)
+    val parsed = runCatching { LocalDate.parse(saved.trim()) }.getOrNull()
+    return (parsed ?: DEFAULT_BIRTH).coerceIn(range.start, range.endInclusive)
+}
+
+/** Whole years from [birth] to [today]; the birthday this year counts only once it has come. */
+fun ageOn(birth: LocalDate, today: LocalDate): Int {
+    val beforeBirthday = today.monthValue < birth.monthValue ||
+        (today.monthValue == birth.monthValue && today.day < birth.day)
+    return (today.year - birth.year - if (beforeBirthday) 1 else 0).coerceAtLeast(0)
+}
+
+fun ageLabel(years: Int): String = if (years == 1) "1 ano" else "$years anos"
+
+const val WEIGHT_MIN = 30f
+const val WEIGHT_MAX = 200f
+const val WEIGHT_STEP = 0.5f
+const val DEFAULT_WEIGHT = 70f
+
+/** The ruler's starting weight: the saved one snapped to 0.5 kg, or 70 kg. */
+fun weightStart(saved: String): Float {
+    val parsed = saved.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in WEIGHT_MIN..WEIGHT_MAX }
+    return rulerSnap(parsed ?: DEFAULT_WEIGHT, WEIGHT_MIN, WEIGHT_MAX, WEIGHT_STEP)
+}
+
+/** Weight as stored: "74" or "74.5". */
+fun weightStored(kg: Float): String {
+    val snapped = rulerSnap(kg, WEIGHT_MIN, WEIGHT_MAX, WEIGHT_STEP)
+    return if (snapped == snapped.roundToInt().toFloat()) snapped.roundToInt().toString() else formatFixed(snapped.toDouble(), 1)
+}
+
+/** Weight as shown: "74" or "74,5". */
+fun weightShown(kg: Float): String {
+    val snapped = rulerSnap(kg, WEIGHT_MIN, WEIGHT_MAX, WEIGHT_STEP)
+    return if (snapped == snapped.roundToInt().toFloat()) snapped.roundToInt().toString() else formatFixedPt(snapped.toDouble(), 1)
+}
+
+val HEIGHT_RANGE = 120..220
+const val DEFAULT_HEIGHT = 170
+
+/** The wheel's starting height in cm: the saved one when it fits the wheel, or 170. */
+fun heightStart(saved: String): Int {
+    val parsed = saved.trim().replace(',', '.').toDoubleOrNull()?.roundToInt()
+    return if (parsed != null && parsed in HEIGHT_RANGE) parsed else DEFAULT_HEIGHT
+}
+
+fun heightIndex(cm: Int): Int = cm.coerceIn(HEIGHT_RANGE) - HEIGHT_RANGE.first
+
+fun heightAt(index: Int): Int = (HEIGHT_RANGE.first + index).coerceIn(HEIGHT_RANGE)
+
+/** The ready-made goals; "Outro" lets the person type one. The label is what gets saved. */
+val GOAL_OPTIONS = listOf("Ganhar músculo", "Perder gordura", "Ganhar força", "Manter a forma")
+
+/** Which card a saved goal selects: one of [GOAL_OPTIONS], "Outro" for anything else, "" for none. */
+fun goalChoice(saved: String): String = when {
+    saved.isBlank() -> ""
+    saved.trim() in GOAL_OPTIONS -> saved.trim()
+    else -> GOAL_OTHER
+}
+
+const val GOAL_OTHER = "Outro"
+
+/** The goal "Continuar" saves, or "" when nothing usable is chosen yet. */
+fun goalValue(choice: String, other: String): String = when (choice) {
+    GOAL_OTHER -> other.trim()
+    in GOAL_OPTIONS -> choice
+    else -> ""
+}
