@@ -57,6 +57,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.myself.app.notify.AppVisibility.visible = true
+    }
+
+    override fun onPause() {
+        com.myself.app.notify.AppVisibility.visible = false
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -139,6 +149,7 @@ class MainActivity : ComponentActivity() {
                     onAddRest = treino::addRest,
                     onNotes = treino::setNotes,
                     onClearBanner = model::clearBanner,
+                    onClearTreinoBanner = treino::clearBanner,
                     onImported = {
                         model.refresh()
                         treino.reload()

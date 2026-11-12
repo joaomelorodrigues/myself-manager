@@ -110,6 +110,7 @@ fun AppShell(
     onAddRest: (Int) -> Unit = {},
     onNotes: (String) -> Unit = {},
     onClearBanner: () -> Unit = {},
+    onClearTreinoBanner: () -> Unit = {},
     onImported: () -> Unit = {},
 ) {
     var destino by rememberSaveable { mutableStateOf(Destino.HOJE) }
@@ -307,10 +308,13 @@ fun AppShell(
                     },
                 )
             }
+            // Workout notes (lighter session, plan changed, NAS restore) share the toast; the summary shows its own.
+            val treinoNote = treino.banner?.takeIf { treino.page != "resumo" && treino.page != "sessao" && !treino.showSummary && !mente && !definicoes }
+            val healthNote = health.banner?.let { mensagemSimples(it) }
             Toast(
-                message = health.banner?.let { mensagemSimples(it) },
-                onDismiss = onClearBanner,
-                error = health.banner != null && health.banner == health.lastError,
+                message = healthNote ?: treinoNote,
+                onDismiss = if (healthNote != null) onClearBanner else onClearTreinoBanner,
+                error = healthNote != null && health.banner == health.lastError,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
             )
         }

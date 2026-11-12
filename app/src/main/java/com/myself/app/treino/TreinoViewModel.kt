@@ -2,6 +2,7 @@ package com.myself.app.treino
 
 import android.app.Application
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -166,7 +167,12 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun voltarLista() {
-        _ui.update { it.copy(page = "lista", showSummary = false) }
+        // The summary already showed where the workout was saved; do not repeat it as a toast.
+        _ui.update { it.copy(page = "lista", showSummary = false, banner = if (it.showSummary || it.page == "resumo") null else it.banner) }
+    }
+
+    fun clearBanner() {
+        _ui.update { it.copy(banner = null) }
     }
 
     fun retomar() {
@@ -341,8 +347,13 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         runRest(total)
     }
 
+    /**
+     * Counts down against an end time on the elapsedRealtime clock, which keeps running in deep sleep.
+     * A plain `delay(1000)` loop stalls while the screen is off and comes back showing time still left.
+     */
     private fun runRest(seconds: Int) {
         restJob?.cancel()
+        val endsAt = SystemClock.elapsedRealtime() + seconds * 1000L
         _ui.update { it.copy(restLeft = seconds, restPaused = false) }
         if (ReminderPrefs.restEnabled(getApplication())) {
             ReminderScheduler.scheduleRest(getApplication(), seconds)
@@ -350,11 +361,13 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         restJob = viewModelScope.launch {
             var left = seconds
             while (left > 0) {
-                delay(1000)
-                left -= 1
+                val untilTick = ((endsAt - SystemClock.elapsedRealtime()) % 1000L).let { if (it <= 0L) 1000L else it }
+                delay(untilTick)
+                left = restSecondsLeft(endsAt, SystemClock.elapsedRealtime())
                 _ui.update { state -> state.copy(restLeft = left) }
             }
-            ReminderScheduler.cancelRest(getApplication())
+            // The alarm is left alone: it shows the notification when the app is in the background.
+            if (com.myself.app.notify.AppVisibility.visible) vibrate()
             _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
         }
     }
@@ -458,7 +471,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
                 session = state.session.copy(sleepHours = hours),
                 light = if (suggest) true else state.light,
                 banner = when {
-                    ready.suggestWalk -> "Dois sinais de cansaço. Uma caminhada de 30–40 min chega melhor."
+                    ready.suggestWalk && !state.readiness.suggestWalk -> "Dois sinais de cansaço. Uma caminhada de 30–40 min chega melhor."
                     suggest -> "Dormiste menos de 6 h. A versão leve está ligada."
                     else -> state.banner
                 },

@@ -300,11 +300,14 @@ private fun Sessao(
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
     val finishedExercises = exercises.count { it.sets.isNotEmpty() && it.sets.all { set -> set.done } }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
+    var confirmFinish by rememberSaveable { mutableStateOf(false) }
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var maisAcoes by rememberSaveable { mutableStateOf(false) }
+    val open = openSets(state.session)
     BackHandler {
         when {
             confirmCancel -> confirmCancel = false
+            confirmFinish -> confirmFinish = false
             maisAcoes -> maisAcoes = false
             enlarged -> enlarged = false
             else -> onLeave()
@@ -416,7 +419,7 @@ private fun Sessao(
             }
         }
         GlowButton(
-            onClick = { onFinish(false) },
+            onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
             enabled = !state.busy && state.session.finishedAt == null,
             modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
         ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
@@ -471,6 +474,25 @@ private fun Sessao(
                     TextButton(onClick = { confirmCancel = false }) { Text("Continuar") }
                 },
             ) { Text("O progresso deste treino não será guardado.") }
+        }
+        if (confirmFinish) {
+            com.myself.app.ui.theme.DismissDialog(
+                onDismiss = { confirmFinish = false },
+                title = "Terminar treino?",
+                confirm = {
+                    TextButton(onClick = {
+                        confirmFinish = false
+                        onFinish(false)
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Terminar") }
+                },
+                dismiss = {
+                    TextButton(onClick = { confirmFinish = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continuar") }
+                },
+            ) {
+                Text(
+                    if (open == 1) "Falta 1 série. Fica guardado o que já marcaste." else "Faltam $open séries. Fica guardado o que já marcaste.",
+                )
+            }
         }
     }
 }
