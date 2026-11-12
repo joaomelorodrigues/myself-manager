@@ -1,9 +1,20 @@
 package com.myself.app.ui
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.TimePickerDialog
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.core.app.NotificationManagerCompat
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -75,8 +86,34 @@ fun NotificationSettings() {
     var bemestarHour by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarHour(context)) }
     var bemestarMinute by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarMinute(context)) }
 
+    var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    var exact by remember { mutableStateOf(exactAlarmsAllowed(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        // Back from the system screens: pick up the new state and put the alarms on the exact clock.
+        allowed = notificationsAllowed(context)
+        val nowExact = exactAlarmsAllowed(context)
+        if (nowExact && !exact) ReminderScheduler.reschedule(context)
+        exact = nowExact
+        onPauseOrDispose { }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Notificações", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        if (!allowed) {
+            SystemNotice("O Android tem as notificações desta app desligadas. Nenhum lembrete aparece.", "Ligar") {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            }
+        } else if (!exact && Build.VERSION.SDK_INT >= 31) {
+            SystemNotice("Sem hora exata, os lembretes e o fim do descanso podem chegar atrasados.", "Permitir") {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
+                    )
+                }
+            }
+        }
         NoticeGroup("Treino") {
             NoticeRow(
                 "Lembrete de dia de treino",
@@ -119,7 +156,7 @@ fun NotificationSettings() {
                 arm(it) { on -> ReminderPrefs.setRest(context, on) }
                 if (!it) ReminderScheduler.cancelRest(context)
             })
-            NoticeRow("Treino guardado no NAS", "Avisa se o envio correu bem ou falhou", nas, {
+            NoticeRow("Avisos do NAS", "Treino enviado e envios que precisam de ti", nas, {
                 nas = it
                 arm(it) { on -> ReminderPrefs.setNas(context, on) }
             })
@@ -241,16 +278,42 @@ private fun NoticeRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
-                Modifier.weight(1f).then(if (onAdjust != null) Modifier.clickable(onClick = onAdjust) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .then(if (onAdjust != null) Modifier.clickable(onClickLabel = "Mudar a hora", onClick = onAdjust) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 Text(title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, color = if (onAdjust != null) Primary else TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
-            Switch(checked, onChecked)
+            Switch(checked, onChecked, modifier = Modifier.semantics { contentDescription = title })
         }
         HorizontalDivider(color = Hairline)
     }
 }
 
 private fun clock(hour: Int, minute: Int) = "%02d:%02d".format(hour, minute)
+
+private fun notificationsAllowed(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+private fun exactAlarmsAllowed(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != false
+
+/** A system setting that stops reminders from working, with the one button that fixes it. */
+@Composable
+private fun SystemNotice(text: String, action: String, onAction: () -> Unit) {
+    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF3A2420), modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(text, color = Color(0xFFFFD2C8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(action, color = Primary, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}

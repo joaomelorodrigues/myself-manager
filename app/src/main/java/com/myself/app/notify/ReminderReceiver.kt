@@ -15,7 +15,10 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_MORNING -> show(context, 19, intent, NoticeChannel.TREINO, "Treino de hoje", "Hoje há treino.", openWorkout = true)
             ReminderScheduler.ACTION_BED -> show(context, 12, intent, NoticeChannel.SONO, "Hora de deitar", "Alvo 23:30.")
             ReminderScheduler.ACTION_REST -> {
-                Notifier.show(context, 13, "Descanso acabou", "Podes continuar a série.", openWorkout = true, channel = NoticeChannel.TREINO)
+                // On screen, the countdown and a short vibration already say it.
+                if (!AppVisibility.visible) {
+                    Notifier.show(context, 13, "Descanso acabou", "Podes continuar a série.", openWorkout = true, channel = NoticeChannel.TREINO)
+                }
             }
             ReminderScheduler.ACTION_SUPPER -> show(context, 15, intent, NoticeChannel.NUTRI, "Ceia às 22:30", "Quark, se ainda estiveres na janela.")
             ReminderScheduler.ACTION_BATCH -> show(context, 16, intent, NoticeChannel.NUTRI, "Preparação de domingo", "Refeições da semana, às 10:00.")
@@ -60,6 +63,8 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            // Granting "Alarms & reminders" later moves every reminder onto the exact clock.
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
         )
     }
 }
