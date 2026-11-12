@@ -3,22 +3,39 @@ package com.myself.app.settings
 import android.content.Context
 import com.myself.app.mente.MenteFile
 import com.myself.app.mente.MenteStore
+import com.myself.app.nutri.DayChoice
+import com.myself.app.nutri.NutriPrefs
 import com.myself.app.rede.Person
 import com.myself.app.rede.RedeStore
+import com.myself.app.treino.ActivePlan
 import com.myself.app.treino.TennisPrefs
 import com.myself.app.treino.TreinoSession
 import com.myself.app.treino.TreinoStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+const val BACKUP_VERSION = 2
+
+@Serializable
+data class NutriBackup(
+    val choices: Map<String, DayChoice> = emptyMap(),
+    val eaten: List<String> = emptyList(),
+    val shop: List<String> = emptyList(),
+)
 
 /**
  * One JSON file the person keeps. It is not uploaded.
  * The NAS password is left out; type it again after import.
+ * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
  */
 @Serializable
 data class BackupFile(
-    val version: Int = 1,
+    val version: Int = BACKUP_VERSION,
+    val app: String = BACKUP_APP,
     val profile: UserProfile = UserProfile(),
     val tennisDays: List<Int> = emptyList(),
     val nasBaseUrl: String = "",
@@ -29,9 +46,15 @@ data class BackupFile(
     val treinos: List<TreinoSession> = emptyList(),
     val mente: MenteFile = MenteFile(),
     val rede: List<Person> = emptyList(),
+    val activePlan: ActivePlan? = null,
+    val nutri: NutriBackup? = null,
 )
 
+private const val BACKUP_APP = "myself"
+
 private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+
+class BackupRejected(message: String) : IllegalArgumentException(message)
 
 fun exportBackup(context: Context): String {
     val settings = SettingsRepository(context).get()
@@ -46,12 +69,36 @@ fun exportBackup(context: Context): String {
         treinos = TreinoStore(context.filesDir).list(),
         mente = MenteStore(context.filesDir).read(),
         rede = RedeStore(context.filesDir).list(),
+        activePlan = TreinoStore(context.filesDir).readActive(),
+        nutri = NutriBackup(
+            choices = NutriPrefs.choices(context),
+            eaten = NutriPrefs.eaten(context).sorted(),
+            shop = NutriPrefs.shop(context).sorted(),
+        ),
     )
     return backupJson.encodeToString(file)
 }
 
-fun importBackup(context: Context, text: String) {
-    val file = backupJson.decodeFromString<BackupFile>(text)
+/**
+ * Reads and checks a backup before anything on the phone is touched.
+ * A file that is not a Myself backup (no version, a newer version, or nothing inside) is refused.
+ */
+fun parseBackup(text: String): BackupFile {
+    val root = runCatching { backupJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
+    val version = root["version"]?.jsonPrimitive?.intOrNull
+        ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
+    if (version < 1) throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
+    if (version > BACKUP_VERSION) throw BackupRejected("Cópia de uma versão mais recente da app. Atualiza a app primeiro.")
+    val known = setOf("profile", "treinos", "mente", "rede", "tennisDays", "activePlan", "nutri")
+    if (root.keys.none { it in known }) throw BackupRejected("A cópia está vazia. Nada foi alterado.")
+    return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root) }
+        .getOrElse { throw BackupRejected("A cópia está danificada. Nada foi alterado.") }
+}
+
+/** Returns what was restored, for the confirmation line. Throws [BackupRejected] and changes nothing on a bad file. */
+fun importBackup(context: Context, text: String): BackupFile {
+    val file = parseBackup(text)
     ProfileStore(context.filesDir).write(file.profile.copy(onboarded = true))
     TennisPrefs.save(context, file.tennisDays.mapNotNull { day ->
         runCatching { java.time.DayOfWeek.of(day) }.getOrNull()
@@ -68,7 +115,20 @@ fun importBackup(context: Context, text: String) {
             destinationFolder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER },
         ),
     )
-    TreinoStore(context.filesDir).replaceAll(file.treinos)
+    val treinos = TreinoStore(context.filesDir)
+    treinos.replaceAll(file.treinos)
+    file.activePlan?.let { treinos.writeActive(it) }
     MenteStore(context.filesDir).write(file.mente)
     RedeStore(context.filesDir).replaceAll(file.rede)
+    file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
+    return file
+}
+
+fun importSummary(file: BackupFile): String {
+    val parts = listOf(
+        "${file.treinos.size} treinos",
+        "${file.mente.attempts.size} registos da Mente",
+        "${file.rede.size} contactos",
+    )
+    return "Cópia importada: ${parts.joinToString(", ")}. Volta a escrever a palavra-passe do NAS."
 }
