@@ -1,6 +1,7 @@
 package com.myself.app.saude
 
-import java.time.LocalDate
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
 
 fun sampleSaude(end: LocalDate = LocalDate.parse("2026-11-09")): List<SaudeDay> =
     (29 downTo 0).map { ago ->

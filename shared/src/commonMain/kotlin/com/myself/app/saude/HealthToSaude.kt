@@ -2,9 +2,11 @@ package com.myself.app.saude
 
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.LisbonTime
-import java.time.LocalDate
-import java.time.OffsetDateTime
+import com.myself.app.platform.hhmm
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
+import kotlin.time.Instant
 
 fun saudeFromHealth(document: HealthDayDocument, manualHrv: Double? = null): SaudeDay {
     val date = runCatching { LocalDate.parse(document.date) }.getOrDefault(LisbonTime.today())
@@ -55,14 +57,14 @@ fun saudeFromHealth(document: HealthDayDocument, manualHrv: Double? = null): Sau
 
 private fun sleepHeart(document: HealthDayDocument): Int? {
     val windows = document.records.sleepSessions.mapNotNull { session ->
-        val start = runCatching { OffsetDateTime.parse(session.start) }.getOrNull() ?: return@mapNotNull null
-        val end = runCatching { OffsetDateTime.parse(session.end) }.getOrNull() ?: return@mapNotNull null
+        val start = runCatching { Instant.parse(session.start) }.getOrNull() ?: return@mapNotNull null
+        val end = runCatching { Instant.parse(session.end) }.getOrNull() ?: return@mapNotNull null
         start to end
     }
     if (windows.isEmpty()) return null
     val during = document.records.heartRate.flatMap { record ->
         record.samples.mapNotNull { sample ->
-            val time = runCatching { OffsetDateTime.parse(sample.time) }.getOrNull() ?: return@mapNotNull null
+            val time = runCatching { Instant.parse(sample.time) }.getOrNull() ?: return@mapNotNull null
             if (windows.any { time >= it.first && time <= it.second }) sample.beatsPerMinute else null
         }
     }
@@ -73,6 +75,5 @@ private fun sleepHeart(document: HealthDayDocument): Int? {
 private fun spo2Percent(value: Double): Double = if (value <= 1.5) value * 100.0 else value
 
 private fun clockOf(iso: String): String? = runCatching {
-    OffsetDateTime.parse(iso).atZoneSameInstant(LisbonTime.zone).toLocalTime()
-        .let { "%02d:%02d".format(it.hour, it.minute) }
+    Instant.parse(iso).toLocalDateTime(LisbonTime.zone).time.hhmm()
 }.getOrNull()

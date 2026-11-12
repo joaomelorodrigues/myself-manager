@@ -1,9 +1,9 @@
 package com.myself.app.nutri
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,9 +12,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.myself.app.export.LisbonTime
 import com.myself.app.notify.ReminderScheduler
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.localTimeNow
+import com.myself.app.platform.plusDays
 import com.myself.app.saude.FoodView
-import java.time.LocalDate
-import java.time.LocalTime
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 data class NutriUi(
     val plan: NutriPlan? = null,
@@ -35,7 +38,7 @@ data class NutriUi(
     val windowStart: String? = null,
     val windowEnd: String? = null,
     val editingWindow: Boolean = false,
-    val now: LocalTime = LocalTime.now(),
+    val now: LocalTime = localTimeNow(),
     val today: LocalDate = LisbonTime.today(),
     val todayChoice: DayChoice = DayChoice(),
     val tomorrowChoice: DayChoice = DayChoice(),
@@ -44,12 +47,12 @@ data class NutriUi(
 val NutriUi.selectedChoice: DayChoice get() = DayChoice(mode, windowStart, windowEnd)
 val NutriUi.isToday: Boolean get() = selectedDate == today
 
-class NutriViewModel(app: Application) : AndroidViewModel(app) {
+class NutriViewModel(private val app: PlatformContext) : ViewModel() {
     private val _ui = MutableStateFlow(NutriUi())
     val ui: StateFlow<NutriUi> = _ui.asStateFlow()
 
     init {
-        val context = getApplication<Application>()
+        val context = app
         val plan = runCatching { loadNutriPlan(context) }.getOrNull()
         val today = LisbonTime.today()
         val choice = NutriPrefs.choice(context, today)
@@ -65,7 +68,7 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
             mode = choice.mode,
             windowStart = choice.start,
             windowEnd = choice.end,
-            now = LocalTime.now(),
+            now = localTimeNow(),
             today = today,
             todayChoice = choice,
             tomorrowChoice = NutriPrefs.choice(context, today.plusDays(1)),
@@ -81,14 +84,14 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
 
     /** On resume: the clock, the date (after midnight) and anything changed elsewhere, e.g. a backup import. */
     fun refresh() {
-        val context = getApplication<Application>()
+        val context = app
         val today = LisbonTime.today()
         _ui.update { state ->
             val dayChanged = state.today != today
             val selected = if (dayChanged) today else state.selectedDate
             val choice = NutriPrefs.choice(context, selected)
             state.copy(
-                now = LocalTime.now(),
+                now = localTimeNow(),
                 today = today,
                 selectedDate = selected,
                 day = dayCode(selected),
@@ -106,7 +109,7 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun saveChoice(date: LocalDate, choice: DayChoice) {
-        val context = getApplication<Application>()
+        val context = app
         NutriPrefs.saveChoice(context, date, choice)
         _ui.update { state ->
             state.copy(
@@ -119,13 +122,13 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshGymDays() {
-        _ui.update { it.copy(gymDays = runCatching { activeGymDays(getApplication()) }.getOrDefault(it.gymDays)) }
+        _ui.update { it.copy(gymDays = runCatching { activeGymDays(app) }.getOrDefault(it.gymDays)) }
     }
 
     fun section(value: String) = _ui.update { it.copy(section = value, recipeId = null) }
     fun selectDay(code: String) = _ui.update {
         val date = dateForCode(LisbonTime.today(), code)
-        val choice = NutriPrefs.choice(getApplication(), date)
+        val choice = NutriPrefs.choice(app, date)
         it.copy(day = code, selectedDate = date, recipeId = null, mode = choice.mode, windowStart = choice.start, windowEnd = choice.end, editingWindow = false)
     }
 
@@ -159,14 +162,14 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
     fun tag(value: String?) = _ui.update { it.copy(tag = value) }
 
     fun toggleEaten(key: String) {
-        NutriPrefs.toggleEaten(getApplication(), key)
-        _ui.update { it.copy(eaten = NutriPrefs.eaten(getApplication())) }
-        ReminderScheduler.reschedule(getApplication())
+        NutriPrefs.toggleEaten(app, key)
+        _ui.update { it.copy(eaten = NutriPrefs.eaten(app)) }
+        ReminderScheduler.reschedule(app)
     }
 
     fun toggleShop(key: String) {
-        NutriPrefs.toggleShop(getApplication(), key)
-        _ui.update { it.copy(shop = NutriPrefs.shop(getApplication())) }
+        NutriPrefs.toggleShop(app, key)
+        _ui.update { it.copy(shop = NutriPrefs.shop(app)) }
     }
 
     fun toggleCheck(key: String) = _ui.update { state ->

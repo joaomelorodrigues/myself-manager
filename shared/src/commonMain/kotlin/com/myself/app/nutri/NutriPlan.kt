@@ -2,11 +2,15 @@ package com.myself.app.nutri
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.plusDays
 import com.myself.app.treino.TrainingProgram
 import com.myself.app.treino.blockedIndices
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
+import kotlin.time.Instant
 
 const val NUTRI_FOLDER = "/MyHealth/Nutricao"
 const val NUTRI_FILE = "plano_nutricao.json"
@@ -147,7 +151,7 @@ fun NutriPlan.isNewerThan(other: NutriPlan): Boolean {
     val here = runCatching { Instant.parse(generatedAt) }.getOrNull()
     val there = runCatching { Instant.parse(other.generatedAt) }.getOrNull()
     return when {
-        here != null && there != null -> here.isAfter(there)
+        here != null && there != null -> here > there
         version.isNotBlank() && version != other.version -> true
         else -> false
     }
@@ -157,7 +161,7 @@ fun NutriPlan.recipe(id: String): NutriRecipe? = recipes.firstOrNull { it.id == 
 
 fun NutriPlan.day(code: String): NutriDay? = weekPlan.firstOrNull { it.day == code }
 
-fun dayCode(date: LocalDate): String = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")[date.dayOfWeek.value - 1]
+fun dayCode(date: LocalDate): String = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")[date.dayOfWeek.isoDayNumber - 1]
 
 fun slotLabel(slot: String): String = when (slot) {
     "pequeno-almoço" -> "Pequeno-almoço"
@@ -168,7 +172,7 @@ fun slotLabel(slot: String): String = when (slot) {
     else -> slot.replaceFirstChar { it.uppercase() }
 }
 
-fun gymDayCodes(program: TrainingProgram, tennis: Set<java.time.DayOfWeek> = emptySet()): Set<String> {
+fun gymDayCodes(program: TrainingProgram, tennis: Set<DayOfWeek> = emptySet()): Set<String> {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
     val pattern = com.myself.app.treino.adaptPattern(program.pattern, tennis.blockedIndices())
     return pattern.mapIndexedNotNull { index, slot ->
@@ -182,15 +186,15 @@ fun timedMeals(day: NutriDay): List<TimedMeal> {
     var snacks = 0
     return day.meals.mapIndexed { index, meal ->
         val time = when (meal.slot) {
-            "pequeno-almoço" -> LocalTime.of(8, 0)
-            "almoço" -> LocalTime.of(13, 30)
-            "jantar" -> LocalTime.of(20, 0)
-            "ceia" -> LocalTime.of(22, 30)
+            "pequeno-almoço" -> LocalTime(8, 0)
+            "almoço" -> LocalTime(13, 30)
+            "jantar" -> LocalTime(20, 0)
+            "ceia" -> LocalTime(22, 30)
             "lanche" -> {
                 snacks += 1
-                if (meal.complement || snacks > 1) LocalTime.of(11, 0) else LocalTime.of(16, 30)
+                if (meal.complement || snacks > 1) LocalTime(11, 0) else LocalTime(16, 30)
             }
-            else -> LocalTime.of(12, 0)
+            else -> LocalTime(12, 0)
         }
         TimedMeal(meal, index, time)
     }.sortedBy { it.time }
@@ -198,7 +202,7 @@ fun timedMeals(day: NutriDay): List<TimedMeal> {
 
 fun nextMeal(plan: NutriPlan, today: LocalDate, now: LocalTime): TimedMeal? {
     val todayMeals = plan.day(dayCode(today))?.let(::timedMeals).orEmpty()
-    todayMeals.firstOrNull { !it.time.isBefore(now) }?.let { return it }
+    todayMeals.firstOrNull { it.time >= now }?.let { return it }
     val tomorrow = plan.day(dayCode(today.plusDays(1)))?.let(::timedMeals).orEmpty()
     return tomorrow.firstOrNull() ?: todayMeals.firstOrNull()
 }
@@ -214,5 +218,5 @@ fun scaled(recipe: NutriRecipe, servings: Double) = PerServing(
 fun qtyText(qty: Double?, unit: String): String = when {
     qty == null -> unit
     qty % 1.0 == 0.0 -> "${qty.toInt()} $unit"
-    else -> "${"%.1f".format(qty).replace('.', ',')} $unit"
+    else -> "${formatFixedPt(qty, 1)} $unit"
 }

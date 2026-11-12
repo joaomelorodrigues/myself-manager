@@ -1,9 +1,14 @@
 package com.myself.app.nutri
 
+import com.myself.app.platform.hhmm
+import com.myself.app.platform.localTimeOfMinutes
+import com.myself.app.platform.minusDays
+import com.myself.app.platform.minuteOfDay
+import com.myself.app.platform.plusDays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.isoDayNumber
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 @Serializable
 data class FastingPlan(
@@ -73,38 +78,36 @@ data class AgendaItem(
     val key: String,
 )
 
-private val clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
 fun FastingPlan.mode(id: String): FastMode? = modes.firstOrNull { it.id == id }
 
 fun dateForCode(today: LocalDate, code: String): LocalDate {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-    val monday = today.with(java.time.DayOfWeek.MONDAY)
-    return monday.plusDays(names.indexOf(code).coerceAtLeast(0).toLong())
+    val monday = today.minusDays(today.dayOfWeek.isoDayNumber - 1)
+    return monday.plusDays(names.indexOf(code).coerceAtLeast(0))
 }
 
 fun windowOf(mode: FastMode, choice: DayChoice): Pair<LocalTime, LocalTime> {
     val raw = if (choice.start.isNullOrBlank()) mode.defaultWindow.start else choice.start
     val start = clampStart(parseClock(raw), mode.eatHours)
-    return start to start.plusMinutes(mode.eatHours * 60L)
+    return start to start.plusMinutes(mode.eatHours * 60)
 }
 
 fun clampStart(start: LocalTime, eatHours: Int): LocalTime {
     val latest = (24 * 60 - eatHours * 60).coerceAtLeast(0)
     val minutes = (start.hour * 60 + start.minute).coerceIn(5 * 60, latest)
-    return LocalTime.of(minutes / 60, minutes % 60)
+    return LocalTime(minutes / 60, minutes % 60)
 }
 
 fun shiftWindow(mode: FastMode, choice: DayChoice, deltaMinutes: Int): DayChoice {
-    val start = windowOf(mode, choice).first.plusMinutes(deltaMinutes.toLong())
+    val start = windowOf(mode, choice).first.plusMinutes(deltaMinutes)
     val clamped = clampStart(start, mode.eatHours)
-    val end = clamped.plusMinutes(mode.eatHours * 60L)
-    return choice.copy(mode = mode.id, start = clock.format(clamped), end = clock.format(end))
+    val end = clamped.plusMinutes(mode.eatHours * 60)
+    return choice.copy(mode = mode.id, start = clamped.hhmm(), end = end.hhmm())
 }
 
 fun fastingLabel(now: LocalTime, start: LocalTime, end: LocalTime): String = when {
-    now.isBefore(start) -> "Em jejum · a janela abre às ${clock.format(start)}"
-    now.isBefore(end) -> "A comer · a janela fecha às ${clock.format(end)}"
+    now < start -> "Em jejum · a janela abre às ${start.hhmm()}"
+    now < end -> "A comer · a janela fecha às ${end.hhmm()}"
     else -> "Janela fechada · horário previsto"
 }
 
@@ -126,9 +129,9 @@ fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem
     }
     val mode = plan.fasting.mode(choice.mode) ?: return emptyList()
     val schedule = mode.mealSchedules.firstOrNull { it.day == code } ?: return emptyList()
-    val delta = java.time.Duration.between(parseClock(mode.defaultWindow.start), windowOf(mode, choice).first)
+    val delta = windowOf(mode, choice).first.minuteOfDay() - parseClock(mode.defaultWindow.start).minuteOfDay()
     return schedule.eatingOccasions.flatMap { occasion ->
-        val time = parseClock(occasion.time).plus(delta)
+        val time = parseClock(occasion.time).plusMinutes(delta)
         occasion.components.map { component ->
             AgendaItem(
                 time = time,
@@ -162,15 +165,18 @@ fun nextAgenda(
     choice: DayChoice,
     tomorrow: DayChoice = DayChoice(),
 ): AgendaItem? {
-    return agenda(plan, date, choice).firstOrNull { !it.time.isBefore(now) }
+    return agenda(plan, date, choice).firstOrNull { it.time >= now }
         ?: agenda(plan, date.plusDays(1), tomorrow).firstOrNull()
 }
 
 /** The 22:30 supper reminder only fires when that time is still inside the eating window. */
 fun supperInsideWindow(choice: DayChoice, windowEnd: LocalTime?): Boolean {
     if (choice.mode == "livre" || windowEnd == null) return true
-    return !LocalTime.of(22, 30).isAfter(windowEnd)
+    return LocalTime(22, 30) <= windowEnd
 }
 
 private fun parseClock(value: String?): LocalTime =
-    runCatching { LocalTime.parse(value?.take(5)) }.getOrDefault(LocalTime.NOON)
+    runCatching { LocalTime.parse(value.orEmpty().take(5)) }.getOrDefault(LocalTime(12, 0))
+
+/** Clock arithmetic that wraps past midnight, like `java.time.LocalTime.plusMinutes` (times here have no seconds). */
+private fun LocalTime.plusMinutes(minutes: Int): LocalTime = localTimeOfMinutes(minuteOfDay() + minutes)

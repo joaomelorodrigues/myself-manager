@@ -1,6 +1,5 @@
 package com.myself.app.nutri
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,16 +41,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.myself.app.R
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.appContext
+import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.hhmm
+import com.myself.app.platform.localTimeNow
+import com.myself.app.platform.readBundledBytes
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_nutri
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.EmptyState
@@ -70,12 +77,26 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextTertiary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalTime
+import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.decodeToImageBitmap
+import org.jetbrains.compose.resources.painterResource
 import kotlin.math.roundToInt
 
+/** The [NutriViewModel] of the current screen, built with the application context. */
 @Composable
-fun NutriTab(model: NutriViewModel = viewModel()) {
+fun nutriViewModel(): NutriViewModel {
+    val app = LocalPlatformContext.current.appContext
+    return viewModel { NutriViewModel(app) }
+}
+
+@Composable
+fun NutriTab(model: NutriViewModel = nutriViewModel()) {
     val state by model.ui.collectAsStateWithLifecycle()
-    androidx.activity.compose.BackHandler(enabled = state.recipeId != null || state.section != "plano") {
+    PlatformBackHandler(enabled = state.recipeId != null || state.section != "plano") {
         if (state.recipeId != null) model.closeRecipe() else model.section("plano")
     }
     NutriScreen(
@@ -138,7 +159,7 @@ fun NutriScreen(
                 LoadingCard()
                 LoadingCard()
             } else {
-                EmptyState("Plano indisponível", "Não consegui ler o plano de nutrição. Tenta de novo mais tarde.", icon = R.drawable.ic_nutri)
+                EmptyState("Plano indisponível", "Não consegui ler o plano de nutrição. Tenta de novo mais tarde.", icon = Res.drawable.ic_nutri)
             }
             return@Column
         }
@@ -220,7 +241,7 @@ private fun DayPlan(
     }
     // One card for the eating window. The mode (Livre, 14:10, 16:8) and the times live behind "Ajustar".
     val window = fastMode?.let { windowOf(it, choice) }
-    val next = if (today) items.firstOrNull { !it.time.isBefore(state.now) } else null
+    val next = if (today) items.firstOrNull { it.time >= state.now } else null
     AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -316,7 +337,7 @@ private fun DayPlan(
                             .border(2.dp, if (done) Lime else TextTertiary, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (done) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                        if (done) Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -324,7 +345,7 @@ private fun DayPlan(
     }
 }
 
-private fun fmt(time: java.time.LocalTime): String = "%02d:%02d".format(time.hour, time.minute)
+private fun fmt(time: LocalTime): String = time.hhmm()
 
 @Composable
 private fun MacroBar(label: String, value: Double, target: Double) {
@@ -527,7 +548,7 @@ private fun RecipeDetail(
             Text("−", color = TextPrimary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "Menos doses" })
         }
         Text(
-            if (servings % 1.0 == 0.0) servings.toInt().toString() else "%.2f".format(servings).replace('.', ','),
+            if (servings % 1.0 == 0.0) servings.toInt().toString() else formatFixedPt(servings, 2),
             color = TextPrimary,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.width(44.dp),
@@ -563,28 +584,33 @@ private fun RecipeDetail(
     }
 }
 
+/** Recipe photo bundled under `composeResources/files/nutri/img/`; a plain tile while it loads or when it is missing. */
+@OptIn(ExperimentalResourceApi::class)
 @Composable
 fun RecipePhoto(file: String?, name: String, modifier: Modifier = Modifier) {
     val path = file?.substringAfterLast("/").orEmpty()
-    val context = LocalContext.current
-    val bitmap = remember(path) {
-        if (path.isBlank()) null
-        else runCatching { context.assets.open("nutri/img/$path").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    // Keyed on the path so a new recipe never shows the previous photo while its own loads.
+    var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(path) {
+        if (path.isBlank()) return@LaunchedEffect
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching { readBundledBytes("files/nutri/img/$path").decodeToImageBitmap() }.getOrNull()
+        }
     }
     Box(modifier.background(SurfaceHigh)) {
-        if (bitmap != null) {
-            Image(bitmap.asImageBitmap(), contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        bitmap?.let { image ->
+            Image(image, contentDescription = name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
     }
 }
 
 @Composable
 fun rememberNextMeal(): TimedMeal? {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     return remember {
         runCatching {
             val plan = loadNutriPlan(context)
-            nextMeal(plan, com.myself.app.export.LisbonTime.today(), java.time.LocalTime.now())
+            nextMeal(plan, com.myself.app.export.LisbonTime.today(), localTimeNow())
         }.getOrNull()
     }
 }
