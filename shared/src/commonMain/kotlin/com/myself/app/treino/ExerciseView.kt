@@ -72,6 +72,7 @@ fun ExerciseInfo(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (dose != null) {
                     MetaChip(Res.drawable.ic_layers, "${dose.sets} × ${dose.reps}", chipColor)
+                    MetaChip(Res.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
                     if (restSeconds(dose.rest) != null) MetaChip(Res.drawable.ic_timer, "Descanso ${dose.rest}", chipColor)
                     MetaChip(Res.drawable.ic_level, effortText(dose.rpe), chipColor)
                 }

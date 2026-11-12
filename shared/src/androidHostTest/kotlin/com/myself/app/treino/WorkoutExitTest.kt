@@ -7,6 +7,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
@@ -94,7 +95,7 @@ class CancelSheetTest {
     val rule = createComposeRule()
 
     @Test
-    fun overflowConfirmsBeforeItCancels() {
+    fun cancelButtonConfirmsBeforeItCancels() {
         val program = programById("corpo-12")
         val start = LocalDate.parse("2026-11-09")
         var cancelled = false
@@ -126,10 +127,8 @@ class CancelSheetTest {
                 )
             }
         }
-        rule.onNodeWithText("Mais").performSemanticsAction(SemanticsActions.OnClick)
-        Snapshot.sendApplyNotifications()
-        rule.waitForIdle()
-        rule.onNodeWithText("Cancelar treino").performSemanticsAction(SemanticsActions.OnClick)
+        // The button sits under "Terminar treino", always visible while the workout runs.
+        rule.onNodeWithTag("cancel-workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onNodeWithText("Cancelar treino?").assertExists()
@@ -138,13 +137,10 @@ class CancelSheetTest {
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertFalse(cancelled)
-        rule.onNodeWithText("Mais").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithTag("cancel-workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("Cancelar treino").performSemanticsAction(SemanticsActions.OnClick)
-        Snapshot.sendApplyNotifications()
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Cancelar treino")[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithTag("cancel-workout-confirm").performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(cancelled)
         assertFalse(left)
     }

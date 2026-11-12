@@ -147,7 +147,7 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MiniChip(program.rhythm())
                         MiniChip(program.level)
-                        MiniChip("${program.sessionMinutes} min")
+                        MiniChip(durationLabel(programSessionSeconds(program)))
                     }
                 }
             }
@@ -276,7 +276,14 @@ fun PlanDetail(
     ) { padding ->
         // Pinned in the sticky header below, so another day is one tap away at any scroll position.
         val dayChips: @Composable () -> Unit = {
-            Text("Semana tipo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Semana tipo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                Text(
+                    "${day.label} · ${durationLabel(sessionSeconds(program, 1, day.exercises, light = false))}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Muted,
+                )
+            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -336,7 +343,7 @@ fun PlanDetail(
                     MetaChip(Res.drawable.ic_level, program.level)
                     MetaChip(Res.drawable.ic_event, program.rhythm())
                     MetaChip(Res.drawable.ic_layers, "${program.weeks} sem.")
-                    MetaChip(Res.drawable.ic_timer, "${program.sessionMinutes} min")
+                    MetaChip(Res.drawable.ic_timer, "${durationLabel(programSessionSeconds(program))} por treino")
                 }
             }
             item(key = "resumo") {
@@ -452,7 +459,7 @@ internal fun MetaChip(
 
 private fun doseLine(program: TrainingProgram, exercise: PlanExercise): String {
     val rx = prescriptionFor(program, week = 1, exercise = exercise, light = false)
-    return "${rx.sets} × ${rx.reps}"
+    return "${rx.sets} × ${rx.reps} · ${durationLabel(exerciseSeconds(rx))}"
 }
 
 private fun shortDay(name: String): String = when (name) {

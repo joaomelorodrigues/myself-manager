@@ -245,6 +245,14 @@ fun AppShell(
                         sessionTitle = shown.label,
                         heroGif = shown.exercises.firstOrNull()?.gif,
                         exerciseCount = shown.exercises.size,
+                        sessionDuration = com.myself.app.treino.durationLabel(
+                            com.myself.app.treino.sessionSeconds(
+                                program,
+                                if (shown.id == treino.day) treino.week else next.week,
+                                shown.exercises,
+                                light = shown.id == treino.day && treino.light,
+                            ),
+                        ),
                         week = weekStrip(program, treino.startDate, today, treino.history),
                         nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
                         nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",

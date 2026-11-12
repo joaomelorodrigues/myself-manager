@@ -70,6 +70,8 @@ fun HomeScreen(
     sessionTitle: String,
     heroGif: String?,
     exerciseCount: Int,
+    /** Estimated length of the shown session, e.g. "≈ 36 min". */
+    sessionDuration: String? = null,
     week: List<WeekDot>,
     nextWhen: String,
     nextDetail: String,
@@ -120,7 +122,7 @@ fun HomeScreen(
                     Text(nextWhen.substringBefore(" · "), style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(sessionTitle, style = MaterialTheme.typography.headlineSmall, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "$exerciseCount exercícios · ${minuteRange(plan)} min",
+                        "$exerciseCount exercícios · ${sessionDuration ?: "${minuteRange(plan)} min"}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Ink.copy(alpha = 0.72f),
                     )

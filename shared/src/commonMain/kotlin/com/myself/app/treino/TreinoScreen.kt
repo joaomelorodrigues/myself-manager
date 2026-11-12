@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -196,7 +197,8 @@ private fun Lista(
                     )
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${planDay.exercises.size} exercícios · ${program.sessionMinutes} min" + if (state.light) " · leve" else "",
+                        "${planDay.exercises.size} exercícios · ${durationLabel(sessionSeconds(program, state.week, planDay.exercises, state.light))}" +
+                            if (state.light) " · leve" else "",
                         color = Ink.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -273,7 +275,10 @@ private fun Lista(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                        Text(durationLabel(exerciseSeconds(rx)), color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.labelSmall)
+                    }
                     Text("›", color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.titleLarge)
                 }
             }
@@ -433,6 +438,14 @@ private fun Sessao(
                 enabled = !state.busy && state.session.finishedAt == null,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
+            if (state.session.finishedAt == null) {
+                // The X keeps the session to resume later; this throws it away (after asking).
+                TextButton(
+                    onClick = { confirmCancel = true },
+                    enabled = !state.busy,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 40.dp).testTag("cancel-workout"),
+                ) { Text("Cancelar treino", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.labelLarge) }
+            }
         }
         if (maisAcoes) {
             com.myself.app.ui.theme.DismissDialog(onDismiss = { maisAcoes = false }, title = header.name) {
@@ -448,7 +461,6 @@ private fun Sessao(
                         label = { Text("Notas do treino") },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
-                    ActionRow("Cancelar treino", danger = true) { maisAcoes = false; confirmCancel = true }
                 }
             }
         }
@@ -462,7 +474,7 @@ private fun Sessao(
                         confirmCancel = false
                         onStopRest()
                         onCancel()
-                    }) { Text("Cancelar treino", color = com.myself.app.ui.theme.HeartStart) }
+                    }, modifier = Modifier.testTag("cancel-workout-confirm")) { Text("Cancelar treino", color = com.myself.app.ui.theme.HeartStart) }
                 },
                 dismiss = {
                     TextButton(onClick = { confirmCancel = false }) { Text("Continuar") }
