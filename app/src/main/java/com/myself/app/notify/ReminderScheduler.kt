@@ -83,7 +83,7 @@ object ReminderScheduler {
 
     private fun menteDoneToday(context: Context): Boolean {
         val today = lisbonNow().toLocalDate().toString()
-        return com.myself.app.mente.MenteStore(context.filesDir).read().attempts.any { it.at.startsWith(today) }
+        return com.myself.app.mente.MenteStore(context.filesDir).read().attempts.any { com.myself.app.mente.attemptDay(it.at) == today }
     }
 
     /** Checked when an alarm fires: a reminder switched off, or already done today, stays quiet. */

@@ -119,7 +119,8 @@ private fun CampoGame(startMs: Int, onFinished: (PlayResult) -> Unit, onEngage: 
     var ms by remember { mutableIntStateOf(if (startMs <= 0) 500 else startMs.coerceIn(17, 500)) }
     var streak by remember { mutableIntStateOf(0) }
     var hits by remember { mutableIntStateOf(0) }
-    var best by remember { mutableIntStateOf(ms) }
+    // Fastest flash actually answered right. Null until one is: a speed is never claimed before it was shown.
+    var best by remember { mutableStateOf<Int?>(null) }
     var phase by remember { mutableStateOf("ready") }
     var vehicle by remember { mutableIntStateOf(0) }
     var slot by remember { mutableIntStateOf(0) }
@@ -132,14 +133,19 @@ private fun CampoGame(startMs: Int, onFinished: (PlayResult) -> Unit, onEngage: 
     }
     fun finish(ok: Boolean) {
         if (phase != "where") return
+        phase = "scored"
+        val tested = ms
+        if (ok) best = minOf(best ?: tested, tested)
         val faster = ok && streak + 1 >= 2
         ms = if (faster) (ms * 0.85f).toInt().coerceAtLeast(17) else if (!ok) (ms * 1.2f).toInt().coerceAtMost(500) else ms
         streak = if (ok && !faster) streak + 1 else 0
         if (ok) hits++
-        if (ms < best) best = ms
         val next = index + 1
-        if (next >= trials) onFinished(PlayResult(best.toDouble(), "$hits/$trials · limiar $best ms", best))
-        else {
+        if (next >= trials) {
+            // No right answer: the threshold is the slower speed the staircase ended on.
+            val threshold = best ?: ms
+            onFinished(PlayResult(threshold.toDouble(), "$hits/$trials · limiar $threshold ms", ms))
+        } else {
             index = next
             deal()
         }
@@ -240,7 +246,7 @@ private fun NBackGame(startN: Int, onFinished: (PlayResult) -> Unit) {
                 pct < 70 -> n - 1
                 else -> n
             }.coerceIn(1, 4)
-            onFinished(PlayResult(next.toDouble(), "N $n · $pct % · $hits/$answered certas", next))
+            onFinished(PlayResult(nBackScore(n, pct).toDouble(), "N $n · $pct % · $hits/$answered certas", next))
         } else index++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -380,7 +386,8 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
         if (index + 1 >= total) {
             val effect = reactionCost(incongruentRt, congruentRt)
             val label = effect?.let { "efeito ${it.toInt()} ms" } ?: "efeito sem dados"
-            onFinished(PlayResult(effect ?: 0.0, "$correct/$total · $label", limit))
+            // Without both kinds of right answers there is no effect to chart; 0 ms would read as the best ever.
+            onFinished(PlayResult(effect ?: 0.0, "$correct/$total · $label", limit, skipped = effect == null))
         } else index++
     }
     LaunchedEffect(index) { deal() }
@@ -434,7 +441,8 @@ private fun GoNoGoGame(startGap: Int, onFinished: (PlayResult) -> Unit) {
         if (!locked && go) misses++
         if (index + 1 >= total) {
             done = true
-            onFinished(PlayResult(commissions.toDouble(), "Erros no vermelho $commissions · falhas no verde $misses · certos $hits/$gos", gap))
+            // Both kinds of error count: never tapping must not look like a perfect round.
+            onFinished(PlayResult((commissions + misses).toDouble(), "Erros no vermelho $commissions · falhas no verde $misses · certos $hits/$gos", gap))
         } else {
             val trialOk = if (go) locked else !locked
             gap = (if (trialOk) gap - 40 else gap + 40).coerceIn(450, 1000)
@@ -498,12 +506,15 @@ private fun TrocaGame(onFinished: (PlayResult) -> Unit) {
                     val leftCorrect = if (parity) number % 2 == 0 else number < 5
                     val ok = isLeft == leftCorrect
                     if (ok) correct++
-                    if (lastParity != null && lastParity != parity) switchRt = switchRt + rt else if (lastParity != null) repeatRt = repeatRt + rt
+                    // Only right answers time the switch, as in the Stroop effect.
+                    if (ok && lastParity != null) {
+                        if (lastParity != parity) switchRt = switchRt + rt else repeatRt = repeatRt + rt
+                    }
                     lastParity = parity
                     if (index + 1 >= total) {
                         val cost = reactionCost(switchRt, repeatRt)
                         val label = cost?.let { "custo ${it.toInt()} ms" } ?: "custo sem dados"
-                        onFinished(PlayResult(cost ?: 0.0, "$correct/$total · $label", correct))
+                        onFinished(PlayResult(cost ?: 0.0, "$correct/$total · $label", correct, skipped = cost == null))
                     } else index++
                 }
             }
@@ -661,7 +672,10 @@ private fun LociGame(places: List<String>, onPlaces: (List<String>) -> Unit, onF
                 Text("Escreve as palavras pela ordem, uma por linha.", color = TextSecondary)
                 OutlinedTextField(answer, { answer = it }, modifier = Modifier.fillMaxWidth().height(160.dp))
                 BigButton("Corrigir") {
-                    val got = answer.lines().map { it.trim() }
+                    if (phase != "recall") return@BigButton
+                    phase = "scored"
+                    // A stray blank line must not shift every later word out of place.
+                    val got = answer.lines().map { it.trim() }.filter { it.isNotEmpty() }
                     val hits = words.indices.count { index -> got.getOrNull(index)?.let { sameAnswer(it, words[index]) } == true }
                     onFinished(PlayResult(hits.toDouble(), "$hits/${words.size} por ordem", hits))
                 }
@@ -684,6 +698,13 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
     var adding by rememberSaveable { mutableStateOf(due.isEmpty()) }
     var checking by remember { mutableStateOf(false) }
     var feedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var added by rememberSaveable { mutableIntStateOf(0) }
+    var closed by remember { mutableStateOf(false) }
+    fun close(result: PlayResult) {
+        if (closed) return
+        closed = true
+        onFinished(result)
+    }
     LaunchedEffect(index) { checking = false }
     if (adding) {
         Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -694,16 +715,18 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
             BigButton("Guardar cartão") {
                 if (prompt.isBlank() || answer.isBlank()) return@BigButton
                 val id = java.util.UUID.randomUUID().toString()
-                onCards(cards + RecallCard(id, prompt.trim(), answer.trim(), 0, today))
-                queue = queue + id
+                // Asked for the first time tomorrow: quizzing it now, with the answer just typed, proves nothing.
+                val firstReview = todayDate.plusDays(RECALL_GAPS[0].toLong()).toString()
+                onCards(cards + RecallCard(id, prompt.trim(), answer.trim(), 0, firstReview))
+                added++
                 adding = false
                 prompt = ""
                 answer = ""
             }
             TextButton(
                 onClick = {
-                    if (index > 0) onFinished(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
-                    else onFinished(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
+                    if (index > 0) close(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
+                    else close(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
                 },
                 modifier = Modifier.height(48.dp),
             ) { Text("Agora não") }
@@ -716,10 +739,17 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
         Text("Lembra-te", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         feedback?.let { Text(it, color = if (it == "Certo.") MenteAccent else TextSecondary, style = MaterialTheme.typography.labelLarge) }
         if (card == null) {
-            Text(if (index == 0) "Não há cartões para hoje." else "Feito. $hits de $index certos.", color = TextSecondary)
+            Text(
+                when {
+                    index > 0 -> "Feito. $hits de $index certos."
+                    added > 0 -> if (added == 1) "Cartão guardado. Pergunto-te amanhã." else "$added cartões guardados. Pergunto-te amanhã."
+                    else -> "Não há cartões para hoje."
+                },
+                color = TextSecondary,
+            )
             BigButton("Terminar") {
-                if (index == 0) onFinished(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
-                else onFinished(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
+                if (index == 0) close(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
+                else close(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
             }
             TextButton(onClick = { adding = true }, modifier = Modifier.height(48.dp)) { Text("Adicionar cartão") }
         } else {
@@ -867,7 +897,8 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
     var running by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf(false) }
     var good by remember { mutableIntStateOf(0) }
-    var best by remember { mutableIntStateOf(bpm) }
+    // Fastest tempo the person said went well. Null until a "Sim": a tempo is never claimed before it was played.
+    var best by remember { mutableStateOf<Int?>(null) }
     var checkIns by remember { mutableIntStateOf(0) }
     val leftPeace = beat % 2 == 0
     val batch = if (MentePace.fast) 2 else 10
@@ -900,17 +931,19 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
         if (ask) {
             Text("Estas $batch trocas correram bem?", color = TextPrimary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The beat loop alone moves the hands: a tap here must not swap them off the beat.
                 BigButton("Sim", Modifier.weight(1f)) {
                     if (!ask) return@BigButton
+                    val played = bpm
+                    val top = maxOf(best ?: played, played)
+                    best = top
                     good++
                     checkIns++
                     if (good >= 2) bpm = (bpm + 10).coerceAtMost(90)
-                    if (bpm > best) best = bpm
                     ask = false
-                    beat++
                     if (good >= goal || checkIns >= handsCheckIns(MentePace.fast)) {
                         running = false
-                        onFinished(PlayResult(best.toDouble(), "$bpm bpm", bpm))
+                        onFinished(PlayResult(top.toDouble(), "$top bpm", bpm))
                     }
                 }
                 BigButton("Não", Modifier.weight(1f)) {
@@ -919,10 +952,16 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
                     checkIns++
                     bpm = (bpm - 10).coerceAtLeast(40)
                     ask = false
-                    beat++
                     if (checkIns >= handsCheckIns(MentePace.fast)) {
                         running = false
-                        onFinished(PlayResult(best.toDouble(), "$bpm bpm · ritmo por estabilizar", bpm))
+                        val steady = best
+                        onFinished(
+                            PlayResult(
+                                (steady ?: bpm).toDouble(),
+                                if (steady != null) "$steady bpm · ritmo por estabilizar" else "ritmo por estabilizar",
+                                bpm,
+                            ),
+                        )
                     }
                 }
             }

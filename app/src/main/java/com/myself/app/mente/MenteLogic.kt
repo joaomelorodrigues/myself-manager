@@ -1,28 +1,46 @@
 package com.myself.app.mente
 
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 internal object MentePace {
     var fast: Boolean = false
     private var generation = 0
     private val steps = MutableSharedFlow<Int>(replay = 1, extraBufferCapacity = 8)
+
+    /**
+     * True while the "Sair do exercício?" dialog is open or the app is not on screen.
+     * Every game clock goes through [hold], so a round cannot finish (and be saved) behind the dialog.
+     */
+    val paused = MutableStateFlow(false)
+
     fun count(full: Int, quick: Int = 2): Int = if (fast) quick else full
     fun step() { steps.tryEmit(++generation) }
     fun reset() {
         generation = 0
         steps.tryEmit(0)
+        paused.value = false
     }
 
+    /** Waits [ms] of unpaused time: a pause mid-wait keeps what is left for after it. */
     suspend fun hold(ms: Long) {
         if (!fast) {
-            delay(ms)
+            var left = ms
+            while (left > 0) {
+                paused.first { !it }
+                val start = System.nanoTime()
+                val interrupted = withTimeoutOrNull(left) { paused.first { it } } != null
+                if (!interrupted) return
+                left -= (System.nanoTime() - start) / 1_000_000
+            }
             return
         }
         val start = generation
         steps.first { it != start }
+        paused.first { !it }
     }
 }
 
@@ -94,6 +112,27 @@ fun multitaskCost(singleHits: Int, singleChances: Int, dualHits: Int, dualChance
     val dual = if (dualChances == 0) 1.0 else dualHits.toDouble() / dualChances
     return ((single - dual).coerceAtLeast(0.0) * 100)
 }
+
+/** Signal hits after taking off taps when no signal was showing, so tapping blindly does not pay. */
+fun fairHits(hits: Int, falseTaps: Int): Int = (hits - falseTaps).coerceAtLeast(0)
+
+/** Whether the ball sits inside the lane, both as 0..1 positions on the track used by the multitasking game. */
+fun laneHit(lane: Float, ball: Float): Boolean {
+    val laneStart = ((lane - 0.05f) / 0.75f).coerceIn(0f, 1f) * (1f - LANE_WIDTH)
+    val ballCentre = ((ball - 0.1f) / 0.8f).coerceIn(0f, 1f) * (1f - BALL_WIDTH) + BALL_WIDTH / 2f
+    return ballCentre in laneStart..(laneStart + LANE_WIDTH)
+}
+
+internal const val LANE_WIDTH = 0.28f
+private const val BALL_WIDTH = 0.08f
+
+/** N-back score: the N you held (70 % or more), else one below it. The next level is separate. */
+fun nBackScore(n: Int, percent: Int): Int = if (percent >= 70) n else (n - 1).coerceAtLeast(0)
+
+/** Day of an attempt in Lisbon. Attempts are stored as UTC instants; a 00:30 session in summer is still today. */
+fun attemptDay(at: String): String = runCatching {
+    java.time.Instant.parse(at).atZone(com.myself.app.export.LisbonTime.zone).toLocalDate().toString()
+}.getOrElse { at.take(10) }
 
 fun nextSessionStep(queue: List<String>, step: Int): Pair<Int, String>? {
     if (queue.isEmpty() || step >= queue.lastIndex) return null
