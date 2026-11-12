@@ -49,7 +49,10 @@ class PlayerTest {
 
     @Test
     fun everyPlanExerciseHasAGifAsset() {
-        PROGRAMS.flatMap { it.days }.flatMap { it.exercises }.forEach { exercise ->
+        // Every phase of every day, so the harder versions of the at-home plans are checked too.
+        val exercises = PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }
+        assertTrue(exercises.distinctBy { it.id }.size > 150)
+        exercises.forEach { exercise ->
             assertTrue("${exercise.pt} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
             assertTrue(
                 "${exercise.substitute.pt} gif ${exercise.substitute.gif}",

@@ -127,6 +127,9 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             onSkip = treino::saltar,
             onAddRest = treino::addRest,
             onNotes = treino::setNotes,
+            onStartWork = treino::startWork,
+            onPauseWork = treino::pauseWork,
+            onStopWork = treino::stopWork,
             onClearBanner = model::clearBanner,
             onClearTreinoBanner = treino::clearBanner,
             onImported = {

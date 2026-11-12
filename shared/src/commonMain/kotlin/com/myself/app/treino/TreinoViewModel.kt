@@ -48,6 +48,8 @@ data class TreinoUi(
     val restLabel: String? = null,
     val restLeft: Int? = null,
     val restPaused: Boolean = false,
+    /** The timed set being counted down, if any. */
+    val work: WorkTimer? = null,
     val history: List<TreinoSession> = emptyList(),
     val page: String = "lista",
     val exerciseIndex: Int = 0,
@@ -62,6 +64,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private val _ui = MutableStateFlow(TreinoUi())
     val ui: StateFlow<TreinoUi> = _ui.asStateFlow()
     private var restJob: Job? = null
+    private var workJob: Job? = null
 
     init {
         val active = store.readActive()
@@ -84,6 +87,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     /** Re-reads plan and history from disk, e.g. after onboarding or a backup import. */
     fun reload() {
         stopRest()
+        stopWork()
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
@@ -110,6 +114,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     fun open(week: Int, day: String, announce: Boolean = true) {
+        if (week != _ui.value.week || day != _ui.value.day) stopWork()
         val current = _ui.value.session
         if (current.finishedAt == null && current.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } }) {
             store.save(current)
@@ -170,6 +175,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
 
     fun cancelar() {
         stopRest()
+        stopWork()
         val state = _ui.value
         val session = state.session
         if (session.finishedAt == null) store.discard(session)
@@ -211,13 +217,24 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     fun toggleSet(exerciseIndex: Int, setIndex: Int) {
-        val before = _ui.value.session
-        val focus = _ui.value.exerciseIndex
+        val state = _ui.value
+        val before = state.session
+        val focus = state.exerciseIndex
         val wasDone = before.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
+        val program = programById(state.planId)
+        val plan = before.exercises.getOrNull(exerciseIndex)?.let { planFor(program, state.day, it, state.week) }
+        val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }
+        // A timed set records its seconds when ticked, and forgets them when unticked.
+        val timedTotal = dose?.let { timedWork(it.reps)?.total }
         edit(exerciseIndex) { exercise ->
             exercise.copy(
                 sets = exercise.sets.mapIndexed { index, set ->
-                    if (index == setIndex) set.copy(done = !set.done) else set
+                    if (index != setIndex) {
+                        set
+                    } else {
+                        val done = !set.done
+                        set.copy(done = done, seconds = if (timedTotal == null) set.seconds else if (done) timedTotal else null)
+                    }
                 },
             )
         }
@@ -225,17 +242,66 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val nowDone = after.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
         val nextFocus = focusAfterToggle(before, after, exerciseIndex, setIndex, focus)
         if (nextFocus != focus) _ui.update { it.copy(exerciseIndex = nextFocus) }
+        // Ticked by hand while its countdown runs: the countdown is no longer needed.
+        _ui.value.work?.let { work -> if (work.exercise == exerciseIndex && work.set == setIndex) stopWork() }
         if (!wasDone && nowDone) {
             vibrate()
-            val program = programById(_ui.value.planId)
-            val dayPlan = program.days.first { it.id == _ui.value.day }
-            val logged = after.exercises.getOrNull(exerciseIndex)
-            val plan = logged?.let { item ->
-                dayPlan.exercises.firstOrNull { it.id == item.id || it.substitute.id == item.id }
+            if (plan != null && dose != null && plan.id != "3666") startRest(dose.rest)
+        }
+    }
+
+    /** Counts down the timed set [setIndex] of [exerciseIndex]; at zero the set is ticked and the rest starts. */
+    fun startWork(exerciseIndex: Int, setIndex: Int) {
+        val state = _ui.value
+        if (state.session.finishedAt != null) return
+        val logged = state.session.exercises.getOrNull(exerciseIndex) ?: return
+        if (setIndex !in logged.sets.indices) return
+        val program = programById(state.planId)
+        val plan = planFor(program, state.day, logged, state.week) ?: return
+        val work = timedWork(prescriptionFor(program, state.week, plan, state.light).reps) ?: return
+        stopRest()
+        if (state.session.startedAt == null) edit(exerciseIndex) { it }
+        runWork(WorkTimer(exerciseIndex, setIndex, left = work.total, total = work.total, sides = work.sides))
+    }
+
+    /** Pauses the running countdown, or resumes a paused one. */
+    fun pauseWork() {
+        val work = _ui.value.work ?: return
+        if (work.paused) {
+            runWork(work)
+        } else {
+            workJob?.cancel()
+            _ui.update { it.copy(work = work.copy(paused = true)) }
+        }
+    }
+
+    /** Stops the countdown without ticking the set. */
+    fun stopWork() {
+        workJob?.cancel()
+        workJob = null
+        if (_ui.value.work != null) _ui.update { it.copy(work = null) }
+    }
+
+    /** Same clock as the rest timer (elapsedRealtime), so a locked screen does not stall the count. */
+    private fun runWork(timer: WorkTimer) {
+        workJob?.cancel()
+        val endsAt = elapsedRealtimeMillis() + timer.left * 1000L
+        _ui.update { it.copy(work = timer.copy(paused = false), exerciseIndex = timer.exercise) }
+        workJob = viewModelScope.launch {
+            var left = timer.left
+            while (left > 0) {
+                val untilTick = ((endsAt - elapsedRealtimeMillis()) % 1000L).let { if (it <= 0L) 1000L else it }
+                delay(untilTick)
+                val sideBefore = _ui.value.work?.side
+                left = restSecondsLeft(endsAt, elapsedRealtimeMillis())
+                _ui.update { state -> state.copy(work = state.work?.copy(left = left)) }
+                // Halfway through a "por lado" set: time to switch sides.
+                if (sideBefore == 1 && _ui.value.work?.side == 2) vibrate()
             }
-            if (plan != null && plan.id != "3666") {
-                startRest(prescriptionFor(program, _ui.value.week, plan, _ui.value.light).rest)
-            }
+            workJob = null
+            _ui.update { it.copy(work = null) }
+            val done = _ui.value.session.exercises.getOrNull(timer.exercise)?.sets?.getOrNull(timer.set)?.done == true
+            if (done) vibrate() else toggleSet(timer.exercise, timer.set)
         }
     }
 
@@ -359,6 +425,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
 
     fun finish(walk: Boolean) {
         stopRest()
+        stopWork()
         val state = _ui.value
         val now = LisbonTime.format(Clock.System.now())
         val started = state.session.startedAt ?: now
@@ -445,9 +512,9 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private fun hintsFor(session: TreinoSession): Map<String, String> {
         val history = store.list().filter { it.finishedAt != null && !(it.date == session.date && it.day == session.day) }
         val program = programById(session.planId)
-        val day = program.days.firstOrNull { it.id == session.day } ?: return emptyMap()
+        if (program.days.none { it.id == session.day }) return emptyMap()
         return session.exercises.mapNotNull { logged ->
-            val exercise = day.exercises.firstOrNull { it.id == logged.id || it.substitute.id == logged.id } ?: return@mapNotNull null
+            val exercise = planFor(program, session.day, logged, session.week) ?: return@mapNotNull null
             val rx = prescriptionFor(program, session.week, exercise, session.light)
             val previous = lastLoads(history, logged.id)
             val hint = progressionHint(exercise, rx.reps, previous) ?: return@mapNotNull null
@@ -461,10 +528,12 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         return blank.copy(
             exercises = blank.exercises.map { logged ->
                 val prior = lastLoads(history, logged.id)
+                // Timed sets carry no reps; a set with no earlier value keeps the plan's starting reps.
+                val timed = planFor(program, day, logged, week)?.timed == true
                 if (prior.isEmpty()) logged else logged.copy(
                     sets = logged.sets.mapIndexed { index, set ->
                         val previous = prior.getOrNull(index)
-                        set.copy(kg = previous?.kg, reps = previous?.reps)
+                        set.copy(kg = previous?.kg, reps = if (timed) null else previous?.reps ?: set.reps)
                     },
                 )
             },
@@ -474,13 +543,14 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private fun resize(session: TreinoSession, week: Int, day: String, light: Boolean): TreinoSession {
         val program = programById(session.planId)
         val exercises = session.exercises.map { logged ->
-            val plan = program.days.firstOrNull { it.id == day }?.exercises
-                ?.firstOrNull { it.id == logged.id || it.substitute.id == logged.id }
+            val plan = planFor(program, day, logged, week)
             val count = if (plan == null) logged.sets.size else prescriptionFor(program, week, plan, light).sets
+            // At home a new set starts from the reps of the last one; gym sets start empty.
+            val seed = if (program.home) LoggedSet(reps = logged.sets.lastOrNull()?.reps) else LoggedSet()
             val sets = when {
                 logged.sets.size == count -> logged.sets
                 logged.sets.size > count -> logged.sets.take(count)
-                else -> logged.sets + List(count - logged.sets.size) { LoggedSet() }
+                else -> logged.sets + List(count - logged.sets.size) { seed }
             }
             logged.copy(sets = sets)
         }

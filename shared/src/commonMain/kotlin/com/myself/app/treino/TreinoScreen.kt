@@ -100,6 +100,9 @@ fun TreinoScreen(
     onResume: () -> Unit = {},
     onAddRest: (Int) -> Unit = {},
     onNotes: (String) -> Unit = {},
+    onStartWork: (Int, Int) -> Unit = { _, _ -> },
+    onPauseWork: () -> Unit = {},
+    onStopWork: () -> Unit = {},
 ) {
     val pageKey = if (state.showSummary) "resumo" else state.page
     AnimatedContent(
@@ -121,7 +124,7 @@ fun TreinoScreen(
             state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
             state.page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
-                onAddRest, onNotes,
+                onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
             )
             else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onResume)
         }
@@ -139,6 +142,8 @@ private fun Lista(
 ) {
     val program = programById(state.planId)
     val planDay = program.days.first { it.id == state.day }
+    // This week's exercises: later phases of some plans swap in harder versions.
+    val dayExercises = planDay.exercisesAt(program.stageFor(state.week))
     var ajustes by rememberSaveable { mutableStateOf(false) }
     // Exercise open in the read-only view, as an index into today's session. Null when closed.
     var preview by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -148,8 +153,8 @@ private fun Lista(
     preview?.let { index ->
         ExercisePreview(
             title = "${planDay.label} · Semana ${state.week}",
-            exercises = planDay.exercises,
-            doses = planDay.exercises.map { prescriptionFor(program, state.week, it, state.light) },
+            exercises = dayExercises,
+            doses = dayExercises.map { prescriptionFor(program, state.week, it, state.light) },
             index = index,
             onIndex = { preview = it },
             onClose = { preview = null },
@@ -197,13 +202,13 @@ private fun Lista(
                     )
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${planDay.exercises.size} exercícios · ${durationLabel(sessionSeconds(program, state.week, planDay.exercises, state.light))}" +
+                        "${dayExercises.size} exercícios · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
                             if (state.light) " · leve" else "",
                         color = Ink.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                planDay.exercises.firstOrNull()?.gif?.let { gif ->
+                dayExercises.firstOrNull()?.gif?.let { gif ->
                     Box(Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)) {
                         HeroGif(gif, planDay.label, Modifier.fillMaxSize())
                     }
@@ -250,7 +255,7 @@ private fun Lista(
             }
         }
         com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
-            planDay.exercises.forEachIndexed { index, exercise ->
+            dayExercises.forEachIndexed { index, exercise ->
                 val rx = prescriptionFor(program, state.week, exercise, state.light)
                 Row(
                     Modifier
@@ -276,7 +281,7 @@ private fun Lista(
                         modifier = Modifier.weight(1f),
                     )
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                        Text("${rx.sets} × ${if (program.home) compactReps(rx.reps) else rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
                         Text(durationLabel(exerciseSeconds(rx)), color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.labelSmall)
                     }
                     Text("›", color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.titleLarge)
@@ -316,13 +321,16 @@ private fun Sessao(
     onLeave: () -> Unit,
     onAddRest: (Int) -> Unit,
     onNotes: (String) -> Unit,
+    work: WorkActions,
 ) {
     val exercises = state.session.exercises
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
     val header = exercises[current]
     val program = programById(state.planId)
     val cue = cueFor(program, state.day, header)
-    val dose = planFor(program, state.day, header)?.let { prescriptionFor(program, state.week, it, state.light) }
+    val dose = planFor(program, state.day, header, state.week)?.let { prescriptionFor(program, state.week, it, state.light) }
+    // A set against the clock ("30 s") shows its seconds and a countdown instead of kg and reps.
+    val timed = dose?.let { timedWork(it.reps) }
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
     val finishedExercises = exercises.count { it.sets.isNotEmpty() && it.sets.all { set -> set.done } }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
@@ -379,6 +387,7 @@ private fun Sessao(
                     modifier = Modifier.fillMaxSize(),
                     onClick = { enlarged = true },
                 )
+                if (hasGifAsset(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -391,6 +400,16 @@ private fun Sessao(
                     )
                     val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "feito" else null).joinToString(" · ")
                     if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Lime else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Without loads to read, the target is the dose itself.
+                    if (program.home && dose != null) {
+                        Text(
+                            listOfNotNull("${dose.sets} × ${dose.reps}", restSeconds(dose.rest)?.let { "descanso ${dose.rest}" }).joinToString(" · "),
+                            color = Lilac,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Surface(
                     onClick = { maisAcoes = true },
@@ -404,19 +423,39 @@ private fun Sessao(
                     }
                 }
             }
+            state.work?.let { running ->
+                WorkBar(
+                    work = running,
+                    exerciseName = exercises.getOrNull(running.exercise)?.name.takeIf { running.exercise != current },
+                    onPause = work.onPause,
+                    onStop = work.onStop,
+                )
+            }
             state.restLeft?.let { left ->
                 RestBar(left, state.restPaused, onPauseRest, { onAddRest(15) }, onStopRest)
             }
             header.sets.forEachIndexed { setIndex, set ->
-                SetRow(
-                    index = setIndex,
-                    kg = set.kg,
-                    reps = set.reps,
-                    done = set.done,
-                    onToggle = { onToggle(current, setIndex) },
-                    onKg = { delta -> onBumpKg(current, setIndex, delta) },
-                    onReps = { delta -> onBumpReps(current, setIndex, delta) },
-                )
+                if (timed != null) {
+                    TimedSetRow(
+                        index = setIndex,
+                        work = timed,
+                        done = set.done,
+                        running = state.work?.let { it.exercise == current && it.set == setIndex } == true,
+                        onStart = { work.onStart(current, setIndex) },
+                        onToggle = { onToggle(current, setIndex) },
+                    )
+                } else {
+                    SetRow(
+                        index = setIndex,
+                        kg = set.kg,
+                        reps = set.reps,
+                        done = set.done,
+                        onToggle = { onToggle(current, setIndex) },
+                        onKg = { delta -> onBumpKg(current, setIndex, delta) },
+                        onReps = { delta -> onBumpReps(current, setIndex, delta) },
+                        showKg = !program.home,
+                    )
+                }
             }
         }
         // Fixed bottom bar: the exercise pills sit just above Terminar, so they stay in the same
@@ -548,6 +587,130 @@ private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -
     }
 }
 
+/** What the player can do with a timed set: start its countdown, pause or resume it, stop it. */
+private class WorkActions(
+    val onStart: (Int, Int) -> Unit,
+    val onPause: () -> Unit,
+    val onStop: () -> Unit,
+)
+
+/**
+ * The countdown of a timed set: seconds left on the current side, a bar for the whole set,
+ * pause and stop. [exerciseName] is shown when the set belongs to another exercise than the one on screen.
+ */
+@Composable
+private fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit, onStop: () -> Unit) {
+    val label = buildString {
+        append("Série ${work.set + 1}")
+        if (work.sides == 2) append(" · lado ${work.side}")
+        if (exerciseName != null) append(" · $exerciseName")
+        if (work.paused) append(" · em pausa")
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Lime)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)
+            .testTag("work-bar")
+            .semantics(mergeDescendants = false) { contentDescription = "$label, faltam ${formatClock(work.sideLeft)}" },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = Ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(formatClock(work.sideLeft), color = Ink, style = MaterialTheme.typography.headlineMedium)
+            }
+            IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painterResource(if (work.paused) Res.drawable.ic_play else Res.drawable.ic_pause),
+                    contentDescription = if (work.paused) "Retomar série" else "Pausar série",
+                    tint = Ink,
+                )
+            }
+            TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Parar", color = Ink, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        LinearProgressIndicator(
+            progress = { work.progress },
+            modifier = Modifier.fillMaxWidth().padding(end = 12.dp, top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+            color = Ink,
+            trackColor = Ink.copy(alpha = 0.16f),
+            drawStopIndicator = {},
+        )
+    }
+}
+
+/** A set against the clock: its seconds, a button that starts the countdown, and the tick. */
+@Composable
+private fun TimedSetRow(
+    index: Int,
+    work: TimedWork,
+    done: Boolean,
+    running: Boolean,
+    onStart: () -> Unit,
+    onToggle: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (done) Lime.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .testTag("timed-set-$index"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "${index + 1}",
+            modifier = Modifier.width(24.dp),
+            color = if (done) Blue else MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+        )
+        Column(Modifier.weight(1f).padding(start = 4.dp)) {
+            Text("${work.seconds} s", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(if (work.sides == 2) "por lado" else "contra o relógio", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+        Surface(
+            onClick = onStart,
+            enabled = !done && !running,
+            shape = RoundedCornerShape(50),
+            color = when {
+                running -> Lime.copy(alpha = 0.24f)
+                done -> Color.Transparent
+                else -> Lilac
+            },
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = "Começar série ${index + 1}, ${timedSpoken(work)}" },
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (!done) {
+                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = if (running) Lime else Ink, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    when {
+                        running -> "A contar"
+                        done -> "Feita"
+                        else -> "Começar"
+                    },
+                    color = if (running || done) Lime else Ink,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        SetCheck(index, done, onToggle)
+    }
+}
+
+private fun timedSpoken(work: TimedWork): String =
+    if (work.sides == 2) "${work.seconds} segundos por lado" else "${work.seconds} segundos"
+
 @Composable
 private fun SetRow(
     index: Int,
@@ -557,6 +720,8 @@ private fun SetRow(
     onToggle: () -> Unit,
     onKg: (Double) -> Unit,
     onReps: (Int) -> Unit,
+    /** Off at home, where there is no load to log: the reps take the whole row. */
+    showKg: Boolean = true,
 ) {
     Row(
         Modifier
@@ -573,28 +738,34 @@ private fun SetRow(
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
         )
-        SetStepper("kg", kg?.let { formatKg(it) } ?: "—", { onKg(-2.5) }, { onKg(2.5) }, Modifier.weight(1.15f))
+        if (showKg) SetStepper("kg", kg?.let { formatKg(it) } ?: "—", { onKg(-2.5) }, { onKg(2.5) }, Modifier.weight(1.15f))
         SetStepper("reps", reps?.toString() ?: "—", { onReps(-1) }, { onReps(1) }, Modifier.weight(1f))
-        val mark = if (done) Blue else Color.Transparent
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(mark)
-                .border(2.dp, if (done) Blue else Muted, CircleShape)
-                .clickable(onClick = onToggle)
-                .semantics {
-                    contentDescription = if (done) "Série ${index + 1} feita" else "Marcar série ${index + 1}"
-                    onClick(if (done) "Desmarcar série" else "Marcar série") {
-                        onToggle()
-                        true
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (done) {
-                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = com.myself.app.ui.theme.Ink, modifier = Modifier.size(22.dp))
-            }
+        SetCheck(index, done, onToggle)
+    }
+}
+
+/** The round tick at the end of a set row. */
+@Composable
+private fun SetCheck(index: Int, done: Boolean, onToggle: () -> Unit) {
+    val mark = if (done) Blue else Color.Transparent
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(mark)
+            .border(2.dp, if (done) Blue else Muted, CircleShape)
+            .clickable(onClick = onToggle)
+            .semantics {
+                contentDescription = if (done) "Série ${index + 1} feita" else "Marcar série ${index + 1}"
+                onClick(if (done) "Desmarcar série" else "Marcar série") {
+                    onToggle()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) {
+            Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = com.myself.app.ui.theme.Ink, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -638,6 +809,9 @@ private fun RowScope.EffortChoice(label: String, selected: Boolean, onClick: () 
 private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
     val earlier = state.history.filter { it.date != state.session.date || it.day != state.session.day }
     val summary = recap(state.session, earlier)
+    // At home there is no load: the tiles count reps (or time) and the records are the best reps.
+    val homeSummary = if (programById(state.planId).home) homeRecap(state.session, earlier) else null
+    val records = homeSummary?.records ?: summary.prs
     Column(
         Modifier
             .fillMaxSize()
@@ -665,16 +839,20 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(formatKg(summary.volumeKg), "kg de volume", Modifier.weight(1f))
+            when {
+                homeSummary == null -> StatTile(formatKg(summary.volumeKg), "kg de volume", Modifier.weight(1f))
+                homeSummary.reps > 0 -> StatTile("${homeSummary.reps}", "repetições", Modifier.weight(1f))
+                else -> StatTile(formatClock(homeSummary.seconds), "de trabalho", Modifier.weight(1f))
+            }
             StatTile("${summary.setsDone}/${summary.setsPlanned}", "séries", Modifier.weight(1f))
-            StatTile("${summary.prs.size}", if (summary.prs.size == 1) "recorde" else "recordes", Modifier.weight(1f))
+            StatTile("${records.size}", if (records.size == 1) "recorde" else "recordes", Modifier.weight(1f))
         }
         AppCard(modifier = Modifier.fillMaxWidth()) {
             Text("Recordes", style = MaterialTheme.typography.titleMedium)
-            if (summary.prs.isEmpty()) {
+            if (records.isEmpty()) {
                 Text("Sem recordes novos. A consistência conta mais.", color = Muted)
             } else {
-                summary.prs.forEach { pr ->
+                records.forEach { pr ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Lilac))
                         Text(pr, style = MaterialTheme.typography.bodyMedium)

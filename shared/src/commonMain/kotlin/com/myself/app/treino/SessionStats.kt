@@ -58,6 +58,25 @@ fun weeklyVolume(history: List<TreinoSession>): List<Pair<Int, Double>> =
         week to history.filter { it.week == week && it.finishedAt != null }.sumOf { sessionVolume(it) }
     }
 
+/** Sets done per plan week, for plans without loads (at home), where kg × reps says nothing. */
+fun weeklySets(history: List<TreinoSession>): List<Pair<Int, Double>> =
+    (1..PLAN_WEEKS).map { week ->
+        week to history.filter { it.week == week && it.finishedAt != null }
+            .sumOf { session -> session.exercises.sumOf { exercise -> exercise.sets.count { it.done } } }
+            .toDouble()
+    }
+
+/** Most reps in one set per exercise, newest exercises first. Timed sets do not count. */
+fun bestReps(history: List<TreinoSession>, limit: Int = 4): List<Pair<String, Int>> =
+    history.sortedByDescending { it.date }
+        .flatMap { session -> session.exercises }
+        .groupBy { it.name }
+        .mapNotNull { (name, logged) ->
+            val best = logged.flatMap { it.sets }.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull()
+            best?.takeIf { it > 0 }?.let { name to it }
+        }
+        .take(limit)
+
 data class WeekDot(val label: String, val state: String, val today: Boolean = false)
 
 fun weekStrip(
