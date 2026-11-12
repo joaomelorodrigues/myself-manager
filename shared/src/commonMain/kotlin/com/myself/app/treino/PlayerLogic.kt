@@ -10,14 +10,38 @@ data class ExerciseCue(
 /**
  * The plan exercise behind a logged one. With [week], that week's phase is searched first (the
  * same exercise can have another role in another phase); then every phase of the day, so a
- * session saved in an earlier phase still finds its exercise. Sessions saved with an old swap
- * carry the substitute's id.
+ * session saved in an earlier phase still finds its exercise.
+ *
+ * An exercise's own id comes first: in a day with both the squat and the leg press, a logged leg
+ * press is the leg press, even though the squat once offered it as its swap. Only a session saved
+ * with the old swap ([LoggedExercise.substitute]) looks for the exercise it replaced first.
  */
 fun planFor(program: TrainingProgram, dayId: String, logged: LoggedExercise, week: Int? = null): PlanExercise? {
     val day = program.days.firstOrNull { it.id == dayId } ?: return null
-    val matches: (PlanExercise) -> Boolean = { it.id == logged.id || it.substitute.id == logged.id }
-    if (week != null) day.exercisesAt(program.stageFor(week)).firstOrNull(matches)?.let { return it }
-    return day.allExercises().firstOrNull(matches)
+    val own: (PlanExercise) -> Boolean = { it.id == logged.id }
+    val swap: (PlanExercise) -> Boolean = { it.substitute.id == logged.id }
+    val order = if (logged.substitute) listOf(swap, own) else listOf(own, swap)
+    val lists = listOfNotNull(week?.let { day.exercisesAt(program.stageFor(it)) }, day.allExercises())
+    for (match in order) {
+        for (list in lists) list.firstOrNull(match)?.let { return it }
+    }
+    return null
+}
+
+/**
+ * The exercise behind a logged one in any saved session, also when its plan has left the
+ * library: the session's own plan and day first, then any exercise the app knows by that id.
+ */
+fun sessionExercise(session: TreinoSession, logged: LoggedExercise): PlanExercise? {
+    val program = ALL_PROGRAMS.firstOrNull { it.id == session.planId }
+    return program?.let { planFor(it, session.day, logged, session.week) } ?: exerciseById(logged.id)
+}
+
+/** Animation, muscles and steps for a logged exercise of any saved session (see [sessionExercise]). */
+fun sessionCue(session: TreinoSession, logged: LoggedExercise): ExerciseCue {
+    val program = ALL_PROGRAMS.firstOrNull { it.id == session.planId }
+    if (program != null && planFor(program, session.day, logged) != null) return cueFor(program, session.day, logged)
+    return exerciseById(logged.id)?.let(::cueOf) ?: ExerciseCue(null, "", emptyList())
 }
 
 /** Animation, muscles, equipment and every step of a plan exercise, for the read-only view. */
@@ -30,7 +54,7 @@ fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
 
 fun cueFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): ExerciseCue {
     val plan = planFor(program, dayId, logged) ?: return ExerciseCue(null, "", emptyList())
-    val legacySwap = logged.substitute || logged.id == plan.substitute.id
+    val legacySwap = logged.substitute || (logged.id != plan.id && logged.id == plan.substitute.id)
     return if (legacySwap) {
         cueOf(plan).copy(gif = plan.substitute.gif.takeUnless { it.isBlank() }, equip = plan.substitute.equip)
     } else {

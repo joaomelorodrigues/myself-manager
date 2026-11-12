@@ -42,18 +42,19 @@ class TimedSetPlayerTest {
 
     @Test
     fun timedSetShowsItsSecondsAndStartsTheCountdown() {
-        val program = programById("casa-hiit")
+        val program = programById(HOME_PLAN_ID)
         var started: Pair<Int, Int>? = null
         var toggled: Pair<Int, Int>? = null
         var state by mutableStateOf(
             TreinoUi(
                 week = 1,
-                day = "HB",
+                day = "ED",
                 planId = program.id,
                 planName = program.name,
                 date = start,
-                session = blankSession(start, 1, "HB", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
+                session = blankSession(start, 1, "ED", false, program).copy(startedAt = "2026-11-14T10:00:00Z"),
                 page = "sessao",
+                exerciseIndex = 2,
             ),
         )
         rule.setContent {
@@ -76,14 +77,14 @@ class TimedSetPlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Burpee").assertExists()
+        rule.onNodeWithText("Polichinelos").assertExists()
         rule.onNodeWithTag("gif-credit").assertExists()
-        rule.onNodeWithText("4 × 30 s · descanso 30 s").assertExists()
+        rule.onNodeWithText("5 × 30 s · descanso 30 s").assertExists()
         rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
         rule.onNodeWithContentDescription("Começar série 2, 30 segundos").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        assertEquals(0 to 1, started)
+        assertEquals(2 to 1, started)
         rule.onNodeWithTag("work-bar").assertExists()
         rule.onNodeWithText("0:30").assertExists()
         rule.onNodeWithText("A contar").assertExists()
@@ -94,21 +95,21 @@ class TimedSetPlayerTest {
         rule.onNodeWithText("0:12").assertExists()
 
         rule.onNodeWithContentDescription("Marcar série 1").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(0 to 0, toggled)
+        assertEquals(2 to 0, toggled)
     }
 
     @Test
-    fun repSetsAtHomeHaveRepsButNoKg() {
-        val program = programById("casa-forca")
+    fun warmUpCountsDownItsMinutes() {
+        val program = programById(GYM_PLAN_ID)
         rule.setContent {
             HealthSyncTheme {
                 TreinoScreen(
                     state = TreinoUi(
                         week = 1,
-                        day = "FSA",
+                        day = "GA",
                         planId = program.id,
                         date = start,
-                        session = blankSession(start, 1, "FSA", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
+                        session = blankSession(start, 1, "GA", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
                         page = "sessao",
                     ),
                     onStart = {},
@@ -123,21 +124,57 @@ class TimedSetPlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Flexão").assertExists()
-        rule.onNodeWithText("4 × 8–12 · descanso 75 s").assertExists()
+        rule.onNodeWithText("Bicicleta estática").assertExists()
+        rule.onNodeWithText("5 min").assertExists()
+        rule.onNodeWithContentDescription("Começar série 1, 5 minutos").assertExists()
         assertTrue(rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().isEmpty())
-        assertEquals(4, rule.onAllNodesWithContentDescription("Mais reps").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun repSetsAtHomeHaveRepsButNoKg() {
+        val program = programById(HOME_PLAN_ID)
+        rule.setContent {
+            HealthSyncTheme {
+                TreinoScreen(
+                    state = TreinoUi(
+                        week = 1,
+                        day = "EA",
+                        planId = program.id,
+                        date = start,
+                        session = blankSession(start, 1, "EA", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
+                        page = "sessao",
+                        exerciseIndex = 3,
+                    ),
+                    onStart = {},
+                    onFocus = {},
+                    onToggle = { _, _ -> },
+                    onBumpKg = { _, _, _ -> },
+                    onBumpReps = { _, _, _ -> },
+                    onLight = {},
+                    onStopRest = {},
+                    onFinish = {},
+                    onBackToList = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Flexão").assertExists()
+        rule.onNodeWithText("3 × 8–12 · descanso 75 s").assertExists()
+        assertTrue(rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().isEmpty())
+        assertEquals(3, rule.onAllNodesWithContentDescription("Mais reps").fetchSemanticsNodes().size)
     }
 
     @Test
     fun countdownTicksTheSetAndStartsTheRest() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        // An old interval plan moves to the home plan; Saturday is its intervals day.
         TreinoStore(app.filesPath).writeActive(ActivePlan("casa-hiit", LisbonTime.today().toString()))
         val model = TreinoViewModel(app)
-        model.comecar()
-        assertEquals("casa-hiit", model.ui.value.planId)
+        assertEquals(HOME_PLAN_ID, model.ui.value.planId)
+        assertEquals(replacedPlanNote(programById(HOME_PLAN_ID)), model.ui.value.banner)
+        model.open(1, "ED")
         assertEquals(1, model.ui.value.week)
-        model.startWork(0, 0)
+        // Exercise 2: jumping jacks, 30 s on and 30 s rest.
+        model.startWork(2, 0)
         val work = model.ui.value.work
         assertNotNull(work)
         assertEquals(30, work!!.total)
@@ -153,22 +190,22 @@ class TimedSetPlayerTest {
 
         val after = model.ui.value
         assertNull(after.work)
-        val set = after.session.exercises.first().sets.first()
+        val set = after.session.exercises[2].sets.first()
         assertTrue(set.done)
         assertEquals(30, set.seconds)
         assertNotNull(after.restLeft)
 
         // A countdown stopped early does not tick the set.
         model.stopRest()
-        model.startWork(0, 1)
+        model.startWork(2, 1)
         ShadowLooper.idleMainLooper(5, TimeUnit.SECONDS)
         model.stopWork()
         assertNull(model.ui.value.work)
-        assertFalse(model.ui.value.session.exercises.first().sets[1].done)
+        assertFalse(model.ui.value.session.exercises[2].sets[1].done)
 
         // Unticking a timed set forgets its seconds.
-        model.toggleSet(0, 0)
-        assertNull(model.ui.value.session.exercises.first().sets.first().seconds)
+        model.toggleSet(2, 0)
+        assertNull(model.ui.value.session.exercises[2].sets.first().seconds)
         model.finish(false)
     }
 }

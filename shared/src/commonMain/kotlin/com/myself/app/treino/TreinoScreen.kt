@@ -208,7 +208,7 @@ private fun Lista(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                dayExercises.firstOrNull()?.gif?.let { gif ->
+                heroGif(dayExercises)?.let { gif ->
                     Box(Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)) {
                         HeroGif(gif, planDay.label, Modifier.fillMaxSize())
                     }
@@ -327,8 +327,9 @@ private fun Sessao(
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
     val header = exercises[current]
     val program = programById(state.planId)
-    val cue = cueFor(program, state.day, header)
-    val dose = planFor(program, state.day, header, state.week)?.let { prescriptionFor(program, state.week, it, state.light) }
+    val cue = sessionCue(state.session, header)
+    val plan = planFor(program, state.day, header, state.week)
+    val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }
     // A set against the clock ("30 s") shows its seconds and a countdown instead of kg and reps.
     val timed = dose?.let { timedWork(it.reps) }
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
@@ -453,7 +454,8 @@ private fun Sessao(
                         onToggle = { onToggle(current, setIndex) },
                         onKg = { delta -> onBumpKg(current, setIndex, delta) },
                         onReps = { delta -> onBumpReps(current, setIndex, delta) },
-                        showKg = !program.home,
+                        // Nothing to load at home, nor in a body-weight exercise at the gym.
+                        showKg = !program.home && plan?.equip != "Peso corporal",
                     )
                 }
             }
@@ -668,7 +670,7 @@ private fun TimedSetRow(
             maxLines = 1,
         )
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text("${work.seconds} s", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(timedLabel(work), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(if (work.sides == 2) "por lado" else "contra o relógio", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
         Surface(
@@ -708,8 +710,10 @@ private fun TimedSetRow(
     }
 }
 
-private fun timedSpoken(work: TimedWork): String =
-    if (work.sides == 2) "${work.seconds} segundos por lado" else "${work.seconds} segundos"
+private fun timedSpoken(work: TimedWork): String {
+    val amount = if (work.seconds >= 60 && work.seconds % 60 == 0) "${work.seconds / 60} minutos" else "${work.seconds} segundos"
+    return if (work.sides == 2) "$amount por lado" else amount
+}
 
 @Composable
 private fun SetRow(
@@ -810,7 +814,9 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
     val earlier = state.history.filter { it.date != state.session.date || it.day != state.session.day }
     val summary = recap(state.session, earlier)
     // At home there is no load: the tiles count reps (or time) and the records are the best reps.
-    val homeSummary = if (programById(state.planId).home) homeRecap(state.session, earlier) else null
+    // The session's own plan decides, also for a session saved with a plan that has since been replaced.
+    val sessionPlan = programById(state.session.planId)
+    val homeSummary = if (sessionPlan.home) homeRecap(state.session, earlier) else null
     val records = homeSummary?.records ?: summary.prs
     Column(
         Modifier
@@ -831,7 +837,7 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
             Text("Treino feito", style = MaterialTheme.typography.headlineSmall, color = Ink)
             Text(
                 listOfNotNull(
-                    programById(state.planId).days.firstOrNull { it.id == state.session.day }?.label,
+                    sessionPlan.days.firstOrNull { it.id == state.session.day }?.label,
                     state.session.durationMinutes?.let { "$it min" },
                 ).joinToString(" · "),
                 color = Ink.copy(alpha = 0.72f),

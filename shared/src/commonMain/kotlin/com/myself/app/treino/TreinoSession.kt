@@ -47,6 +47,7 @@ data class TreinoSession(
     val restingHr: Int? = null,
     val exercises: List<LoggedExercise> = emptyList(),
     val uploaded: Boolean = false,
+    /** Files written before plans had ids were all the first 12-week plan; new sessions always name their plan. */
     val planId: String = "corpo-12",
     val planName: String = "Corpo inteiro 12 semanas",
 ) {
@@ -69,7 +70,7 @@ fun blankSession(
     week: Int,
     dayId: String,
     light: Boolean,
-    program: TrainingProgram = programById("corpo-12"),
+    program: TrainingProgram = programById(GYM_PLAN_ID),
 ): TreinoSession {
     val day = program.days.first { it.id == dayId }
     return TreinoSession(

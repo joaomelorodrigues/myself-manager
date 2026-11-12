@@ -5,13 +5,16 @@ import com.myself.app.treino.Role.P
 import com.myself.app.treino.Role.S
 
 /*
- * Plans to do at home without machines: the body's weight and, at most, a chair, a wall,
- * a step or a towel. Exercises and animations come from the same exercises-dataset as the
- * gym plans (ids are the dataset ids, GIFs keep the dataset file names).
+ * Training at home without machines: the body's weight and, at most, a chair, a wall, a step
+ * or a towel. Exercises and animations come from the same exercises-dataset as the gym plan
+ * (ids are the dataset ids, GIFs keep the dataset file names).
  *
- * Later phases swap exercises for harder versions (ProgramDay.stages), so a plan uses many
- * different exercises without changing its shape. Saved sessions find their exercise in any
- * phase of the day (allExercises), so old files keep their animation, steps and dose.
+ * HOME_PLAN is the library's home plan. Its later phases swap exercises for harder versions
+ * (ProgramDay.stages), so the shape of each day stays and the moves get harder. Saved sessions
+ * find their exercise in any phase of the day (allExercises).
+ *
+ * The four earlier at-home plans are kept at the end (LEGACY_HOME_PROGRAMS), hidden from the
+ * library, for the sessions saved with them.
  */
 
 private const val CORPO = "Peso corporal"
@@ -41,6 +44,9 @@ private fun PlanExercise.note(note: String?) = copy(repNote = note)
 
 /** The same exercise against the clock, for interval blocks. [note] is "por lado" for one side at a time. */
 private fun PlanExercise.clock(note: String? = null) = copy(timed = true, repNote = note)
+
+private fun day(id: String, label: String, weekday: String, vararg stages: List<PlanExercise>) =
+    ProgramDay(id, label, weekday, stages.first(), stages.drop(1))
 
 // ---------------------------------------------------------------- Empurrar
 
@@ -588,9 +594,124 @@ private val upperBackStretch = home("1365", "Alongamento das costas", "upper bac
     listOf("De pé, entrelaça os dedos e estica os braços à frente.", "Arredonda as costas e afasta as omoplatas.", "Queixo ao peito; respira e mantém."),
     "1365-GSDioYu.gif", timed = true)
 
-// ---------------------------------------------------------------- Doses
+// ---------------------------------------------------------------- Plano em casa
 
 private fun rx(sets: Int, reps: String, rpe: String, rest: String) = Prescription(sets, reps, rpe, rest)
+
+/** At-home moves the gym plan borrows for its warm-up and cool-down. */
+internal val SHARED_MOVES: List<PlanExercise> get() =
+    listOf(worldsGreatest, inchworm, rockingFrog, runnersStretch, kneelingLat, cobra)
+
+/**
+ * Doses of the home plan. Reps for the strength work; seconds for holds (A), core in the cardio
+ * day (S) and the intervals (P), which go 30/30, then 40/20, then 45/15.
+ */
+private val HOME_DOSING = Dosing(
+    reps = mapOf(
+        "B" to mapOf(P to rx(3, "8–12", "7", "75 s"), S to rx(3, "10–15", "7", "60 s"), A to rx(3, "12–15", "7", "45 s")),
+        "H" to mapOf(P to rx(4, "8–12", "8", "75 s"), S to rx(3, "12–15", "8", "60 s"), A to rx(3, "12–15", "8", "45 s")),
+        "D" to mapOf(P to rx(2, "8–10", "6", "75 s"), S to rx(2, "10–12", "6", "60 s"), A to rx(2, "10–12", "6", "45 s")),
+        "F" to mapOf(P to rx(4, "6–10", "8–9", "90 s"), S to rx(3, "8–12", "8–9", "75 s"), A to rx(3, "10–15", "8–9", "45 s")),
+        "T" to mapOf(P to rx(3, "6–10", "9", "2 min"), S to rx(2, "8–12", "8", "75 s"), A to rx(2, "10–15", "8", "45 s")),
+    ),
+    timed = mapOf(
+        "B" to mapOf(P to rx(5, "30 s", "7–8", "30 s"), S to rx(3, "30 s", "7", "30 s"), A to rx(3, "30 s", "7", "30 s")),
+        "H" to mapOf(P to rx(5, "40 s", "8", "20 s"), S to rx(3, "40 s", "8", "20 s"), A to rx(3, "40 s", "8", "30 s")),
+        "D" to mapOf(P to rx(3, "30 s", "6", "30 s"), S to rx(2, "30 s", "6", "30 s"), A to rx(2, "30 s", "6", "30 s")),
+        "F" to mapOf(P to rx(5, "45 s", "8–9", "15 s"), S to rx(3, "45 s", "8–9", "15 s"), A to rx(3, "45 s", "8–9", "30 s")),
+        "T" to mapOf(P to rx(5, "45 s", "9", "15 s"), S to rx(3, "45 s", "8", "15 s"), A to rx(2, "45 s", "8", "30 s")),
+    ),
+)
+
+// Warm-up, cool-down: the same in every phase.
+private val jogWarmUp = runInPlace.always("4 min", "3–4")
+private val stepWarmUp = stepTouch.always("4 min", "3–4")
+private val openHips = worldsGreatest.always("30 s por lado", "3")
+private val walkOut = inchworm.always("45 s", "3")
+private val quadCoolDown = quadAllFours.always("30 s por lado", "2–3")
+private val latCoolDown = kneelingLat.always("45 s", "2–3")
+private val gluteCoolDown = seatedGlute.always("30 s por lado", "2–3")
+private val cobraCoolDown = cobra.always("45 s", "2–3")
+private val hamstringCoolDown = runnersStretch.always("30 s por lado", "2–3")
+
+/**
+ * Twelve weeks at home: three full-body days (Monday, Wednesday, Friday) and a Saturday of
+ * intervals and core. Every day has a squat or lunge, a push-up, a towel row, a bridge, a second
+ * push, back or core work; each phase swaps in harder versions.
+ */
+internal val HOME_PLAN = TrainingProgram(
+    id = HOME_PLAN_ID,
+    name = "Corpo inteiro em casa",
+    goal = "Músculo e condição física",
+    level = "Iniciante a intermédio",
+    daysPerWeek = 4,
+    weeks = 12,
+    sessionMinutes = 55,
+    summary = "Três dias de força com o peso do corpo e um sábado de intervalos e core.",
+    rhythmLabel = "3 dias + cardio",
+    days = listOf(
+        day(
+            "EA", "Corpo A", "Segunda",
+            listOf(jogWarmUp, openHips, splitSquat, pushUp, towelRow.role(P), gluteBridge, chairDips, backExtension.role(A), deadBug, quadCoolDown),
+            listOf(jogWarmUp, openHips, bulgarianSquat, declinePushUp, towelRowOneArm.role(P), chairBridge.role(S), chairDipsStraight, swimmer.role(A), birdDogPlank.clock(), quadCoolDown),
+            listOf(jogWarmUp, openHips, pistolSquat, archerPushUp, towelSquatRow.role(P), singleLegBridge, diamondPushUp, swimmer.role(A), shoulderTap, quadCoolDown),
+        ),
+        day(
+            "EB", "Corpo B", "Quarta",
+            listOf(stepWarmUp, walkOut, forwardLunge, widePushUp, towelSquatRow.role(P), hinduPushUp, bridgeMarch, standingArcher.note("8/lado"), sidePlank, latCoolDown),
+            listOf(stepWarmUp, walkOut, walkingLunge.role(P), shoulderTapPushUp, towelRow.role(P), pikeCobra, twistBridge.role(S), backExtension.role(A), sidePlankAbduction.clock("por lado"), latCoolDown),
+            listOf(stepWarmUp, walkOut, jumpLunge.role(P), clockPushUp, towelRow.role(P), pikeCobra, chairBridge.role(S), standingArcher.note("8/lado"), copenhagen, latCoolDown),
+        ),
+        day(
+            "EC", "Corpo C", "Sexta",
+            listOf(jogWarmUp, openHips, overheadSquat.note("15–20"), closePushUp.role(P), towelRow.role(P), chairBridge.role(S), pikeCobra, calfRaise, reverseCrunch, gluteCoolDown),
+            listOf(jogWarmUp, openHips, jumpSquat.copy(timed = false), diamondPushUp.role(P), towelSquatRow.role(P), gluteBridge, hinduPushUp, stepCalf, vUp.role(A), gluteCoolDown),
+            listOf(jogWarmUp, openHips, deepSquatJump, plyoPushUp.role(P), towelRowOneArm.role(P), chairBridge.role(S), hinduPushUp, donkeyCalf, vUp.role(A), gluteCoolDown),
+        ),
+        day(
+            "ED", "Cardio e core", "Sábado",
+            listOf(
+                stepWarmUp, walkOut, jumpingJacks, highKnees.role(P), mountainClimber, skater.role(P), squatJack, shadowBoxing.role(P),
+                crossClimber.role(S), bicycle.clock().role(S), russianTwist.clock(), cobraCoolDown, hamstringCoolDown,
+            ),
+            listOf(
+                stepWarmUp, walkOut, starJump, highKnees.role(P), mountainClimber, skater.role(P), burpee, quickFeet.role(P),
+                crossClimber.role(S), tuckCrunch.clock().role(S), russianTwist.clock(), cobraCoolDown, hamstringCoolDown,
+            ),
+            listOf(
+                stepWarmUp, walkOut, starJump, jumpSquat, mountainClimber, skater.role(P), burpee, shadowBoxing.role(P),
+                crossClimber.role(S), cocoon.clock().role(S), russianTwist.clock(), cobraCoolDown, hamstringCoolDown,
+            ),
+        ),
+    ),
+    pattern = listOf(0, -1, 1, -1, 2, 3, -1),
+    phases = listOf(
+        PhaseBand(
+            3, "B", "Fase 1 · Base", stage = 0,
+            about = "3 séries de 8–12, esforço 7. Aprende os movimentos e para 2–3 repetições antes da falha. Intervalos 30 s / 30 s.",
+        ),
+        PhaseBand(
+            7, "H", "Fase 2 · Volume", stage = 1,
+            about = "Versões mais difíceis e 4 séries nos exercícios principais, esforço 8. Intervalos 40 s / 20 s.",
+        ),
+        PhaseBand(
+            8, "D", "Deload", stage = 1,
+            about = "Metade das séries, esforço 6. O corpo recupera para a fase seguinte.",
+        ),
+        PhaseBand(
+            11, "F", "Fase 3 · Intensidade", stage = 2,
+            about = "As variações mais difíceis: pistol, flexão arqueiro, saltos. 6–10 repetições, esforço 8–9. Intervalos 45 s / 15 s.",
+        ),
+        PhaseBand(
+            12, "T", "Semana 12 · Testar", stage = 2,
+            about = "Menos séries e 2 min de descanso. Na última série de cada exercício principal, o máximo de repetições com boa técnica.",
+        ),
+    ),
+    home = true,
+    dosing = HOME_DOSING,
+)
+
+// ---------------------------------------------------------------- Planos antigos (doses)
 
 /** Corpo inteiro em casa: short sessions, short rests. */
 private val BASE_DOSING = Dosing(
@@ -651,12 +772,10 @@ private val MOBILITY_DOSING = Dosing(
     ),
 )
 
-// ---------------------------------------------------------------- Planos
+// ---------------------------------------------------------------- Planos antigos
 
-private fun day(id: String, label: String, weekday: String, vararg stages: List<PlanExercise>) =
-    ProgramDay(id, label, weekday, stages.first(), stages.drop(1))
-
-val HOME_PROGRAMS: List<TrainingProgram> = listOf(
+/** The four at-home plans of the first library, as they were. */
+internal val LEGACY_HOME_PROGRAMS: List<TrainingProgram> = listOf(
     TrainingProgram(
         id = "casa-corpo",
         name = "Corpo inteiro em casa",

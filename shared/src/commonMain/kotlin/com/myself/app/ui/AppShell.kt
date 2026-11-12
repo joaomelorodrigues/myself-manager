@@ -249,7 +249,7 @@ fun AppShell(
                     HomeScreen(
                         plan = program,
                         sessionTitle = shown.label,
-                        heroGif = shownExercises.firstOrNull()?.gif,
+                        heroGif = com.myself.app.treino.heroGif(shownExercises),
                         exerciseCount = shownExercises.size,
                         sessionDuration = com.myself.app.treino.durationLabel(
                             com.myself.app.treino.sessionSeconds(

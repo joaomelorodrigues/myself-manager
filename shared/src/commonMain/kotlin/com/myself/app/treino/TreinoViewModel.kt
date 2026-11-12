@@ -32,15 +32,15 @@ import kotlin.time.Instant
 
 data class TreinoUi(
     val week: Int = 1,
-    val day: String = "A",
-    val planId: String = "corpo-12",
-    val planName: String = "Corpo inteiro 12 semanas",
+    val day: String = "GA",
+    val planId: String = GYM_PLAN_ID,
+    val planName: String = GYM_PLAN.name,
     val startDate: LocalDate = PLAN_START,
     val detailPlanId: String? = null,
     val date: LocalDate = PLAN_START,
     val phaseName: String = "",
     val light: Boolean = false,
-    val session: TreinoSession = TreinoSession(date = PLAN_START.toString(), week = 1, day = "A"),
+    val session: TreinoSession = placeholderSession(),
     val readiness: Readiness = Readiness(null, null, null),
     val hrvText: String = "",
     val hrText: String = "",
@@ -58,6 +58,14 @@ data class TreinoUi(
     val busy: Boolean = false,
 )
 
+/** What the screen holds before the plan's session is opened. */
+private fun placeholderSession() =
+    TreinoSession(date = PLAN_START.toString(), week = 1, day = "GA", planId = GYM_PLAN_ID, planName = GYM_PLAN.name)
+
+/** Said once after a plan that left the library was replaced by the new one. Nothing is lost, so nothing alarming. */
+internal fun replacedPlanNote(program: TrainingProgram): String =
+    "O teu plano passou a ser ${program.name}. Os treinos feitos ficam no histórico."
+
 class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private val store = TreinoStore(app.filesPath)
     private val gateway = healthGateway(app)
@@ -72,6 +80,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
         val pick = pickSession(program, start, LisbonTime.today())
         open(pick.week, pick.dayId, announce = false)
+        noteReplacedPlan(active, program)
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
                 runCatching { restoreTreinos(app) }.getOrDefault(0)
@@ -92,9 +101,17 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
         val pick = pickSession(program, start, LisbonTime.today())
-        _ui.update { it.copy(session = TreinoSession(date = PLAN_START.toString(), week = 1, day = "A")) }
+        _ui.update { it.copy(session = placeholderSession()) }
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", showSummary = false, exerciseIndex = 0) }
+        noteReplacedPlan(active, program)
+    }
+
+    /** After an old plan moved to the new one (TreinoStore.readActive), tell the person once. */
+    private fun noteReplacedPlan(active: ActivePlan, program: TrainingProgram) {
+        if (active.replaced == null) return
+        store.writeActive(active.copy(replaced = null))
+        _ui.update { it.copy(banner = replacedPlanNote(program)) }
     }
 
     fun mostrarPlanos() {
@@ -124,6 +141,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
         val date = dateOf(program, start, week, day)
         val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
+            ?: replacedSessionOn(date, program)
         val session = existing ?: prefilled(date, week, day, light = false, program)
         _ui.update {
             it.copy(
@@ -146,6 +164,15 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
         viewModelScope.launch { refreshSleep() }
     }
+
+    /**
+     * A workout already finished on [date] with a plan the active one replaced: on the day the plan
+     * changed, that day shows as done (its summary) instead of offering the session again.
+     */
+    private fun replacedSessionOn(date: LocalDate, program: TrainingProgram): TreinoSession? =
+        store.list().firstOrNull {
+            it.date == date.toString() && it.finishedAt != null && it.planId != program.id && currentPlanId(it.planId) == program.id
+        }
 
     fun show(page: String) {
         _ui.update { it.copy(page = page, history = store.list().filter { item -> item.finishedAt != null }) }

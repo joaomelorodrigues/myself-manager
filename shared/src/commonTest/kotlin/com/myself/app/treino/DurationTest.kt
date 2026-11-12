@@ -22,7 +22,8 @@ class DurationTest {
     fun exerciseTimeIsSetsTimesWorkSetupAndRest() {
         // 3 × (9 reps × 4 s + 15 s + 120 s) = 513 s
         assertEquals(513, exerciseSeconds(Prescription(3, "8–10", "6–7", "2 min")))
-        assertEquals(1800, exerciseSeconds(Prescription(1, "30 min", "3–4", "—")))
+        // A block in minutes is a timed set: 30 min + 5 s to get going.
+        assertEquals(1805, exerciseSeconds(Prescription(1, "30 min", "3–4", "—")))
     }
 
     @Test
@@ -36,7 +37,14 @@ class DurationTest {
         assertNull(timedWork("8–12 por perna"))
         assertNull(timedWork("8/lado"))
         assertNull(timedWork("5"))
-        assertNull(timedWork("30 min"))
+        // Minutes are timed too: the warm-up and the zone-2 cardio count down in the player.
+        assertEquals(TimedWork(1800, 1), timedWork("30 min"))
+        assertEquals(TimedWork(300, 1), timedWork("5 min"))
+        assertEquals(TimedWork(2400, 1), timedWork("35–45 min"))
+        assertEquals("5 min", timedLabel(TimedWork(300, 1)))
+        assertEquals("45 s", timedLabel(TimedWork(45, 2)))
+        assertEquals("90 s", timedLabel(TimedWork(90, 1)))
+        assertNull(topReps("5 min"))
         // A timed set is not a rep count, and has no load to progress.
         assertNull(repsPerSet("30 s"))
         assertNull(repsPerSet("30 s por lado"))
@@ -53,9 +61,9 @@ class DurationTest {
         assertEquals(255, exerciseSeconds(Prescription(3, "30 s por lado", "4–5", "15 s")))
         // 5 × (45 s + 5 s + 15 s) = 325 s
         assertEquals(325, exerciseSeconds(Prescription(5, "45 s", "8–9", "15 s")))
-        // Reps and minutes are counted as before.
+        // Reps are counted as before; a warm-up of 5 min with no rest is 305 s.
         assertEquals(513, exerciseSeconds(Prescription(3, "8–10", "6–7", "2 min")))
-        assertEquals(1800, exerciseSeconds(Prescription(1, "30 min", "3–4", "—")))
+        assertEquals(305, exerciseSeconds(Prescription(1, "5 min", "3–4", "—")))
         assertEquals(8, lowReps("8–12"))
         assertEquals(10, lowReps("10/lado"))
         assertNull(lowReps("30 s"))
@@ -70,11 +78,22 @@ class DurationTest {
     }
 
     @Test
-    fun everyProgramHasARealisticSessionLength() {
+    fun everyPhaseOfBothPlansLastsAboutAnHour() {
         PROGRAMS.forEach { program ->
-            val minutes = programSessionSeconds(program) / 60
-            println("${program.id}: $minutes min (catalog says ${program.sessionMinutes})")
-            check(minutes in 20..90) { "${program.id}: $minutes min" }
+            phaseWeeks(program).forEach { (band, weeks) ->
+                program.days.filter { !it.zone2 }.forEach { day ->
+                    val minutes = sessionSeconds(program, weeks.first, exercisesFor(program, day.id, weeks.first), light = false) / 60
+                    val range = if (band.key == "D") 25..65 else 45..65
+                    check(minutes in range) { "${program.id} ${day.id} ${band.name}: $minutes min" }
+                }
+            }
+            val card = programSessionSeconds(program) / 60
+            println("${program.id}: $card min na semana 1 (catálogo diz ${program.sessionMinutes})")
+            check(card in 45..65) { "${program.id}: $card min" }
         }
+        // The cards leave the easy Saturday out of the average.
+        val gym = programById(GYM_PLAN_ID)
+        val withZone2 = gym.days.sumOf { sessionSeconds(gym, 1, exercisesFor(gym, it.id, 1), false) } / gym.days.size
+        check(programSessionSeconds(gym) > withZone2)
     }
 }

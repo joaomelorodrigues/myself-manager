@@ -84,19 +84,18 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Instant
 
-/** Library filter: every plan, the gym plans or the at-home ones. */
-enum class PlanPlace(val label: String) { TODOS("Todos"), GINASIO("Ginásio"), CASA("Em casa") }
-
 const val HOME_SECTION_TITLE = "Em casa · sem máquinas"
 
+/**
+ * The two plans: the gym one (recommended) and the one for home. Each has its own section with
+ * what it needs and how many different exercises it uses over the twelve weeks.
+ */
 @Composable
 fun PlanLibrary(
     activeId: String,
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
-    initialPlace: PlanPlace = PlanPlace.TODOS,
 ) {
-    var place by rememberSaveable { mutableStateOf(initialPlace) }
     val gym = PROGRAMS.filter { !it.home }
     val home = PROGRAMS.filter { it.home }
     Column(
@@ -110,41 +109,21 @@ fun PlanLibrary(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Planos", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("Um de cada vez.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                Text("Dois planos de 12 semanas. Escolhe onde vais treinar.", style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
             CloseButton(onClick = onBack)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlanPlace.entries.forEach { option ->
-                FilterChip(
-                    selected = option == place,
-                    onClick = { place = option },
-                    label = { Text(option.label) },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Blue,
-                        selectedLabelColor = com.myself.app.ui.theme.Ink,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        labelColor = Color.White,
-                    ),
-                )
-            }
+        gym.forEach { program ->
+            LibrarySection("No ginásio", "Máquinas, barras e halteres. ${distinctExercises(program).size} exercícios diferentes.")
+            PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
         }
-        if (place != PlanPlace.CASA) {
-            if (place == PlanPlace.TODOS) LibrarySection("No ginásio", "Máquinas, barras e halteres.")
-            gym.forEach { program ->
-                PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
-            }
-        }
-        if (place != PlanPlace.GINASIO) {
+        home.forEach { program ->
             LibrarySection(
                 HOME_SECTION_TITLE,
-                "Só o peso do corpo. No máximo uma cadeira, uma parede, um degrau ou uma toalha. ${distinctHomeExercises().size} exercícios diferentes.",
+                "Só o peso do corpo. No máximo uma cadeira, uma parede, um degrau ou uma toalha. ${distinctExercises(program).size} exercícios diferentes.",
                 Modifier.testTag("home-plans"),
             )
-            home.forEach { program ->
-                PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
-            }
+            PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
         }
         GifCreditLine(Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
@@ -159,19 +138,24 @@ private fun LibrarySection(title: String, subtitle: String, modifier: Modifier =
     }
 }
 
-/** Every exercise the at-home plans use, in any phase, once each. */
+/** Every exercise [program] uses, in any phase, once each. */
+fun distinctExercises(program: TrainingProgram): List<PlanExercise> =
+    program.days.flatMap { it.allExercises() }.distinctBy { it.id }
+
+/** Every exercise the at-home plan uses, in any phase, once each. */
 fun distinctHomeExercises(): List<PlanExercise> =
-    PROGRAMS.filter { it.home }.flatMap { it.days }.flatMap { it.allExercises() }.distinctBy { it.id }
+    PROGRAMS.filter { it.home }.flatMap { distinctExercises(it) }.distinctBy { it.id }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () -> Unit) {
-    val gif = program.days.firstOrNull()?.exercises?.firstOrNull()?.gif
+    // The first main lift, not the warm-up: it says more about the plan.
+    val gif = heroGif(program.days.firstOrNull()?.exercises.orEmpty())
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         color = Navy,
-        modifier = Modifier.fillMaxWidth().height(156.dp),
+        modifier = Modifier.fillMaxWidth().height(196.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
             if (gif != null) HeroGif(gif, program.name, Modifier.fillMaxSize(), darken = true)
@@ -194,14 +178,20 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
                         program.name,
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        program.summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.8f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MiniChip(program.rhythm())
-                        MiniChip(program.level)
                         MiniChip(durationLabel(programSessionSeconds(program)))
-                        if (program.home) MiniChip("${program.weeks} sem.")
+                        MiniChip("${program.weeks} sem.")
                     }
                 }
             }
@@ -254,8 +244,8 @@ fun PlanDetail(
     onStart: (LocalDate) -> Unit,
 ) {
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
-    // Which group of weeks to show, for plans whose later phases swap in harder exercises.
-    var stageIndex by rememberSaveable { mutableIntStateOf(0) }
+    // Which phase to show: its weeks, exercises and doses.
+    var phaseIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
     // Exercise open in the read-only view, as an index into the selected day. Null when closed.
@@ -268,12 +258,14 @@ fun PlanDetail(
         }
     }
     val day = program.days[dayIndex.coerceIn(0, program.days.lastIndex)]
-    val stages = remember(program.id) { if (program.staged) stageWeeks(program) else emptyList() }
-    val shownWeeks = stages.getOrNull(stageIndex.coerceIn(0, maxOf(0, stages.lastIndex)))?.second
-    // Doses and exercises shown for the first week of the chosen group (week 1 without groups).
-    val week = shownWeeks?.first ?: 1
+    val phases = remember(program.id) { phaseWeeks(program) }
+    val shownPhase = phases.getOrNull(phaseIndex.coerceIn(0, maxOf(0, phases.lastIndex)))
+    // Doses and exercises shown for the first week of the chosen phase.
+    val week = shownPhase?.second?.first ?: 1
     val exercises = day.exercisesAt(program.stageFor(week))
-    val hero = exercises.firstOrNull()?.gif ?: program.days.first().exercises.firstOrNull()?.gif
+    // The first real exercise, not the warm-up.
+    val hero = heroGif(exercises)
+        ?: program.days.first().exercises.firstOrNull()?.gif
     preview?.let { index ->
         ExercisePreview(
             title = "${program.name} · ${day.label}",
@@ -366,16 +358,16 @@ fun PlanDetail(
                     )
                 }
             }
-            if (stages.size > 1) {
+            if (phases.size > 1) {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).testTag("plan-stages"),
+                    Modifier.horizontalScroll(rememberScrollState()).testTag("plan-phases"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    stages.forEachIndexed { index, (_, weeks) ->
+                    phases.forEachIndexed { index, (band, weeks) ->
                         FilterChip(
-                            selected = index == stageIndex,
-                            onClick = { stageIndex = index },
-                            label = { Text(weeksLabel(weeks)) },
+                            selected = index == phaseIndex,
+                            onClick = { phaseIndex = index },
+                            label = { Text(phaseChipLabel(band, weeks)) },
                             shape = RoundedCornerShape(20.dp),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Lilac,
@@ -455,8 +447,16 @@ fun PlanDetail(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (pinned) Hairline else Color.Transparent))
                 }
             }
+            shownPhase?.first?.takeIf { it.about.isNotBlank() }?.let { band ->
+                item(key = "fase-$week") {
+                    Column(Modifier.testTag("plan-phase-about"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(band.name, style = MaterialTheme.typography.titleSmall, color = Lilac)
+                        Text(band.about, style = MaterialTheme.typography.bodySmall, color = Muted)
+                    }
+                }
+            }
             itemsIndexed(exercises, key = { index, exercise -> "${day.id}-$week-$index-${exercise.id}" }) { index, exercise ->
-                val dose = doseLine(program, week, exercise)
+                val rx = prescriptionFor(program, week = week, exercise = exercise, light = false)
                 Surface(
                     onClick = { preview = index },
                     shape = RoundedCornerShape(20.dp),
@@ -474,32 +474,18 @@ fun PlanDetail(
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(exercise.pt, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
+                            Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (program.home) {
-                            // Longer doses ("6–10/lado"): the time goes underneath so the name keeps its room.
-                            val rx = prescriptionFor(program, week = week, exercise = exercise, light = false)
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("${rx.sets} × ${compactReps(rx.reps)}", style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1)
-                                Text(durationLabel(exerciseSeconds(rx)), style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
-                            }
-                        } else {
-                            Text(dose, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        // The time goes under the dose ("4 × 6–10/lado") so the name keeps its room.
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${rx.sets} × ${compactReps(rx.reps)}", style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1)
+                            Text(durationLabel(exerciseSeconds(rx)), style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
                         }
                         Text("›", modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge, color = TextTertiary)
                     }
                 }
             }
-            item(key = "fases") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        program.phases.joinToString("  ·  ") { it.name },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
-                    GifCreditLine()
-                }
-            }
+            item(key = "creditos") { GifCreditLine() }
             item(key = "fim") { Spacer(Modifier.height(8.dp)) }
         }
     }
@@ -554,12 +540,6 @@ internal fun MetaChip(
     }
 }
 
-private fun doseLine(program: TrainingProgram, week: Int, exercise: PlanExercise): String {
-    val rx = prescriptionFor(program, week = week, exercise = exercise, light = false)
-    val reps = if (program.home) compactReps(rx.reps) else rx.reps
-    return "${rx.sets} × $reps · ${durationLabel(exerciseSeconds(rx))}"
-}
-
 /** "8–12 por perna" fits a row as "8–12/perna"; "30 s por lado" as "30 s/lado". Other doses stay as they are. */
 internal fun compactReps(reps: String): String =
     reps.replace(" por perna", "/perna").replace(" por lado", "/lado")
@@ -567,6 +547,10 @@ internal fun compactReps(reps: String): String =
 /** "Sem. 1–3", or "Sem. 8" for a single week. */
 internal fun weeksLabel(weeks: IntRange): String =
     if (weeks.first == weeks.last) "Sem. ${weeks.first}" else "Sem. ${weeks.first}–${weeks.last}"
+
+/** "Sem. 1–3 · Base e técnica": the weeks and the phase name without its number. */
+internal fun phaseChipLabel(band: PhaseBand, weeks: IntRange): String =
+    "${weeksLabel(weeks)} · ${band.name.substringAfter(" · ")}"
 
 private fun shortDay(name: String): String = when (name) {
     "Segunda" -> "Seg"
