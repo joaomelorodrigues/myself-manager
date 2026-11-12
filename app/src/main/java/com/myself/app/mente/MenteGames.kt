@@ -35,9 +35,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +54,12 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import kotlin.random.Random
 
-data class PlayResult(val score: Double, val detail: String, val level: Int)
+/** [skipped] moves the session on without saving a score, e.g. "Agora não" on an empty deck. */
+data class PlayResult(val score: Double, val detail: String, val level: Int, val skipped: Boolean = false)
+
+/** Test-only hook for the expected answer. Kept out of the content description so TalkBack never reads it. */
+val MenteAnswerKey = SemanticsPropertyKey<String>("MenteAnswer")
+var SemanticsPropertyReceiver.menteAnswer by MenteAnswerKey
 
 private val ink = listOf(
     "Vermelho" to Color(0xFFF43F5E),
@@ -230,19 +240,27 @@ private fun NBackGame(startN: Int, onFinished: (PlayResult) -> Unit) {
                 pct < 70 -> n - 1
                 else -> n
             }.coerceIn(1, 4)
-            onFinished(PlayResult(next.toDouble(), "N $n · $pct % · d' aproximado ${hits - (answered - hits)}", next))
+            onFinished(PlayResult(next.toDouble(), "N $n · $pct % · $hits/$answered certas", next))
         } else index++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("N-back · N = $n", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Igual à letra e à casa de há $n passos.", color = TextSecondary)
+        Text("Igual à letra e à casa de há $n passos. ${index + 1}/$total", color = TextSecondary)
         Grid(3) { cell ->
             val on = cells[index] == cell
+            val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
+            LaunchedEffect(index) {
+                if (on) {
+                    pulse.snapTo(0.35f)
+                    pulse.animateTo(1f, androidx.compose.animation.core.tween(180))
+                }
+            }
             Box(
-                Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0xFF8B5CF6) else SurfaceHigh)
+                Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp))
+                    .background(if (on) MenteAccent.copy(alpha = pulse.value) else SurfaceHigh)
                     .then(if (on) Modifier.semantics { contentDescription = "Casa ${cell + 1} ${letters[index]}" } else Modifier),
                 contentAlignment = Alignment.Center,
-            ) { if (on) Text(letters[index].toString(), color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+            ) { if (on) Text(letters[index].toString(), color = com.myself.app.ui.theme.Ink, style = MaterialTheme.typography.headlineMedium) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigButton("Diferente", Modifier.weight(1f)) { answer(false) }
@@ -300,21 +318,28 @@ private fun CorsiGame(startSpan: Int, onFinished: (PlayResult) -> Unit) {
             if (showing) "Vê a sequência" else "Repete a sequência",
             color = TextPrimary,
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { contentDescription = "Sequência ${sequence.joinToString(",") { (it + 1).toString() }}" },
+            modifier = Modifier.semantics { menteAnswer = sequence.joinToString(",") { (it + 1).toString() } },
         )
-        Text("Span $span · melhor $best", color = TextSecondary)
+        Text("Span $span · melhor $best · ${input.size}/${sequence.size}", color = TextSecondary)
         Grid(3) { cell ->
             val lit = showing && play in sequence.indices && sequence[play] == cell
+            val tapped = !showing && input.lastOrNull() == cell
             Box(
                 Modifier
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (lit) Color(0xFF4F7CFF) else SurfaceHigh)
+                    .background(
+                        when {
+                            lit -> MenteAccent
+                            tapped -> MenteAccent.copy(alpha = 0.45f)
+                            else -> SurfaceHigh
+                        },
+                    )
                     .clickable(enabled = !showing) { tap(cell) }
                     .semantics { contentDescription = "Casa ${cell + 1}" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${cell + 1}", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text("${cell + 1}", color = if (lit) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -353,8 +378,9 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
             limit = (limit * 1.1f).toInt().coerceAtMost(2000)
         }
         if (index + 1 >= total) {
-            val effect = avg(incongruentRt) - avg(congruentRt)
-            onFinished(PlayResult(effect, "$correct/$total · efeito ${effect.toInt()} ms", limit))
+            val effect = reactionCost(incongruentRt, congruentRt)
+            val label = effect?.let { "efeito ${it.toInt()} ms" } ?: "efeito sem dados"
+            onFinished(PlayResult(effect ?: 0.0, "$correct/$total · $label", limit))
         } else index++
     }
     LaunchedEffect(index) { deal() }
@@ -415,10 +441,19 @@ private fun GoNoGoGame(startGap: Int, onFinished: (PlayResult) -> Unit) {
             index++
         }
     }
+    val pulse = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(index) {
+        pulse.snapTo(0.3f)
+        pulse.animateTo(1f, androidx.compose.animation.core.tween(160))
+    }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Go / No-Go", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Toca no verde. Não toques no vermelho.", color = TextSecondary)
-        BigButton(if (go) "Toca" else "Para", Modifier.fillMaxWidth().height(160.dp), if (go) Color(0xFF22C55E) else Color(0xFFF43F5E)) {
+        Text("Toca no verde. Não toques no vermelho. ${index + 1}/$total", color = TextSecondary)
+        BigButton(
+            if (go) "Toca" else "Para",
+            Modifier.fillMaxWidth().height(160.dp).graphicsLayer { alpha = pulse.value },
+            if (go) Color(0xFF22C55E) else Color(0xFFF43F5E),
+        ) {
             if (locked) return@BigButton
             locked = true
             if (go) hits++ else commissions++
@@ -449,7 +484,7 @@ private fun TrocaGame(onFinished: (PlayResult) -> Unit) {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (parity) "Par ou ímpar?" else "Maior ou menor que 5?", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Box(
-            Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(24.dp)).background(if (parity) Color(0xFF24345C) else Color(0xFF3A2A12)),
+            Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(24.dp)).background(if (parity) MenteAccent.copy(alpha = 0.18f) else com.myself.app.ui.theme.FoodStart.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) { Text("$number", color = TextPrimary, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { contentDescription = "Número $number" }) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -466,8 +501,9 @@ private fun TrocaGame(onFinished: (PlayResult) -> Unit) {
                     if (lastParity != null && lastParity != parity) switchRt = switchRt + rt else if (lastParity != null) repeatRt = repeatRt + rt
                     lastParity = parity
                     if (index + 1 >= total) {
-                        val cost = avg(switchRt) - avg(repeatRt)
-                        onFinished(PlayResult(cost, "$correct/$total · custo ${cost.toInt()} ms", correct))
+                        val cost = reactionCost(switchRt, repeatRt)
+                        val label = cost?.let { "custo ${it.toInt()} ms" } ?: "custo sem dados"
+                        onFinished(PlayResult(cost ?: 0.0, "$correct/$total · $label", correct))
                     } else index++
                 }
             }
@@ -520,9 +556,9 @@ private fun RotacaoGame(onFinished: (PlayResult) -> Unit) {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Rotação mental", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text(
-            "São a mesma figura ou um espelho?",
+            "São a mesma figura ou um espelho? ${index + 1}/$total",
             color = TextSecondary,
-            modifier = Modifier.semantics { contentDescription = if (mirror) "Resposta Espelho" else "Resposta Iguais" },
+            modifier = Modifier.semantics { menteAnswer = if (mirror) "Espelho" else "Iguais" },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ShapeView(shape, Modifier.weight(1f))
@@ -549,7 +585,7 @@ private fun CanvasShape(cells: List<Pair<Int, Int>>, modifier: Modifier) {
         val oy = (size.height - cell * max) / 2f
         cells.forEach { (x, y) ->
             drawRoundRect(
-                Color(0xFF8B5CF6),
+                MenteAccent,
                 topLeft = androidx.compose.ui.geometry.Offset(ox + x * cell, oy + y * cell),
                 size = androidx.compose.ui.geometry.Size(cell * 0.86f, cell * 0.86f),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f),
@@ -565,14 +601,14 @@ private val LOCI_WORDS = listOf(
 
 @Composable
 private fun LociGame(places: List<String>, onPlaces: (List<String>) -> Unit, onFinished: (PlayResult) -> Unit, onEngage: () -> Unit) {
-    var draft by remember { mutableStateOf(places.joinToString("\n")) }
-    var phase by remember { mutableStateOf(if (places.size >= 3) "show" else "setup") }
+    var draft by rememberSaveable { mutableStateOf(places.joinToString("\n")) }
+    var phase by rememberSaveable { mutableStateOf(if (places.size >= 3) "show" else "setup") }
     LaunchedEffect(phase) { if (phase != "setup") onEngage() }
-    val count = places.size.coerceAtLeast(3).coerceAtMost(8)
-    val words = remember(places.joinToString("|")) { LOCI_WORDS.shuffled().take(count) }
-    var shown by remember { mutableIntStateOf(0) }
-    var answer by remember { mutableStateOf("") }
-    LaunchedEffect(phase) {
+    var route by rememberSaveable { mutableStateOf(places.take(8)) }
+    var words by rememberSaveable { mutableStateOf(LOCI_WORDS.shuffled().take(route.size.coerceIn(3, 8))) }
+    var shown by rememberSaveable { mutableIntStateOf(0) }
+    var answer by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(phase, words) {
         if (phase == "show") {
             var index = shown
             while (index < words.size) {
@@ -597,29 +633,36 @@ private fun LociGame(places: List<String>, onPlaces: (List<String>) -> Unit, onF
                     if (parsed.size >= 3) {
                         onEngage()
                         onPlaces(parsed)
+                        route = parsed.take(8)
+                        words = LOCI_WORDS.shuffled().take(route.size)
+                        shown = 0
                         phase = "show"
                     }
                 }
-                TextButton(onClick = { onFinished(PlayResult(0.0, "Sem palácio hoje", places.size)) }) { Text("Agora não") }
+                TextButton(
+                    onClick = { onFinished(PlayResult(0.0, "Sem palácio hoje", places.size, skipped = true)) },
+                    modifier = Modifier.height(48.dp),
+                ) { Text("Agora não") }
             }
             "show" -> {
-                val word = words.getOrElse(shown.coerceAtMost(words.lastIndex)) { "" }
-                Text("Põe esta palavra no sítio ${shown.coerceAtMost(words.lastIndex) + 1}.", color = TextSecondary)
+                val at = shown.coerceAtMost(words.lastIndex)
+                val word = words.getOrElse(at) { "" }
+                Text("Põe esta palavra no sítio ${at + 1} de ${words.size}.", color = TextSecondary)
                 Text(
                     word,
                     color = TextPrimary,
                     style = MaterialTheme.typography.displaySmall,
                     modifier = Modifier.semantics { contentDescription = "Palavra $word" },
                 )
-                Text(places.getOrElse(shown.coerceAtMost(places.lastIndex)) { "" }, color = TextSecondary)
+                Text(route.getOrElse(at) { "" }, color = MenteAccent, style = MaterialTheme.typography.titleMedium)
             }
             "wait" -> Text("Pausa de 20 segundos. Não releias a lista.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             else -> {
                 Text("Escreve as palavras pela ordem, uma por linha.", color = TextSecondary)
                 OutlinedTextField(answer, { answer = it }, modifier = Modifier.fillMaxWidth().height(160.dp))
                 BigButton("Corrigir") {
-                    val got = answer.lines().map { it.trim().lowercase() }
-                    val hits = words.indices.count { words[it].lowercase() == got.getOrNull(it) }
+                    val got = answer.lines().map { it.trim() }
+                    val hits = words.indices.count { index -> got.getOrNull(index)?.let { sameAnswer(it, words[index]) } == true }
                     onFinished(PlayResult(hits.toDouble(), "$hits/${words.size} por ordem", hits))
                 }
             }
@@ -629,16 +672,18 @@ private fun LociGame(places: List<String>, onPlaces: (List<String>) -> Unit, onF
 
 @Composable
 private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) -> Unit, onFinished: (PlayResult) -> Unit, onEngage: () -> Unit) {
-    val today = remember { java.time.LocalDate.now().toString() }
-    val due = remember { cards.filter { it.due <= today } }
-    var queue by remember { mutableStateOf(due.map { it.id }) }
-    var index by remember { mutableIntStateOf(0) }
-    var typed by remember { mutableStateOf("") }
-    var hits by remember { mutableIntStateOf(0) }
-    var prompt by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf("") }
-    var adding by remember { mutableStateOf(due.isEmpty()) }
+    val todayDate = remember { com.myself.app.export.LisbonTime.today() }
+    val today = todayDate.toString()
+    val due = remember { dueCards(cards, todayDate) }
+    var queue by rememberSaveable { mutableStateOf(due.map { it.id }) }
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    var typed by rememberSaveable { mutableStateOf("") }
+    var hits by rememberSaveable { mutableIntStateOf(0) }
+    var prompt by rememberSaveable { mutableStateOf("") }
+    var answer by rememberSaveable { mutableStateOf("") }
+    var adding by rememberSaveable { mutableStateOf(due.isEmpty()) }
     var checking by remember { mutableStateOf(false) }
+    var feedback by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(index) { checking = false }
     if (adding) {
         Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -655,7 +700,13 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
                 prompt = ""
                 answer = ""
             }
-            TextButton(onClick = { onFinished(PlayResult(0.0, "Sem cartões hoje", 0)) }) { Text("Agora não") }
+            TextButton(
+                onClick = {
+                    if (index > 0) onFinished(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
+                    else onFinished(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
+                },
+                modifier = Modifier.height(48.dp),
+            ) { Text("Agora não") }
         }
         return
     }
@@ -663,25 +714,27 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
     LaunchedEffect(card?.id) { if (card != null) onEngage() }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Lembra-te", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        feedback?.let { Text(it, color = if (it == "Certo.") MenteAccent else TextSecondary, style = MaterialTheme.typography.labelLarge) }
         if (card == null) {
-            Text(if (hits == 0 && index == 0) "Não há cartões para hoje." else "Feito.", color = TextSecondary)
+            Text(if (index == 0) "Não há cartões para hoje." else "Feito. $hits de $index certos.", color = TextSecondary)
             BigButton("Terminar") {
-                val pct = if (index == 0) 0.0 else hits * 100.0 / index
-                onFinished(PlayResult(pct, "$hits/$index", hits))
+                if (index == 0) onFinished(PlayResult(0.0, "Sem cartões hoje", 0, skipped = true))
+                else onFinished(PlayResult(hits * 100.0 / index, "$hits/$index", hits))
             }
-            TextButton(onClick = { adding = true }) { Text("Adicionar cartão") }
+            TextButton(onClick = { adding = true }, modifier = Modifier.height(48.dp)) { Text("Adicionar cartão") }
         } else {
             Text(card.prompt, color = TextPrimary, style = MaterialTheme.typography.headlineSmall)
             OutlinedTextField(typed, { typed = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Resposta") })
             BigButton("Verificar") {
                 if (checking) return@BigButton
                 checking = true
-                val ok = typed.trim().equals(card.answer, ignoreCase = true)
+                val ok = sameAnswer(typed, card.answer)
                 if (ok) hits++
                 val gap = if (ok) RECALL_GAPS[(card.intervalIndex + 1).coerceAtMost(RECALL_GAPS.lastIndex)] else RECALL_GAPS[0]
-                val dueDate = java.time.LocalDate.now().plusDays(gap.toLong()).toString()
+                val dueDate = todayDate.plusDays(gap.toLong()).toString()
                 val updated = card.copy(intervalIndex = if (ok) (card.intervalIndex + 1).coerceAtMost(3) else 0, due = dueDate)
                 onCards(cards.map { if (it.id == card.id) updated else it })
+                feedback = if (ok) "Certo." else "Era «${card.answer}»."
                 typed = ""
                 index++
             }
@@ -709,7 +762,7 @@ private fun RespirarGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngag
         Text("Respiração focada", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text(if (phase) "Inspira" else "Expira", color = TextSecondary)
         Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth(if (phase) 0.55f else 0.35f).aspectRatio(1f).clip(CircleShape).background(Color(0xFF8B5CF6)))
+            Box(Modifier.fillMaxWidth(if (phase) 0.55f else 0.35f).aspectRatio(1f).clip(CircleShape).background(MenteAccent))
         }
         Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextPrimary, style = MaterialTheme.typography.displaySmall)
         if (!running) BigButton("Começar $minutes min") { onEngage(); running = true }
@@ -721,7 +774,7 @@ private fun RespirarGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngag
 private fun SchulteGame(startLevel: Int, onFinished: (PlayResult) -> Unit, onEngage: () -> Unit) {
     val size = listOf(3, 5, 6)[startLevel.coerceIn(0, 2)]
     val grids = MentePace.count(3, 1)
-    val cellHeight = if (size >= 6) 40.dp else if (size == 5) 48.dp else 64.dp
+    val cellHeight = if (size >= 5) 48.dp else 64.dp
     var grid by remember { mutableIntStateOf(0) }
     var cells by remember { mutableStateOf((1..size * size).shuffled()) }
     var next by remember { mutableIntStateOf(1) }
@@ -733,7 +786,7 @@ private fun SchulteGame(startLevel: Int, onFinished: (PlayResult) -> Unit, onEng
         Text("Toca por ordem, do 1 ao ${size * size}. Grelha ${grid + 1}/$grids", color = TextSecondary)
         Grid(size) { index ->
             val value = cells[index]
-            BigButton("$value", Modifier.height(cellHeight)) {
+            BigButton("$value", Modifier.height(cellHeight), height = cellHeight) {
                 if (!schulteHit(value, next)) {
                     errors++
                     return@BigButton
@@ -749,8 +802,7 @@ private fun SchulteGame(startLevel: Int, onFinished: (PlayResult) -> Unit, onEng
                         if (grid + 1 >= grids) {
                             val mean = times.average()
                             val level = if (errors == 0 && mean < listOf(12, 40, 70)[startLevel]) (startLevel + 1).coerceAtMost(2) else startLevel
-                            val erros = if (errors == 1) "1 erro" else "$errors erros"
-                            onFinished(PlayResult(mean, "${String.format(java.util.Locale.US, "%.1f", mean)} s · $erros", level))
+                            onFinished(PlayResult(mean, "${ptDecimal(mean)} s · ${plural(errors, "erro", "erros")}", level))
                         } else {
                             grid++
                             cells = (1..size * size).shuffled()
@@ -796,7 +848,7 @@ fun NBackPreview() {
         Text("Igual à letra e à casa de há 2 passos.", color = TextSecondary)
         Grid(3) { cell ->
             Box(
-                Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (cell == 4) Color(0xFF8B5CF6) else SurfaceHigh),
+                Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (cell == 4) MenteAccent else SurfaceHigh),
                 contentAlignment = Alignment.Center,
             ) { if (cell == 4) Text("K", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
         }
@@ -816,6 +868,7 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
     var ask by remember { mutableStateOf(false) }
     var good by remember { mutableIntStateOf(0) }
     var best by remember { mutableIntStateOf(bpm) }
+    var checkIns by remember { mutableIntStateOf(0) }
     val leftPeace = beat % 2 == 0
     val batch = if (MentePace.fast) 2 else 10
     val goal = if (MentePace.fast) 2 else 4
@@ -829,7 +882,7 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
             }
             MentePace.hold(60_000L / bpm)
             val vibrator = context.getSystemService(Vibrator::class.java)
-            if (!MentePace.fast) vibrator?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+            if (!MentePace.fast) runCatching { vibrator?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE)) }
             count++
             beat = count
             if (count % batch == 0) ask = true
@@ -848,18 +901,29 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
             Text("Estas $batch trocas correram bem?", color = TextPrimary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton("Sim", Modifier.weight(1f)) {
+                    if (!ask) return@BigButton
                     good++
+                    checkIns++
                     if (good >= 2) bpm = (bpm + 10).coerceAtMost(90)
                     if (bpm > best) best = bpm
                     ask = false
                     beat++
-                    if (good >= goal) onFinished(PlayResult(best.toDouble(), "$bpm bpm", bpm))
+                    if (good >= goal || checkIns >= handsCheckIns(MentePace.fast)) {
+                        running = false
+                        onFinished(PlayResult(best.toDouble(), "$bpm bpm", bpm))
+                    }
                 }
                 BigButton("Não", Modifier.weight(1f)) {
+                    if (!ask) return@BigButton
                     good = 0
+                    checkIns++
                     bpm = (bpm - 10).coerceAtLeast(40)
                     ask = false
                     beat++
+                    if (checkIns >= handsCheckIns(MentePace.fast)) {
+                        running = false
+                        onFinished(PlayResult(best.toDouble(), "$bpm bpm · ritmo por estabilizar", bpm))
+                    }
                 }
             }
         }
@@ -908,12 +972,12 @@ private fun ContasGame(level: Int, onFinished: (PlayResult) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 1..3) {
                     val n = row * 3 + col
-                    BigButton("$n", Modifier.weight(1f)) { typed += n }
+                    BigButton("$n", Modifier.weight(1f)) { if (typed.length < 4) typed += n }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("0", Modifier.weight(1f)) { typed += "0" }
+            BigButton("0", Modifier.weight(1f)) { if (typed.length < 4) typed += "0" }
             BigButton("Apagar", Modifier.weight(1f)) { typed = typed.dropLast(1) }
             BigButton("Ok", Modifier.weight(1f)) {
                 if (typed.toIntOrNull() == expected) hits++
@@ -940,20 +1004,36 @@ private fun Grid(size: Int, cell: @Composable (Int) -> Unit) {
 internal fun gamePage(): Modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
 
 @Composable
-internal fun BigButton(label: String, modifier: Modifier = Modifier, tint: Color = Color(0xFF24345C), onClick: () -> Unit) {
+internal fun BigButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    tint: Color = SurfaceHigh,
+    height: androidx.compose.ui.unit.Dp = 64.dp,
+    onClick: () -> Unit,
+) {
     androidx.compose.material3.Surface(
         onClick = {
             onClick()
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         },
-        modifier = modifier.fillMaxWidth().height(64.dp).testTag(label),
+        modifier = modifier.fillMaxWidth().height(height.coerceAtLeast(48.dp)).testTag(label),
         shape = RoundedCornerShape(18.dp),
         color = tint,
+        border = if (tint == SurfaceHigh) androidx.compose.foundation.BorderStroke(1.dp, com.myself.app.ui.theme.Hairline) else null,
     ) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (tint == Color(0xFFFBBF24)) Color(0xFF1A1406) else Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.testTag(label))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                color = onTint(tint),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(label),
+            )
         }
     }
 }
 
-private fun avg(values: List<Long>): Double = if (values.isEmpty()) 0.0 else values.average()
+/** Dark ink on bright game colours keeps AA contrast; light text on the dark surface. */
+internal fun onTint(tint: Color): Color = if (tint.luminance() > 0.18f) com.myself.app.ui.theme.Ink else TextPrimary
+
+internal val MenteAccent = com.myself.app.ui.theme.Lilac

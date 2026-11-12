@@ -366,19 +366,9 @@ fun menteBack(place: MentePlace): MenteBack = when {
     else -> MenteBack.Close
 }
 
-fun leaveExercise(place: MentePlace): MentePlace {
-    if (place.queue.isNotEmpty() && place.step > 0) {
-        val step = place.step - 1
-        return place.copy(
-            page = "play",
-            step = step,
-            exerciseId = place.queue[step],
-            engaged = false,
-            confirmLeave = false,
-        )
-    }
-    return place.copy(page = "hub", exerciseId = null, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
-}
+/** X or back always lands on the Mente list. Exercises already finished in a session keep their score. */
+fun leaveExercise(place: MentePlace): MentePlace =
+    place.copy(page = "hub", exerciseId = null, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
 
 fun stair(level: Int, streak: Int, correct: Boolean, min: Int, max: Int): Pair<Int, Int> {
     if (!correct) return level.minus(1).coerceAtLeast(min) to 0

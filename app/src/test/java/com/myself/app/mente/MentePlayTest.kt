@@ -158,7 +158,7 @@ class MentePlayTest {
     @Test
     fun rotationTellsMirrorFromTurn() {
         showGame("rotacao")
-        repeat(2) { click(tagged("Resposta").single().removePrefix("Resposta ")) }
+        repeat(2) { click(answerHint()) }
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("2/2") == true)
     }
 
@@ -221,6 +221,7 @@ class MentePlayTest {
         showGame("recordar")
         click("Agora não")
         assertEquals("Sem cartões hoje", finished.get()!!.detail)
+        assertTrue(finished.get()!!.skipped)
     }
 
     @Test
@@ -365,7 +366,8 @@ class MentePlayTest {
         click("Começar 3 min")
         click("Som")
         click("Terminar")
-        assertTrue(finished.get()!!.detail.contains("1 notas"))
+        assertTrue(finished.get()!!.detail, finished.get()!!.detail.contains("1 nota ·"))
+        assertFalse(finished.get()!!.skipped)
     }
 
     @Test
@@ -381,6 +383,22 @@ class MentePlayTest {
         assertTrue(notes.single().startsWith("gratidao:"))
         assertTrue(notes.single().contains("o sol na janela"))
         assertEquals(5, finished.get()!!.level)
+    }
+
+    @Test
+    fun blankGratitudeIsNotSaved() {
+        val notes = mutableListOf<String>()
+        show { MindGame("gratidao", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
+        click("Guardar aqui")
+        assertTrue(notes.isEmpty())
+        assertEquals(null, finished.get())
+    }
+
+    @Test
+    fun openMonitoringWithoutStartingIsSkipped() {
+        showGame("abrir")
+        click("Terminar")
+        assertTrue(finished.get()!!.skipped)
     }
 
     @Test
@@ -525,6 +543,13 @@ class MentePlayTest {
         }
     }
 
+    private fun answerHint(): String {
+        rule.waitForIdle()
+        val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(MenteAnswerKey), useUnmergedTree = true).fetchSemanticsNodes()
+        if (nodes.isEmpty()) throw AssertionError("sem resposta. ${dump()}")
+        return nodes.single().config[MenteAnswerKey]
+    }
+
     private fun answerCampo(correct: Boolean) {
         val centers = tagged("Centro")
         if (centers.isEmpty()) throw AssertionError(dump())
@@ -538,7 +563,7 @@ class MentePlayTest {
 
     private fun playCorsi(correct: Boolean) {
         untilNode({ exists("Repete a sequência") && !exists("Vê a sequência") }, "repetir")
-        val seq = tagged("Sequência").single().removePrefix("Sequência ").split(",")
+        val seq = answerHint().split(",")
         if (correct) seq.forEach { clickDesc("Casa ${it.trim()}") } else repeat(seq.size) { clickDesc("Casa 1") }
     }
 
