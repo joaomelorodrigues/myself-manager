@@ -1,6 +1,7 @@
 package com.myself.app.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -54,8 +55,48 @@ class BackupParseTest {
     @Test
     fun summaryCountsWhatCameIn() {
         val file = parseBackup("""{"version": 2, "treinos": [], "rede": []}""")
-        val line = importSummary(file)
+        val line = importSummary(file, needsPassword = true)
         assertTrue(line.startsWith("Cópia importada: 0 treinos"))
         assertTrue(line.contains("palavra-passe"))
+    }
+
+    @Test
+    fun summaryOnlyAsksForThePasswordWhenItIsMissing() {
+        val file = parseBackup("""{"version": 2, "treinos": []}""")
+        assertFalse(importSummary(file, needsPassword = false).contains("palavra-passe"))
+    }
+
+    private val phone = NasSettings(
+        baseUrl = "https://nas.example.com:5001",
+        username = "alex",
+        password = "secret",
+        destinationFolder = "/MyHealth",
+        trustSelfSigned = true,
+        deviceId = "device-1",
+    )
+
+    @Test
+    fun sameNasAccountKeepsPasswordAndTrustedPhone() {
+        val file = BackupFile(nasBaseUrl = "https://nas.example.com:5001/", nasUsername = "Alex", nasBaseFolder = "/Saude")
+        val after = nasAfterImport(phone, file)
+        assertEquals("secret", after.password)
+        assertEquals("device-1", after.deviceId)
+        assertEquals("/Saude", after.baseFolder)
+    }
+
+    @Test
+    fun otherNasAccountDropsPasswordAndTrustedPhone() {
+        val file = BackupFile(nasBaseUrl = "https://other.example.com:5001", nasUsername = "sam")
+        val after = nasAfterImport(phone, file)
+        assertEquals("", after.password)
+        assertNull(after.deviceId)
+        assertEquals("sam", after.username)
+        assertFalse(after.isComplete)
+    }
+
+    @Test
+    fun backupWithoutNasLeavesThePhoneNasAlone() {
+        val after = nasAfterImport(phone, BackupFile())
+        assertEquals(phone, after)
     }
 }

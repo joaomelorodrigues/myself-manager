@@ -393,7 +393,8 @@ private fun BackupCard(onImported: () -> Unit) {
             importBackup(context, text)
         }.onSuccess { file ->
             failed = false
-            note = importSummary(file)
+            val nas = com.myself.app.settings.SettingsRepository(context).get()
+            note = importSummary(file, needsPassword = nas.username.isNotBlank() && nas.password.isBlank())
             com.myself.app.notify.ReminderScheduler.reschedule(context)
             onImported()
         }.onFailure {

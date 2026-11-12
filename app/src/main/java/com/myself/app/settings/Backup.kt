@@ -104,17 +104,7 @@ fun importBackup(context: Context, text: String): BackupFile {
         runCatching { java.time.DayOfWeek.of(day) }.getOrNull()
     }.toSet())
     val settings = SettingsRepository(context)
-    val current = settings.get()
-    settings.save(
-        current.copy(
-            baseUrl = file.nasBaseUrl,
-            username = file.nasUsername,
-            baseFolder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER },
-            deviceName = file.nasDeviceName.ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
-            trustSelfSigned = file.nasTrustSelfSigned,
-            destinationFolder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER },
-        ),
-    )
+    settings.save(nasAfterImport(settings.get(), file))
     val treinos = TreinoStore(context.filesDir)
     treinos.replaceAll(file.treinos)
     file.activePlan?.let { treinos.writeActive(it) }
@@ -124,11 +114,40 @@ fun importBackup(context: Context, text: String): BackupFile {
     return file
 }
 
-fun importSummary(file: BackupFile): String {
+/**
+ * NAS settings after an import. A backup without a NAS leaves the phone's NAS alone.
+ * The saved password and the trusted-phone id only stay for the same address and user;
+ * for another account they would be wrong, so they are cleared and asked for again.
+ */
+internal fun nasAfterImport(current: NasSettings, file: BackupFile): NasSettings {
+    if (file.nasBaseUrl.isBlank() && file.nasUsername.isBlank()) return current
+    val same = sameAccount(current.baseUrl, current.username, file.nasBaseUrl, file.nasUsername)
+    val folder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
+    return current.copy(
+        baseUrl = file.nasBaseUrl,
+        username = file.nasUsername,
+        password = if (same) current.password else "",
+        deviceId = if (same) current.deviceId else null,
+        otpNeeded = if (same) current.otpNeeded else false,
+        baseFolder = folder,
+        destinationFolder = folder,
+        deviceName = file.nasDeviceName.ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
+        trustSelfSigned = file.nasTrustSelfSigned,
+    )
+}
+
+private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String): Boolean {
+    fun norm(url: String) = runCatching { com.myself.app.nas.normalizeNasBaseUrl(url.trim()) }.getOrDefault(url.trim())
+    return userA.trim().equals(userB.trim(), ignoreCase = true) && norm(urlA) == norm(urlB)
+}
+
+/** [needsPassword]: the NAS from the backup has no password on this phone yet. */
+fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val parts = listOf(
         "${file.treinos.size} treinos",
         "${file.mente.attempts.size} registos da Mente",
         "${file.rede.size} contactos",
     )
-    return "Cópia importada: ${parts.joinToString(", ")}. Volta a escrever a palavra-passe do NAS."
+    val tail = if (needsPassword) " Volta a escrever a palavra-passe do NAS em Definições." else ""
+    return "Cópia importada: ${parts.joinToString(", ")}.$tail"
 }
