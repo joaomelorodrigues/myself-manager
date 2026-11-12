@@ -147,8 +147,8 @@ fun DefinicoesScreen(
                     "Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-            OutlinedTextField(username, { username = it }, label = { Text("Utilizador") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.address())
+            OutlinedTextField(username, { username = it }, label = { Text("Utilizador") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.user())
             OutlinedTextField(
                 password,
                 { password = it },
@@ -156,7 +156,7 @@ fun DefinicoesScreen(
                 supportingText = { Text(if (state.hasPassword) "Em branco mantém a que já está guardada." else "Fica cifrada neste telemóvel.") },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = NasKeyboards.password(),
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
                     TextButton(onClick = { showPassword = !showPassword }, modifier = Modifier.height(48.dp)) {
@@ -164,8 +164,8 @@ fun DefinicoesScreen(
                     }
                 },
             )
-            OutlinedTextField(folder, { folder = it }, label = { Text("Pasta base") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Nome do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(folder, { folder = it }, label = { Text("Pasta base") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.folder())
+            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Nome do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.device())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Confiar no certificado deste NAS", modifier = Modifier.weight(1f))
                 Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Confiar no certificado deste NAS" })

@@ -3,6 +3,7 @@ package com.myself.app.ui.theme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -66,13 +69,14 @@ fun clampDate(year: Int, month: Int, day: Int, earliest: LocalDate, latest: Loca
 /**
  * Vertical wheel: the centred item is the value, the others shrink, tilt and fade
  * towards the edges. It snaps to an item after a fling and reports it with [onSelect]
- * once the wheel stops. A new [selectedIndex] from outside (a clamped day, an
- * accessibility action) scrolls the wheel there.
+ * once the wheel stops. A new [selectedIndex] from outside (a clamped day, a typed
+ * value, an accessibility action) glides the wheel there without being reported back.
  *
  * For accessibility the wheel is one adjustable control named [label] whose value
  * is [valueText]; swiping up or down moves it one item.
  *
- * @param onTick called whenever another item passes the centre, for a haptic tick.
+ * @param onTick called whenever the person moves another item past the centre, for a haptic tick.
+ * @param onCentreTap called when the centred row is tapped (other rows scroll to the centre).
  * @param item draws one row; `focus()` is 1 for the centred row and falls to 0 one row away.
  */
 @Composable
@@ -87,6 +91,7 @@ fun WheelPicker(
     visibleItems: Int = 5,
     indicator: Boolean = true,
     onTick: () -> Unit = {},
+    onCentreTap: (() -> Unit)? = null,
     item: @Composable (index: Int, focus: () -> Float) -> Unit,
 ) {
     val last = (count - 1).coerceAtLeast(0)
@@ -97,20 +102,30 @@ fun WheelPicker(
     val select by rememberUpdatedState(onSelect)
     val tick by rememberUpdatedState(onTick)
     val selected by rememberUpdatedState(selectedIndex)
+    // Who moved the wheel last: true once the person drags it or taps a row (a drag and
+    // its fling may stop more than once), false while it glides to a value from outside.
+    // Stops of such a glide are not reported, so a glide cut short by the next typed or
+    // clamped value is never echoed back half-way.
+    var moved by remember { mutableStateOf(false) }
 
+    LaunchedEffect(state) {
+        state.interactionSource.interactions.collect { if (it is DragInteraction.Start) moved = true }
+    }
     // Report the value once the wheel comes to rest, not on every row it passes.
     LaunchedEffect(state) {
         snapshotFlow { state.isScrollInProgress }.filter { !it }.collect {
             val now = state.centredIndex()
-            if (now in 0..last && now != selected) select(now)
+            if (moved && now in 0..last && now != selected) select(now)
         }
     }
     LaunchedEffect(state) {
-        snapshotFlow { centre }.drop(1).collect { if (state.isScrollInProgress) tick() }
+        snapshotFlow { centre }.drop(1).collect { if (state.isScrollInProgress && moved) tick() }
     }
-    // A value set from outside: move the wheel to it (after the person lets go).
+    // A value set from outside: move the wheel to it. It waits while the person is
+    // still moving the wheel, but takes over an earlier glide that has not ended.
     LaunchedEffect(selectedIndex, count) {
-        if (count > 0 && !state.isScrollInProgress && selectedIndex in 0..last && state.centredIndex() != selectedIndex) {
+        if (count > 0 && !(moved && state.isScrollInProgress) && selectedIndex in 0..last && state.centredIndex() != selectedIndex) {
+            moved = false
             state.animateScrollToItem(selectedIndex)
         }
     }
@@ -151,7 +166,12 @@ fun WheelPicker(
                         .fillMaxWidth()
                         .height(itemHeight)
                         .clickable(interactionSource = null, indication = null) {
-                            scope.launch { state.animateScrollToItem(index) }
+                            if (index == state.centredIndex()) {
+                                onCentreTap?.invoke()
+                            } else {
+                                moved = true
+                                scope.launch { state.animateScrollToItem(index) }
+                            }
                         }
                         .graphicsLayer {
                             val d = state.distanceFromCentre(index)
@@ -186,6 +206,7 @@ fun WheelPicker(
     indicator: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.headlineLarge,
     onTick: () -> Unit = {},
+    onCentreTap: (() -> Unit)? = null,
 ) {
     WheelPicker(
         count = items.size,
@@ -198,6 +219,7 @@ fun WheelPicker(
         visibleItems = visibleItems,
         indicator = indicator,
         onTick = onTick,
+        onCentreTap = onCentreTap,
     ) { index, focus ->
         WheelText(items[index], focus, textStyle, suffix)
     }

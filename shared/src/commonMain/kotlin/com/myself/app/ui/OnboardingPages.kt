@@ -14,6 +14,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -50,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -62,18 +65,27 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -362,25 +374,51 @@ internal fun BirthPage(date: LocalDate, today: LocalDate, onDate: (LocalDate) ->
     }
 }
 
+/**
+ * The weight on a ruler. Tapping the big number (or "escreve o peso") turns it into a
+ * field: [typed] is the text in it, null while the number is shown. [onTyped] gets
+ * each edit (and the current value when typing starts); [problem] is the line in red
+ * under a number that cannot be used; [onTypedDone] is OK on the keyboard or the page.
+ */
 @Composable
-internal fun WeightPage(kg: Float, onKg: (Float) -> Unit) {
+internal fun WeightPage(
+    kg: Float,
+    onKg: (Float) -> Unit,
+    typed: String? = null,
+    onTyped: (String) -> Unit = {},
+    problem: String? = null,
+    onTypedDone: () -> Unit = {},
+) {
     QuestionPage("Qual é o teu *peso*?", "Serve para as metas de proteína e para veres a tua evolução.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    weightShown(kg),
-                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 76.sp, lineHeight = 80.sp),
-                    color = TextPrimary,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                Text(
-                    " kg",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Lime,
-                    modifier = Modifier.alignByBaseline(),
+            val big = MaterialTheme.typography.displaySmall.copy(fontSize = 76.sp, lineHeight = 80.sp)
+            val unit = MaterialTheme.typography.headlineSmall
+            if (typed == null) {
+                Row(
+                    Modifier
+                        .clip(NumberShape)
+                        .clickable(onClickLabel = "Escrever o peso", role = Role.Button) { onTyped(weightShown(kg)) }
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(weightShown(kg), style = big, color = TextPrimary, modifier = Modifier.alignByBaseline())
+                    Text(" kg", style = unit, color = Lime, modifier = Modifier.alignByBaseline())
+                }
+            } else {
+                NumberEntry(
+                    text = typed,
+                    onText = onTyped,
+                    allowed = ::weightInputAllowed,
+                    onDone = onTypedDone,
+                    label = "Peso em quilos",
+                    unit = " kg",
+                    keyboardType = KeyboardType.Decimal,
+                    style = big,
+                    unitStyle = unit,
+                    framed = true,
                 )
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             RulerPicker(
                 value = kg,
                 onValueChange = onKg,
@@ -391,27 +429,201 @@ internal fun WeightPage(kg: Float, onKg: (Float) -> Unit) {
                 valueText = { "${weightShown(it)} kg" },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(4.dp))
-            Text("Arrasta a régua", color = TextTertiary, style = MaterialTheme.typography.labelMedium)
+            TypingLine(
+                typing = typed != null,
+                hint = "Arrasta a régua ou",
+                link = "escreve o peso",
+                onLink = { onTyped(weightShown(kg)) },
+                range = "Entre 30 e 200 kg",
+                problem = problem,
+                onDone = onTypedDone,
+            )
         }
     }
 }
 
+/**
+ * The height on a wheel. Tapping the centred row (or "escreve a altura") puts a field
+ * over it, with the same [typed], [onTyped], [problem] and [onTypedDone] as [WeightPage];
+ * the wheel turns under the field to each height that can be used.
+ */
 @Composable
-internal fun HeightPage(cm: Int, onCm: (Int) -> Unit, onTick: () -> Unit) {
+internal fun HeightPage(
+    cm: Int,
+    onCm: (Int) -> Unit,
+    onTick: () -> Unit,
+    typed: String? = null,
+    onTyped: (String) -> Unit = {},
+    problem: String? = null,
+    onTypedDone: () -> Unit = {},
+) {
     val items = remember { HEIGHT_RANGE.map { it.toString() } }
+    val rowHeight = 60.dp
     QuestionPage("Qual é a tua *altura*?", "Junto com o peso, ajuda a calcular as calorias de que precisas.") {
-        WheelPicker(
-            items = items,
-            selectedIndex = heightIndex(cm),
-            onSelect = { onCm(heightAt(it)) },
-            label = "Altura",
-            suffix = "cm",
-            itemHeight = 60.dp,
-            textStyle = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.fillMaxWidth(),
-            onTick = onTick,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // The wheel gives way first when the keyboard leaves little room.
+            Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                WheelPicker(
+                    items = items,
+                    selectedIndex = heightIndex(cm),
+                    onSelect = { onCm(heightAt(it)) },
+                    label = "Altura",
+                    suffix = "cm",
+                    itemHeight = rowHeight,
+                    textStyle = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.fillMaxWidth(),
+                    onTick = onTick,
+                    onCentreTap = { onTyped(cm.toString()) },
+                )
+                if (typed != null) {
+                    // Covers the centred row, between the wheel's two lime lines.
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(rowHeight - 8.dp)
+                            .background(MaterialTheme.colorScheme.background)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SurfaceLow),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NumberEntry(
+                            text = typed,
+                            onText = onTyped,
+                            allowed = ::heightInputAllowed,
+                            onDone = onTypedDone,
+                            label = "Altura em centímetros",
+                            unit = " cm",
+                            keyboardType = KeyboardType.Number,
+                            style = MaterialTheme.typography.displaySmall,
+                            unitStyle = MaterialTheme.typography.titleMedium,
+                            framed = false,
+                        )
+                    }
+                }
+            }
+            TypingLine(
+                typing = typed != null,
+                hint = "Desliza a roda ou",
+                link = "escreve a altura",
+                onLink = { onTyped(cm.toString()) },
+                range = "Entre 120 e 220 cm",
+                problem = problem,
+                onDone = onTypedDone,
+            )
+        }
+    }
+}
+
+private val NumberShape = RoundedCornerShape(24.dp)
+
+/**
+ * A big number turned into a field: the value is selected at first, so typing replaces
+ * it, and the unit sits right after the digits. It opens the keyboard by itself. Edits
+ * that [allowed] refuses (a letter, a fourth digit) are ignored.
+ */
+@Composable
+private fun NumberEntry(
+    text: String,
+    onText: (String) -> Unit,
+    allowed: (String) -> Boolean,
+    onDone: () -> Unit,
+    label: String,
+    unit: String,
+    keyboardType: KeyboardType,
+    style: TextStyle,
+    unitStyle: TextStyle,
+    framed: Boolean,
+) {
+    val focus = remember { FocusRequester() }
+    var field by remember { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val textStyle = style.copy(color = TextPrimary, textAlign = TextAlign.Center)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // As wide as the digits (a "0" when empty), so the unit follows them as they grow.
+    val width = with(density) { measurer.measure(field.text.ifEmpty { "0" }, textStyle).size.width.toDp() } + 4.dp
+    BasicTextField(
+        value = field,
+        onValueChange = { next ->
+            if (allowed(next.text)) {
+                field = next
+                if (next.text != text) onText(next.text)
+            }
+        },
+        singleLine = true,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(Lime),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = keyboardType,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.focusRequester(focus).semantics { contentDescription = label },
+        decorationBox = { inner ->
+            Row(
+                if (framed) {
+                    Modifier
+                        .clip(NumberShape)
+                        .background(SurfaceLow)
+                        .border(1.5.dp, Lime, NumberShape)
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                } else {
+                    Modifier
+                },
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Box(Modifier.width(width).alignByBaseline()) { inner() }
+                Text(unit, style = unitStyle, color = Lime, maxLines = 1, modifier = Modifier.alignByBaseline())
+            }
+        },
+    )
+}
+
+/**
+ * Under the ruler or the wheel: "Arrasta a régua ou *escreve o peso*" while the picker
+ * is in use; the range (or what is wrong) and OK while typing. OK matters on iPhone,
+ * whose number pads have no return key.
+ */
+@Composable
+private fun TypingLine(
+    typing: Boolean,
+    hint: String,
+    link: String,
+    onLink: () -> Unit,
+    range: String,
+    problem: String?,
+    onDone: () -> Unit,
+) {
+    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!typing) {
+            Text(hint, color = TextTertiary, style = MaterialTheme.typography.labelMedium)
+            LinkText(link, onLink)
+        } else {
+            Text(
+                problem ?: range,
+                color = if (problem != null) HeartStart else TextTertiary,
+                style = if (problem != null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.labelMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            LinkText("OK", onDone)
+        }
+    }
+}
+
+/** A short lime action inside a line of text, with a 48dp touch target. */
+@Composable
+private fun LinkText(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(ChipShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Lime, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -542,7 +754,10 @@ private fun RadioMark(selected: Boolean) {
     }
 }
 
-/** The NAS form, as before: address, DSM user and password, base folder, device name. */
+/**
+ * The NAS form, as before: address, DSM user and password, base folder, device name.
+ * The fields stay put but cannot be edited while the app signs in ([enabled] false).
+ */
 @Composable
 internal fun NasPage(
     url: String,
@@ -555,6 +770,7 @@ internal fun NasPage(
     onBase: (String) -> Unit,
     device: String,
     onDevice: (String) -> Unit,
+    enabled: Boolean = true,
 ) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -566,25 +782,28 @@ internal fun NasPage(
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             url, onUrl,
+            enabled = enabled,
             label = { Text("Endereço do NAS") },
             placeholder = { Text("https://nas.example.com:5001") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            keyboardOptions = NasKeyboards.address(),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             user, onUser,
+            enabled = enabled,
             label = { Text("Utilizador DSM") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardOptions = NasKeyboards.user(),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             password, onPassword,
+            enabled = enabled,
             label = { Text("Palavra-passe DSM") },
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+            keyboardOptions = NasKeyboards.password(),
             trailingIcon = {
                 TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Ocultar" else "Mostrar") }
             },
@@ -592,18 +811,138 @@ internal fun NasPage(
         )
         OutlinedTextField(
             base, onBase,
+            enabled = enabled,
             label = { Text("Pasta base") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            keyboardOptions = NasKeyboards.folder(),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             device, onDevice,
+            enabled = enabled,
             label = { Text("Nome do dispositivo") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardOptions = NasKeyboards.device(),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(4.dp))
+    }
+}
+
+const val NAS_CODE_LENGTH = 6
+
+/**
+ * The NAS screen once DSM asks for a one-time code: six boxes for the code from the
+ * authenticator app. [onSubmit] runs on the keyboard's OK once all six digits are in.
+ */
+@Composable
+internal fun NasCodePage(
+    code: String,
+    onCode: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onEdit: () -> Unit,
+    enabled: Boolean = true,
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(12.dp))
+        QuestionHeader(
+            "Só falta o *código*",
+            "Escreve o código da app de autenticação. Só o pedimos desta vez: depois, este telemóvel fica autorizado no NAS.",
+        )
+        Spacer(Modifier.height(32.dp))
+        CodeField(code, onCode, onSubmit, enabled)
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Alterar os dados do NAS", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun CodeField(code: String, onCode: (String) -> Unit, onSubmit: () -> Unit, enabled: Boolean) {
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    // Opens the number pad once the code screen has faded in.
+    LaunchedEffect(Unit) {
+        delay(300)
+        runCatching { focus.requestFocus() }
+    }
+    BasicTextField(
+        value = code,
+        // Digits only, so a pasted "123 456" or an autofilled code still fits.
+        onValueChange = { onCode(it.filter { ch -> ch in '0'..'9' }.take(NAS_CODE_LENGTH)) },
+        enabled = enabled,
+        singleLine = true,
+        // The digits are drawn in the boxes; the field itself stays invisible.
+        textStyle = TextStyle(color = Color.Transparent),
+        cursorBrush = SolidColor(Color.Transparent),
+        keyboardOptions = NasKeyboards.code(),
+        keyboardActions = KeyboardActions(onDone = { if (code.length == NAS_CODE_LENGTH) onSubmit() }),
+        modifier = Modifier
+            .widthIn(max = 380.dp)
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused }
+            .semantics {
+                contentDescription = "Código de $NAS_CODE_LENGTH dígitos"
+                contentType = ContentType.SmsOtpCode
+            },
+        decorationBox = { inner ->
+            Box {
+                Box(Modifier.matchParentSize()) { inner() }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(NAS_CODE_LENGTH) { i ->
+                        val active = focused && enabled && i == code.length.coerceAtMost(NAS_CODE_LENGTH - 1)
+                        CodeBox(code.getOrNull(i), active, Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun CodeBox(digit: Char?, active: Boolean, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    val border by animateColorAsState(if (active) Lime else SurfaceHigh, tween(160), label = "codeBox")
+    Box(
+        modifier
+            .height(64.dp)
+            .clip(shape)
+            .background(SurfaceLow)
+            .border(1.5.dp, border, shape)
+            .clearAndSetSemantics {}, // the field itself reads out the code
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(digit?.toString().orEmpty(), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+    }
+}
+
+/** The NAS screen after DSM accepted the login: a lime tick that pops in. */
+@Composable
+internal fun NasConnectedPage() {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val pop by animateFloatAsState(
+        if (shown) 1f else 0.6f,
+        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
+        label = "nasTick",
+    )
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(112.dp).scale(pop).clip(CircleShape).background(Lime),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(56.dp))
+        }
+        Spacer(Modifier.height(28.dp))
+        QuestionHeader("Ligado ao *NAS*", "Este telemóvel fica autorizado. A partir de agora, os teus dados têm uma cópia no teu NAS.")
     }
 }

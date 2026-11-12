@@ -374,6 +374,35 @@ class SynologyClientTest {
     }
 
     @Test
+    fun schemeTypedWithCapitalsOrSpacesIsAcceptedInLowercase() {
+        // Phone keyboards capitalise the first letter: "Https://…" used to be refused.
+        assertEquals("https://nas.example.com:5001", normalizeNasBaseUrl("Https://nas.example.com:5001"))
+        assertEquals("http://192.168.1.10:5000", normalizeNasBaseUrl("HTTP://192.168.1.10:5000/"))
+        assertEquals("https://nas.example.com:5001", normalizeNasBaseUrl("  hTTpS://nas.example.com:5001/webapi \n"))
+        assertEquals("https://nas.example.com:5001", normalizeNasBaseUrl(" Https://nas.example.com:5001\t"))
+        assertEquals("https://nas.example.com:5001", normalizeNasBaseUrl("https:// nas.example.com:5001"))
+        assertEquals("https://nas.example.com:5001", normalizeNasBaseUrl("Https ://nas.example.com:5001"))
+        // Only the scheme changes: the host keeps its letters, the path stays as typed.
+        assertEquals("https://NAS.Example:5001", normalizeNasBaseUrl("HTTPS://NAS.Example:5001"))
+        assertEquals("https://nas.example/Base", normalizeNasBaseUrl("Https://nas.example/Base/"))
+        assertEquals("NAS.example", nasHost("Https://NAS.example:5001"))
+        assertEquals("https://[fe80::1]:5001", normalizeNasBaseUrl("HTTPS://[fe80::1]:5001"))
+
+        fun problem(raw: String): String? =
+            runCatching { normalizeNasBaseUrl(raw) }.exceptionOrNull()?.message
+        // Nothing else is let through.
+        assertEquals("NAS URL must start with http:// or https://.", problem("Ftp://nas.local"))
+        assertEquals("NAS URL must start with http:// or https://.", problem("Nas.local:5000"))
+        assertEquals("NAS URL must start with http:// or https://.", problem("HTTP:nas"))
+        assertEquals("NAS URL is not valid.", problem("Https://nas local:5000"))
+        assertEquals("NAS URL is not valid.", problem("Https://nas.example.com :5001"))
+        assertEquals("NAS URL is not valid.", problem("Ht tps://nas.example.com"))
+        assertEquals("NAS URL is not valid.", problem("://nas.example.com"))
+        assertEquals("NAS URL needs a host.", problem("Https://my_nas:5000"))
+        assertEquals("NAS URL needs a host.", problem("HTTPS://"))
+    }
+
+    @Test
     fun unreachableNasIsReportedWithoutThrowingAwayTheMessage() = runTest {
         val client = synology { throw IOException("Connection refused") }
         val error = runCatching {

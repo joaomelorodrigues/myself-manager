@@ -2,6 +2,7 @@ package com.myself.app.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 
@@ -61,6 +62,74 @@ class OnboardingModelTest {
         assertEquals(220, heightAt(100))
         assertEquals(220, heightAt(500))
         for (cm in HEIGHT_RANGE) assertEquals(cm, heightAt(heightIndex(cm)))
+    }
+
+    @Test
+    fun typedWeightTakesACommaOrADotAndLandsOnTheRulerMarks() {
+        assertEquals(74.5f, typedWeight("74,5"))
+        assertEquals(74.5f, typedWeight("74.5"))
+        assertEquals(81f, typedWeight(" 81 "))
+        assertEquals(74f, typedWeight("74,"))
+        assertEquals(74.5f, typedWeight("74,3")) // to the nearest half kilo
+        assertEquals(74f, typedWeight("74,2"))
+        assertEquals(30f, typedWeight("30"))
+        assertEquals(200f, typedWeight("200"))
+        assertEquals(200f, typedWeight("200,0"))
+        assertEquals(null, typedWeight("29,5"))
+        assertEquals(null, typedWeight("200,5"))
+        assertEquals(null, typedWeight("250"))
+        assertEquals(null, typedWeight("7"))
+        assertEquals(null, typedWeight(""))
+        assertEquals(null, typedWeight(","))
+        assertEquals(null, typedWeight("7a"))
+        assertEquals(null, typedWeight("-70"))
+        assertEquals(null, typedWeight("1e2"))
+        assertEquals(null, typedWeight(null))
+        // What the typed value shows and saves.
+        assertEquals("74,5", weightShown(typedWeight("74.3")!!))
+        assertEquals("74.5", weightStored(typedWeight("74,5")!!))
+    }
+
+    @Test
+    fun typedHeightIsWholeCentimetresOnTheWheel() {
+        assertEquals(178, typedHeight("178"))
+        assertEquals(178, typedHeight(" 178 "))
+        assertEquals(120, typedHeight("120"))
+        assertEquals(220, typedHeight("220"))
+        assertEquals(null, typedHeight("119"))
+        assertEquals(null, typedHeight("221"))
+        assertEquals(null, typedHeight("17"))
+        assertEquals(null, typedHeight("178,5"))
+        assertEquals(null, typedHeight("1.78"))
+        assertEquals(null, typedHeight(""))
+        assertEquals(null, typedHeight(null))
+        for (cm in HEIGHT_RANGE) assertEquals(cm, heightAt(heightIndex(typedHeight(cm.toString())!!)))
+    }
+
+    @Test
+    fun theFieldsLetThroughOnlyWhatCanBecomeANumber() {
+        for (ok in listOf("", "7", "74", "174", "74,", "74.", "74,5", "74.5", ",5")) assertTrue(weightInputAllowed(ok), ok)
+        for (bad in listOf("1745", "74,55", "74,5,", "74a", "-7", "7 4", "74;5")) assertFalse(weightInputAllowed(bad), bad)
+        for (ok in listOf("", "1", "17", "178")) assertTrue(heightInputAllowed(ok), ok)
+        for (bad in listOf("1780", "17,8", "17.8", "a", " 178")) assertFalse(heightInputAllowed(bad), bad)
+    }
+
+    @Test
+    fun aTypedNumberTurnsRedOnlyOnceItCannotBeUsed() {
+        // Still being typed: no red yet.
+        assertEquals(null, typedWeightProblem("7", tried = false))
+        assertEquals(null, typedWeightProblem("", tried = false))
+        assertEquals(null, typedWeightProblem("74,5", tried = true))
+        // Too big already, or OK / "Continuar" pressed on it.
+        assertEquals(WEIGHT_PROBLEM, typedWeightProblem("250", tried = false))
+        assertEquals(WEIGHT_PROBLEM, typedWeightProblem("7", tried = true))
+        assertEquals(WEIGHT_PROBLEM, typedWeightProblem("", tried = true))
+        assertEquals(null, typedHeightProblem("17", tried = false))
+        assertEquals(null, typedHeightProblem("178", tried = true))
+        assertEquals(HEIGHT_PROBLEM, typedHeightProblem("230", tried = false))
+        assertEquals(HEIGHT_PROBLEM, typedHeightProblem("17", tried = true))
+        assertEquals("O peso vai de 30 a 200 kg.", WEIGHT_PROBLEM)
+        assertEquals("A altura vai de 120 a 220 cm.", HEIGHT_PROBLEM)
     }
 
     @Test
