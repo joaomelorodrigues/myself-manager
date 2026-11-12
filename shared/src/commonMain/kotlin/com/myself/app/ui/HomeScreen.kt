@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.painterResource
@@ -163,7 +164,18 @@ fun HomeScreen(
         proxima?.let { meal ->
             AppCard(onClick = onMeal, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconPill(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
+                    if (meal.image.isNullOrBlank()) {
+                        IconPill(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
+                    } else {
+                        com.myself.app.nutri.RecipePhoto(
+                            meal.image,
+                            meal.title,
+                            Modifier
+                                .size(64.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                .testTag("home-meal-photo"),
+                        )
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("Próxima refeição", color = Muted, style = MaterialTheme.typography.labelMedium)
                         Text(meal.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
