@@ -78,12 +78,12 @@ class UiShots {
     }
 
     @Test
-    fun mais() = shot("mais", "redesign-mais.png") {
+    fun mais() = shot("mais") {
         MaisScreen(onSaude = {}, onRede = {}, onMente = {}, onDefinicoes = {})
     }
 
     @Test
-    fun hoje() = shot("hoje", "redesign-hoje.png") {
+    fun hoje() = shot("hoje") {
         val program = programById("corpo-12")
         val day = program.days.first()
         val start = LocalDate.parse("2026-11-09")
@@ -120,7 +120,7 @@ class UiShots {
     }
 
     @Test
-    fun saude() = shot("saude", "redesign-saude.png") {
+    fun saude() = shot("saude") {
         val days = sampleSaude()
         SaudeScreen(days, days.last().date, loading = false, onSelect = {}, onOpen = {})
     }
@@ -164,7 +164,7 @@ class UiShots {
 
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
-    fun treinoEsforco() = shot("treino-esforco", "redesign-treino.png") {
+    fun treinoEsforco() = shot("treino-esforco") {
         val program = programById("corpo-12")
         val start = LocalDate.parse("2026-11-09")
         TreinoScreen(
@@ -246,7 +246,7 @@ class UiShots {
     }
 
     @Test
-    fun treino() = shot("treino", "redesign-treino-player.png") {
+    fun treino() = shot("treino") {
         val program = programById("corpo-12")
         val start = LocalDate.parse("2026-11-09")
         TreinoScreen(
@@ -294,7 +294,7 @@ class UiShots {
     }
 
     @Test
-    fun progresso() = shot("progresso", "redesign-progresso.png") {
+    fun progresso() = shot("progresso") {
         val sets = listOf(LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true))
         val history = listOf(
             TreinoSession(
@@ -331,7 +331,7 @@ class UiShots {
     }
 
     @Test
-    fun definicoes() = shot("definicoes", "redesign-definicoes.png") {
+    fun definicoes() = shot("definicoes") {
         DefinicoesScreen(
             state = UiState(
                 healthAvailable = true,
@@ -369,7 +369,7 @@ class UiShots {
     }
 
     @Test
-    fun nutricao168() = shot("nutricao-168", "redesign-nutricao.png") {
+    fun nutricao168() = shot("nutricao-168") {
         NutriScreen(nutri("plano", mode = "16:8", now = java.time.LocalTime.of(9, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
     }
 
@@ -471,7 +471,7 @@ class UiShots {
     }
 
     @Test
-    fun menteLista() = shot("mente-lista", "redesign-mente.png") {
+    fun menteLista() = shot("mente-lista") {
         com.myself.app.mente.MenteHub(false, emptyList(), {}, {}, {}, {}, initialFilter = "essenciais")
     }
 
@@ -502,7 +502,7 @@ class UiShots {
     }
 
     @Test
-    fun menteSchulte() = shot("mente-schulte", "redesign-mente-jogo.png") { com.myself.app.mente.SchultePreview() }
+    fun menteSchulte() = shot("mente-schulte") { com.myself.app.mente.SchultePreview() }
 
     @Test
     fun menteStroop() = shot("mente-stroop") { com.myself.app.mente.StroopPreview() }
@@ -523,7 +523,7 @@ class UiShots {
     fun redeVazia() = shot("rede-vazia") { rede(com.myself.app.rede.RedeUi()) }
 
     @Test
-    fun redeLista() = shot("rede-lista", "redesign-rede.png") {
+    fun redeLista() = shot("rede-lista") {
         rede(com.myself.app.rede.RedeUi(people = samplePeople()))
     }
 
@@ -557,15 +557,36 @@ class UiShots {
         com.myself.app.rede.Person("4", "Jordan Lee", "", "", "", "Friend", emptyList(), null, "Met at a class."),
     )
 
-    private fun shot(name: String, redesign: String? = null, content: @androidx.compose.runtime.Composable () -> Unit) {
+    @Test
+    fun onboarding() = shot("onboarding") { OnboardingScreen {} }
+
+    @Test
+    fun treinoResumo() = shot("treino-resumo") {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        val session = blankSession(start, 1, "A", false, program).let { s ->
+            s.copy(
+                finishedAt = "2026-11-09T19:00:00+00:00",
+                durationMinutes = 48,
+                exercises = s.exercises.map { e -> e.copy(sets = e.sets.map { set -> set.copy(done = true, kg = 40.0, reps = 8) }) },
+            )
+        }
+        TreinoScreen(
+            state = TreinoUi(planId = program.id, planName = program.name, startDate = start, date = start, page = "resumo", showSummary = true, session = session),
+            onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
+            onSwap = {}, onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
+        )
+    }
+
+    /** Sample data only (Alex, Sam, example.com). Images land in app/build/outputs/roborazzi. */
+    private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent { HealthSyncTheme(content) }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))
-        if (redesign != null) rule.onRoot().captureRoboImage(File(dir, redesign))
     }
 
     companion object {
-        private val dir = File("/opt/cursor/artifacts/screenshots")
+        private val dir = File("build/outputs/roborazzi")
 
         @JvmStatic
         @BeforeClass
