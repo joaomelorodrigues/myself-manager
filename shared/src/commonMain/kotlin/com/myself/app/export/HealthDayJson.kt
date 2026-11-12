@@ -32,13 +32,13 @@ fun buildHealthDay(
 
     val summary = DaySummaryJson(
         steps = aggregates.steps ?: stepsFromRecords,
-        stepsSource = if (aggregates.steps != null) "health_connect_aggregate" else "sum_of_records",
+        stepsSource = if (aggregates.steps != null) aggregates.source else "sum_of_records",
         distanceMeters = (aggregates.distanceMeters ?: distanceFromRecords).round3(),
-        distanceSource = if (aggregates.distanceMeters != null) "health_connect_aggregate" else "sum_of_records",
+        distanceSource = if (aggregates.distanceMeters != null) aggregates.source else "sum_of_records",
         activeCaloriesKcal = (aggregates.activeCaloriesKcal ?: activeFromRecords).round3(),
-        activeCaloriesSource = if (aggregates.activeCaloriesKcal != null) "health_connect_aggregate" else "sum_of_records",
+        activeCaloriesSource = if (aggregates.activeCaloriesKcal != null) aggregates.source else "sum_of_records",
         totalCaloriesKcal = (aggregates.totalCaloriesKcal ?: totalFromRecords).round3(),
-        totalCaloriesSource = if (aggregates.totalCaloriesKcal != null) "health_connect_aggregate" else "sum_of_records",
+        totalCaloriesSource = if (aggregates.totalCaloriesKcal != null) aggregates.source else "sum_of_records",
         sleep = sleepSummary(inputs.sleepSessions, dayStart, dayEnd),
         restingHeartRateBpm = inputs.restingHeartRate.maxByOrNull { it.time }?.beatsPerMinute,
         avgHeartRateVariabilityRmssdMs = averageHrv(inputs.heartRateVariabilityRmssd),

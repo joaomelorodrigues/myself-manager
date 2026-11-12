@@ -157,6 +157,8 @@ data class AggregateTotals(
     val distanceMeters: Double? = null,
     val activeCaloriesKcal: Double? = null,
     val totalCaloriesKcal: Double? = null,
+    /** Written as `summary.*Source` when a total comes from the store's own de-duplicated sum. */
+    val source: String = "health_connect_aggregate",
 )
 
 data class ReadErrorInput(

@@ -285,6 +285,7 @@ internal class HealthKitGateway private constructor() : HealthGateway {
             distanceMeters = distance,
             activeCaloriesKcal = active,
             totalCaloriesKcal = if (active == null && basal == null) null else (active ?: 0.0) + (basal ?: 0.0),
+            source = "healthkit_statistics",
         )
     }
 

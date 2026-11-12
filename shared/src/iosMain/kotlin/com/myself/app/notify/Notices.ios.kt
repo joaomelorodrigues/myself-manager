@@ -83,13 +83,20 @@ actual object ReminderAlarms {
  * Shows notifications while the app is in front (iOS hides them by default) and turns a
  * tap on a workout notification into [AppEvents.openWorkout].
  *
- * `UNUserNotificationCenter.delegate` is weak; this object lives for the whole process.
+ * `UNUserNotificationCenter.delegate` is weak, so the one instance is kept in
+ * [notificationDelegate] for the whole process. (Kotlin/Native can't declare an
+ * Objective-C subclass as an `object` or give its companion fields.)
  */
-internal object NotificationDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
+internal object NotificationDelegate {
     /** Must run before the app finishes launching, so a tap that launched the app is delivered. */
     fun install() {
-        center.delegate = this
+        center.delegate = notificationDelegate
     }
+}
+
+private val notificationDelegate by lazy { NotificationCenterDelegate() }
+
+private class NotificationCenterDelegate : NSObject(), UNUserNotificationCenterDelegateProtocol {
 
     override fun userNotificationCenter(
         center: UNUserNotificationCenter,
