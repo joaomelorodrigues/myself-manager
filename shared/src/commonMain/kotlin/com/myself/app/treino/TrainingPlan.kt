@@ -46,6 +46,8 @@ data class PlanExercise(
     val gif: String,
     val substitute: Substitute,
     val legs: Boolean,
+    /** Done against the clock: the plan gives seconds ("30 s") instead of reps. */
+    val timed: Boolean = false,
 )
 
 data class Prescription(
@@ -121,8 +123,16 @@ internal fun phasePrescription(
         return Prescription(sets = 1, reps = "$minutes min", rpe = "3–4", rest = "—")
     }
     val base = RX.getValue(phaseKey).getValue(exercise.role)
+    return shapeDose(Prescription(base.sets, base.reps, base.rpe, base.rest), exercise, light)
+}
+
+/**
+ * The phase dose fitted to one exercise: "por perna" and "por lado" go after the phase's reps or
+ * seconds, any other note replaces them. The light day drops a set (never below two) and one RPE point.
+ */
+internal fun shapeDose(base: Prescription, exercise: PlanExercise, light: Boolean): Prescription {
     val reps = when (exercise.repNote) {
-        "por perna" -> "${base.reps} por perna"
+        "por perna", "por lado" -> "${base.reps} ${exercise.repNote}"
         null -> base.reps
         else -> exercise.repNote
     }
@@ -131,9 +141,9 @@ internal fun phasePrescription(
     return Prescription(sets, reps, rpe, base.rest)
 }
 
-/** Top of a rep range such as "8–10" or "8–10 por perna". Null for timed work. */
+/** Top of a rep range such as "8–10" or "8–10 por perna". Null for timed work ("30 min", "40 s"). */
 fun topReps(reps: String): Int? {
-    if (reps.contains("min")) return null
+    if (reps.contains("min") || timedWork(reps) != null) return null
     val numbers = Regex("\\d+").findAll(reps).map { it.value.toInt() }.toList()
     return numbers.maxOrNull()
 }
@@ -163,7 +173,8 @@ internal fun ex(
     substitute: Substitute,
     repNote: String? = null,
     legs: Boolean = false,
-) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs)
+    timed: Boolean = false,
+) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed)
 
 val PLAN_DAYS: Map<DayKey, PlanDay> = mapOf(
     DayKey.A to PlanDay(DayKey.A, "Treino A", "Segunda", listOf(
@@ -287,10 +298,10 @@ data class WeightHint(val keepKg: Double, val addKg: Double?, val message: Strin
 /**
  * Double progression: every completed set at the top of the rep range means
  * +2.5 kg on upper-body lifts and +5 kg on leg lifts. Otherwise keep the load
- * and add reps. Timed cardio has no load hint.
+ * and add reps. Timed work (cardio minutes, holds in seconds) has no load hint.
  */
 fun progressionHint(exercise: PlanExercise, repsLabel: String, sets: List<LoggedSet>): WeightHint? {
-    if (repsLabel.contains("min")) return null
+    if (repsLabel.contains("min") || timedWork(repsLabel) != null) return null
     val done = sets.filter { it.done }
     if (done.isEmpty() || done.size < sets.size) return null
     val top = topReps(repsLabel) ?: return null

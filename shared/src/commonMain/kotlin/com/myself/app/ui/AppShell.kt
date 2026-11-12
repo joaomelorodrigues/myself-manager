@@ -129,6 +129,9 @@ fun AppShell(
     onSkip: () -> Unit = {},
     onAddRest: (Int) -> Unit = {},
     onNotes: (String) -> Unit = {},
+    onStartWork: (Int, Int) -> Unit = { _, _ -> },
+    onPauseWork: () -> Unit = {},
+    onStopWork: () -> Unit = {},
     onClearBanner: () -> Unit = {},
     onClearTreinoBanner: () -> Unit = {},
     onImported: () -> Unit = {},
@@ -240,22 +243,25 @@ fun AppShell(
                         val window = com.myself.app.nutri.windowOf(mode, todayChoice)
                         "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(localTimeNow(), window.first, window.second).substringBefore(" · ")}"
                     }
+                    // Plans with harder versions in later phases show that week's exercises.
+                    val shownWeek = if (shown.id == treino.day) treino.week else next.week
+                    val shownExercises = com.myself.app.treino.exercisesFor(program, shown.id, shownWeek)
                     HomeScreen(
                         plan = program,
                         sessionTitle = shown.label,
-                        heroGif = shown.exercises.firstOrNull()?.gif,
-                        exerciseCount = shown.exercises.size,
+                        heroGif = shownExercises.firstOrNull()?.gif,
+                        exerciseCount = shownExercises.size,
                         sessionDuration = com.myself.app.treino.durationLabel(
                             com.myself.app.treino.sessionSeconds(
                                 program,
-                                if (shown.id == treino.day) treino.week else next.week,
-                                shown.exercises,
+                                shownWeek,
+                                shownExercises,
                                 light = shown.id == treino.day && treino.light,
                             ),
                         ),
                         week = weekStrip(program, treino.startDate, today, treino.history),
                         nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
-                        nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
+                        nextDetail = "${ptLongDate(next.date)} · ${com.myself.app.treino.exercisesFor(program, nextDay.id, next.week).size} exercícios",
                         greeting = greetingFor(profileName),
                         dateLabel = ptLongDate(today),
                         hoje = HojeSaude(
@@ -335,6 +341,9 @@ fun AppShell(
                     onSkip = onSkip,
                     onAddRest = onAddRest,
                     onNotes = onNotes,
+                    onStartWork = onStartWork,
+                    onPauseWork = onPauseWork,
+                    onStopWork = onStopWork,
                     onBackToList = onBackToList,
                     onOpenPlans = onOpenPlans,
                     onOpenDetail = onOpenDetail,

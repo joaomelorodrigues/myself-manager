@@ -13,10 +13,26 @@ data class ProgramDay(
     val id: String,
     val label: String,
     val weekdayName: String,
+    /** The session in the first phase (stage 0). */
     val exercises: List<PlanExercise>,
+    /**
+     * Harder versions of the same session for later phases: stage 1 is `stages[0]`, and so on.
+     * Each list keeps the order of [exercises], with some exercises swapped for a progression.
+     */
+    val stages: List<List<PlanExercise>> = emptyList(),
 )
 
-data class PhaseBand(val untilWeek: Int, val key: String, val name: String)
+/** Weeks up to [untilWeek] use the doses of [key]. [stage] picks the day's exercise list (0 = [ProgramDay.exercises]). */
+data class PhaseBand(val untilWeek: Int, val key: String, val name: String, val stage: Int = 0)
+
+/**
+ * Doses for plans outside the gym tables: phase key → role → sets, reps, effort and rest.
+ * [timed] holds the doses for exercises done against the clock, with seconds in place of reps.
+ */
+data class Dosing(
+    val reps: Map<String, Map<Role, Prescription>>,
+    val timed: Map<String, Map<Role, Prescription>>,
+)
 
 data class TrainingProgram(
     val id: String,
@@ -35,6 +51,10 @@ data class TrainingProgram(
     val altPattern: List<Int>? = null,
     val phases: List<PhaseBand>,
     val linear: Boolean = false,
+    /** Done at home with the body's weight and, at most, a chair, a wall, a step or a towel. */
+    val home: Boolean = false,
+    /** Its own dose tables. Null for the gym plans, which use the shared phase tables. */
+    val dosing: Dosing? = null,
 )
 
 data class SessionPick(val week: Int, val dayId: String, val date: LocalDate)
@@ -98,7 +118,10 @@ private val hypertrophyPhases = listOf(
     PhaseBand(8, "W12", "Consolidar"),
 )
 
-val PROGRAMS: List<TrainingProgram> = listOf(
+/** The gym plans first, then the at-home plans (`HomePrograms.kt`). */
+val PROGRAMS: List<TrainingProgram> by lazy { GYM_PROGRAMS + HOME_PROGRAMS }
+
+private val GYM_PROGRAMS: List<TrainingProgram> = listOf(
     TrainingProgram(
         id = "corpo-12",
         name = "Corpo inteiro 12 semanas",
@@ -226,11 +249,51 @@ fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise,
         val rpe = if (light) "7 (−1)" else if (heavy) "8" else "6"
         return Prescription(sets, "5", rpe, "3 min")
     }
+    program.dosing?.let { dosing ->
+        val table = if (exercise.timed) dosing.timed else dosing.reps
+        val base = table.getValue(phaseFor(program, week).key).getValue(exercise.role)
+        return shapeDose(base, exercise, light)
+    }
     return phasePrescription(phaseFor(program, week).key, exercise, light, zone2 = exercise.id == "3666")
 }
 
+/** Exercise list of the phase [week] falls in. */
+fun TrainingProgram.stageFor(week: Int): Int =
+    (phases.firstOrNull { week <= it.untilWeek } ?: phases.last()).stage
+
+/** The day's exercises at [stage]; a stage the day does not define falls back to the nearest earlier one. */
+fun ProgramDay.exercisesAt(stage: Int): List<PlanExercise> =
+    if (stage <= 0 || stages.isEmpty()) exercises else stages[minOf(stage, stages.size) - 1]
+
+/** Every exercise this day uses in any phase, once each. Saved sessions are matched against these. */
+fun ProgramDay.allExercises(): List<PlanExercise> =
+    (exercises + stages.flatten()).distinctBy { it.id }
+
+/** The session [dayId] in [week], with the exercises of that week's phase. */
+fun exercisesFor(program: TrainingProgram, dayId: String, week: Int): List<PlanExercise> =
+    program.days.firstOrNull { it.id == dayId }?.exercisesAt(program.stageFor(week)).orEmpty()
+
+/** True when later phases swap exercises for harder versions. */
+val TrainingProgram.staged: Boolean get() = days.any { it.stages.isNotEmpty() }
+
+/** Weeks of each exercise stage, in order: stage 0 → 1..3, stage 1 → 4..8. Consecutive bands with the same stage merge. */
+fun stageWeeks(program: TrainingProgram): List<Pair<Int, IntRange>> {
+    val out = mutableListOf<Pair<Int, IntRange>>()
+    var from = 1
+    program.phases.forEach { band ->
+        val last = out.lastOrNull()
+        if (last != null && last.first == band.stage) {
+            out[out.lastIndex] = band.stage to (last.second.first..band.untilWeek)
+        } else {
+            out += band.stage to (from..band.untilWeek)
+        }
+        from = band.untilWeek + 1
+    }
+    return out
+}
+
 fun programExercise(program: TrainingProgram, dayId: String, exerciseId: String): PlanExercise? =
-    program.days.firstOrNull { it.id == dayId }?.exercises?.firstOrNull { it.id == exerciseId }
+    program.days.firstOrNull { it.id == dayId }?.allExercises()?.firstOrNull { it.id == exerciseId }
 
 fun weekOf(start: LocalDate, date: LocalDate, weeks: Int): Int {
     if (date.isBefore(start)) return 1

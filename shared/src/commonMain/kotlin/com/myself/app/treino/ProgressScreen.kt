@@ -82,15 +82,28 @@ fun ProgressScreen(
     ) {
         Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         run {
-            val volume = weeklyVolume(finished.filter { it.planId == program.id })
+            // At home there is no load: the week is counted in sets done, and the best set in reps.
+            val home = program.home
+            val planSessions = finished.filter { it.planId == program.id }
+            val volume = if (home) weeklySets(planSessions) else weeklyVolume(planSessions)
             val lastWeek = volume.indexOfLast { it.second > 0.0 }
-            val shown = volume.take((lastWeek + 2).coerceIn(4, volume.size))
+            val cap = if (home) minOf(volume.size, maxOf(4, program.weeks)) else volume.size
+            val shown = volume.take((lastWeek + 2).coerceIn(4, cap))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
                 Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))
-                Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg na semana", Modifier.weight(1f))
+                if (home) {
+                    Metric("${(volume.getOrNull(lastWeek)?.second ?: 0.0).toInt()}", "séries/semana", Modifier.weight(1f))
+                } else {
+                    Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg na semana", Modifier.weight(1f))
+                }
             }
-            VolumeChart(shown)
+            if (home) {
+                VolumeChart(shown, title = "Séries por semana", description = "Gráfico de séries por semana", unit = { "${it.toInt()} séries" })
+                BestReps(finished)
+            } else {
+                VolumeChart(shown)
+            }
             BestLifts(finished)
             MonthCard(planCalendar(program, start, today, finished), today)
             Spacer(Modifier.height(8.dp))
@@ -187,9 +200,14 @@ private fun BestLifts(history: List<TreinoSession>) {
 }
 
 @Composable
-private fun VolumeChart(points: List<Pair<Int, Double>>) {
+private fun VolumeChart(
+    points: List<Pair<Int, Double>>,
+    title: String = "Volume por semana",
+    description: String = "Gráfico de volume semanal",
+    unit: (Float) -> String = { "${formatKg(it.toDouble())} kg" },
+) {
     AppCard(modifier = Modifier.fillMaxWidth(), accent = Primary) {
-        Text("Volume por semana", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         GradientBars(
             values = points.map { it.second.toFloat() },
             labels = points.map { "S${it.first}" },
@@ -197,9 +215,31 @@ private fun VolumeChart(points: List<Pair<Int, Double>>) {
             end = Violet,
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = "Gráfico de volume semanal" },
-            valueText = { "${formatKg(it.toDouble())} kg" },
+                .semantics { contentDescription = description },
+            valueText = unit,
         )
+    }
+}
+
+/** At home: the most reps in one set, per exercise. */
+@Composable
+private fun BestReps(history: List<TreinoSession>) {
+    val best = bestReps(history)
+    if (best.isEmpty()) return
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Text("Mais repetições numa série", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        val top = best.maxOf { it.second }
+        best.forEach { (name, reps) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text("$reps reps", style = MaterialTheme.typography.labelLarge, color = Violet)
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(Violet, RoundedCornerShape(3.dp)))
+                }
+            }
+        }
     }
 }
 

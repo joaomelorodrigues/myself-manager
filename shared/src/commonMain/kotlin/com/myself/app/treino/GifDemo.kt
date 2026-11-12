@@ -108,3 +108,28 @@ fun HeroGif(fileName: String, name: String, modifier: Modifier = Modifier.fillMa
         }
     }
 }
+
+/** Credit the animations' licence asks for wherever they are shown (exercises-dataset NOTICE). */
+const val GIF_CREDIT = "Animações © Gym visual — gymvisual.com"
+
+/** The credit on top of an animation, in a corner of its white box. */
+@Composable
+fun GifCreditOverlay(modifier: Modifier = Modifier) {
+    Text(
+        "© Gym visual",
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("gif-credit"),
+        color = Color.Black.copy(alpha = 0.45f),
+        style = MaterialTheme.typography.labelSmall,
+    )
+}
+
+/** The credit as a line of text, under lists of exercises with small animations. */
+@Composable
+fun GifCreditLine(modifier: Modifier = Modifier) {
+    Text(
+        GIF_CREDIT,
+        modifier = modifier,
+        color = Muted,
+        style = MaterialTheme.typography.labelSmall,
+    )
+}

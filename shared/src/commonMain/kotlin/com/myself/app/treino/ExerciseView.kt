@@ -152,6 +152,7 @@ fun GifZoom(fileName: String?, name: String, cues: List<String>, onDismiss: () -
     ) {
         Box(Modifier.fillMaxSize().background(Color.White)) {
             WorkoutGif(fileName, name, cues, Modifier.fillMaxSize())
+            if (hasGifAsset(fileName)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             CloseButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Ink.copy(alpha = 0.6f)),
@@ -222,6 +223,7 @@ fun ExercisePreview(
                     modifier = Modifier.fillMaxSize(),
                     onClick = { enlarged = true },
                 )
+                if (hasGifAsset(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             }
             Column {
                 Text(

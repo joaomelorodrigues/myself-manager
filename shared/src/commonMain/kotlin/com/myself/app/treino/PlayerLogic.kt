@@ -7,10 +7,18 @@ data class ExerciseCue(
     val equip: String = "",
 )
 
-/** The plan exercise behind a logged one. Sessions saved with an old swap carry the substitute's id. */
-fun planFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): PlanExercise? =
-    program.days.firstOrNull { it.id == dayId }?.exercises
-        ?.firstOrNull { it.id == logged.id || it.substitute.id == logged.id }
+/**
+ * The plan exercise behind a logged one. With [week], that week's phase is searched first (the
+ * same exercise can have another role in another phase); then every phase of the day, so a
+ * session saved in an earlier phase still finds its exercise. Sessions saved with an old swap
+ * carry the substitute's id.
+ */
+fun planFor(program: TrainingProgram, dayId: String, logged: LoggedExercise, week: Int? = null): PlanExercise? {
+    val day = program.days.firstOrNull { it.id == dayId } ?: return null
+    val matches: (PlanExercise) -> Boolean = { it.id == logged.id || it.substitute.id == logged.id }
+    if (week != null) day.exercisesAt(program.stageFor(week)).firstOrNull(matches)?.let { return it }
+    return day.allExercises().firstOrNull(matches)
+}
 
 /** Animation, muscles, equipment and every step of a plan exercise, for the read-only view. */
 fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
@@ -112,8 +120,52 @@ fun restSecondsLeft(endsAtMillis: Long, nowMillis: Long): Int {
     return ((remaining + 999) / 1000).toInt()
 }
 
+/**
+ * A timed set counting down: [left] of [total] seconds for set [set] of exercise [exercise].
+ * A "por lado" set ([sides] = 2) works the first side for the first half and the second after.
+ */
+data class WorkTimer(
+    val exercise: Int,
+    val set: Int,
+    val left: Int,
+    val total: Int,
+    val sides: Int = 1,
+    val paused: Boolean = false,
+) {
+    /** Side being worked, 1 or 2. */
+    val side: Int get() = if (sides < 2 || left > total / 2) 1 else 2
+
+    /** Seconds left on the side being worked. */
+    val sideLeft: Int get() = if (sides < 2 || side == 2) left else left - total / 2
+
+    /** Share of the set already done, 0 to 1. */
+    val progress: Float get() = if (total <= 0) 1f else (total - left).toFloat() / total
+}
+
 /** Sets not yet ticked across the whole session. */
 fun openSets(session: TreinoSession): Int = session.exercises.sumOf { exercise -> exercise.sets.count { !it.done } }
+
+/** Reps and seconds done in a home session, and the best set per exercise compared with earlier sessions. */
+data class HomeRecap(val reps: Int, val seconds: Int, val records: List<String>)
+
+/**
+ * The summary for a plan without loads: total reps, total timed seconds, and a record when an
+ * exercise's best set has more reps than in any earlier session.
+ */
+fun homeRecap(session: TreinoSession, earlier: List<TreinoSession>): HomeRecap {
+    val done = session.exercises.flatMap { exercise -> exercise.sets.filter { it.done } }
+    val records = session.exercises.mapNotNull { exercise ->
+        val best = exercise.sets.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull() ?: return@mapNotNull null
+        val previous = earlier.flatMap { it.exercises }.filter { it.id == exercise.id }
+            .flatMap { it.sets }.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull()
+        if (previous == null || best > previous) "${exercise.name} · $best reps" else null
+    }
+    return HomeRecap(
+        reps = done.filter { it.seconds == null }.sumOf { it.reps ?: 0 },
+        seconds = done.sumOf { it.seconds ?: 0 },
+        records = records,
+    )
+}
 
 fun withExtraSet(session: TreinoSession, exerciseIndex: Int): TreinoSession {
     val exercises = session.exercises.toMutableList()

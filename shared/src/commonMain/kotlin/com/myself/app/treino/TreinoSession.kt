@@ -1,15 +1,24 @@
 package com.myself.app.treino
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.datetime.LocalDate
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class LoggedSet(
     val kg: Double? = null,
     val reps: Int? = null,
     val done: Boolean = false,
+    /**
+     * Seconds of work in a timed set ("30 s"), both sides together. Left out of the JSON while
+     * null, so sets with reps (every gym session) are written exactly as before.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val seconds: Int? = null,
 )
 
 @Serializable
@@ -70,17 +79,25 @@ fun blankSession(
         light = light,
         planId = program.id,
         planName = program.name,
-        exercises = day.exercises.map { exercise ->
+        exercises = day.exercisesAt(program.stageFor(week)).map { exercise ->
             val rx = prescriptionFor(program, week, exercise, light)
+            // At home there is no load to type in: reps start at the bottom of the range.
+            val reps = if (program.home && !exercise.timed) lowReps(rx.reps) else null
             LoggedExercise(
                 id = exercise.id,
                 name = exercise.pt,
                 datasetName = exercise.name,
                 substitute = false,
-                sets = List(rx.sets) { LoggedSet() },
+                sets = List(rx.sets) { LoggedSet(reps = reps) },
             )
         },
     )
+}
+
+/** Bottom of a rep range: "8–12" → 8, "10/lado" → 10, "8–12 por perna" → 8. Null for timed work. */
+fun lowReps(reps: String): Int? {
+    if (reps.contains("min") || timedWork(reps) != null) return null
+    return Regex("\\d+").find(reps)?.value?.toInt()
 }
 
 /** Last completed kg/reps for this dataset id, newest session first. */
