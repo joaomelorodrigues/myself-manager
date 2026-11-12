@@ -43,13 +43,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.myself.app.R
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.appContext
 import com.myself.app.ui.theme.AccentChip
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.ActivityEnd
@@ -70,15 +71,23 @@ import com.myself.app.ui.theme.SleepStart
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextTertiary
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import kotlin.math.roundToInt
+
+/** The [SaudeViewModel] of the current screen, built with the application context. */
+@Composable
+fun saudeViewModel(): SaudeViewModel {
+    val app = LocalPlatformContext.current.appContext
+    return viewModel { SaudeViewModel(app) }
+}
 
 @Composable
 fun SaudeTab(onClose: (() -> Unit)? = null) {
-    val model: SaudeViewModel = viewModel()
+    val model: SaudeViewModel = saudeViewModel()
     val state by model.ui.collectAsStateWithLifecycle()
     val topic = state.detail
-    androidx.activity.compose.BackHandler(enabled = topic != null) { model.close() }
+    PlatformBackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {
         SaudeScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose)
     } else {
@@ -285,8 +294,8 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
                 modifier = Modifier.size(width = 48.dp, height = 60.dp),
             ) {
                 Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(names[date.dayOfWeek.value - 1], color = if (on) com.myself.app.ui.theme.Ink else Muted, style = MaterialTheme.typography.labelMedium)
-                    Text("${date.dayOfMonth}", color = if (on) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.titleMedium)
+                    Text(names[date.dayOfWeek.isoDayNumber - 1], color = if (on) com.myself.app.ui.theme.Ink else Muted, style = MaterialTheme.typography.labelMedium)
+                    Text("${date.day}", color = if (on) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -429,8 +438,8 @@ private fun ChartCard(
 
 private fun weekLabels(days: List<SaudeDay>): List<String> {
     val names = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
-    return if (days.size > 10) days.map { if (it.date.dayOfMonth == 1 || it.date.dayOfWeek.value == 1) names[it.date.dayOfWeek.value - 1] else "" }
-    else days.map { names[it.date.dayOfWeek.value - 1] }
+    return if (days.size > 10) days.map { if (it.date.day == 1 || it.date.dayOfWeek.isoDayNumber == 1) names[it.date.dayOfWeek.isoDayNumber - 1] else "" }
+    else days.map { names[it.date.dayOfWeek.isoDayNumber - 1] }
 }
 
 @Composable

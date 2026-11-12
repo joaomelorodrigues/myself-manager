@@ -1,5 +1,6 @@
 package com.myself.app.saude
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.roundToInt
@@ -51,4 +52,4 @@ fun parseFoodLog(text: String): FoodView = runCatching {
     )
 }.getOrDefault(FoodView())
 
-fun foodFileName(date: java.time.LocalDate): String = "food_$date.json"
+fun foodFileName(date: LocalDate): String = "food_$date.json"

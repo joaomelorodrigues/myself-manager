@@ -1,9 +1,9 @@
 package com.myself.app.saude
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.myself.app.export.LisbonTime
-import java.time.LocalDate
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
 
 data class SaudeUi(
     val days: List<SaudeDay> = emptyList(),
@@ -22,7 +24,7 @@ data class SaudeUi(
     val note: String? = null,
 )
 
-class SaudeViewModel(app: Application) : AndroidViewModel(app) {
+class SaudeViewModel(private val app: PlatformContext) : ViewModel() {
     private val _ui = MutableStateFlow(SaudeUi())
     val ui: StateFlow<SaudeUi> = _ui.asStateFlow()
 
@@ -36,7 +38,7 @@ class SaudeViewModel(app: Application) : AndroidViewModel(app) {
             val dates = (29 downTo 0).map { today.minusDays(it.toLong()) }
             _ui.update { it.copy(loading = true, selected = it.selected, days = it.days.ifEmpty { dates.map(SaudeDay::empty) }) }
             val loaded = withContext(Dispatchers.IO) {
-                runCatching { loadSaude(getApplication(), dates) }.getOrElse { error ->
+                runCatching { loadSaude(app, dates) }.getOrElse { error ->
                     SaudeLoad(dates.map(SaudeDay::empty), error.message ?: "Não consegui ler o histórico.")
                 }
             }

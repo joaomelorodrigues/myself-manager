@@ -1,6 +1,8 @@
 package com.myself.app.saude
 
-import java.time.LocalDate
+import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 const val SLEEP_TARGET_HOURS = 7.0
@@ -142,4 +144,4 @@ fun windowEnding(days: List<SaudeDay>, end: LocalDate, count: Int): List<SaudeDa
 private fun grouped(value: Long): String =
     value.toString().reversed().chunked(3).joinToString("\u202f").reversed()
 
-private fun comma(value: Double): String = "%.1f".format(value).replace('.', ',')
+private fun comma(value: Double): String = formatFixedPt(value, 1)

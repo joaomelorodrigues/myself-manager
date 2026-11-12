@@ -1,29 +1,34 @@
 package com.myself.app.saude
 
-import android.content.Context
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
-import com.myself.app.health.HealthConnectGateway
+import com.myself.app.health.healthGateway
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.isFile
+import com.myself.app.platform.mkdirs
+import com.myself.app.platform.readText
+import com.myself.app.platform.writeText
 import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.treino.TreinoStore
-import java.io.File
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import okio.Path
 
-class SaudeCache(root: File) {
-    private val dir = File(root, "saude-cache")
+class SaudeCache(root: Path) {
+    private val dir = root / "saude-cache"
 
-    fun read(name: String): String? = File(dir, name).takeIf { it.isFile }?.readText()
+    fun read(name: String): String? = (dir / name).takeIf { it.isFile }?.readText()
 
     fun write(name: String, body: String) {
         dir.mkdirs()
-        File(dir, name).writeText(body)
+        (dir / name).writeText(body)
     }
 }
 
@@ -43,10 +48,10 @@ fun HealthDayDocument.worthKeeping(): Boolean =
         records.oxygenSaturation.isNotEmpty() ||
         records.weight.isNotEmpty()
 
-suspend fun loadSaude(context: Context, dates: List<LocalDate>): SaudeLoad {
-    val cache = SaudeCache(context.filesDir)
-    val queue = LocalHealthStore(context.filesDir)
-    val manual = TreinoStore(context.filesDir).list()
+suspend fun loadSaude(context: PlatformContext, dates: List<LocalDate>): SaudeLoad {
+    val cache = SaudeCache(context.filesPath)
+    val queue = LocalHealthStore(context.filesPath)
+    val manual = TreinoStore(context.filesPath).list()
         .mapNotNull { session -> session.hrvMs?.let { session.date to it } }
         .toMap()
     val health = mutableMapOf<LocalDate, HealthDayDocument>()
@@ -61,7 +66,7 @@ suspend fun loadSaude(context: Context, dates: List<LocalDate>): SaudeLoad {
             if (parsed.logged) food[date] = parsed
         }
     }
-    val gateway = HealthConnectGateway(context)
+    val gateway = healthGateway(context)
     if (gateway.isAvailable()) {
         for (date in dates) {
             if (health[date]?.worthKeeping() == true) continue
@@ -111,7 +116,7 @@ suspend fun loadSaude(context: Context, dates: List<LocalDate>): SaudeLoad {
 
 private data class NasFetch<T>(val values: Map<LocalDate, T>, val error: String?)
 
-private fun <T> downloadMissing(
+private suspend fun <T> downloadMissing(
     settings: NasSettings,
     dates: List<LocalDate>,
     nameOf: (LocalDate) -> String,
