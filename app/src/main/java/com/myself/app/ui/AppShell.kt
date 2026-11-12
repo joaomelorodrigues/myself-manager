@@ -232,6 +232,7 @@ fun AppShell(
                             onResumeWorkout()
                         },
                         onSettings = { definicoes = true },
+                        nasAlert = health.nasAlert,
                         onHealth = {
                             destino = Destino.MAIS
                             mais = "saude"
@@ -294,7 +295,7 @@ fun AppShell(
                         onMente = { mente = true },
                         onDefinicoes = { definicoes = true },
                         syncNote = syncNote(health),
-                        syncError = health.lastError != null,
+                        syncError = health.nasAlert != null,
                     )
                 }
                 Destino.PROGRESSO -> ProgressScreen(
@@ -314,7 +315,7 @@ fun AppShell(
             Toast(
                 message = healthNote ?: treinoNote,
                 onDismiss = if (healthNote != null) onClearBanner else onClearTreinoBanner,
-                error = healthNote != null && health.banner == health.lastError,
+                error = healthNote != null && (health.bannerError || health.banner == health.lastError),
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
             )
         }

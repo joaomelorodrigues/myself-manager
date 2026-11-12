@@ -55,6 +55,10 @@ data class UiState(
     val historyFeatureAvailable: Boolean = false,
     val history: HistoryUi = HistoryUi(),
     val banner: String? = null,
+    /** The banner reports a failure, so the toast is drawn as an error. */
+    val bannerError: Boolean = false,
+    /** A NAS problem that needs the person (see [com.myself.app.sync.nasAlert]). */
+    val nasAlert: String? = null,
     val deviceTrusted: Boolean = false,
     val otpNeeded: Boolean = false,
     val otpPrompt: OtpPrompt? = null,
@@ -118,7 +122,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearBanner() {
-        _ui.update { it.copy(banner = null) }
+        _ui.update { it.copy(banner = null, bannerError = false) }
     }
 
     fun clearLog() {
@@ -139,7 +143,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
     fun backfillAll() {
         val state = _ui.value
         if (!state.historyFeatureAvailable || !state.historyGranted) {
-            _ui.update { it.copy(banner = historyAccessMessage(state.historyFeatureAvailable)) }
+            warn(historyAccessMessage(state.historyFeatureAvailable))
             return
         }
         contactNas("history", 0, requireHealth = true)
@@ -213,11 +217,12 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             is NasSignIn.OtpRequired -> {
-                reload(syncRunning = _ui.value.syncRunning, banner = auth.message)
+                reload(syncRunning = _ui.value.syncRunning, banner = auth.message, error = true)
                 _ui.update {
                     it.copy(
                         otpPrompt = OtpPrompt(auth.message, kind, days),
                         banner = auth.message,
+                        bannerError = true,
                     )
                 }
             }
@@ -235,6 +240,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                         syncRunning = _ui.value.syncRunning,
                         historyRunning = _ui.value.history.running,
                         banner = auth.message,
+                        error = true,
                     )
                 }
             }
@@ -244,16 +250,16 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
     private fun readyForNas(requireHealth: Boolean): Boolean {
         val state = _ui.value
         if (!state.settingsComplete) {
-            _ui.update { it.copy(banner = "Falta configurar o NAS.") }
+            warn("Falta configurar o NAS.")
             return false
         }
         if (!requireHealth) return true
         if (!state.healthAvailable) {
-            _ui.update { it.copy(banner = state.healthStatus) }
+            warn(state.healthStatus)
             return false
         }
         if (!state.dataGranted) {
-            _ui.update { it.copy(banner = "Dá primeiro acesso de leitura ao Health Connect.") }
+            warn("Dá primeiro acesso de leitura ao Health Connect.")
             return false
         }
         return true
@@ -334,14 +340,24 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun reload(syncRunning: Boolean, historyRunning: Boolean = _ui.value.history.running, banner: String? = null) {
+    private suspend fun reload(
+        syncRunning: Boolean,
+        historyRunning: Boolean = _ui.value.history.running,
+        banner: String? = null,
+        error: Boolean = false,
+    ) {
         val loaded = withContext(Dispatchers.IO) { snapshot(syncRunning, historyRunning) }
         _ui.update { current ->
             loaded.copy(
                 banner = banner ?: current.banner,
+                bannerError = if (banner != null) error else current.bannerError,
                 otpPrompt = current.otpPrompt,
             )
         }
+    }
+
+    private fun warn(message: String) {
+        _ui.update { it.copy(banner = message, bannerError = true) }
     }
 
     private suspend fun snapshot(syncRunning: Boolean, historyRunning: Boolean): UiState {
@@ -410,6 +426,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
             otpNeeded = saved.otpNeeded,
             lastSuccess = snapshot.lastSuccessAt,
             lastError = snapshot.lastError,
+            nasAlert = com.myself.app.sync.nasAlert(saved.isComplete, snapshot.lastError, saved.otpNeeded),
             pendingCount = store.pendingDates().size,
             log = store.log(),
             batteryUnrestricted = pm.isIgnoringBatteryOptimizations(app.packageName),

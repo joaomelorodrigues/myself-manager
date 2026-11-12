@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +76,7 @@ fun HomeScreen(
     dia: List<DiaLinha> = emptyList(),
     resume: Boolean = false,
     onResume: () -> Unit = {},
+    nasAlert: String? = null,
 ) {
     Column(
         Modifier
@@ -96,6 +98,7 @@ fun HomeScreen(
                 Icon(painterResource(R.drawable.ic_settings), contentDescription = "Definições", tint = TextPrimary)
             }
         }
+        nasAlert?.let { NasAlertPill(it, onSettings) }
         AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -130,14 +133,24 @@ fun HomeScreen(
                     Text(if (resume) "Retomar treino" else "Começar", color = Lime, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            Text(
-                plan.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = Ink.copy(alpha = 0.72f),
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onPlans).padding(vertical = 6.dp),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(onClickLabel = "Ver planos", role = androidx.compose.ui.semantics.Role.Button, onClick = onPlans),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    plan.name,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink.copy(alpha = 0.72f),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text("Planos ›", style = MaterialTheme.typography.labelLarge, color = Ink)
+            }
         }
         WeekMarks(week)
         OTeuDia(dia)
@@ -215,6 +228,33 @@ private fun OTeuDia(items: List<DiaLinha>) {
                     Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+        }
+    }
+}
+
+/** One line when the NAS needs the person; the tap opens Definições where it can be fixed. */
+@Composable
+private fun NasAlertPill(message: String, onOpen: () -> Unit) {
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xFF3A2420),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .semantics { contentDescription = "O NAS precisa de ti. $message Abrir Definições" },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(com.myself.app.ui.theme.HeartStart))
+            Column(Modifier.weight(1f)) {
+                Text("O NAS precisa de ti", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleSmall)
+                Text(message, color = Color(0xFFFFD2C8).copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text("›", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleLarge)
         }
     }
 }
