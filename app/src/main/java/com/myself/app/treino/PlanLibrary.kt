@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -174,24 +173,39 @@ fun PlanDetail(
 ) {
     val context = LocalContext.current
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
     val day = program.days[dayIndex.coerceIn(0, program.days.lastIndex)]
     val hero = day.exercises.firstOrNull()?.gif ?: program.days.first().exercises.firstOrNull()?.gif
+    if (confirm) {
+        com.myself.app.ui.theme.DismissDialog(
+            onDismiss = { confirm = false },
+            title = "Mudar de plano?",
+            confirm = {
+                androidx.compose.material3.Button(onClick = {
+                    confirm = false
+                    onStart(com.myself.app.export.LisbonTime.today())
+                }) { Text("Começar hoje") }
+            },
+            dismiss = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirm = false
+                    val now = LocalDate.now()
+                    DatePickerDialog(context, { _, year, month, picked ->
+                        onStart(LocalDate.of(year, month + 1, picked))
+                    }, now.year, now.monthValue - 1, now.dayOfMonth).show()
+                }) { Text("Outro dia") }
+            },
+        ) {
+            Text("${program.name} passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
+        }
+    }
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             Surface(color = Color.Transparent) {
                 GlowButton(
-                    onClick = {
-                        if (active) {
-                            onBack()
-                        } else {
-                            val now = LocalDate.now()
-                            DatePickerDialog(context, { _, year, month, picked ->
-                                onStart(LocalDate.of(year, month + 1, picked))
-                            }, now.year, now.monthValue - 1, now.dayOfMonth).show()
-                        }
-                    },
+                    onClick = { if (active) onBack() else confirm = true },
                     modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
                 ) {
                     if (active) {
@@ -306,22 +320,19 @@ fun PlanDetail(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A fact about the plan. Not a button: nothing happens on tap, so it is not announced as one. */
 @Composable
 private fun MetaChip(icon: Int, label: String) {
-    AssistChip(
-        onClick = {},
-        label = { Text(label) },
-        leadingIcon = {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(16.dp))
-        },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            labelColor = Color.White,
-            leadingIconContentColor = Blue,
-        ),
-        border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = Color.Transparent),
-    )
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+        }
+    }
 }
 
 private fun doseLine(program: TrainingProgram, exercise: PlanExercise): String {
