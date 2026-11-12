@@ -45,12 +45,22 @@ class MentePlanTest {
     }
 
     @Test
-    fun backInASessionStepsToThePreviousExercise() {
+    fun backInASessionReturnsToTheList() {
         val place = MentePlace(page = "play", queue = listOf("respirar", "campo"), step = 1, exerciseId = "campo")
         val next = (menteBack(place) as MenteBack.Update).place
-        assertEquals("respirar", next.exerciseId)
-        assertEquals(0, next.step)
-        assertEquals("play", next.page)
+        assertEquals("hub", next.page)
+        assertEquals(null, next.exerciseId)
+        assertEquals(emptyList<String>(), next.queue)
+    }
+
+    @Test
+    fun confirmedLeaveInASessionDoesNotReplayTheLastExercise() {
+        val place = MentePlace(page = "play", queue = listOf("respirar", "campo", "nback"), step = 2, exerciseId = "nback", engaged = true)
+        val asked = (menteBack(place) as MenteBack.Update).place
+        assertEquals(true, asked.confirmLeave)
+        val left = leaveExercise(asked)
+        assertEquals("hub", left.page)
+        assertEquals(0, left.step)
     }
 
     @Test

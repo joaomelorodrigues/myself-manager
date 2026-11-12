@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -91,7 +94,14 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Rastreio · $targetsN alvos", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text(if (phase == "pick") "Toca nos que piscaram." else "Segue os alvos.", color = TextSecondary)
+        Text(
+            when (phase) {
+                "pick" -> "Toca nos que piscaram. ${picked.size}/$targetsN"
+                "cue" -> "Memoriza os amarelos."
+                else -> "Segue os alvos."
+            },
+            color = TextSecondary,
+        )
         BallField(positions, if (phase == "cue") targets else emptySet(), if (phase == "pick") picked else emptySet()) { index ->
             if (done || phase != "pick" || index in picked) return@BallField
             val next = picked + index
@@ -126,13 +136,13 @@ private fun BallField(
                 onClick = { onTap(index) },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = (spot.x * 240).dp, top = (spot.y * 220).dp)
-                    .size(44.dp)
+                    .offset(x = (spot.x * 240).dp, y = (spot.y * 220).dp)
+                    .size(48.dp)
                     .semantics { contentDescription = "Bola ${index + 1}" + if (index in lit) " acesa" else "" },
                 shape = CircleShape,
                 color = when {
                     index in lit -> Color(0xFFFBBF24)
-                    index in picked -> Color(0xFF4F7CFF)
+                    index in picked -> MenteAccent
                     else -> Color(0xFF94A3B8)
                 },
             ) {}
@@ -160,6 +170,9 @@ internal fun MudancaGame(startN: Int, onFinished: (PlayResult) -> Unit) {
     var index by remember { mutableIntStateOf(0) }
     var hits by remember { mutableIntStateOf(0) }
     var alarms by remember { mutableIntStateOf(0) }
+    var changeTrials by remember { mutableIntStateOf(0) }
+    var sameTrials by remember { mutableIntStateOf(0) }
+    var sizes by remember { mutableStateOf(listOf<Int>()) }
     var phase by remember { mutableStateOf("show") }
     var open by remember { mutableStateOf(false) }
     var streak by remember { mutableIntStateOf(0) }
@@ -193,13 +206,17 @@ internal fun MudancaGame(startN: Int, onFinished: (PlayResult) -> Unit) {
         if (!open || phase != "probe") return
         open = false
         val ok = saidChange == changed
-        if (ok) hits++ else if (saidChange) alarms++
+        if (changed) changeTrials++ else sameTrials++
+        if (changed && saidChange) hits++
+        if (!changed && saidChange) alarms++
+        sizes = sizes + base.size
         val pair = stair(n, streak, ok, 3, 8)
         streak = pair.second
         n = pair.first
         if (index + 1 >= total) {
-            val k = n * (hits - alarms).coerceAtLeast(0) / total.toFloat()
-            onFinished(PlayResult(k.toDouble(), "K ${String.format(java.util.Locale.US, "%.1f", k)}", n))
+            val setSize = sizes.average().toInt().coerceAtLeast(1)
+            val k = cowanK(setSize, hits, changeTrials, alarms, sameTrials)
+            onFinished(PlayResult(k, "K ${ptDecimal(k)}", n))
         } else index++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -431,9 +448,19 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(when (block) { 0 -> "Só a faixa"; 1 -> "Só o sinal"; else -> "As duas" }, color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text("${left}s · arrasta para manter a bola na faixa.", color = TextSecondary)
-        Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(20.dp)).background(SurfaceHigh)) {
-            Box(Modifier.fillMaxWidth(0.28f).height(80.dp).align(Alignment.CenterStart).padding(start = (lane * 220).dp).background(Color(0x334F7CFF)))
-            Box(Modifier.padding(start = (ball * 260).dp, top = 22.dp).size(28.dp).clip(CircleShape).background(Color(0xFF4F7CFF)))
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(20.dp)).background(SurfaceHigh),
+        ) {
+            val laneWidth = maxWidth * 0.28f
+            val ballSize = 28.dp
+            val laneX = (maxWidth - laneWidth) * ((lane - 0.05f) / 0.75f).coerceIn(0f, 1f)
+            val ballX = (maxWidth - ballSize) * ((ball - 0.1f) / 0.8f).coerceIn(0f, 1f)
+            Box(
+                Modifier.offset(x = laneX).width(laneWidth).fillMaxHeight()
+                    .background(MenteAccent.copy(alpha = 0.22f))
+                    .semantics { contentDescription = "Faixa" },
+            )
+            Box(Modifier.offset(x = ballX, y = 26.dp).size(ballSize).clip(CircleShape).background(MenteAccent))
         }
         if (signal) Text("Sinal verde", color = Color(0xFF22C55E), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -503,14 +530,22 @@ internal fun RostosGame(onFinished: (PlayResult) -> Unit) {
             "wait" -> Text("Pausa de $wait s. Não releias os nomes.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             else -> {
                 val face = faces[ask]
-                val choices = (faces.map { it.name } + "Outro").distinct().shuffled().take(4).let { if (face.name in it) it else it.dropLast(1) + face.name }.shuffled()
+                val choices = remember(ask, faces) {
+                    (faces.map { it.name } + "Outro").distinct().shuffled().take(4)
+                        .let { if (face.name in it) it else it.dropLast(1) + face.name }
+                        .shuffled()
+                }
                 FaceDrawing(face.seed, Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = "Desenho ${face.seed}" })
                 choices.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { name ->
                             BigButton(name, Modifier.weight(1f)) {
+                                if (phase != "test") return@BigButton
                                 if (name == face.name) hits++
-                                if (ask + 1 >= faces.size) onFinished(PlayResult(hits * 100.0 / faces.size, "$hits/${faces.size}", hits))
+                                if (ask + 1 >= faces.size) {
+                                    phase = "done"
+                                    onFinished(PlayResult(hits * 100.0 / faces.size, "$hits/${faces.size}", hits))
+                                }
                                 else ask++
                             }
                         }
@@ -553,10 +588,14 @@ internal fun ProspetivaGame(onFinished: (PlayResult) -> Unit, onEngage: () -> Un
     var text by remember { mutableStateOf("") }
     var cues by remember { mutableIntStateOf(0) }
     var hits by remember { mutableIntStateOf(0) }
+    var alarms by remember { mutableIntStateOf(0) }
     var step by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(true) }
     val total = MentePace.count(12, 3)
-    val symbols = remember(total) { List(total) { if (it == total - 1) "●" else listOf("▲", "■", "◆").random() } }
+    val symbols = remember(total) {
+        val at = prospectiveCues(total, Random.Default)
+        List(total) { if (it in at) "●" else listOf("▲", "■", "◆").random() }
+    }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Lembrar de fazer", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         when (phase) {
@@ -572,21 +611,26 @@ internal fun ProspetivaGame(onFinished: (PlayResult) -> Unit, onEngage: () -> Un
             }
             "play" -> {
                 val symbol = symbols[step]
-        Text(symbol, color = if (symbol == "●") Color(0xFFF43F5E) else TextPrimary, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (symbol == "●") "Pista" else "Neutro" })
+                Text("${step + 1}/${symbols.size}", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+                Text(symbol, color = if (symbol == "●") Color(0xFFF43F5E) else TextPrimary, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (symbol == "●") "Pista" else "Neutro" })
                 fun advance(claimed: Boolean) {
                     if (!open) return
                     open = false
                     var seen = cues
                     var got = hits
+                    var wrong = alarms
                     if (symbol == "●") {
                         seen++
                         if (claimed) got++
+                    } else if (claimed) {
+                        wrong++
                     }
                     cues = seen
                     hits = got
+                    alarms = wrong
                     if (step + 1 >= symbols.size) {
-                        val pct = if (seen == 0) 0.0 else got * 100.0 / seen
-                        onFinished(PlayResult(pct, "$got/$seen no jogo", got))
+                        val extra = if (wrong > 0) " · ${plural(wrong, "toque a mais", "toques a mais")}" else ""
+                        onFinished(PlayResult(prospectiveScore(got, seen, wrong), "$got/$seen no jogo$extra", got))
                     } else step++
                 }
                 LaunchedEffect(step) { open = true }
@@ -613,6 +657,7 @@ internal fun AbrirGame(onFinished: (PlayResult) -> Unit, onEngage: () -> Unit = 
         Text("Monitorização aberta", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text("Nota o que surge, sem te prenderes. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
         if (!running) BigButton("Começar 3 min") { onEngage(); running = true }
+        if (running && left == 0) Text("Os 3 minutos acabaram. Podes terminar.", color = MenteAccent)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Som", "Corpo", "Pensamento").forEach { label ->
                 BigButton(label, Modifier.weight(1f)) { if (running) notes++ }
@@ -621,7 +666,19 @@ internal fun AbrirGame(onFinished: (PlayResult) -> Unit, onEngage: () -> Unit = 
         Text("Usos para um tijolo, se quiseres.", color = TextSecondary)
         OutlinedTextField(ideas, { ideas = it }, modifier = Modifier.fillMaxWidth().height(100.dp))
         BigButton("Terminar") {
-            onFinished(PlayResult(3.0, "3 min · $notes notas · ${ideas.lines().count { it.isNotBlank() }} ideias", notes))
+            if (!running) {
+                onFinished(PlayResult(0.0, "Não começou", 0, skipped = true))
+                return@BigButton
+            }
+            val minutes = (180 - left) / 60.0
+            val ideaCount = ideas.lines().count { it.isNotBlank() }
+            onFinished(
+                PlayResult(
+                    minutes,
+                    "${ptDecimal(minutes)} min · ${plural(notes, "nota", "notas")} · ${plural(ideaCount, "ideia", "ideias")}",
+                    notes,
+                ),
+            )
         }
     }
 }
@@ -643,8 +700,12 @@ internal fun GratidaoGame(onFinished: (PlayResult) -> Unit, onNote: (String, Str
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..5).forEach { value -> BigButton("$value", Modifier.weight(1f)) { mood = value } }
         }
-        BigButton("Guardar aqui") {
-            onNote("gratidao", listOf(one, two, three).filter { it.isNotBlank() }.joinToString("\n"), mood, mood)
+        val written = listOf(one, two, three).filter { it.isNotBlank() }
+        if (written.isEmpty()) Text("Escreve pelo menos uma coisa para guardar.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        BigButton("Guardar aqui", tint = if (written.isEmpty()) SurfaceHigh else MenteAccent) {
+            val lines = listOf(one, two, three).filter { it.isNotBlank() }
+            if (lines.isEmpty()) return@BigButton
+            onNote("gratidao", lines.joinToString("\n"), mood, mood)
             onFinished(PlayResult(1.0, "Humor $mood", mood))
         }
     }
@@ -674,10 +735,12 @@ internal fun EscritaGame(onFinished: (PlayResult) -> Unit, onNote: (String, Stri
         if (!running) BigButton("Começar 3 min") { running = true }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigButton("Apagar", Modifier.weight(1f)) {
+                val wrote = text.isNotBlank() || running
                 text = ""
-                onFinished(PlayResult(1.0, "Texto apagado · stress $stress", stress))
+                onFinished(PlayResult(1.0, "Texto apagado · stress $stress", stress, skipped = !wrote))
             }
-            BigButton("Guardar aqui", Modifier.weight(1f)) {
+            BigButton("Guardar aqui", Modifier.weight(1f), tint = if (text.isBlank()) SurfaceHigh else MenteAccent) {
+                if (text.isBlank()) return@BigButton
                 onNote("escrita", text, stress, stress)
                 onFinished(PlayResult(1.0, "Guardado neste telemóvel · stress $stress", stress))
             }

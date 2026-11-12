@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.myself.app.export.LisbonTime
 import com.myself.app.treino.TennisPrefs
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -64,8 +65,8 @@ data class MenteUi(
 
 class MenteViewModel(app: Application) : AndroidViewModel(app) {
     private val store = MenteStore(app.filesDir)
-    private val today = LisbonTime.today()
-    private val tennis = TennisPrefs.days(app)
+    private val today get() = LisbonTime.today()
+    private val tennis get() = TennisPrefs.days(getApplication())
     private val _ui = MutableStateFlow(
         MenteUi(
             file = store.read(),
@@ -74,6 +75,14 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
         ),
     )
     val ui: StateFlow<MenteUi> = _ui.asStateFlow()
+
+    /** Called when Mente opens: picks up a new day, changed tennis days, or an imported backup. */
+    fun reload() {
+        if (_ui.value.page != "hub") return
+        val date = today
+        val days = tennis
+        _ui.update { it.copy(file = store.read(), light = date.dayOfWeek in days, breath = breathMinutes(date, days)) }
+    }
 
     fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
     fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
@@ -138,11 +147,19 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
     fun finish(result: PlayResult) {
         if (_ui.value.page != "play") return
         val id = _ui.value.exerciseId ?: return
-        val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
-        val next = _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt)
-        store.write(next)
-        val context = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, next) } }
+        val next = if (result.skipped) {
+            _ui.value.file
+        } else {
+            val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
+            _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt).also { saved ->
+                store.write(saved)
+                val context = getApplication<Application>()
+                viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, saved) } }
+                if (_ui.value.queue.isEmpty() || nextSessionStep(_ui.value.queue, _ui.value.step) == null) {
+                    runCatching { ReminderScheduler.reschedule(context) }
+                }
+            }
+        }
         val state = _ui.value
         val advanced = nextSessionStep(state.queue, state.step)
         if (advanced != null) {

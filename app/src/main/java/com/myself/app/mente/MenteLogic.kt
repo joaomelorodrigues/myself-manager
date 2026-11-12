@@ -129,5 +129,57 @@ fun chartScoreLabel(shown: Float, scores: List<Float>): String {
     val floor = (scores.minOrNull() ?: 0f).coerceAtMost(0f)
     val pad = if (floor < 0f) 1f else 0f
     val original = shown + floor - pad
-    return if (original % 1f == 0f) original.toInt().toString() else original.toInt().toString()
+    return if (original % 1f == 0f) original.toInt().toString() else ptDecimal(original.toDouble())
 }
+
+/** One decimal with a comma, as written in Portugal. */
+fun ptDecimal(value: Double): String = String.format(java.util.Locale.US, "%.1f", value).replace('.', ',')
+
+/** Mean of the slow condition minus the fast one. Null when either side has no correct answers yet. */
+fun reactionCost(slow: List<Long>, fast: List<Long>): Double? {
+    if (slow.isEmpty() || fast.isEmpty()) return null
+    return slow.average() - fast.average()
+}
+
+/**
+ * Cowan's K for single-probe change detection: set size × (hit rate − false-alarm rate).
+ * Hits are "Mudou" on a changed trial; false alarms are "Mudou" on an unchanged one.
+ */
+fun cowanK(setSize: Int, hits: Int, changeTrials: Int, falseAlarms: Int, sameTrials: Int): Double {
+    val hitRate = if (changeTrials == 0) 0.0 else hits.toDouble() / changeTrials
+    val faRate = if (sameTrials == 0) 0.0 else falseAlarms.toDouble() / sameTrials
+    return (setSize * (hitRate - faRate)).coerceAtLeast(0.0)
+}
+
+/** Typed recall: case, accents and extra spaces do not count against the answer. */
+fun sameAnswer(typed: String, expected: String): Boolean = foldAnswer(typed) == foldAnswer(expected) && foldAnswer(expected).isNotEmpty()
+
+private fun foldAnswer(text: String): String =
+    java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("\\s+"), " ")
+
+/** Where the circles appear in a prospective-memory round: never first, never back to back, not always last. */
+fun prospectiveCues(total: Int, random: Random): Set<Int> {
+    if (total <= 3) return setOf((total - 1).coerceAtLeast(0))
+    val wanted = if (total >= 8) 2 else 1
+    val picked = mutableSetOf<Int>()
+    var guard = 0
+    while (picked.size < wanted && guard < 100) {
+        val at = 1 + random.nextInt(total - 1)
+        if (picked.none { kotlin.math.abs(it - at) < 2 }) picked += at
+        guard++
+    }
+    return picked
+}
+
+/** Hits on circles minus taps on neutral symbols, as a percentage of circles. */
+fun prospectiveScore(hits: Int, cues: Int, falseAlarms: Int): Double {
+    if (cues == 0) return 0.0
+    return ((hits - falseAlarms).coerceAtLeast(0) * 100.0 / cues)
+}
+
+/** The rhythm exercise stops after this many check-ins even if it never settles. */
+fun handsCheckIns(fast: Boolean): Int = if (fast) 3 else 8
+
+fun plural(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
