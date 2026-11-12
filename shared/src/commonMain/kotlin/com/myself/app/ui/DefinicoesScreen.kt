@@ -213,6 +213,9 @@ fun DefinicoesScreen(
                         buildString {
                             if (state.history.running) append("Histórico em curso. ")
                             append("${state.history.done} de ${state.history.total}. ${state.history.uploaded} ficheiros.")
+                            if (state.history.alreadyOnNas > 0) {
+                                append(" ${state.history.alreadyOnNas} já estavam no NAS.")
+                            }
                         },
                     )
                 }
