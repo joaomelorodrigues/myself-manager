@@ -35,3 +35,10 @@ fun greetingNow(time: LocalTime = localTimeNow()): String = when (time.hour) {
     in 12..19 -> "Boa tarde"
     else -> "Boa noite"
 }
+
+/** "Boa tarde, João": the greeting plus the first name from the profile, when there is one. */
+fun greetingFor(name: String, time: LocalTime = localTimeNow()): String {
+    val first = name.trim().substringBefore(' ')
+    val greeting = greetingNow(time)
+    return if (first.isEmpty()) greeting else "$greeting, $first"
+}

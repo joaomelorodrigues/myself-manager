@@ -60,6 +60,8 @@ import com.myself.app.ui.theme.SegmentedTabs
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
+import com.myself.app.ui.theme.DateField
+import com.myself.app.export.LisbonTime
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -69,7 +71,7 @@ private val DAY_LABELS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"
 /** Returns the first problem with the profile fields, or null when they can be saved. */
 internal fun profileProblem(birth: String, height: String, weight: String): String? {
     val b = birth.trim()
-    if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Escreve a data como 1990-01-31."
+    if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Escolhe a data de nascimento no calendário."
     val h = height.trim().replace(',', '.')
     if (h.isNotEmpty() && h.toDoubleOrNull()?.let { it in 100.0..250.0 } != true) return "A altura vai de 100 a 250 cm."
     val w = weight.trim().replace(',', '.')
@@ -171,10 +173,9 @@ fun OnboardingScreen(onDone: () -> Unit) {
                             selected = listOf("", "M", "F").indexOf(sex).coerceAtLeast(0),
                             onSelect = { sex = listOf("", "M", "F")[it] },
                         )
-                        OutlinedTextField(
-                            birth, { birth = it; note = null },
-                            label = { Text("Data de nascimento") }, placeholder = { Text("1990-01-31") },
-                            singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        DateField(
+                            birth, { birth = it; note = null }, "Data de nascimento", Modifier.fillMaxWidth(),
+                            shownMonth = LocalDate(1990, 1, 1), latest = LisbonTime.today(),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(

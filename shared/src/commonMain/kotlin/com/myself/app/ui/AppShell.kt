@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +39,11 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
+import com.myself.app.platform.filesPath
+import com.myself.app.settings.ProfileStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 import com.myself.app.platform.localTimeNow
 import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
@@ -134,6 +140,13 @@ fun AppShell(
     var mente by rememberSaveable { mutableStateOf(false) }
     var mais by rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = LocalPlatformContext.current
+    // Re-read after Definições closes, where the name can change (or a backup be imported).
+    var profileName by remember { mutableStateOf("") }
+    LaunchedEffect(definicoes) {
+        if (!definicoes) {
+            profileName = withContext(Dispatchers.IO) { ProfileStore(ctx.filesPath).read().name }
+        }
+    }
     val saudeModel: SaudeViewModel = viewModel { SaudeViewModel(ctx.appContext) }
     val saude by saudeModel.ui.collectAsStateWithLifecycle()
     val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
@@ -228,7 +241,7 @@ fun AppShell(
                         week = weekStrip(program, treino.startDate, today, treino.history, treino.tennis),
                         nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
                         nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
-                        greeting = greetingNow(),
+                        greeting = greetingFor(profileName),
                         dateLabel = ptLongDate(today),
                         hoje = HojeSaude(
                             sleep = formatHours(yesterday?.sleep?.hours),

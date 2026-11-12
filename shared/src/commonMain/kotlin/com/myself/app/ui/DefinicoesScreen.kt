@@ -69,6 +69,9 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.store.SyncLogStatus
 import com.myself.app.store.presentSyncLog
 import com.myself.app.treino.mensagemSimples
+import com.myself.app.ui.theme.DateField
+import com.myself.app.export.LisbonTime
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
@@ -385,10 +388,9 @@ private fun ProfileCard() {
             selected = listOf("", "M", "F").indexOf(sex).coerceAtLeast(0),
             onSelect = { sex = listOf("", "M", "F")[it]; note = null },
         )
-        OutlinedTextField(
-            birth, { birth = it; note = null },
-            label = { Text("Data de nascimento") }, placeholder = { Text("1990-01-31") },
-            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        DateField(
+            birth, { birth = it; note = null }, "Data de nascimento", Modifier.fillMaxWidth(),
+            shownMonth = LocalDate(1990, 1, 1), latest = LisbonTime.today(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(height, { height = it.filter { ch -> ch.isDigit() }.take(3); note = null }, label = { Text("Altura (cm)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
