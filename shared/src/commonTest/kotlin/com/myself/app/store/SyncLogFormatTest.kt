@@ -1,10 +1,11 @@
 package com.myself.app.store
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.time.LocalDate
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SyncLogFormatTest {
     private val today = LocalDate.parse("2026-10-21")

@@ -1,12 +1,11 @@
 package com.myself.app.export
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 import kotlin.math.pow
 import kotlin.math.round
+import kotlin.time.Instant
 
 private val json = Json {
     prettyPrint = true
@@ -167,10 +166,21 @@ internal fun overlapMinutes(
     windowStart: Instant,
     windowEnd: Instant,
 ): Double {
-    val clippedStart = if (start.isAfter(windowStart)) start else windowStart
-    val clippedEnd = if (end.isBefore(windowEnd)) end else windowEnd
-    if (!clippedEnd.isAfter(clippedStart)) return 0.0
-    return Duration.between(clippedStart, clippedEnd).toMillis() / 60_000.0
+    val clippedStart = if (start > windowStart) start else windowStart
+    val clippedEnd = if (end < windowEnd) end else windowEnd
+    if (clippedEnd <= clippedStart) return 0.0
+    return millisBetween(clippedStart, clippedEnd) / 60_000.0
+}
+
+/**
+ * Whole milliseconds from [start] to [end], rounded down like
+ * `java.time.Duration.between(start, end).toMillis()`, so the minutes in the day
+ * files stay the same as before.
+ */
+internal fun millisBetween(start: Instant, end: Instant): Long {
+    val seconds = end.epochSeconds - start.epochSeconds
+    val nanos = end.nanosecondsOfSecond - start.nanosecondsOfSecond
+    return seconds * 1000 + nanos.floorDiv(1_000_000)
 }
 
 private fun averageHrv(samples: List<HrvInput>): Double? {
@@ -179,7 +189,7 @@ private fun averageHrv(samples: List<HrvInput>): Double? {
 }
 
 private fun minutesBetween(start: Instant, end: Instant): Double =
-    (Duration.between(start, end).toMillis() / 60_000.0).round1()
+    (millisBetween(start, end) / 60_000.0).round1()
 
 private fun OriginInput.toJson(): OriginJson = OriginJson(
     recordId = recordId,

@@ -1,15 +1,17 @@
 package com.myself.app.export
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atTime
+import kotlinx.datetime.toInstant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 class HealthDayJsonTest {
-    private val zoneOffset = ZoneOffset.ofHours(1)
     private val modified = Instant.parse("2026-10-21T18:00:00Z")
 
     @Test
@@ -219,10 +221,10 @@ class HealthDayJsonTest {
     }
 
     private fun overnightSleep(date: LocalDate, origin: OriginInput): SleepSessionInput {
-        val start = date.minusDays(1).atTime(22, 0).atZone(LisbonTime.zone).toInstant()
-        val deepEnd = date.atTime(1, 0).atZone(LisbonTime.zone).toInstant()
-        val remEnd = date.atTime(3, 0).atZone(LisbonTime.zone).toInstant()
-        val end = date.atTime(7, 0).atZone(LisbonTime.zone).toInstant()
+        val start = date.minusDays(1).atTime(22, 0).toInstant(LisbonTime.zone)
+        val deepEnd = date.atTime(1, 0).toInstant(LisbonTime.zone)
+        val remEnd = date.atTime(3, 0).toInstant(LisbonTime.zone)
+        val end = date.atTime(7, 0).toInstant(LisbonTime.zone)
         return SleepSessionInput(
             start = start,
             end = end,
@@ -244,4 +246,6 @@ class HealthDayJsonTest {
         lastModified = modified,
         device = "watch Samsung Galaxy Watch",
     )
+
+    private fun Instant.plusSeconds(seconds: Int): Instant = this + seconds.seconds
 }

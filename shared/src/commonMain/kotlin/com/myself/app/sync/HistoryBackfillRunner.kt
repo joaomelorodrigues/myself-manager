@@ -1,0 +1,216 @@
+package com.myself.app.sync
+
+import com.myself.app.backfill.BackfillCursor
+import com.myself.app.backfill.BackfillCursorStore
+import com.myself.app.backfill.DayUpload
+import com.myself.app.backfill.HistoryBackfill
+import com.myself.app.export.LisbonTime
+import com.myself.app.health.HealthGateway
+import com.myself.app.health.HealthPermissionException
+import com.myself.app.health.healthGateway
+import com.myself.app.nas.NamedBytes
+import com.myself.app.nas.NasHttp
+import com.myself.app.nas.NasUploadSession
+import com.myself.app.nas.SynologyAuthFailed
+import com.myself.app.nas.SynologyClient
+import com.myself.app.nas.SynologyDeviceTokenRevoked
+import com.myself.app.nas.SynologyException
+import com.myself.app.nas.SynologyOtpRejected
+import com.myself.app.nas.SynologyTwoFactorRequired
+import com.myself.app.nas.SynologyUnreachable
+import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.nas.sanitizeNasMessage
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.isIos
+import com.myself.app.platform.length
+import com.myself.app.platform.minusDays
+import com.myself.app.settings.SettingsRepository
+import com.myself.app.store.LocalHealthStore
+import com.myself.app.store.SyncLogEntry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+
+/** Where the full-history backfill is, for a progress notification or screen. */
+data class HistoryProgress(
+    val currentDate: String?,
+    val doneDays: Int,
+    val totalDays: Int,
+    val uploaded: Int,
+    val emptyDays: Int,
+)
+
+/**
+ * The full-history export: from the earliest health record through yesterday, one
+ * Lisbon day per file, resuming from the cursor in `backfill-cursor.json`.
+ *
+ * Android runs it inside `HistoryBackfillWorker` (a foreground WorkManager job, since
+ * Health Connect throttles background reads). iOS runs it while the app is open and
+ * picks up from the cursor next time.
+ */
+class HistoryBackfillRunner(context: PlatformContext) {
+    private val gateway: HealthGateway = healthGateway(context)
+    private val settingsRepository = SettingsRepository(context)
+    private val store = LocalHealthStore(context.filesPath)
+
+    /** Runs or resumes the full-history backfill from the cursor. retry=true means "try again later". */
+    suspend fun run(onProgress: suspend (HistoryProgress) -> Unit = {}): SyncOutcome = withContext(Dispatchers.IO) {
+        val at = LisbonTime.format(Clock.System.now())
+        try {
+            runBackfill(at, onProgress)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = sanitizeNasMessage(e.message)
+            store.recordError(at, message)
+            store.appendLog(SyncLogEntry(at, KIND, false, message))
+            SyncOutcome(success = false, retry = false, message = message)
+        }
+    }
+
+    private suspend fun runBackfill(at: String, onProgress: suspend (HistoryProgress) -> Unit): SyncOutcome {
+        val settings = settingsRepository.get()
+        if (!settings.isComplete) {
+            return done(at, false, false, "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.")
+        }
+        val baseUrl = try {
+            normalizeNasBaseUrl(settings.baseUrl)
+        } catch (e: IllegalArgumentException) {
+            return done(at, false, false, e.message ?: "NAS URL is not valid.")
+        }
+        if (!gateway.isAvailable()) {
+            return done(
+                at,
+                false,
+                false,
+                storeUnavailableMessage(
+                    gateway,
+                    android = "Health Connect is not available. Install or update it, then allow past data.",
+                ),
+            )
+        }
+        if (!gateway.historyFeatureAvailable()) {
+            return done(
+                at,
+                false,
+                false,
+                if (isIos) {
+                    "${gateway.storeName} cannot read past data on this device."
+                } else {
+                    "This Health Connect version does not offer past-data reads, so history stays limited to about 30 days before the first permission grant."
+                },
+            )
+        }
+        if (!gateway.access().historyGranted) {
+            return done(
+                at,
+                false,
+                false,
+                "Health Connect limits reads to about 30 days before the first permission grant. " +
+                    "Allow past data for Myself, then run All history again.",
+            )
+        }
+        val http = NasHttp.client(baseUrl, settings.trustSelfSigned)
+        val client = SynologyClient(baseUrl, http)
+        val session = try {
+            client.openSession(
+                username = settings.username,
+                password = settings.password,
+                destinationFolder = settings.healthFolder(),
+                deviceId = settings.deviceId,
+                deviceName = settings.deviceName,
+            )
+        } catch (e: SynologyDeviceTokenRevoked) {
+            settingsRepository.updateSession(deviceId = null, otpNeeded = true)
+            return done(at, false, false, e.message ?: "Synology device token revoked.")
+        } catch (e: SynologyTwoFactorRequired) {
+            settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+            return done(at, false, false, e.message ?: "Synology needs a one-time code.")
+        } catch (e: SynologyOtpRejected) {
+            settingsRepository.updateSession(deviceId = null, otpNeeded = true)
+            return done(at, false, false, e.message ?: "Synology rejected the one-time code.")
+        } catch (e: SynologyAuthFailed) {
+            return done(at, false, false, e.message ?: "Synology login failed.")
+        } catch (e: SynologyUnreachable) {
+            return done(at, false, true, e.message ?: "NAS unreachable")
+        } catch (e: SynologyException) {
+            return done(at, false, false, sanitizeNasMessage(e.message))
+        }
+        return try {
+            settingsRepository.updateSession(deviceId = session.deviceId, otpNeeded = false)
+            val scan = try {
+                gateway.findEarliest()
+            } catch (e: HealthPermissionException) {
+                return done(at, false, false, e.message ?: "Health Connect permission denied.")
+            }
+            val yesterday = LisbonTime.today().minusDays(1)
+            val backfill = HistoryBackfill(
+                cursors = object : BackfillCursorStore {
+                    override fun load() = store.readBackfill()
+                    override fun save(cursor: BackfillCursor) = store.writeBackfill(cursor)
+                },
+                readDay = { date, types -> gateway.readDay(date, Clock.System.now(), types) },
+                upload = { name, bytes -> uploadOne(session, name, bytes) },
+                onFileWritten = { date, body ->
+                    store.writeDay(date, body)
+                    store.markPending(date, at, null)
+                },
+                onUploaded = { date ->
+                    val bytes = store.existingFile(date)?.length() ?: 0L
+                    store.markUploaded(date, at, bytes)
+                    store.deleteDayFile(date)
+                },
+                onDiscard = { date -> store.deleteDayFile(date) },
+                onProgress = { progress ->
+                    onProgress(
+                        HistoryProgress(
+                            currentDate = progress.currentDate,
+                            doneDays = progress.doneDays,
+                            totalDays = progress.totalDays,
+                            uploaded = progress.uploaded,
+                            emptyDays = progress.emptyDays,
+                        ),
+                    )
+                },
+                allTypes = gateway.recordTypeNames.toSet(),
+            )
+            val result = backfill.run(scan, yesterday, at)
+            val clean = sanitizeNasMessage(result.message)
+            val finishedClean = result.success && !result.retry && result.cursor.errorCount == 0
+            if (finishedClean) store.recordSuccess(at) else store.recordError(at, clean)
+            store.appendLog(SyncLogEntry(at, KIND, finishedClean, clean))
+            SyncOutcome(success = result.success && !result.retry, retry = result.retry, message = clean)
+        } catch (e: SynologyDeviceTokenRevoked) {
+            settingsRepository.updateSession(deviceId = null, otpNeeded = true)
+            done(at, false, false, e.message ?: "Synology device token revoked.")
+        } catch (e: SynologyTwoFactorRequired) {
+            settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
+            done(at, false, false, e.message ?: "Synology needs a one-time code.")
+        } catch (e: SynologyUnreachable) {
+            done(at, false, true, e.message ?: "NAS unreachable")
+        } catch (e: SynologyException) {
+            done(at, false, false, sanitizeNasMessage(e.message))
+        } finally {
+            session.close()
+        }
+    }
+
+    private suspend fun uploadOne(session: NasUploadSession, name: String, bytes: ByteArray): DayUpload {
+        val result = session.upload(NamedBytes(name, bytes))
+        return DayUpload(success = result.success, transient = result.transient, error = result.error)
+    }
+
+    private fun done(at: String, success: Boolean, retry: Boolean, message: String): SyncOutcome {
+        val clean = sanitizeNasMessage(message)
+        if (success) store.recordSuccess(at) else store.recordError(at, clean)
+        store.appendLog(SyncLogEntry(at, KIND, success, clean))
+        return SyncOutcome(success, retry, clean)
+    }
+
+    private companion object {
+        const val KIND = "history"
+    }
+}

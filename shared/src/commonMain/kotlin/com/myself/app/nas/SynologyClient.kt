@@ -1,12 +1,22 @@
 package com.myself.app.nas
 
-import okhttp3.FormBody
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
+import io.ktor.client.HttpClient
+import io.ktor.client.request.HttpRequestBuilder
+import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.content.ByteArrayContent
+import io.ktor.http.content.TextContent
+import io.ktor.http.formUrlEncode
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 
 /**
  * Synology File Station upload: query API info, login for a sid, multipart
@@ -18,7 +28,7 @@ import java.io.IOException
  */
 class SynologyClient(
     baseUrl: String,
-    private val http: OkHttpClient,
+    private val http: HttpClient,
 ) {
     private val base = normalizeNasBaseUrl(baseUrl)
 
@@ -26,7 +36,7 @@ class SynologyClient(
      * @return the device id DSM issued or echoed, or null when the account
      * did not return one.
      */
-    fun testConnection(
+    suspend fun testConnection(
         username: String,
         password: String,
         deviceId: String? = null,
@@ -39,7 +49,7 @@ class SynologyClient(
         return session.deviceId
     }
 
-    fun uploadAll(
+    suspend fun uploadAll(
         username: String,
         password: String,
         destinationFolder: String,
@@ -76,7 +86,7 @@ class SynologyClient(
      * for each file, then [NasUploadSession.close]. A session expiry (119)
      * logs in again with the saved device id.
      */
-    fun openSession(
+    suspend fun openSession(
         username: String,
         password: String,
         destinationFolder: String,
@@ -117,7 +127,7 @@ class SynologyClient(
         override val deviceId: String? get() = auth.deviceId
         private var closed = false
 
-        override fun upload(file: NamedBytes): UploadOneResult {
+        override suspend fun upload(file: NamedBytes): UploadOneResult {
             check(!closed) { "NAS session is closed." }
             try {
                 val uploaded = uploadOnce(apis, auth.sid, folder, file)
@@ -148,26 +158,29 @@ class SynologyClient(
             }
         }
 
-        override fun listNames(): List<String> {
+        override suspend fun listNames(): List<String> {
             check(!closed) { "NAS session is closed." }
             val version = apis.listVersion.toString()
-            val form = FormBody.Builder()
-                .add("api", "SYNO.FileStation.List")
-                .add("version", version)
-                .add("method", "list")
-                .add("folder_path", folder)
-                .build()
-            val url = "$base/webapi/${apis.listPath.trimStart('/')}".toHttpUrl().newBuilder()
-                .addQueryParameter("api", "SYNO.FileStation.List")
-                .addQueryParameter("version", version)
-                .addQueryParameter("method", "list")
-                .addQueryParameter("_sid", auth.sid)
-                .build()
-            val body = execute(Request.Builder().url(url).post(form).build())
+            val body = execute(
+                HttpMethod.Post,
+                apis.listPath,
+                query = listOf(
+                    "api" to "SYNO.FileStation.List",
+                    "version" to version,
+                    "method" to "list",
+                    "_sid" to auth.sid,
+                ),
+                form = listOf(
+                    "api" to "SYNO.FileStation.List",
+                    "version" to version,
+                    "method" to "list",
+                    "folder_path" to folder,
+                ),
+            )
             return parseListedNames(body)
         }
 
-        override fun download(name: String): String {
+        override suspend fun download(name: String): String {
             check(!closed) { "NAS session is closed." }
             val path = "$folder/$name"
             val version = apis.downloadVersion.toString()
@@ -175,20 +188,24 @@ class SynologyClient(
             // including the space in "Samsung Health", goes in the form body
             // the same way CreateFolder sends folder_path. Putting that path
             // on the query string comes back as "file not found".
-            val url = "$base/webapi/${apis.downloadPath.trimStart('/')}".toHttpUrl().newBuilder()
-                .addQueryParameter("api", "SYNO.FileStation.Download")
-                .addQueryParameter("version", version)
-                .addQueryParameter("method", "download")
-                .addQueryParameter("_sid", auth.sid)
-                .build()
-            val form = FormBody.Builder().add("path", path).add("mode", "download").build()
-            val body = execute(Request.Builder().url(url).post(form).build())
+            val query = listOf(
+                "api" to "SYNO.FileStation.Download",
+                "version" to version,
+                "method" to "download",
+                "_sid" to auth.sid,
+            )
+            val body = execute(
+                HttpMethod.Post,
+                apis.downloadPath,
+                query = query,
+                form = listOf("path" to path, "mode" to "download"),
+            )
             if (!isFailedDownload(body)) return body
-            val fallback = url.newBuilder()
-                .addQueryParameter("path", path)
-                .addQueryParameter("mode", "download")
-                .build()
-            val second = execute(Request.Builder().url(fallback).get().build())
+            val second = execute(
+                HttpMethod.Get,
+                apis.downloadPath,
+                query = query + listOf("path" to path, "mode" to "download"),
+            )
             if (isFailedDownload(second)) {
                 val envelope = parseSynologyEnvelope(second)
                 throw uploadFailure(envelope.errorCode ?: -1, second)
@@ -196,14 +213,15 @@ class SynologyClient(
             return second
         }
 
-        override fun close() {
+        override suspend fun close() {
             if (closed) return
             closed = true
-            logout(apis, auth.sid)
+            // A cancelled sync still signs out, as the blocking client used to.
+            withContext(NonCancellable) { logout(apis, auth.sid) }
         }
     }
 
-    private fun relogin(
+    private suspend fun relogin(
         apis: DiscoveredApis,
         username: String,
         password: String,
@@ -219,18 +237,18 @@ class SynologyClient(
         deviceName = deviceName,
     )
 
-    private fun discover(): DiscoveredApis {
-        val url = "$base/webapi/query.cgi".toHttpUrl().newBuilder()
-            .addQueryParameter("api", "SYNO.API.Info")
-            .addQueryParameter("version", "1")
-            .addQueryParameter("method", "query")
-            .addQueryParameter(
-                "query",
-                "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.CreateFolder,SYNO.FileStation.List,SYNO.FileStation.Download",
-            )
-            .build()
+    private suspend fun discover(): DiscoveredApis {
         return try {
-            val body = execute(Request.Builder().url(url).get().build())
+            val body = execute(
+                HttpMethod.Get,
+                "query.cgi",
+                query = listOf(
+                    "api" to "SYNO.API.Info",
+                    "version" to "1",
+                    "method" to "query",
+                    "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.CreateFolder,SYNO.FileStation.List,SYNO.FileStation.Download",
+                ),
+            )
             val envelope = parseSynologyEnvelope(body)
             if (!envelope.success) discoverApis(null) else discoverApis(envelope)
         } catch (_: SynologyUnreachable) {
@@ -240,7 +258,7 @@ class SynologyClient(
         }
     }
 
-    private fun login(
+    private suspend fun login(
         apis: DiscoveredApis,
         username: String,
         password: String,
@@ -248,24 +266,24 @@ class SynologyClient(
         otpCode: String?,
         deviceName: String,
     ): Session {
-        val form = FormBody.Builder()
-            .add("api", "SYNO.API.Auth")
-            .add("version", apis.authVersion.toString())
-            .add("method", "login")
-            .add("account", username)
-            .add("passwd", password)
-            .add("session", "FileStation")
-            .add("format", "sid")
-            .add("enable_device_token", "yes")
-            .add("device_name", deviceName.ifBlank { SYNOLOGY_DEVICE_NAME })
+        val form = mutableListOf(
+            "api" to "SYNO.API.Auth",
+            "version" to apis.authVersion.toString(),
+            "method" to "login",
+            "account" to username,
+            "passwd" to password,
+            "session" to "FileStation",
+            "format" to "sid",
+            "enable_device_token" to "yes",
+            "device_name" to deviceName.ifBlank { SYNOLOGY_DEVICE_NAME },
+        )
         if (!deviceId.isNullOrBlank()) {
-            form.add("device_id", deviceId)
+            form += "device_id" to deviceId
         }
         if (!otpCode.isNullOrBlank()) {
-            form.add("otp_code", otpCode)
+            form += "otp_code" to otpCode
         }
-        val url = "$base/webapi/${apis.authPath.trimStart('/')}"
-        val body = execute(Request.Builder().url(url).post(form.build()).build())
+        val body = execute(HttpMethod.Post, apis.authPath, form = form)
         val envelope = parseSynologyEnvelope(body)
         if (!envelope.success) {
             throw authFailure(
@@ -290,24 +308,27 @@ class SynologyClient(
      * Other DSM errors are kept as a note and the upload still runs, because
      * Upload also sends create_parents.
      */
-    private fun prepareFolder(apis: DiscoveredApis, sid: String, folder: String): FolderPrep {
+    private suspend fun prepareFolder(apis: DiscoveredApis, sid: String, folder: String): FolderPrep {
         val (parent, leaf) = splitDestination(folder)
         val version = apis.createFolderVersion.toString()
-        val form = FormBody.Builder()
-            .add("api", "SYNO.FileStation.CreateFolder")
-            .add("version", version)
-            .add("method", "create")
-            .add("folder_path", parent)
-            .add("name", leaf)
-            .add("force_parent", "true")
-            .build()
-        val url = "$base/webapi/${apis.createFolderPath.trimStart('/')}".toHttpUrl().newBuilder()
-            .addQueryParameter("api", "SYNO.FileStation.CreateFolder")
-            .addQueryParameter("version", version)
-            .addQueryParameter("method", "create")
-            .addQueryParameter("_sid", sid)
-            .build()
-        val body = execute(Request.Builder().url(url).post(form).build())
+        val body = execute(
+            HttpMethod.Post,
+            apis.createFolderPath,
+            query = listOf(
+                "api" to "SYNO.FileStation.CreateFolder",
+                "version" to version,
+                "method" to "create",
+                "_sid" to sid,
+            ),
+            form = listOf(
+                "api" to "SYNO.FileStation.CreateFolder",
+                "version" to version,
+                "method" to "create",
+                "folder_path" to parent,
+                "name" to leaf,
+                "force_parent" to "true",
+            ),
+        )
         val envelope = try {
             parseSynologyEnvelope(body)
         } catch (e: SynologyProtocolException) {
@@ -332,7 +353,7 @@ class SynologyClient(
      * is path, create_parents, overwrite, then the file. overwrite matches the
      * version: "true" for 2, "overwrite" for 3. A bare 400/401 retries the other pair.
      */
-    private fun uploadOnce(
+    private suspend fun uploadOnce(
         apis: DiscoveredApis,
         sid: String,
         folder: String,
@@ -360,7 +381,7 @@ class SynologyClient(
         )
     }
 
-    private fun postUpload(
+    private suspend fun postUpload(
         apis: DiscoveredApis,
         sid: String,
         folder: String,
@@ -369,27 +390,30 @@ class SynologyClient(
         overwrite: String,
     ): UploadPost {
         val payload = uploadForm(folder, overwrite, file)
-        val url = "$base/webapi/${apis.uploadPath.trimStart('/')}".toHttpUrl().newBuilder()
-            .addQueryParameter("api", "SYNO.FileStation.Upload")
-            .addQueryParameter("version", version.toString())
-            .addQueryParameter("method", "upload")
-            .addQueryParameter("_sid", sid)
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .header("Accept-Encoding", "identity")
-            .removeHeader("Expect")
-            .removeHeader("Content-Encoding")
-            .post(payload)
-            .build()
-        val contentType = request.body?.contentType()?.toString().orEmpty()
+        val contentType = payload.contentType.toString()
         if (contentType.contains("charset", ignoreCase = true)) {
             throw SynologyProtocolException("Upload content type included a charset, which DSM 7 rejects: $contentType")
         }
-        if (request.header("Expect") != null || request.header("Content-Encoding") != null) {
-            throw SynologyProtocolException("Upload request must not use Expect or gzip.")
+        val body = execute(
+            HttpMethod.Post,
+            apis.uploadPath,
+            query = listOf(
+                "api" to "SYNO.FileStation.Upload",
+                "version" to version.toString(),
+                "method" to "upload",
+                "_sid" to sid,
+            ),
+        ) {
+            // No gzip either way, no Expect: 100-continue, and a fixed Content-Length
+            // (the body is one byte array, so it is never sent chunked).
+            header(HttpHeaders.AcceptEncoding, "identity")
+            headers.remove(HttpHeaders.Expect)
+            headers.remove(HttpHeaders.ContentEncoding)
+            if (headers[HttpHeaders.Expect] != null || headers[HttpHeaders.ContentEncoding] != null) {
+                throw SynologyProtocolException("Upload request must not use Expect or gzip.")
+            }
+            setBody(payload)
         }
-        val body = execute(request)
         val envelope = try {
             parseSynologyEnvelope(body)
         } catch (e: SynologyProtocolException) {
@@ -420,7 +444,7 @@ class SynologyClient(
      * raw folder string (spaces stay spaces). No api, version, method, _sid,
      * mtime, crtime, or atime parts, and no per-part Content-Length.
      */
-    private fun uploadForm(folder: String, overwrite: String, file: NamedBytes): okhttp3.RequestBody {
+    private fun uploadForm(folder: String, overwrite: String, file: NamedBytes): ByteArrayContent {
         val boundary = "HealthSyncBoundary"
         val head = buildString {
             append(textPart(boundary, "path", folder))
@@ -431,13 +455,13 @@ class SynologyClient(
             append(file.fileName)
             append("\"\r\n")
             append("Content-Type: application/octet-stream\r\n\r\n")
-        }.toByteArray(Charsets.UTF_8)
-        val tail = "\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8)
+        }.encodeToByteArray()
+        val tail = "\r\n--$boundary--\r\n".encodeToByteArray()
         val payload = ByteArray(head.size + file.bytes.size + tail.size)
         head.copyInto(payload)
         file.bytes.copyInto(payload, destinationOffset = head.size)
         tail.copyInto(payload, destinationOffset = head.size + file.bytes.size)
-        return payload.toRequestBody("multipart/form-data; boundary=$boundary".toMediaType())
+        return ByteArrayContent(payload, ContentType.parse("multipart/form-data; boundary=$boundary"))
     }
 
     private fun textPart(boundary: String, name: String, value: String): String =
@@ -456,18 +480,22 @@ class SynologyClient(
         }
     }
 
-    private fun logout(apis: DiscoveredApis, sid: String) {
+    private suspend fun logout(apis: DiscoveredApis, sid: String) {
         try {
-            val url = "$base/webapi/${apis.authPath.trimStart('/')}".toHttpUrl().newBuilder()
-                .addQueryParameter("api", "SYNO.API.Auth")
-                .addQueryParameter("version", "1")
-                .addQueryParameter("method", "logout")
-                .addQueryParameter("session", "FileStation")
-                .addQueryParameter("_sid", sid)
-                .build()
-            execute(Request.Builder().url(url).get().build())
-        } catch (_: Exception) {
+            execute(
+                HttpMethod.Get,
+                apis.authPath,
+                query = listOf(
+                    "api" to "SYNO.API.Auth",
+                    "version" to "1",
+                    "method" to "logout",
+                    "session" to "FileStation",
+                    "_sid" to sid,
+                ),
+            )
+        } catch (e: Exception) {
             // A failed logout must not hide a successful upload or the original error.
+            if (e is kotlinx.coroutines.CancellationException) throw e
         }
     }
 
@@ -476,21 +504,37 @@ class SynologyClient(
         return trimmed.startsWith("{") && trimmed.contains("\"success\":false")
     }
 
-    private fun execute(request: Request): String {
-        val response = try {
-            http.newCall(request).execute()
+    /**
+     * One request to `<base>/webapi/<cgi>`. [query] goes on the URL in order and
+     * [form] (when set) is sent as `application/x-www-form-urlencoded` without a
+     * charset, like OkHttp's FormBody. A network failure (including a refused host)
+     * becomes [SynologyUnreachable]; an HTTP error with an empty body too.
+     */
+    private suspend fun execute(
+        method: HttpMethod,
+        cgi: String,
+        query: List<Pair<String, String>> = emptyList(),
+        form: List<Pair<String, String>>? = null,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ): String {
+        val (status, text) = try {
+            val response = http.request {
+                this.method = method
+                url("$base/webapi/${cgi.trimStart('/')}")
+                for ((name, value) in query) url.parameters.append(name, value)
+                if (form != null) setBody(TextContent(form.formUrlEncode(), ContentType.Application.FormUrlEncoded))
+                configure()
+            }
+            response.status to response.bodyAsText()
         } catch (e: IOException) {
             throw SynologyUnreachable(
                 "Could not reach the NAS at $base. It is only available on home Wi-Fi or while OpenVPN is connected.",
                 e,
             )
         }
-        response.use {
-            val text = it.body?.string().orEmpty()
-            if (!it.isSuccessful && text.isBlank()) {
-                throw SynologyUnreachable("NAS returned HTTP ${it.code} with an empty body.")
-            }
-            return text
+        if (!status.isSuccess() && text.isBlank()) {
+            throw SynologyUnreachable("NAS returned HTTP ${status.value} with an empty body.")
         }
+        return text
     }
 }

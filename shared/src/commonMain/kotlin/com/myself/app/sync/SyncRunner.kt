@@ -1,15 +1,12 @@
 package com.myself.app.sync
 
-import android.content.Context
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.cancellation.CancellationException
 import com.myself.app.export.LisbonTime
 import com.myself.app.export.datesForRun
 import com.myself.app.export.encode
 import com.myself.app.export.hasRecords
-import com.myself.app.health.HealthConnectGateway
+import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
+import com.myself.app.health.healthGateway
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyAuthFailed
@@ -21,12 +18,24 @@ import com.myself.app.nas.SynologyTwoFactorRequired
 import com.myself.app.nas.SynologyUnreachable
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.nas.sanitizeNasMessage
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.appContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.isIos
+import com.myself.app.platform.length
+import com.myself.app.platform.readBytes
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
+import com.myself.app.treino.uploadPendingTreinos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import okio.Path
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class SyncOutcome(
     val success: Boolean,
@@ -35,15 +44,15 @@ data class SyncOutcome(
 )
 
 class SyncRunner(
-    context: Context,
-    private val gateway: HealthConnectGateway = HealthConnectGateway(context),
+    context: PlatformContext,
+    private val gateway: HealthGateway = healthGateway(context),
     private val settingsRepository: SettingsRepository = SettingsRepository(context),
-    private val store: LocalHealthStore = LocalHealthStore(context.filesDir),
+    private val store: LocalHealthStore = LocalHealthStore(context.filesPath),
 ) {
-    private val appContext = context.applicationContext
+    private val appContext = context.appContext
 
     suspend fun run(kind: String, backfillDays: Int?): SyncOutcome = withContext(Dispatchers.IO) {
-        val now = Instant.now()
+        val now = Clock.System.now()
         val at = LisbonTime.format(now)
         val outcome = try {
             execute(kind, backfillDays, now, at)
@@ -55,7 +64,13 @@ class SyncRunner(
             store.appendLog(SyncLogEntry(at, kind, false, message))
             SyncOutcome(success = false, retry = false, message = message)
         }
-        val sent = runCatching { com.myself.app.treino.uploadPendingTreinos(appContext) }.getOrDefault(0)
+        val sent = try {
+            uploadPendingTreinos(appContext)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            0
+        }
         if (sent == 0) outcome else outcome.copy(message = outcome.message.trim() + " Treinos enviados: $sent.")
     }
 
@@ -78,15 +93,12 @@ class SyncRunner(
             return finish(kind, at, false, false, e.message ?: "NAS URL is not valid.")
         }
         if (!gateway.isAvailable()) {
-            return finish(
-                kind, at, false, false,
-                "Health Connect is not available. Install or update it, then in Samsung Health turn on Settings → Health Connect sync.",
-            )
+            return finish(kind, at, false, false, storeUnavailableMessage(gateway))
         }
 
         val today = LisbonTime.today(now)
         val dates = datesForRun(today, store.pendingDates(), backfillDays)
-        val files = mutableListOf<Pair<LocalDate, File>>()
+        val files = mutableListOf<Pair<LocalDate, Path>>()
         val readFailures = mutableListOf<String>()
         var sawRead = false
         var skippedEmpty = 0
@@ -248,7 +260,7 @@ class SyncRunner(
         return outcome
     }
 
-    private fun rememberQueued(files: List<Pair<LocalDate, File>>, at: String, error: String) {
+    private fun rememberQueued(files: List<Pair<LocalDate, Path>>, at: String, error: String) {
         for ((date, _) in files) {
             store.markPending(date, at, error)
         }
@@ -290,7 +302,7 @@ sealed class NasSignIn {
  * (`enable_device_token=yes`, device name from settings) and the returned `did`
  * is stored encrypted. Later calls omit the code and send `device_id`.
  */
-fun signInToNas(context: Context, otpCode: String?): NasSignIn {
+suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn {
     val repository = SettingsRepository(context)
     val settings = repository.get()
     if (!settings.isComplete) {
@@ -341,7 +353,20 @@ fun signInToNas(context: Context, otpCode: String?): NasSignIn {
         NasSignIn.Failed(e.message ?: "NAS unreachable", unreachable = true)
     } catch (e: SynologyException) {
         NasSignIn.Failed(sanitizeNasMessage(e.message))
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         NasSignIn.Failed(sanitizeNasMessage(e.message))
     }
 }
+
+/**
+ * Why a sync cannot read health data. The Android text is unchanged; on iOS it names
+ * Apple Health. Both still contain "not available", which the alerts look for.
+ */
+internal fun storeUnavailableMessage(gateway: HealthGateway, android: String = HEALTH_CONNECT_MISSING): String =
+    if (isIos) "${gateway.storeName} is not available on this device." else android
+
+private const val HEALTH_CONNECT_MISSING =
+    "Health Connect is not available. Install or update it, then in Samsung Health turn on Settings → Health Connect sync."
+

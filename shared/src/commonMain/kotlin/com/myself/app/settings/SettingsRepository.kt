@@ -1,17 +1,16 @@
 package com.myself.app.settings
 
-import android.content.Context
-import android.content.SharedPreferences
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.Prefs
+import com.myself.app.platform.securePreferences
 
 /**
- * NAS password is stored with EncryptedSharedPreferences, which keeps the key
- * in the Android Keystore. The URL, user, folder, and certificate toggle live
- * in the same file so the whole NAS profile is encrypted at rest.
+ * The whole NAS profile (URL, user, password, folder, certificate toggle, device
+ * token) lives in one encrypted preferences file. Android: EncryptedSharedPreferences
+ * with the key in the Android Keystore, the same file as before. iOS: the Keychain.
  */
-class SettingsRepository(context: Context) {
-    private val prefs: SharedPreferences = createPrefs(context.applicationContext)
+class SettingsRepository(context: PlatformContext) {
+    private val prefs: Prefs = context.securePreferences(FILE_NAME)
 
     fun get(): NasSettings {
         val defaults = NasSettings.defaults()
@@ -51,20 +50,6 @@ class SettingsRepository(context: Context) {
     fun updateSession(deviceId: String?, otpNeeded: Boolean) {
         val current = get()
         save(current.copy(deviceId = deviceId?.takeIf { it.isNotBlank() }, otpNeeded = otpNeeded))
-    }
-
-    @Suppress("DEPRECATION")
-    private fun createPrefs(context: Context): SharedPreferences {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        return EncryptedSharedPreferences.create(
-            context,
-            FILE_NAME,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
     }
 
     companion object {

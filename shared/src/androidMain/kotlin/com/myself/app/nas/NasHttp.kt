@@ -1,6 +1,7 @@
 package com.myself.app.nas
 
-import okhttp3.Interceptor
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -10,46 +11,31 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
- * HTTP client that only talks to the configured NAS host.
- *
- * When [trustSelfSigned] is on, certificate checks are relaxed for that host
- * alone. The platform trust store is left unchanged, and requests to any other
- * host are refused before they are sent.
+ * OkHttp engine for [NasHttp]. Redirects stay off (Ktor does not force that on a
+ * preconfigured client). When [trustSelfSigned] is on, this client alone trusts the
+ * certificate the NAS presents and only accepts [host] as the hostname. The request
+ * host check itself is the Ktor plugin in [NasHttp].
  */
-object NasHttp {
-    fun client(baseUrl: String, trustSelfSigned: Boolean): OkHttpClient {
-        val host = nasHost(baseUrl)
-        val builder = OkHttpClient.Builder()
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(120, TimeUnit.SECONDS)
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .addInterceptor(hostLock(host))
-        if (trustSelfSigned) {
-            val trustManager = HostBoundTrustManager(host)
-            val context = SSLContext.getInstance("TLS")
-            context.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
-            builder.sslSocketFactory(context.socketFactory, trustManager)
-            builder.hostnameVerifier { hostname, _ -> hostname.equals(host, ignoreCase = true) }
-        }
-        return builder.build()
+internal actual fun nasEngine(host: String, trustSelfSigned: Boolean): HttpClientEngine = OkHttp.create {
+    val builder = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
+    if (trustSelfSigned) {
+        val trustManager = HostBoundTrustManager(host)
+        val context = SSLContext.getInstance("TLS")
+        context.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
+        builder.sslSocketFactory(context.socketFactory, trustManager)
+        builder.hostnameVerifier { hostname, _ -> sameNasHost(hostname, host) }
     }
-
-    private fun hostLock(expectedHost: String): Interceptor = Interceptor { chain ->
-        val requestHost = chain.request().url.host
-        if (!requestHost.equals(expectedHost, ignoreCase = true)) {
-            throw java.io.IOException(
-                "Refusing to contact $requestHost. This client only talks to the configured NAS host $expectedHost.",
-            )
-        }
-        chain.proceed(chain.request())
-    }
+    preconfigured = builder.build()
 }
 
 /**
  * Accepts the certificate presented by [allowedHost]. The host check itself is
- * enforced by [NasHttp]'s hostname verifier and request interceptor, so this
+ * enforced by the hostname verifier above and the request plugin in [NasHttp], so this
  * trust manager is never installed on the process-wide SSL context.
  */
 private class HostBoundTrustManager(

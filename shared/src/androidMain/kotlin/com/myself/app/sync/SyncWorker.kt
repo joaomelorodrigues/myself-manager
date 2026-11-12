@@ -10,11 +10,12 @@ import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
-import com.myself.app.R
 import com.myself.app.notify.NoticeChannel
 import com.myself.app.notify.Notifier
 import com.myself.app.notify.ReminderPrefs
+import com.myself.app.platform.filesPath
 import com.myself.app.settings.SettingsRepository
+import com.myself.app.shared.R
 import com.myself.app.store.LocalHealthStore
 
 class SyncWorker(
@@ -53,7 +54,7 @@ class SyncWorker(
 
     private fun alertNow(): String? = runCatching {
         val settings = SettingsRepository(applicationContext).get()
-        nasAlert(settings.isComplete, LocalHealthStore(applicationContext.filesDir).snapshot().lastError, settings.otpNeeded)
+        nasAlert(settings.isComplete, LocalHealthStore(applicationContext.filesPath).snapshot().lastError, settings.otpNeeded)
     }.getOrNull()
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
