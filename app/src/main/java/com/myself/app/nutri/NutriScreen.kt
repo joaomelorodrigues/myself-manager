@@ -218,34 +218,48 @@ private fun DayPlan(
             }
         }
     }
-    SegmentedTabs(
-        items = listOf("Livre", "14:10", "16:8"),
-        selected = listOf("livre", "14:10", "16:8").indexOf(state.mode).coerceAtLeast(0),
-        onSelect = { onMode(listOf("livre", "14:10", "16:8")[it]) },
-        accent = Lilac,
-    )
-    if (fastMode != null) {
-        val window = windowOf(fastMode, choice)
-        val next = if (today) items.firstOrNull { !it.time.isBefore(state.now) } else null
-        AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Janela para comer", style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f))
-                    Text("${fmt(window.first)}–${fmt(window.second)}", style = MaterialTheme.typography.headlineSmall, color = Ink)
-                }
-                Text(if (state.editingWindow) "Fechar" else "Ajustar", style = MaterialTheme.typography.labelLarge, color = Ink)
+    // One card for the eating window. The mode (Livre, 14:10, 16:8) and the times live behind "Ajustar".
+    val window = fastMode?.let { windowOf(it, choice) }
+    val next = if (today) items.firstOrNull { !it.time.isBefore(state.now) } else null
+    AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (window != null) "Janela para comer · ${fastMode?.id}" else "Jejum",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Ink.copy(alpha = 0.72f),
+                )
+                Text(
+                    if (window != null) "${fmt(window.first)}–${fmt(window.second)}" else "Livre",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Ink,
+                )
             }
-            if (today) {
+            Text(if (state.editingWindow) "Feito" else "Ajustar", style = MaterialTheme.typography.labelLarge, color = Ink)
+        }
+        when {
+            window != null && today -> {
                 Text(fastingLabel(state.now, window.first, window.second), style = MaterialTheme.typography.bodyMedium, color = Ink)
                 Text(
                     if (next != null) "Próxima refeição às ${fmt(next.time)}" else "Sem mais refeições hoje",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.copy(alpha = 0.72f),
                 )
-            } else {
-                Text("Mantém ${fastMode.eatHours} h para comer.", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = 0.72f))
             }
-            if (state.editingWindow) {
+            window != null -> Text("Mantém ${fastMode?.eatHours} h para comer.", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = 0.72f))
+            else -> Text("Sem janela neste dia. Escolhe 14:10 ou 16:8 em Ajustar.", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = 0.72f))
+        }
+        if (state.editingWindow) {
+            SegmentedTabs(
+                items = listOf("Livre", "14:10", "16:8"),
+                selected = listOf("livre", "14:10", "16:8").indexOf(state.mode).coerceAtLeast(0),
+                onSelect = { onMode(listOf("livre", "14:10", "16:8")[it]) },
+                accent = Ink,
+                track = Ink.copy(alpha = 0.08f),
+                selectedText = Lilac,
+                text = Ink,
+            )
+            if (fastMode != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(-15 to "−15 min", 15 to "+15 min").forEach { (delta, label) ->
                         androidx.compose.material3.Surface(

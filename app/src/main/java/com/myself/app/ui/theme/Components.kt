@@ -523,12 +523,15 @@ fun SegmentedTabs(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     accent: Color = Lime,
+    track: Color = SurfaceLow,
+    selectedText: Color = Ink,
+    text: Color = TextSecondary,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .clip(ChipShape)
-            .background(SurfaceLow)
+            .background(track)
             .border(1.dp, Hairline, ChipShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -547,7 +550,7 @@ fun SegmentedTabs(
             ) {
                 Text(
                     label,
-                    color = if (on) Ink else TextSecondary,
+                    color = if (on) selectedText else text,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

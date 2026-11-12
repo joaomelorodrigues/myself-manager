@@ -138,7 +138,8 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
             val fast = plan.fasting.mode(mode) ?: return
             com.myself.app.nutri.shiftWindow(fast, DayChoice(mode), 0)
         }
-        _ui.update { it.copy(mode = choice.mode, windowStart = choice.start, windowEnd = choice.end, editingWindow = false) }
+        // The mode is picked inside the open window card; keep it open so the times can be nudged next.
+        _ui.update { it.copy(mode = choice.mode, windowStart = choice.start, windowEnd = choice.end) }
         saveChoice(state.selectedDate, choice)
     }
 
