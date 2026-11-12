@@ -335,13 +335,18 @@ fun GradientBars(
                     }
                     val h = plot * (shown / peak)
                     val left = index * (bar + gap)
-                    val alpha = if (index == selected) 1f else 0.55f
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(end.copy(alpha = alpha), start.copy(alpha = alpha))),
-                        topLeft = Offset(left, plot - h),
-                        size = Size(bar, h),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                    )
+                    val radius = CornerRadius(minOf(10.dp.toPx(), bar / 2), minOf(10.dp.toPx(), bar / 2))
+                    if (index == selected) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(end, start), startY = plot - h, endY = plot),
+                            topLeft = Offset(left, plot - h),
+                            size = Size(bar, h),
+                            cornerRadius = radius,
+                        )
+                    } else {
+                        // A flat tint of the series colour: the gradient at low alpha turned muddy on the dark card.
+                        drawRoundRect(start.copy(alpha = 0.32f), topLeft = Offset(left, plot - h), size = Size(bar, h), cornerRadius = radius)
+                    }
                 }
                 if (target != null && target > 0f) {
                     val y = plot - plot * (target / peak)
@@ -369,15 +374,13 @@ fun GradientBars(
             }
         }
         val picked = if (selected in values.indices) values[selected] else 0f
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (picked > 0f) valueText(picked) else "Sem registo",
-                color = if (picked > 0f) end else TextTertiary,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f),
-            )
-            if (selected in labels.indices) Text(labels[selected], color = TextTertiary, style = MaterialTheme.typography.labelMedium)
-        }
+        // The axis below already highlights the selected label, so it is not repeated here.
+        Text(
+            if (picked > 0f) valueText(picked) else "Sem registo",
+            color = if (picked > 0f) end else TextTertiary,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        )
         if (labels.isNotEmpty()) {
             Row(Modifier.fillMaxWidth()) {
                 labels.forEachIndexed { index, label ->

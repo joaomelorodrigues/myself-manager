@@ -224,14 +224,6 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(Primary to "feito", Violet to "hoje", MaterialTheme.colorScheme.errorContainer to "em falta").forEach { (color, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.size(8.dp).background(color, CircleShape))
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = Muted)
-                    }
-                }
-            }
             val rows = (lead + length + 6) / 7
             repeat(rows) { row ->
                 Row(Modifier.fillMaxWidth()) {
@@ -244,7 +236,7 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                                 val color = when (mark) {
                                     DayMark.DONE -> Primary
                                     DayMark.TODAY -> Violet
-                                    DayMark.MISSED -> MaterialTheme.colorScheme.errorContainer
+                                    DayMark.MISSED -> MissedDay
                                     DayMark.AHEAD -> MaterialTheme.colorScheme.surfaceContainerHigh
                                     null -> Color.Transparent
                                 }
@@ -277,6 +269,22 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                     }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
+                listOf(
+                    Primary to "feito",
+                    Violet to "hoje",
+                    MissedDay to "em falta",
+                    MaterialTheme.colorScheme.surfaceContainerHigh to "planeado",
+                ).forEach { (color, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(10.dp).background(color, CircleShape))
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
+                    }
+                }
+            }
         }
     }
 }
+
+/** Missed sessions: a soft coral, visible on the dark card without shouting. */
+private val MissedDay = com.myself.app.ui.theme.HeartStart.copy(alpha = 0.38f)
