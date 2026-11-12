@@ -58,6 +58,9 @@ import com.myself.app.treino.TreinoScreen
 import com.myself.app.treino.TreinoUi
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.ListRow
+import com.myself.app.ui.theme.Toast
+import androidx.compose.foundation.verticalScroll
 import com.myself.app.ui.theme.Muted
 private enum class Destino(val label: String, val icon: Int) {
     HOJE("Hoje", R.drawable.ic_nav_home),
@@ -104,6 +107,10 @@ fun AppShell(
     onResumeWorkout: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
     onSkip: () -> Unit = {},
+    onAddRest: (Int) -> Unit = {},
+    onNotes: (String) -> Unit = {},
+    onClearBanner: () -> Unit = {},
+    onImported: () -> Unit = {},
 ) {
     var destino by rememberSaveable { mutableStateOf(Destino.HOJE) }
     var definicoes by rememberSaveable { mutableStateOf(false) }
@@ -117,6 +124,21 @@ fun AppShell(
         if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe") {
             destino = Destino.TREINO
             definicoes = false
+        }
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        nutriModel.refresh()
+        onPauseOrDispose { }
+    }
+    val treinoSub = treino.page == "planos" || treino.page == "detalhe" || treino.page == "resumo"
+    androidx.activity.compose.BackHandler(
+        enabled = definicoes || (destino == Destino.MAIS && mais != null) || (destino == Destino.TREINO && treinoSub) || destino != Destino.HOJE,
+    ) {
+        when {
+            definicoes -> definicoes = false
+            destino == Destino.MAIS && mais != null -> mais = null
+            destino == Destino.TREINO && treinoSub -> onBackToList()
+            else -> destino = Destino.HOJE
         }
     }
     val hideNav = definicoes || mente || treino.page == "sessao" || treino.page == "detalhe"
@@ -156,6 +178,11 @@ fun AppShell(
                     onOtp = onOtp,
                     onClearLog = onClearLog,
                     onBack = { definicoes = false },
+                    onImported = {
+                        onImported()
+                        nutriModel.refresh()
+                        saudeModel.refresh()
+                    },
                 )
             } else when (destino) {
                 Destino.HOJE -> {
@@ -167,13 +194,13 @@ fun AppShell(
                     val todayHealth = saude.days.find { it.date == today }
                     val yesterday = saude.days.find { it.date == today.minusDays(1) }
                     val nutriPlan = nutri.plan
-                    val todayChoice = com.myself.app.nutri.DayChoice(nutri.mode, nutri.windowStart, nutri.windowEnd)
-                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, java.time.LocalTime.now(), todayChoice)
+                    val todayChoice = nutri.todayChoice
+                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, java.time.LocalTime.now(), todayChoice, nutri.tomorrowChoice)
                     val upcomingRecipe = upcoming?.let { meal -> nutriPlan?.recipes?.firstOrNull { it.id == meal.recipeId } }
                     val upcomingMacros = if (upcoming != null && upcomingRecipe != null) scaled(upcomingRecipe, upcoming.servings) else null
-                    val fastingChip = nutriPlan?.fasting?.modes?.firstOrNull { it.id == nutri.mode }?.let { mode ->
+                    val fastingChip = nutriPlan?.fasting?.modes?.firstOrNull { it.id == todayChoice.mode }?.let { mode ->
                         val window = com.myself.app.nutri.windowOf(mode, todayChoice)
-                        "${nutri.mode} · ${com.myself.app.nutri.fastingLabel(java.time.LocalTime.now(), window.first, window.second).substringBefore(" · ")}"
+                        "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(java.time.LocalTime.now(), window.first, window.second).substringBefore(" · ")}"
                     }
                     HomeScreen(
                         plan = program,
@@ -245,6 +272,8 @@ fun AppShell(
                     onResume = onResumeWorkout,
                     onAddSet = onAddSet,
                     onSkip = onSkip,
+                    onAddRest = onAddRest,
+                    onNotes = onNotes,
                     onBackToList = onBackToList,
                     onOpenPlans = onOpenPlans,
                     onOpenDetail = onOpenDetail,
@@ -254,7 +283,7 @@ fun AppShell(
                         nutriModel.refreshGymDays()
                     },
                 )
-                Destino.NUTRI -> NutriTab()
+                Destino.NUTRI -> NutriTab(nutriModel)
                 Destino.MAIS -> when (mais) {
                     "saude" -> SaudeTab(onClose = { mais = null })
                     "rede" -> RedeTab(onClose = { mais = null })
@@ -263,6 +292,8 @@ fun AppShell(
                         onRede = { mais = "rede" },
                         onMente = { mente = true },
                         onDefinicoes = { definicoes = true },
+                        syncNote = syncNote(health),
+                        syncError = health.lastError != null,
                     )
                 }
                 Destino.PROGRESSO -> ProgressScreen(
@@ -276,6 +307,12 @@ fun AppShell(
                     },
                 )
             }
+            Toast(
+                message = health.banner?.let { mensagemSimples(it) },
+                onDismiss = onClearBanner,
+                error = health.banner != null && health.banner == health.lastError,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+            )
         }
     }
     health.otpPrompt?.let { prompt ->
@@ -297,29 +334,36 @@ internal fun MaisScreen(
     onRede: () -> Unit,
     onMente: () -> Unit,
     onDefinicoes: () -> Unit,
+    syncNote: String? = null,
+    syncError: Boolean = false,
 ) {
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        MaisRow("Saúde", onSaude)
-        MaisRow("Rede", onRede)
-        MaisRow("Mente", onMente)
-        MaisRow("Definições", onDefinicoes)
+        ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = R.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onSaude)
+        ListRow("Mente", detail = "Sessão do dia e exercícios", icon = R.drawable.ic_mente, tint = com.myself.app.ui.theme.Lilac, onClick = onMente)
+        ListRow("Rede", detail = "Pessoas e contactos", icon = R.drawable.ic_rede, tint = com.myself.app.ui.theme.BodyStart, onClick = onRede)
+        ListRow(
+            "Definições",
+            detail = syncNote ?: "Perfil, NAS, lembretes e cópia",
+            icon = R.drawable.ic_settings,
+            tint = if (syncError) com.myself.app.ui.theme.HeartStart else com.myself.app.ui.theme.Lime,
+            onClick = onDefinicoes,
+        )
     }
 }
 
-@Composable
-private fun MaisRow(title: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text(title, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp), style = MaterialTheme.typography.titleMedium)
-    }
+/** One line for Mais: when the NAS last answered, or why it did not. Null without a NAS. */
+internal fun syncNote(health: UiState): String? = when {
+    !health.settingsComplete -> null
+    health.lastError != null -> "NAS: ${mensagemSimples(health.lastError)}"
+    health.pendingCount > 0 -> "NAS: ${health.pendingCount} dias por enviar"
+    health.lastSuccess != null -> "NAS em dia"
+    else -> null
 }
 
 private fun diaDeHoje(
@@ -337,8 +381,7 @@ private fun diaDeHoje(
     }
     val plan = nutri.plan
     if (plan != null) {
-        val choice = com.myself.app.nutri.DayChoice(nutri.mode, nutri.windowStart, nutri.windowEnd)
-        com.myself.app.nutri.agenda(plan, today, choice).forEach { meal ->
+        com.myself.app.nutri.agenda(plan, today, nutri.todayChoice).forEach { meal ->
             lines += DiaLinha(meal.title.ifBlank { meal.recipeName }, meal.key in nutri.eaten)
         }
     }

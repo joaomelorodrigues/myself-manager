@@ -24,6 +24,9 @@ class RedeViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(RedeUi(people = store.list()))
     val ui: StateFlow<RedeUi> = _ui.asStateFlow()
 
+    /** Re-reads the list, for example after a backup import. */
+    fun reload() = _ui.update { it.copy(people = store.list()) }
+
     fun search(value: String) = _ui.update { it.copy(query = value) }
     fun modo(value: String) = _ui.update { it.copy(modo = value, page = "lista") }
 

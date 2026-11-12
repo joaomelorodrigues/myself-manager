@@ -136,6 +136,13 @@ class MainActivity : ComponentActivity() {
                     onResumeWorkout = { treino.retomar() },
                     onAddSet = treino::adicionarSerie,
                     onSkip = treino::saltar,
+                    onAddRest = treino::addRest,
+                    onNotes = treino::setNotes,
+                    onClearBanner = model::clearBanner,
+                    onImported = {
+                        model.refresh()
+                        treino.reload()
+                    },
                 )
             }
         }
