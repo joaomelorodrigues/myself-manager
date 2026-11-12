@@ -31,13 +31,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.myself.app.R
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_mente
+import com.myself.app.resources.ic_nutri
+import com.myself.app.resources.ic_play
+import com.myself.app.resources.ic_settings
 import com.myself.app.treino.TrainingProgram
 import com.myself.app.treino.WeekDot
 import com.myself.app.ui.theme.AppCard
@@ -95,7 +101,7 @@ fun HomeScreen(
                 onClick = onSettings,
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
             ) {
-                Icon(painterResource(R.drawable.ic_settings), contentDescription = "Definições", tint = TextPrimary)
+                Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Definições", tint = TextPrimary)
             }
         }
         nasAlert?.let { NasAlertPill(it, onSettings) }
@@ -128,7 +134,7 @@ fun HomeScreen(
                     .semantics { contentDescription = if (resume) "Retomar treino" else "Começar treino" },
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(if (resume) "Retomar treino" else "Começar", color = Lime, style = MaterialTheme.typography.titleMedium)
                 }
@@ -157,7 +163,7 @@ fun HomeScreen(
         proxima?.let { meal ->
             AppCard(onClick = onMeal, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconPill(R.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
+                    IconPill(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
                     Column(Modifier.weight(1f)) {
                         Text("Próxima refeição", color = Muted, style = MaterialTheme.typography.labelMedium)
                         Text(meal.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -169,13 +175,13 @@ fun HomeScreen(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AccentCard(color = Lilac, modifier = Modifier.weight(1f).height(132.dp), onClick = onMente) {
-                Icon(painterResource(R.drawable.ic_mente), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(painterResource(Res.drawable.ic_mente), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.weight(1f))
                 Text("Mente", color = Ink, style = MaterialTheme.typography.titleMedium)
                 Text(menteNote, color = Ink.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             AppCard(modifier = Modifier.weight(1f).height(132.dp), onClick = onHealth) {
-                Icon(painterResource(R.drawable.ic_health), contentDescription = null, tint = com.myself.app.ui.theme.HeartStart, modifier = Modifier.size(24.dp))
+                Icon(painterResource(Res.drawable.ic_health), contentDescription = null, tint = com.myself.app.ui.theme.HeartStart, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.weight(1f))
                 Text("Saúde", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -223,7 +229,7 @@ private fun OTeuDia(items: List<DiaLinha>) {
                         Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Lime else Color.White.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (item.done) Icon(painterResource(R.drawable.ic_check), contentDescription = "Feito", tint = Ink, modifier = Modifier.size(14.dp))
+                        if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Feito", tint = Ink, modifier = Modifier.size(14.dp))
                     }
                     Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
                 }

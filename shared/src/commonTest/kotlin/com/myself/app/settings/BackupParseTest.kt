@@ -1,11 +1,11 @@
 package com.myself.app.settings
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.test.Test
 
 class BackupParseTest {
     private fun rejected(text: String): String {
@@ -15,7 +15,6 @@ class BackupParseTest {
             return e.message.orEmpty()
         }
         fail("expected the file to be refused")
-        return ""
     }
 
     @Test

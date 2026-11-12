@@ -47,7 +47,13 @@ import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.ui.theme.NavBar
 import com.myself.app.ui.theme.TextPrimary
 import java.io.File
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_nav_chart
+import com.myself.app.resources.ic_nav_home
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -370,18 +376,18 @@ class UiShots {
 
     @Test
     fun nutricao168() = shot("nutricao-168") {
-        NutriScreen(nutri("plano", mode = "16:8", now = java.time.LocalTime.of(9, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+        NutriScreen(nutri("plano", mode = "16:8", now = LocalTime(9, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun nutricao1410() = shot("nutricao-1410") {
-        NutriScreen(nutri("plano", mode = "14:10", now = java.time.LocalTime.of(11, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+        NutriScreen(nutri("plano", mode = "14:10", now = LocalTime(11, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun jejumJanela() = shot("jejum-janela-edit") {
         NutriScreen(
-            nutri("plano", mode = "16:8", now = java.time.LocalTime.of(9, 0), editing = true),
+            nutri("plano", mode = "16:8", now = LocalTime(9, 0), editing = true),
             {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {},
         )
     }
@@ -416,18 +422,18 @@ class UiShots {
         recipe: String? = null,
         servings: Double = 1.0,
         mode: String = "livre",
-        now: java.time.LocalTime = java.time.LocalTime.of(8, 0),
+        now: LocalTime = LocalTime(8, 0),
         editing: Boolean = false,
     ): NutriUi {
         val file = listOf(
-            java.io.File("app/src/main/assets/nutri/plano_nutricao.json"),
-            java.io.File("src/main/assets/nutri/plano_nutricao.json"),
+            java.io.File("src/commonMain/composeResources/files/nutri/plano_nutricao.json"),
+            java.io.File("shared/src/commonMain/composeResources/files/nutri/plano_nutricao.json"),
         ).first { it.isFile }
         return NutriUi(
             plan = decodeNutriPlan(file.readText()),
             section = section,
             day = "Seg",
-            selectedDate = java.time.LocalDate.parse("2026-11-09"),
+            selectedDate = LocalDate.parse("2026-11-09"),
             recipeId = recipe,
             servings = servings,
             gymDays = setOf("Seg", "Qua", "Sex"),
@@ -451,10 +457,10 @@ class UiShots {
                 Spacer(Modifier.weight(1f))
                 NavBar(
                     items = listOf(
-                        "Hoje" to com.myself.app.R.drawable.ic_nav_home,
-                        "Treino" to com.myself.app.R.drawable.ic_fitness,
-                        "Saúde" to com.myself.app.R.drawable.ic_health,
-                        "Progresso" to com.myself.app.R.drawable.ic_nav_chart,
+                        "Hoje" to Res.drawable.ic_nav_home,
+                        "Treino" to Res.drawable.ic_fitness,
+                        "Saúde" to Res.drawable.ic_health,
+                        "Progresso" to Res.drawable.ic_nav_chart,
                     ),
                     selected = 2,
                     onSelect = {},
@@ -578,7 +584,7 @@ class UiShots {
         )
     }
 
-    /** Sample data only (Alex, Sam, example.com). Images land in app/build/outputs/roborazzi. */
+    /** Sample data only (Alex, Sam, example.com). Images land in shared/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent { HealthSyncTheme(content) }
         rule.waitForIdle()

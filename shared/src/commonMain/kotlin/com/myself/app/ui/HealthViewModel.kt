@@ -1,24 +1,25 @@
 package com.myself.app.ui
 
-import android.app.Application
-import android.content.Context
-import android.os.PowerManager
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.myself.app.backfill.summaryMessage
-import com.myself.app.health.HealthConnectGateway
-import com.myself.app.health.HealthPermissions
+import com.myself.app.health.HealthAccess
+import com.myself.app.health.HealthStoreStatus
+import com.myself.app.health.healthGateway
 import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.batteryUnrestricted
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.isIos
 import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
@@ -26,14 +27,18 @@ import com.myself.app.store.SyncLogEntry
 import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.SyncScheduler
 import com.myself.app.sync.signInToNas
-import androidx.health.connect.client.HealthConnectClient
+
+/** Product name of the phone's health store before the gateway answers. */
+internal val defaultHealthStoreName: String get() = if (isIos) "Apple Health" else "Health Connect"
 
 data class UiState(
     val healthAvailable: Boolean = false,
     val healthNeedsUpdate: Boolean = false,
-    val healthStatus: String = "A verificar o Health Connect…",
+    val healthStatus: String = "A verificar o $defaultHealthStoreName…",
+    /** "Health Connect" or "Apple Health", for labels that name the store. */
+    val healthStore: String = defaultHealthStoreName,
     val grantedCount: Int = 0,
-    val requiredCount: Int = HealthPermissions.all().size,
+    val requiredCount: Int = 0,
     val backgroundGranted: Boolean = false,
     val historyGranted: Boolean = false,
     val dataGranted: Boolean = false,
@@ -92,25 +97,32 @@ data class OtpPrompt(
     val backfillDays: Int,
 )
 
-class HealthViewModel(app: Application) : AndroidViewModel(app) {
-    private val gateway = HealthConnectGateway(app)
+/**
+ * Status line for the health store. Android keeps its original wording; on iOS there is
+ * nothing to install, so a missing store means the device cannot keep health data.
+ */
+internal fun healthStatusText(status: HealthStoreStatus, storeName: String): String = when (status) {
+    HealthStoreStatus.AVAILABLE -> "O $storeName está pronto."
+    HealthStoreStatus.NEEDS_UPDATE -> "O $storeName precisa de uma atualização."
+    HealthStoreStatus.NOT_INSTALLED -> if (isIos) {
+        "O $storeName não está disponível neste aparelho."
+    } else {
+        "O $storeName não está instalado. O Samsung Health sincroniza para lá."
+    }
+    HealthStoreStatus.UNSUPPORTED -> "Este aparelho não guarda dados de saúde."
+}
+
+class HealthViewModel(private val app: PlatformContext) : ViewModel() {
+    private val gateway = healthGateway(app)
     private val settings = SettingsRepository(app)
-    private val store = LocalHealthStore(app.filesDir)
+    private val store = LocalHealthStore(app.filesPath)
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val manager = WorkManager.getInstance(app)
-            combine(
-                manager.getWorkInfosForUniqueWorkFlow(SyncScheduler.WORK_IMMEDIATE),
-                manager.getWorkInfosForUniqueWorkFlow(SyncScheduler.WORK_HISTORY),
-            ) { immediate, history ->
-                val syncing = immediate.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
-                val backingUp = history.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
-                syncing to backingUp
-            }.collect { (syncing, backingUp) ->
-                reload(syncRunning = syncing, historyRunning = backingUp)
+            SyncScheduler.activity(app).collect { activity ->
+                reload(syncRunning = activity.syncing, historyRunning = activity.backingUp)
             }
         }
     }
@@ -142,7 +154,8 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun backfillAll() {
         val state = _ui.value
-        if (!state.historyFeatureAvailable || !state.historyGranted) {
+        // HealthKit has no separate past-data permission; Health Connect does.
+        if (!isIos && (!state.historyFeatureAvailable || !state.historyGranted)) {
             warn(historyAccessMessage(state.historyFeatureAvailable))
             return
         }
@@ -180,7 +193,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             _ui.update { it.copy(banner = "A entrar com o código…", otpPrompt = null) }
-            val auth = withContext(Dispatchers.IO) { signInToNas(getApplication(), trimmed) }
+            val auth = withContext(Dispatchers.IO) { signInToNas(app, trimmed) }
             handleAuth(auth, prompt.kind, prompt.backfillDays)
         }
     }
@@ -189,7 +202,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
         if (!readyForNas(requireHealth)) return
         viewModelScope.launch {
             _ui.update { it.copy(banner = "A falar com o NAS…", otpPrompt = null) }
-            val auth = withContext(Dispatchers.IO) { signInToNas(getApplication(), otpCode = null) }
+            val auth = withContext(Dispatchers.IO) { signInToNas(app, otpCode = null) }
             handleAuth(auth, kind, days)
         }
     }
@@ -259,7 +272,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
             return false
         }
         if (!state.dataGranted) {
-            warn("Dá primeiro acesso de leitura ao Health Connect.")
+            warn("Dá primeiro acesso de leitura ao ${state.healthStore}.")
             return false
         }
         return true
@@ -323,13 +336,13 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (!state.dataGranted) {
-            _ui.update { it.copy(banner = "Dá primeiro acesso de leitura ao Health Connect.") }
+            _ui.update { it.copy(banner = "Dá primeiro acesso de leitura ao ${state.healthStore}.") }
             return
         }
         if (kind == "history") {
-            SyncScheduler.enqueueHistory(getApplication())
+            SyncScheduler.enqueueHistory(app)
         } else {
-            SyncScheduler.enqueue(getApplication(), kind, days)
+            SyncScheduler.enqueue(app, kind, days)
         }
         _ui.update {
             it.copy(
@@ -361,23 +374,18 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun snapshot(syncRunning: Boolean, historyRunning: Boolean): UiState {
-        val app = getApplication<Application>()
         val saved = settings.get()
-        val status = gateway.sdkStatus()
-        val available = status == HealthConnectClient.SDK_AVAILABLE
-        val needsUpdate = status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
-        val granted = if (available) {
-            try {
-                gateway.grantedPermissions()
-            } catch (_: Exception) {
-                emptySet()
-            }
-        } else {
-            emptySet()
+        val status = gateway.status()
+        val available = status == HealthStoreStatus.AVAILABLE
+        val needsUpdate = status == HealthStoreStatus.NEEDS_UPDATE
+        val access = try {
+            gateway.access()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            HealthAccess()
         }
-        val data = HealthPermissions.dataPermissions()
-        val recordPermissions = data - HealthPermissions.backgroundPermission() - HealthPermissions.historyPermission()
-        val dataGranted = recordPermissions.any { it in granted }
+        val dataGranted = available && access.dataGranted
         val snapshot = store.snapshot()
         val cursor = store.readBackfill()
         val history = if (cursor == null) {
@@ -399,19 +407,15 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
                 message = if (cursor.finished || cursor.doneDays > 0) summaryMessage(cursor) else null,
             )
         }
-        val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
         return UiState(
             healthAvailable = available,
             healthNeedsUpdate = needsUpdate,
-            healthStatus = when {
-                available -> "O Health Connect está pronto."
-                needsUpdate -> "O Health Connect precisa de uma atualização."
-                else -> "O Health Connect não está instalado. O Samsung Health sincroniza para lá."
-            },
-            grantedCount = HealthPermissions.all().count { it in granted },
-            requiredCount = HealthPermissions.all().size,
-            backgroundGranted = HealthPermissions.backgroundPermission() in granted,
-            historyGranted = HealthPermissions.historyPermission() in granted,
+            healthStatus = healthStatusText(status, gateway.storeName),
+            healthStore = gateway.storeName,
+            grantedCount = access.grantedCount,
+            requiredCount = access.requiredCount,
+            backgroundGranted = access.backgroundGranted,
+            historyGranted = access.historyGranted,
             historyFeatureAvailable = if (available) gateway.historyFeatureAvailable() else false,
             history = history,
             dataGranted = dataGranted,
@@ -429,7 +433,7 @@ class HealthViewModel(app: Application) : AndroidViewModel(app) {
             nasAlert = com.myself.app.sync.nasAlert(saved.isComplete, snapshot.lastError, saved.otpNeeded),
             pendingCount = store.pendingDates().size,
             log = store.log(),
-            batteryUnrestricted = pm.isIgnoringBatteryOptimizations(app.packageName),
+            batteryUnrestricted = app.batteryUnrestricted(),
             syncRunning = syncRunning,
             todaySteps = if (available && dataGranted) {
                 runCatching { gateway.readTodaySteps(com.myself.app.export.LisbonTime.today()) }.getOrNull()

@@ -1,6 +1,6 @@
 package com.myself.app.ui
 
-import androidx.activity.compose.BackHandler
+import com.myself.app.platform.PlatformBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.dayOfWeekOf
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.value
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,8 +57,8 @@ import com.myself.app.ui.theme.SegmentedTabs
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import java.time.DayOfWeek
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 private val STEP_TITLES = listOf("Sobre ti", "Ténis", "NAS")
 private val DAY_LABELS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
@@ -74,7 +77,7 @@ internal fun profileProblem(birth: String, height: String, weight: String): Stri
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf("") }
     var sex by rememberSaveable { mutableStateOf("") }
@@ -91,7 +94,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
     var device by rememberSaveable { mutableStateOf(NasSettings.DEFAULT_DEVICE_NAME) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = step > 0) {
+    PlatformBackHandler(enabled = step > 0) {
         note = null
         step -= 1
     }
@@ -136,14 +139,14 @@ fun OnboardingScreen(onDone: () -> Unit) {
             note = "Não foi possível guardar o NAS. Tenta outra vez."
             return
         }
-        ProfileStore(context.filesDir).write(
+        ProfileStore(context.filesPath).write(
             UserProfile(
                 name.trim(), sex, birth.trim(),
                 height.trim().replace(',', '.'), weight.trim().replace(',', '.'), goal.trim(),
                 onboarded = true,
             ),
         )
-        TennisPrefs.save(context, tennis.map { DayOfWeek.of(it) }.toSet())
+        TennisPrefs.save(context, tennis.map { dayOfWeekOf(it) }.toSet())
         onDone()
     }
 

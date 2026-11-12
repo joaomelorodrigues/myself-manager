@@ -26,9 +26,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,20 +33,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.hasBatteryOptimization
+import com.myself.app.platform.isIos
+import com.myself.app.platform.localDateNow
+import com.myself.app.platform.pad2
+import com.myself.app.platform.rememberDocumentOpener
+import com.myself.app.platform.rememberDocumentSaver
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_bell
+import com.myself.app.resources.ic_cloud
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_person
+import com.myself.app.resources.ic_stat_sync
 import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
 import com.myself.app.settings.importBackup
 import com.myself.app.settings.importSummary
 import com.myself.app.settings.BackupRejected
-import com.myself.app.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -60,7 +69,10 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.store.SyncLogStatus
 import com.myself.app.store.presentSyncLog
 import com.myself.app.treino.mensagemSimples
-import java.time.LocalDate
+import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.DrawableResource
+import kotlin.time.Instant
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,7 +102,7 @@ fun DefinicoesScreen(
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
-    val rows = presentSyncLog(state.log, LocalDate.now())
+    val rows = presentSyncLog(state.log, localDateNow())
     Column(
         Modifier
             .fillMaxSize()
@@ -104,28 +116,32 @@ fun DefinicoesScreen(
         }
         SyncStatusCard(state, onSync, onTest)
         ProfileCard()
-        SettingsCard("Lembretes", detail = "Treino, refeições, jejum, sono e Mente", icon = R.drawable.ic_bell) {
+        SettingsCard("Lembretes", detail = "Treino, refeições, jejum, sono e Mente", icon = Res.drawable.ic_bell) {
             NotificationSettings()
         }
-        SettingsCard("Health Connect", detail = "${state.grantedCount} de ${state.requiredCount} permissões", icon = R.drawable.ic_health) {
+        SettingsCard(state.healthStore, detail = "${state.grantedCount} de ${state.requiredCount} permissões", icon = Res.drawable.ic_health) {
             Text(state.healthStatus)
             Text("${state.grantedCount} de ${state.requiredCount} permissões")
             if (!state.healthAvailable) {
-                Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.healthNeedsUpdate) "Atualizar o Health Connect" else "Instalar o Health Connect")
+                // iOS has nothing to install: Health is part of the system.
+                if (!isIos) {
+                    Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (state.healthNeedsUpdate) "Atualizar o Health Connect" else "Instalar o Health Connect")
+                    }
                 }
             } else {
                 Button(onClick = onGrant, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Rever permissões") }
-                OutlinedButton(onClick = onHealthSettings, modifier = Modifier.fillMaxWidth()) { Text("Abrir o Health Connect") }
+                OutlinedButton(onClick = onHealthSettings, modifier = Modifier.fillMaxWidth()) { Text("Abrir o ${state.healthStore}") }
                 if (!state.historyGranted || !state.historyFeatureAvailable) {
                     Text(historyAccessMessage(state.historyFeatureAvailable), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = onAllowPast, modifier = Modifier.fillMaxWidth()) { Text("Permitir dados antigos") }
                 }
             }
         }
-        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Configurado" } else "Opcional · por configurar", icon = R.drawable.ic_cloud) {
+        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Configurado" } else "Opcional · por configurar", icon = Res.drawable.ic_cloud) {
             Text(
-                "A palavra-passe fica no cofre do Android. Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
+                "A palavra-passe fica no ${if (isIos) "porta-chaves do iPhone" else "cofre do Android"}. " +
+                    "Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -180,7 +196,7 @@ fun DefinicoesScreen(
                     rows.isEmpty() -> "Dias para trás e registo"
                     else -> "Dias para trás · ${rows.size} registos"
                 },
-                icon = R.drawable.ic_stat_sync,
+                icon = Res.drawable.ic_stat_sync,
             ) {
                 Text("Enviar dias para trás. Os dias sem dados não são enviados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,7 +213,7 @@ fun DefinicoesScreen(
                         },
                     )
                 }
-                if (!state.batteryUnrestricted) {
+                if (hasBatteryOptimization && !state.batteryUnrestricted) {
                     OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Permitir em segundo plano") }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +270,7 @@ private fun SectionTitle(text: String) {
 private fun SettingsCard(
     title: String,
     detail: String? = null,
-    icon: Int? = null,
+    icon: DrawableResource? = null,
     startOpen: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
@@ -330,9 +346,9 @@ private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Uni
 }
 
 internal fun quando(iso: String): String = runCatching {
-    val time = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(com.myself.app.export.LisbonTime.zone)
+    val time = Instant.parse(iso).toLocalDateTime(com.myself.app.export.LisbonTime.zone)
     val months = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
-    "%d %s, %02d:%02d".format(time.dayOfMonth, months[time.monthValue - 1], time.hour, time.minute)
+    "${time.day} ${months[time.month.number - 1]}, ${pad2(time.hour)}:${pad2(time.minute)}"
 }.getOrDefault(iso)
 
 private fun estado(status: SyncLogStatus) = when (status) {
@@ -350,8 +366,8 @@ private fun origem(trigger: String) = when (trigger) {
 
 @Composable
 private fun ProfileCard() {
-    val context = LocalContext.current
-    val store = androidx.compose.runtime.remember { ProfileStore(context.filesDir) }
+    val context = LocalPlatformContext.current
+    val store = androidx.compose.runtime.remember { ProfileStore(context.filesPath) }
     val saved = androidx.compose.runtime.remember { store.read() }
     var shownName by rememberSaveable { mutableStateOf(saved.name) }
     var name by rememberSaveable { mutableStateOf(saved.name) }
@@ -362,7 +378,7 @@ private fun ProfileCard() {
     var goal by rememberSaveable { mutableStateOf(saved.goal) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf(false) }
-    SettingsCard("Perfil", detail = shownName.ifBlank { "Nome, medidas e objetivo" }, icon = R.drawable.ic_person) {
+    SettingsCard("Perfil", detail = shownName.ifBlank { "Nome, medidas e objetivo" }, icon = Res.drawable.ic_person) {
         OutlinedTextField(name, { name = it; note = null }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         com.myself.app.ui.theme.SegmentedTabs(
             items = listOf("Prefiro não dizer", "M", "F"),
@@ -405,29 +421,25 @@ private fun ProfileCard() {
 
 @Composable
 private fun BackupCard(onImported: () -> Unit) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var failed by rememberSaveable { mutableStateOf(false) }
     var confirmImport by rememberSaveable { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val stream = context.contentResolver.openOutputStream(uri) ?: error("Não consegui abrir o ficheiro.")
-            stream.use { it.write(exportBackup(context).toByteArray()) }
-        }.onSuccess {
+    val export = rememberDocumentSaver("application/json") { result ->
+        // null: the person closed the picker.
+        result?.onSuccess {
             failed = false
             note = "Cópia guardada. Não inclui a palavra-passe do NAS."
-        }.onFailure {
+        }?.onFailure {
             failed = true
             note = "Não consegui guardar a cópia."
         }
     }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val import = rememberDocumentOpener(listOf("application/json", "text/*")) { result ->
+        if (result == null) return@rememberDocumentOpener
         runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                ?: throw BackupRejected("Não consegui ler o ficheiro.")
-            importBackup(context, text)
+            val bytes = result.getOrElse { throw BackupRejected("Não consegui ler o ficheiro.") }
+            importBackup(context, bytes.decodeToString())
         }.onSuccess { file ->
             failed = false
             val nas = com.myself.app.settings.SettingsRepository(context).get()
@@ -439,10 +451,13 @@ private fun BackupCard(onImported: () -> Unit) {
             note = (it as? BackupRejected)?.message ?: "A cópia está danificada. Nada foi alterado."
         }
     }
-    SettingsCard("Cópia", detail = "Exportar ou importar um ficheiro JSON", icon = R.drawable.ic_layers) {
+    SettingsCard("Cópia", detail = "Exportar ou importar um ficheiro JSON", icon = Res.drawable.ic_layers) {
         Text("Um ficheiro JSON neste telemóvel. Contactos, treinos, Mente, nutrição e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { export.launch("myself-backup.json") }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Exportar") }
+            OutlinedButton(
+                onClick = { export.save("myself-backup.json") { exportBackup(context).encodeToByteArray() } },
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("Exportar") }
             OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Importar") }
         }
         note?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -454,7 +469,7 @@ private fun BackupCard(onImported: () -> Unit) {
             confirm = {
                 Button(onClick = {
                     confirmImport = false
-                    import.launch(arrayOf("application/json", "text/*"))
+                    import.open()
                 }) { Text("Escolher ficheiro") }
             },
             dismiss = { TextButton(onClick = { confirmImport = false }) { Text("Cancelar") } },

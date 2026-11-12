@@ -1,0 +1,265 @@
+package com.myself.app.notify
+
+import com.myself.app.mente.MenteStore
+import com.myself.app.mente.attemptDay
+import com.myself.app.nutri.DayChoice
+import com.myself.app.nutri.NutriPlan
+import com.myself.app.nutri.NutriPrefs
+import com.myself.app.nutri.agenda
+import com.myself.app.nutri.loadNutriPlan
+import com.myself.app.nutri.supperInsideWindow
+import com.myself.app.nutri.windowOf
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.currentTimeMillis
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.plusDays
+import com.myself.app.treino.TennisPrefs
+import com.myself.app.treino.TreinoStore
+import com.myself.app.treino.programById
+import com.myself.app.treino.slotOn
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+
+/**
+ * What each reminder shows. [title]/[body] are the fallbacks; most reminders compute
+ * their own text when they are scheduled.
+ */
+data class ReminderKind(
+    val action: String,
+    /** Notification id and alarm request code. */
+    val request: Int,
+    val channel: NoticeChannel,
+    val title: String,
+    val body: String,
+    val openWorkout: Boolean = false,
+)
+
+/**
+ * Plans every reminder from the saved preferences, the active plan, the nutrition
+ * choices and the Mente log, and hands each one to [ReminderAlarms].
+ */
+object ReminderScheduler {
+    const val ACTION_TRAIN = "com.myself.app.TRAIN"
+    const val ACTION_MORNING = "com.myself.app.MORNING"
+    const val ACTION_BED = "com.myself.app.BED"
+    const val ACTION_REST = "com.myself.app.REST"
+    const val ACTION_SUPPER = "com.myself.app.SUPPER"
+    const val ACTION_BATCH = "com.myself.app.BATCH"
+    const val ACTION_FAST_OPEN = "com.myself.app.FAST_OPEN"
+    const val ACTION_FAST_CLOSE = "com.myself.app.FAST_CLOSE"
+    const val ACTION_FAST_SUMMARY = "com.myself.app.FAST_SUMMARY"
+    const val ACTION_MEAL = "com.myself.app.MEAL"
+    const val ACTION_MENTE = "com.myself.app.MENTE"
+    const val ACTION_BEMESTAR = "com.myself.app.BEMESTAR"
+
+    val kinds: List<ReminderKind> = listOf(
+        ReminderKind(ACTION_TRAIN, 11, NoticeChannel.TREINO, "Treino daqui a pouco", "Hoje há treino.", openWorkout = true),
+        ReminderKind(ACTION_MORNING, 19, NoticeChannel.TREINO, "Treino de hoje", "Hoje há treino.", openWorkout = true),
+        ReminderKind(ACTION_BED, 12, NoticeChannel.SONO, "Hora de deitar", "Alvo 23:30."),
+        ReminderKind(ACTION_REST, 13, NoticeChannel.TREINO, "Descanso acabou", "Podes continuar a série.", openWorkout = true),
+        ReminderKind(ACTION_SUPPER, 15, NoticeChannel.NUTRI, "Ceia às 22:30", "Quark, se ainda estiveres na janela."),
+        ReminderKind(ACTION_BATCH, 16, NoticeChannel.NUTRI, "Preparação de domingo", "Refeições da semana, às 10:00."),
+        ReminderKind(ACTION_FAST_OPEN, 17, NoticeChannel.JEJUM, "Janela a abrir", "Faltam 5 minutos."),
+        ReminderKind(ACTION_FAST_CLOSE, 18, NoticeChannel.JEJUM, "Janela a fechar", "Faltam 30 minutos."),
+        ReminderKind(ACTION_FAST_SUMMARY, 21, NoticeChannel.JEJUM, "Jejum de amanhã", "A janela de amanhã já está escolhida."),
+        ReminderKind(ACTION_MEAL, 20, NoticeChannel.NUTRI, "Próxima refeição", "Está quase na hora."),
+        ReminderKind(ACTION_MENTE, 22, NoticeChannel.MENTE, "Sessão Mente", "Uns minutos de foco, quando puderes."),
+        ReminderKind(ACTION_BEMESTAR, 23, NoticeChannel.MENTE, "Bem-estar", "Três coisas boas, se te apetecer. Não é treino."),
+    )
+
+    private val byAction: Map<String, ReminderKind> = kinds.associateBy { it.action }
+
+    fun kind(action: String?): ReminderKind? = action?.let { byAction[it] }
+
+    private fun kindOf(action: String): ReminderKind = byAction.getValue(action)
+
+    fun reschedule(context: PlatformContext) {
+        if (ReminderPrefs.trainingEnabled(context)) scheduleTraining(context, afternoon = true) else cancel(context, ACTION_TRAIN)
+        if (ReminderPrefs.morningEnabled(context)) scheduleTraining(context, afternoon = false) else cancel(context, ACTION_MORNING)
+        if (ReminderPrefs.bedtimeEnabled(context)) scheduleBed(context) else cancel(context, ACTION_BED)
+        if (ReminderPrefs.supperEnabled(context)) scheduleSupper(context) else cancel(context, ACTION_SUPPER)
+        if (ReminderPrefs.batchEnabled(context)) scheduleBatch(context) else cancel(context, ACTION_BATCH)
+        if (ReminderPrefs.fastOpenEnabled(context)) scheduleFast(context, closing = false) else cancel(context, ACTION_FAST_OPEN)
+        if (ReminderPrefs.fastCloseEnabled(context)) scheduleFast(context, closing = true) else cancel(context, ACTION_FAST_CLOSE)
+        if (ReminderPrefs.fastSummaryEnabled(context)) scheduleSummary(context) else cancel(context, ACTION_FAST_SUMMARY)
+        if (ReminderPrefs.mealEnabled(context)) scheduleMeal(context) else cancel(context, ACTION_MEAL)
+        if (ReminderPrefs.menteEnabled(context)) scheduleMente(context) else cancel(context, ACTION_MENTE)
+        if (ReminderPrefs.bemEstarEnabled(context)) scheduleBemEstar(context) else cancel(context, ACTION_BEMESTAR)
+    }
+
+    fun scheduleRest(context: PlatformContext, seconds: Int) {
+        if (!ReminderPrefs.restEnabled(context) || seconds <= 0) return
+        val at = currentTimeMillis() + seconds * 1000L
+        val kind = kindOf(ACTION_REST)
+        fire(context, ACTION_REST, at, kind.title, kind.body)
+    }
+
+    fun cancelRest(context: PlatformContext) = cancel(context, ACTION_REST)
+
+    private fun scheduleTraining(context: PlatformContext, afternoon: Boolean) {
+        val active = TreinoStore(context.filesPath).readActive()
+        val program = programById(active.planId)
+        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(LocalDate(2026, 11, 9))
+        val now = lisbonNow()
+        val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
+        val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
+        val tennis = TennisPrefs.days(context)
+        val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
+        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, tennis, trainedDays(context))
+        if (whenAt == null) {
+            cancel(context, action)
+            return
+        }
+        val pick = slotOn(program, start, whenAt.date, tennis)
+        val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
+        val (title, body) = workoutCopy(program.name, session, afternoon)
+        fire(context, action, lisbonMillis(whenAt), title, body)
+    }
+
+    private fun trainedDays(context: PlatformContext): Set<LocalDate> =
+        TreinoStore(context.filesPath).list()
+            .filter { it.finishedAt != null }
+            .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+            .toSet()
+
+    private fun menteDoneToday(context: PlatformContext): Boolean {
+        val today = lisbonNow().date.toString()
+        return MenteStore(context.filesPath).read().attempts.any { attemptDay(it.at) == today }
+    }
+
+    /** Checked when an alarm fires: a reminder switched off, or already done today, stays quiet. */
+    fun stillWanted(context: PlatformContext, action: String?): Boolean = when (action) {
+        ACTION_TRAIN -> ReminderPrefs.trainingEnabled(context) && lisbonNow().date !in trainedDays(context)
+        ACTION_MORNING -> ReminderPrefs.morningEnabled(context) && lisbonNow().date !in trainedDays(context)
+        ACTION_BED -> ReminderPrefs.bedtimeEnabled(context)
+        ACTION_REST -> ReminderPrefs.restEnabled(context)
+        ACTION_SUPPER -> ReminderPrefs.supperEnabled(context)
+        ACTION_BATCH -> ReminderPrefs.batchEnabled(context)
+        ACTION_FAST_OPEN -> ReminderPrefs.fastOpenEnabled(context)
+        ACTION_FAST_CLOSE -> ReminderPrefs.fastCloseEnabled(context)
+        ACTION_FAST_SUMMARY -> ReminderPrefs.fastSummaryEnabled(context)
+        ACTION_MEAL -> ReminderPrefs.mealEnabled(context)
+        ACTION_MENTE -> ReminderPrefs.menteEnabled(context) && !menteDoneToday(context)
+        ACTION_BEMESTAR -> ReminderPrefs.bemEstarEnabled(context)
+        else -> false
+    }
+
+    private fun scheduleSupper(context: PlatformContext) {
+        val now = lisbonNow()
+        val plan = runCatching { loadNutriPlan(context) }.getOrNull()
+        val whenAt = nextSupperAt(now) { date ->
+            val choice = NutriPrefs.choice(context, date)
+            val end = plan?.fasting?.modes?.firstOrNull { it.id == choice.mode }?.let { windowOf(it, choice).second }
+            supperInsideWindow(choice, end)
+        }
+        if (whenAt == null) {
+            cancel(context, ACTION_SUPPER)
+            return
+        }
+        fire(context, ACTION_SUPPER, lisbonMillis(whenAt), "Ceia às 22:30", "Quark, se ainda estiveres na janela.")
+    }
+
+    private fun scheduleFast(context: PlatformContext, closing: Boolean) {
+        val now = lisbonNow()
+        val note = nextWindowAlert(now, windows(context, now.date), closing)
+        val action = if (closing) ACTION_FAST_CLOSE else ACTION_FAST_OPEN
+        if (note == null) {
+            cancel(context, action)
+            return
+        }
+        fire(context, action, lisbonMillis(note.at), note.title, note.body)
+    }
+
+    private fun scheduleSummary(context: PlatformContext) {
+        val now = lisbonNow()
+        val note = nextFastSummary(now, windows(context, now.date))
+        if (note == null) {
+            cancel(context, ACTION_FAST_SUMMARY)
+            return
+        }
+        fire(context, ACTION_FAST_SUMMARY, lisbonMillis(note.at), note.title, note.body)
+    }
+
+    private fun scheduleMeal(context: PlatformContext) {
+        val now = lisbonNow()
+        val plan = runCatching { loadNutriPlan(context) }.getOrNull()
+        if (plan == null) {
+            cancel(context, ACTION_MEAL)
+            return
+        }
+        val eaten = NutriPrefs.eaten(context)
+        val slots = (0..2).flatMap { offset ->
+            val date = now.date.plusDays(offset)
+            val choice = NutriPrefs.choice(context, date)
+            agenda(plan, date, choice)
+                .groupBy { it.time to it.title }
+                .mapNotNull { (key, items) ->
+                    if (items.all { it.key in eaten }) null
+                    else MealSlot(LocalDateTime(date, key.first), key.second)
+                }
+        }
+        val note = nextMealNotice(slots, now, ReminderPrefs.mealLead(context))
+        if (note == null) {
+            cancel(context, ACTION_MEAL)
+            return
+        }
+        fire(context, ACTION_MEAL, lisbonMillis(note.at), note.title, note.body)
+    }
+
+    private fun windows(context: PlatformContext, from: LocalDate): List<WindowDay> {
+        val plan = runCatching { loadNutriPlan(context) }.getOrNull() ?: return emptyList()
+        val choices = NutriPrefs.choices(context)
+        return (0..8).mapNotNull { offset ->
+            val date = from.plusDays(offset)
+            val choice = choices[date.toString()] ?: return@mapNotNull null
+            explicitWindow(plan, choice, date)
+        }
+    }
+
+    private fun scheduleBatch(context: PlatformContext) {
+        val whenAt = nextWeekdayAlarm(lisbonNow(), DayOfWeek.SUNDAY, 10, 0)
+        fire(context, ACTION_BATCH, lisbonMillis(whenAt), "Preparação de domingo", "Refeições da semana, às 10:00.")
+    }
+
+    private fun scheduleBemEstar(context: PlatformContext) {
+        val whenAt = nextDailyAlarm(lisbonNow(), ReminderPrefs.bemEstarHour(context), ReminderPrefs.bemEstarMinute(context))
+        fire(context, ACTION_BEMESTAR, lisbonMillis(whenAt), "Bem-estar", "Três coisas boas, se te apetecer. Não é treino.")
+    }
+
+    private fun scheduleMente(context: PlatformContext) {
+        val whenAt = nextDailyAlarm(lisbonNow(), ReminderPrefs.menteHour(context), ReminderPrefs.menteMinute(context), menteDoneToday(context))
+        fire(context, ACTION_MENTE, lisbonMillis(whenAt), "Sessão Mente", "Uns minutos de foco, quando puderes.")
+    }
+
+    private fun scheduleBed(context: PlatformContext) {
+        val whenAt = nextDailyAlarm(lisbonNow(), 23, 0)
+        fire(context, ACTION_BED, lisbonMillis(whenAt), "Hora de deitar", "Alvo 23:30.")
+    }
+
+    private fun fire(context: PlatformContext, action: String, atMillis: Long, title: String, body: String) {
+        val kind = kindOf(action)
+        ReminderAlarms.schedule(
+            context,
+            ReminderAlarm(
+                action = action,
+                request = kind.request,
+                atMillis = atMillis,
+                title = title,
+                body = body,
+                channel = kind.channel,
+                openWorkout = kind.openWorkout,
+            ),
+        )
+    }
+
+    private fun cancel(context: PlatformContext, action: String) {
+        ReminderAlarms.cancel(context, action, kindOf(action).request)
+    }
+}
+
+internal fun explicitWindow(plan: NutriPlan, choice: DayChoice, date: LocalDate): WindowDay? {
+    val mode = plan.fasting.modes.firstOrNull { it.id == choice.mode } ?: return null
+    val window = windowOf(mode, choice)
+    return WindowDay(date, mode.id, window.first, window.second)
+}
