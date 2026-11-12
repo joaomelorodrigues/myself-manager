@@ -1,0 +1,108 @@
+# Multiplatform code guide
+
+Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI. The same
+code runs on Android and iOS. This page lists where code goes and how Android-only APIs
+are replaced, so new code stays portable.
+
+## Layout
+
+| Path | What lives there |
+| --- | --- |
+| `shared/src/commonMain/kotlin` | Everything that can be shared: export, NAS client, stores, plans, view models, screens. |
+| `shared/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs and the meal plan (`files/`). |
+| `shared/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
+| `shared/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS, `MainViewController`. |
+| `shared/src/commonTest/kotlin` | Unit tests. They run on the JVM and in the iOS simulator. |
+| `shared/src/androidHostTest/kotlin` | Robolectric + Compose UI tests and the Roborazzi screenshots (Android only). |
+| `app/` | The Android application: `MainActivity`, `HealthSyncApp`, the manifest, the launcher icon. |
+| `iosApp/` | The Xcode project that embeds the `Shared` framework. |
+
+Package names are the same as before the move (`com.myself.app.*`), so WorkManager
+job names, receivers, preference files and files on disk carry over on Android.
+
+## Checking that common code is really common
+
+`compileAndroidMain` builds common code for the JVM, so `String.format` and `java.*`
+still compile there. Use one of these to catch them:
+
+```bash
+./gradlew :shared:compileCommonMainKotlinMetadata   # fast, common code only
+./gradlew :shared:compileKotlinIosSimulatorArm64    # full iOS compile
+./gradlew :shared:testAndroidHostTest               # tests on the JVM (+ Robolectric UI tests)
+./gradlew :shared:iosSimulatorArm64Test             # the same common tests in the iOS simulator
+```
+
+## Replacing Android and JVM APIs in common code
+
+The helpers are in `com.myself.app.platform`.
+
+| Android / JVM | Common code |
+| --- | --- |
+| `android.content.Context` | `PlatformContext` (it *is* `Context` on Android) |
+| `LocalContext.current` | `LocalPlatformContext.current` |
+| `context.applicationContext` | `context.appContext` |
+| `context.filesDir` (`File`) | `context.filesPath` (okio `Path`) |
+| `File(root, "x")` | `root / "x"` |
+| `file.exists()`, `isFile`, `readText()`, `writeText()`, `delete()`, `mkdirs()`, `listFiles()`, `length()`, `renameTo()` | Same names, as extensions on okio `Path` (`platform/Files.kt`) |
+| `context.getSharedPreferences(name, MODE_PRIVATE)` | `context.preferences(name)` (same file on Android) |
+| `EncryptedSharedPreferences` | `context.securePreferences(name)` (Keychain on iOS) |
+| `AndroidViewModel(app)` | `ViewModel()` with a `PlatformContext` constructor parameter; create with `viewModel { X(context.appContext) }` |
+| `Dispatchers.IO` | `Dispatchers.IO` with `import kotlinx.coroutines.IO` |
+| `@Synchronized` | `kotlinx.atomicfu.locks.SynchronizedObject` + `synchronized(lock) { }` |
+| `R.drawable.ic_x`, `Int` icon params | `Res.drawable.ic_x`, `DrawableResource` (`import com.myself.app.resources.*`) |
+| `painterResource` (androidx) | `org.jetbrains.compose.resources.painterResource` |
+| `context.assets.open("nutri/x.json")` | `readBundledBytes("files/nutri/x.json")` (suspend) or `readBundledTextBlocking(...)` |
+| `BackHandler` | `PlatformBackHandler` |
+| `ActivityResultContracts.CreateDocument` / `OpenDocument` | `rememberDocumentSaver` / `rememberDocumentOpener` |
+| `RequestPermission(POST_NOTIFICATIONS)` | `rememberNotificationPermissionRequest` |
+| Notification / exact-alarm / battery settings intents | `openNotificationSettings`, `openExactAlarmSettings`, `openBatteryOptimizationSettings` |
+| `Intent(ACTION_DIAL / SENDTO, …)` | `openUri(context, "tel:…")`, `uriEncode(...)` for `Uri.encode` |
+| `Vibrator` | `context.vibrate(millis)` |
+| `SystemClock.elapsedRealtime()` / `uptimeMillis()` | `elapsedRealtimeMillis()` / `uptimeMillis()` |
+| `System.currentTimeMillis()` | `currentTimeMillis()` |
+| `UUID.randomUUID().toString()` | `randomUuid()` |
+| `Normalizer` + strip marks | `stripAccents(text)` |
+| `"%.1f".format(x)` | `formatFixed(x, 1)` (dot) or `formatFixedPt(x, 1)` (comma) |
+| `"%02d".format(n)` | `pad2(n)` |
+| `HealthConnectGateway(context)` | `healthGateway(context)` (`HealthGateway` interface) |
+| GIF via Coil | `AnimatedGif("files/gifs/<name>.gif", …)` |
+
+### Dates and times
+
+`java.time` becomes `kotlinx-datetime` and `kotlin.time`:
+
+| java.time | Common |
+| --- | --- |
+| `Instant` | `kotlin.time.Instant` |
+| `Instant.now()` | `Clock.System.now()` / `nowInstant()` |
+| `Duration` | `kotlin.time.Duration` (`5.minutes`, `b - a`) |
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `DayOfWeek`, `Month` | `kotlinx.datetime.*` |
+| `LocalDate.of(y, m, d)` | `LocalDate(y, m, d)` |
+| `LocalDate.now()` / `LocalTime.now()` | `localDateNow()` / `localTimeNow()`, or `LisbonTime.today()` |
+| `ZoneId.of("Europe/Lisbon")` | `TimeZone.of("Europe/Lisbon")` (`LisbonTime.zone`) |
+| `ZonedDateTime` | `LocalDateTime` + the `TimeZone` (`instant.toLocalDateTime(zone)`, `ldt.toInstant(zone)`) |
+| `date.atStartOfDay(zone).toInstant()` | `date.atStartOfDayIn(zone)` |
+| `date.plusDays(n)`, `minusDays`, `plusWeeks`, `plusMonths`, `isBefore`, `isAfter`, `monthValue`, `lengthOfMonth()`, `withDayOfMonth()` | Same names (`platform/Time.kt`) |
+| `date.dayOfMonth` | `date.day` |
+| `dayOfWeek.value` | `dayOfWeek.value` (`platform/Time.kt`) or `isoDayNumber` |
+| `ChronoUnit.DAYS.between(a, b)` | `a.daysUntil(b)` |
+| `DateTimeFormatter.ofPattern("HH:mm")` | `time.hhmm()` |
+
+`toString()` of `LocalDate`, `LocalTime`, `LocalDateTime` and `Instant` gives the same
+ISO text as java.time, so stored strings and JSON stay identical.
+
+### Platform services
+
+These are `expect` declarations with an Android and an iOS `actual`:
+
+- `healthGateway(context)`: Health Connect / HealthKit (`health/HealthGateway.kt`).
+- `SyncScheduler`: WorkManager / BGTaskScheduler (`sync/SyncScheduler.kt`).
+- `Notifier` and `ReminderAlarms`: notifications now and at a time (`notify/Notices.kt`).
+- `NasHttp.client(...)`: Ktor with OkHttp on Android and URLSession on iOS. Both trust a
+  self-signed certificate only for the configured NAS host.
+
+## Tests
+
+Tests use `kotlin.test` (`@Test`, `@BeforeTest`, `@AfterTest`, `assertEquals(expected, actual)`).
+Use `useFakeFileSystem()` / `restoreFileSystem()` from `com.myself.app.testing` in place of
+JUnit's `TemporaryFolder`. The NAS client is tested with Ktor's `MockEngine`.
