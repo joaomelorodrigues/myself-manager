@@ -32,6 +32,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.myself.app.ui.theme.Muted
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
@@ -792,16 +794,93 @@ private fun RespirarGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngag
         }
         onFinished(PlayResult(minutes.toDouble(), "$minutes min · $lapses distrações notadas", minutes))
     }
-    val phase = ((minutes * 60 - left) / 4) % 2 == 0
-    Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val clock = rememberSceneSeconds(animate = !MentePace.fast)
+    // Where the idle swell was when the exercise started, so the first breath eases out of it.
+    var startedAt by remember { mutableStateOf<Float?>(null) }
+    var startLevel by remember { mutableStateOf(0f) }
+    val idle = 0.32f + 0.12f * kotlin.math.sin(clock * 0.55f)
+    LaunchedEffect(running) {
+        if (running) {
+            startLevel = idle
+            startedAt = clock
+        }
+    }
+    val breathSeconds = startedAt?.let { clock - it } ?: 0f
+    val level = if (running && startedAt != null) {
+        val blend = (breathSeconds / 1.6f).coerceIn(0f, 1f)
+        val eased = blend * blend * (3 - 2 * blend)
+        startLevel + (breathLevel(breathSeconds) - startLevel) * eased
+    } else {
+        idle
+    }
+    val phase = breathPhase(breathSeconds)
+    Column(
+        gamePage().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text("Respiração focada", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text(if (phase) "Inspira" else "Expira", color = TextSecondary)
-        Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.fillMaxWidth(if (phase) 0.55f else 0.35f).aspectRatio(1f).clip(CircleShape).background(MenteAccent))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.86f)
+                .clip(RoundedCornerShape(32.dp)),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            BreathScene(
+                seconds = clock,
+                level = level,
+                phaseProgress = if (running) phase.progress else null,
+                inhale = phase.inhale,
+                modifier = Modifier.matchParentSize(),
+            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = if (!running) "Pronto quando quiseres" else if (phase.inhale) "Inspira" else "Expira",
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(700)) +
+                        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(700), initialScale = 0.92f))
+                        .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(500)))
+                },
+                label = "fase",
+                modifier = Modifier.padding(bottom = 22.dp),
+            ) { label ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(label, color = TextPrimary, style = MaterialTheme.typography.headlineSmall)
+                    if (running) {
+                        Text(
+                            if (label == "Inspira") "pelo nariz" else "devagar, mais longo",
+                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
         }
         Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextPrimary, style = MaterialTheme.typography.displaySmall)
-        if (!running) BigButton("Começar $minutes min") { onEngage(); running = true }
-        else BigButton("Distraí-me") { lapses++ }
+        if (!running) {
+            Text(
+                "Inspira 4 s, expira 6 s, a seguir a esfera. Quando a mente fugir, toca em Distraí-me e volta à respiração.",
+                color = TextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            BigButton("Começar $minutes min") { onEngage(); running = true }
+        } else {
+            if (lapses > 0) Text("Distrações notadas: $lapses", color = Muted, style = MaterialTheme.typography.labelMedium)
+            BigButton("Distraí-me") { lapses++ }
+        }
+    }
+}
+
+/** Static frame of the breathing scene, for screenshots. */
+@Composable
+fun BreathScenePreview(seconds: Float = 13f, level: Float = 0.82f) {
+    Box(Modifier.fillMaxWidth().aspectRatio(0.86f).clip(RoundedCornerShape(32.dp)), contentAlignment = Alignment.BottomCenter) {
+        BreathScene(seconds, level, phaseProgress = 0.65f, inhale = true, modifier = Modifier.matchParentSize())
+        Column(Modifier.padding(bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Inspira", color = TextPrimary, style = MaterialTheme.typography.headlineSmall)
+            Text("pelo nariz", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
