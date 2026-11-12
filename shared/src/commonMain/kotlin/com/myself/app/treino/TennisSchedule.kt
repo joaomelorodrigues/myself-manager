@@ -1,6 +1,7 @@
 package com.myself.app.treino
 
-import java.time.DayOfWeek
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.isoDayNumber
 
 /** Wednesday and Friday until he picks something else. */
 val DEFAULT_TENNIS: Set<DayOfWeek> = setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
@@ -8,7 +9,7 @@ val DEFAULT_TENNIS: Set<DayOfWeek> = setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY
 private val SHORT_DAYS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 private val LONG_DAYS = listOf("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
-fun Set<DayOfWeek>.blockedIndices(): Set<Int> = map { it.value - 1 }.toSet()
+fun Set<DayOfWeek>.blockedIndices(): Set<Int> = map { it.isoDayNumber - 1 }.toSet()
 
 /**
  * Moves gym sessions off tennis weekdays.

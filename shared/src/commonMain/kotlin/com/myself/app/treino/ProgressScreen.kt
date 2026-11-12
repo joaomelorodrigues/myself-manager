@@ -30,13 +30,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.myself.app.R
 import com.myself.app.export.LisbonTime
+import com.myself.app.platform.lengthOfMonth
+import com.myself.app.platform.withDayOfMonth
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_play
 import com.myself.app.ui.ptMonthTitle
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
@@ -45,7 +48,10 @@ import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.Violet
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun ProgressScreen(
@@ -53,7 +59,7 @@ fun ProgressScreen(
     program: TrainingProgram,
     start: LocalDate,
     onStart: () -> Unit = {},
-    tennis: Set<java.time.DayOfWeek> = emptySet(),
+    tennis: Set<DayOfWeek> = emptySet(),
 ) {
     val finished = history.filter { it.finishedAt != null }
     val today = LisbonTime.today()
@@ -108,7 +114,7 @@ private fun EmptyProgress(onStart: () -> Unit) {
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
-                    painterResource(R.drawable.ic_fitness),
+                    painterResource(Res.drawable.ic_fitness),
                     contentDescription = null,
                     tint = Blue,
                     modifier = Modifier.size(40.dp),
@@ -128,7 +134,7 @@ private fun EmptyProgress(onStart: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         GlowButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp)) {
-            Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(painterResource(Res.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
             Text("Começar treino", style = MaterialTheme.typography.titleMedium)
         }
@@ -203,7 +209,7 @@ private fun VolumeChart(points: List<Pair<Int, Double>>) {
 private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
     val marks = cells.associate { it.date to it.mark }
     val first = today.withDayOfMonth(1)
-    val lead = first.dayOfWeek.value - 1
+    val lead = first.dayOfWeek.isoDayNumber - 1
     val length = today.lengthOfMonth()
     val headers = listOf("S", "T", "Q", "Q", "S", "S", "D")
     Surface(

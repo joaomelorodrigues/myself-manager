@@ -1,16 +1,17 @@
 package com.myself.app.treino
 
-import android.content.Context
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
 import com.myself.app.settings.SettingsRepository
 
-fun uploadPendingTreinos(context: Context): Int {
+suspend fun uploadPendingTreinos(context: PlatformContext): Int {
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return 0
-    val store = TreinoStore(context.filesDir)
+    val store = TreinoStore(context.filesPath)
     val pending = store.pending()
     if (pending.isEmpty()) return 0
     val base = normalizeNasBaseUrl(settings.baseUrl)
@@ -25,7 +26,7 @@ fun uploadPendingTreinos(context: Context): Int {
     var sent = 0
     try {
         for (item in pending) {
-            val result = session.upload(NamedBytes(item.fileName(), item.encode().toByteArray(Charsets.UTF_8)))
+            val result = session.upload(NamedBytes(item.fileName(), item.encode().encodeToByteArray()))
             if (result.success) {
                 store.save(item.copy(uploaded = true))
                 sent += 1
@@ -39,8 +40,8 @@ fun uploadPendingTreinos(context: Context): Int {
 }
 
 /** Pulls treino_*.json when this phone has no local sessions yet. */
-fun restoreTreinos(context: Context): Int {
-    val store = TreinoStore(context.filesDir)
+suspend fun restoreTreinos(context: PlatformContext): Int {
+    val store = TreinoStore(context.filesPath)
     if (store.list().isNotEmpty()) return 0
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return 0

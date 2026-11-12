@@ -1,7 +1,14 @@
 package com.myself.app.treino
 
-import java.time.DayOfWeek
-import java.time.LocalDate
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.isIos
+import com.myself.app.platform.isBefore
+import com.myself.app.platform.minusDays
+import com.myself.app.platform.plusDays
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 
 enum class DayMark { DONE, MISSED, TODAY, AHEAD }
 
@@ -62,7 +69,7 @@ fun weekStrip(
     tennis: Set<DayOfWeek> = emptySet(),
 ): List<WeekDot> {
     val labels = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
-    val monday = today.with(DayOfWeek.MONDAY)
+    val monday = today.mondayOfWeek()
     val done = finished.filter { it.finishedAt != null }.map { it.date to it.day }.toSet()
     return labels.mapIndexed { index, label ->
         val date = monday.plusDays(index.toLong())
@@ -87,7 +94,7 @@ private fun previewSlot(
 ): SessionPick? {
     if (!date.isBefore(start)) return null
     val pattern = adaptPattern(program.pattern, tennis.blockedIndices())
-    val index = pattern[date.dayOfWeek.value - 1]
+    val index = pattern[date.dayOfWeek.isoDayNumber - 1]
     if (index < 0) return null
     return SessionPick(1, program.days[index].id, date)
 }
@@ -101,7 +108,7 @@ fun currentStreak(finished: List<TreinoSession>, today: LocalDate): Int {
     if (dates.isEmpty() || dates.first().isBefore(today.minusDays(6))) return 0
     var count = 1
     for (index in 1 until dates.size) {
-        val gap = java.time.temporal.ChronoUnit.DAYS.between(dates[index], dates[index - 1])
+        val gap = dates[index].daysUntil(dates[index - 1])
         if (gap in 1..7) count++ else break
     }
     return count
@@ -129,6 +136,9 @@ fun planCalendar(
     }
 }
 
+/** Health store named in [mensagemSimples]: Health Connect on Android, Apple Health on iOS. */
+private val HEALTH_STORE: String get() = if (isIos) "Apple Health" else "Health Connect"
+
 /** Short Portuguese line for banners. Technical NAS text stays out of the main screens. */
 fun mensagemSimples(raw: String?): String {
     if (raw.isNullOrBlank()) return "Sem novidades."
@@ -148,11 +158,11 @@ fun mensagemSimples(raw: String?): String {
         head.contains("password", true) || head.contains("palavra-passe", true) || head.contains("username", true) ->
             "O NAS não aceitou o nome ou a palavra-passe."
         head.contains("permission", true) || head.contains("permissão", true) ->
-            "Falta permissão no Health Connect."
+            "Falta permissão no $HEALTH_STORE."
         head.contains("not installed", true) || head.contains("not available", true) || head.contains("não está instalado", true) ->
-            "O Health Connect não está disponível."
+            "O $HEALTH_STORE não está disponível."
         head.contains("needs an update", true) ->
-            "O Health Connect precisa de uma atualização."
+            "O $HEALTH_STORE precisa de uma atualização."
         head.contains("incomplete", true) || head.contains("Falta configurar", true) || head.contains("Save NAS", true) ->
             "Falta configurar o NAS."
         head.contains("empty days", true) ->

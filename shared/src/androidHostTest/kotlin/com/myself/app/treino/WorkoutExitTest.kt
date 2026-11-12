@@ -20,8 +20,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.myself.app.platform.filesPath
 import com.myself.app.ui.theme.HealthSyncTheme
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = android.app.Application::class)
@@ -42,7 +43,7 @@ class WorkoutExitTest {
         assertNull(after.restLeft)
         assertFalse(canResume(after.session))
         assertFalse(workoutCounts(after.session))
-        assertNull(TreinoStore(app.filesDir).find(session.date, session.day))
+        assertNull(TreinoStore(app.filesPath).find(session.date, session.day))
     }
 
     @Test
@@ -57,7 +58,7 @@ class WorkoutExitTest {
         assertNotNull(after.session.finishedAt)
         assertTrue(workoutCounts(after.session))
         assertFalse(canResume(after.session))
-        val stored = TreinoStore(app.filesDir).find(session.date, session.day)
+        val stored = TreinoStore(app.filesPath).find(session.date, session.day)
         assertNotNull(stored)
         assertNotNull(stored!!.finishedAt)
         assertEquals(40.0, stored.exercises.first().sets.first().kg)
@@ -76,7 +77,7 @@ class WorkoutExitTest {
         assertNull(parked.session.finishedAt)
         assertTrue(canResume(parked.session))
         assertFalse(workoutCounts(parked.session))
-        val stored = TreinoStore(app.filesDir).find(session.date, session.day)
+        val stored = TreinoStore(app.filesPath).find(session.date, session.day)
         assertNotNull(stored)
         assertNull(stored!!.finishedAt)
         assertEquals(15.0, stored.exercises.first().sets.first().kg)

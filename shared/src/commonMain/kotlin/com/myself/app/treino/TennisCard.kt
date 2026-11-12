@@ -20,7 +20,7 @@ import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import java.time.DayOfWeek
+import kotlinx.datetime.DayOfWeek
 
 private val CHIP_DAYS = listOf(
     DayOfWeek.MONDAY to "Seg",
@@ -90,7 +90,7 @@ fun previewWeek(program: TrainingProgram, tennis: Set<DayOfWeek>): List<WeekDot>
     val pattern = adaptPattern(program.pattern, tennis.blockedIndices())
     return labels.mapIndexed { index, label ->
         val state = when {
-            DayOfWeek.of(index + 1) in tennis -> "tenis"
+            DayOfWeek(index + 1) in tennis -> "tenis"
             pattern[index] >= 0 -> "planeado"
             else -> "descanso"
         }

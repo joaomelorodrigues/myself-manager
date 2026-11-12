@@ -1,13 +1,13 @@
 package com.myself.app.treino
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
 import com.myself.app.notify.nextTrainingAlarm
 import com.myself.app.nutri.gymDayCodes
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import com.myself.app.platform.plusDays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TennisScheduleTest {
     private val start = LocalDate.parse("2026-11-09")
@@ -44,9 +44,17 @@ class TennisScheduleTest {
     @Test
     fun remindersSkipTennisDays() {
         val corpo = programById("corpo-12")
-        val wednesday = ZonedDateTime.of(2026, 11, 11, 9, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
-        val next = nextTrainingAlarm(corpo, start, wednesday, 18, 0, tennis)!!
-        assertEquals(12, next.dayOfMonth)
+        // Wednesday 11 Nov 2026, 09:00 in Lisbon.
+        val wednesday = LocalDateTime(2026, 11, 11, 9, 0)
+        val next = nextTrainingAlarm(
+            program = corpo,
+            start = start,
+            now = wednesday,
+            hour = 18,
+            minute = 0,
+            tennis = tennis,
+        )!!
+        assertEquals(12, next.day)
         assertEquals(18, next.hour)
     }
 }

@@ -1,11 +1,16 @@
 package com.myself.app.treino
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.isBefore
+import com.myself.app.platform.minusDays
+import com.myself.app.platform.plusDays
+import com.myself.app.platform.plusWeeks
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 
 /** Monday 9 Nov 2026, week 1 of the 12-week plan. */
-val PLAN_START: LocalDate = LocalDate.of(2026, 11, 9)
+val PLAN_START: LocalDate = LocalDate(2026, 11, 9)
 
 const val PLAN_WEEKS = 12
 
@@ -241,7 +246,7 @@ fun planExercise(day: DayKey, id: String): PlanExercise? =
 /** Week 1–12 containing [date]. Dates before the plan stay on week 1. */
 fun weekNumber(date: LocalDate): Int {
     if (date.isBefore(PLAN_START)) return 1
-    val weeks = ChronoUnit.WEEKS.between(PLAN_START, date).toInt() + 1
+    val weeks = PLAN_START.daysUntil(date) / 7 + 1
     return weeks.coerceAtMost(PLAN_WEEKS)
 }
 

@@ -3,7 +3,7 @@ package com.myself.app.treino
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 @Serializable
 data class LoggedSet(

@@ -1,8 +1,8 @@
 package com.myself.app.treino
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class RestTimerTest {
     @Test

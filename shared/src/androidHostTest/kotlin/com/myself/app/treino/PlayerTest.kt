@@ -20,8 +20,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
+import com.myself.app.platform.bundledFileExists
+import com.myself.app.resources.Res
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,7 +36,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import com.myself.app.ui.theme.HealthSyncTheme
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,28 +48,35 @@ class PlayerTest {
 
     @Test
     fun everyPlanExerciseHasAGifAsset() {
-        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val files = context.assets.list("gifs")!!.toSet()
         PROGRAMS.flatMap { it.days }.flatMap { it.exercises }.forEach { exercise ->
-            assertTrue("${exercise.pt} gif ${exercise.gif}", exercise.gif in files)
-            assertTrue("${exercise.substitute.pt} gif ${exercise.substitute.gif}", exercise.substitute.gif in files)
-            assertTrue(hasGifAsset(context, exercise.gif))
+            assertTrue("${exercise.pt} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
+            assertTrue(
+                "${exercise.substitute.pt} gif ${exercise.substitute.gif}",
+                bundledFileExists(gifResourcePath(exercise.substitute.gif)),
+            )
+            assertTrue(hasGifAsset(exercise.gif))
         }
     }
 
+    @OptIn(ExperimentalResourceApi::class)
     @Test
     fun gifLoaderUsesTheAnimatedDecoder() {
         val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
-        val factories = gifImageLoader(context).components.decoderFactories
+        // The Coil loader is private to the Android AnimatedGif (platform/PlatformUi.android.kt).
+        val loaderFactory = Class.forName("com.myself.app.platform.PlatformUi_androidKt")
+            .getDeclaredMethod("gifImageLoader", android.content.Context::class.java)
+            .apply { isAccessible = true }
+        val loader = loaderFactory.invoke(null, context) as ImageLoader
+        val factories = loader.components.decoderFactories
         if (Build.VERSION.SDK_INT >= 28) {
             assertTrue(factories.any { it is ImageDecoderDecoder.Factory })
             assertFalse(factories.any { it is GifDecoder.Factory })
         } else {
             assertTrue(factories.any { it is GifDecoder.Factory })
         }
-        val request = gifRequest(context, "0043-qXTaZnJ.gif")
-        assertEquals("file:///android_asset/gifs/0043-qXTaZnJ.gif", request.data)
-        assertFalse(request.allowHardware)
+        assertEquals("files/gifs/0043-qXTaZnJ.gif", gifResourcePath("0043-qXTaZnJ.gif"))
+        val uri = Res.getUri(gifResourcePath("0043-qXTaZnJ.gif"))
+        assertTrue(uri, uri.endsWith("files/gifs/0043-qXTaZnJ.gif"))
     }
 
     @Test
@@ -153,7 +164,8 @@ class PlayerHostActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val model: TreinoViewModel = viewModel()
+            val app = applicationContext
+            val model: TreinoViewModel = viewModel { TreinoViewModel(app) }
             val ui by model.ui.collectAsState()
             HealthSyncTheme {
                 TreinoScreen(

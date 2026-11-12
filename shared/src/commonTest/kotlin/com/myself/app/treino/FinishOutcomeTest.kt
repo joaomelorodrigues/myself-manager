@@ -1,8 +1,8 @@
 package com.myself.app.treino
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class FinishOutcomeTest {
     @Test

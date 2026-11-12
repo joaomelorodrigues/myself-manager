@@ -1,6 +1,5 @@
 package com.myself.app.treino
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -31,6 +32,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,17 +45,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.myself.app.R
+import com.myself.app.export.LisbonTime
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.localDateNow
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_event
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_level
+import com.myself.app.resources.ic_target
+import com.myself.app.resources.ic_timer
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Navy
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import kotlin.time.Instant
 
 @Composable
 fun PlanLibrary(activeId: String, onOpen: (String) -> Unit, onBack: () -> Unit) {
@@ -140,7 +156,7 @@ private fun Badge(text: String, filled: Boolean, check: Boolean = false) {
         ) {
             if (check) {
                 Icon(
-                    painterResource(R.drawable.ic_check),
+                    painterResource(Res.drawable.ic_check),
                     contentDescription = null,
                     tint = if (filled) com.myself.app.ui.theme.Ink else Color.White,
                     modifier = Modifier.size(14.dp),
@@ -171,9 +187,10 @@ fun PlanDetail(
     onBack: () -> Unit,
     onStart: (LocalDate) -> Unit,
 ) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var pickDay by rememberSaveable { mutableStateOf(false) }
     val day = program.days[dayIndex.coerceIn(0, program.days.lastIndex)]
     val hero = day.exercises.firstOrNull()?.gif ?: program.days.first().exercises.firstOrNull()?.gif
     if (confirm) {
@@ -183,21 +200,28 @@ fun PlanDetail(
             confirm = {
                 androidx.compose.material3.Button(onClick = {
                     confirm = false
-                    onStart(com.myself.app.export.LisbonTime.today())
+                    onStart(LisbonTime.today())
                 }) { Text("Começar hoje") }
             },
             dismiss = {
                 androidx.compose.material3.TextButton(onClick = {
                     confirm = false
-                    val now = LocalDate.now()
-                    DatePickerDialog(context, { _, year, month, picked ->
-                        onStart(LocalDate.of(year, month + 1, picked))
-                    }, now.year, now.monthValue - 1, now.dayOfMonth).show()
+                    pickDay = true
                 }) { Text("Outro dia") }
             },
         ) {
             Text("${program.name} passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
         }
+    }
+    if (pickDay) {
+        StartDayPicker(
+            initial = localDateNow(),
+            onPick = { date ->
+                pickDay = false
+                onStart(date)
+            },
+            onDismiss = { pickDay = false },
+        )
     }
     Scaffold(
         containerColor = Color.Transparent,
@@ -209,7 +233,7 @@ fun PlanDetail(
                     modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
                 ) {
                     if (active) {
-                        Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(Res.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Plano ativo", style = MaterialTheme.typography.titleMedium)
                     } else {
@@ -253,11 +277,11 @@ fun PlanDetail(
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetaChip(R.drawable.ic_target, program.goal)
-                MetaChip(R.drawable.ic_level, program.level)
-                MetaChip(R.drawable.ic_event, program.rhythm())
-                MetaChip(R.drawable.ic_layers, "${program.weeks} sem.")
-                MetaChip(R.drawable.ic_timer, "${program.sessionMinutes} min")
+                MetaChip(Res.drawable.ic_target, program.goal)
+                MetaChip(Res.drawable.ic_level, program.level)
+                MetaChip(Res.drawable.ic_event, program.rhythm())
+                MetaChip(Res.drawable.ic_layers, "${program.weeks} sem.")
+                MetaChip(Res.drawable.ic_timer, "${program.sessionMinutes} min")
             }
             Text(
                 program.summary,
@@ -320,9 +344,36 @@ fun PlanDetail(
     }
 }
 
+/** Calendar for "Outro dia". The picker works in UTC millis, so the day is read back in UTC. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StartDayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val millis = state.selectedDateMillis
+                if (millis == null) {
+                    onDismiss()
+                } else {
+                    onPick(Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date)
+                }
+            }) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        },
+    ) {
+        DatePicker(state = state)
+    }
+}
+
 /** A fact about the plan. Not a button: nothing happens on tap, so it is not announced as one. */
 @Composable
-private fun MetaChip(icon: Int, label: String) {
+private fun MetaChip(icon: DrawableResource, label: String) {
     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

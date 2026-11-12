@@ -1,13 +1,10 @@
 package com.myself.app.treino
 
-import android.graphics.BitmapFactory
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,14 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -63,11 +55,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.ImageLoader
-import coil.compose.rememberAsyncImagePainter
-import coil.decode.ImageDecoderDecoder
-import coil.request.ImageRequest
-import com.myself.app.R
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.pad2
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_more
+import com.myself.app.resources.ic_pause
+import com.myself.app.resources.ic_play
+import com.myself.app.resources.ic_skip
+import com.myself.app.resources.ic_tune
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.GlowButton
@@ -80,6 +77,9 @@ import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import androidx.compose.foundation.layout.heightIn
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun TreinoScreen(
@@ -97,8 +97,8 @@ fun TreinoScreen(
     onBackToList: () -> Unit,
     onOpenPlans: () -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
-    onStartPlan: (String, java.time.LocalDate) -> Unit = { _, _ -> },
-    onTennis: (Set<java.time.DayOfWeek>) -> Unit = {},
+    onStartPlan: (String, LocalDate) -> Unit = { _, _ -> },
+    onTennis: (Set<DayOfWeek>) -> Unit = {},
     onCancel: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
     onSkip: () -> Unit = {},
@@ -140,7 +140,7 @@ private fun Lista(
     onLight: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
     onOpenPlans: () -> Unit,
-    onTennis: (Set<java.time.DayOfWeek>) -> Unit,
+    onTennis: (Set<DayOfWeek>) -> Unit,
     onResume: () -> Unit,
 ) {
     val program = programById(state.planId)
@@ -162,7 +162,7 @@ private fun Lista(
                 onClick = { ajustes = true },
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
             ) {
-                Icon(painterResource(R.drawable.ic_tune), contentDescription = "Ajustes", tint = MaterialTheme.colorScheme.onBackground)
+                Icon(painterResource(Res.drawable.ic_tune), contentDescription = "Ajustes", tint = MaterialTheme.colorScheme.onBackground)
             }
         }
         Surface(
@@ -172,7 +172,7 @@ private fun Lista(
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Plano ${program.name}. Ver planos" },
         ) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(R.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(18.dp))
+                Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(18.dp))
                 Text(program.name, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("Mudar", color = Lilac, style = MaterialTheme.typography.labelLarge)
             }
@@ -222,7 +222,7 @@ private fun Lista(
                     .semantics { contentDescription = if (resume) "Retomar treino" else "Começar treino" },
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(label, color = Lime, style = MaterialTheme.typography.titleMedium)
                 }
@@ -304,7 +304,7 @@ private fun Sessao(
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var maisAcoes by rememberSaveable { mutableStateOf(false) }
     val open = openSets(state.session)
-    BackHandler {
+    PlatformBackHandler {
         when {
             confirmCancel -> confirmCancel = false
             confirmFinish -> confirmFinish = false
@@ -373,7 +373,7 @@ private fun Sessao(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(painterResource(R.drawable.ic_more), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(Res.drawable.ic_more), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
                         Text("Mais", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge)
                     }
                 }
@@ -528,7 +528,7 @@ private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -
         }
         IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
             Icon(
-                painterResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause),
+                painterResource(if (paused) Res.drawable.ic_play else Res.drawable.ic_pause),
                 contentDescription = if (paused) "Retomar descanso" else "Pausar descanso",
                 tint = Ink,
             )
@@ -537,7 +537,7 @@ private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -
             Text("+15 s", color = Ink, style = MaterialTheme.typography.labelLarge)
         }
         IconButton(onClick = onSkip, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_skip), contentDescription = "Saltar descanso", tint = Ink)
+            Icon(painterResource(Res.drawable.ic_skip), contentDescription = "Saltar descanso", tint = Ink)
         }
     }
 }
@@ -587,7 +587,7 @@ private fun SetRow(
             contentAlignment = Alignment.Center,
         ) {
             if (done) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = com.myself.app.ui.theme.Ink, modifier = Modifier.size(22.dp))
+                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = com.myself.app.ui.theme.Ink, modifier = Modifier.size(22.dp))
             }
         }
     }
@@ -646,7 +646,7 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
         }
         com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Lime, modifier = Modifier.size(24.dp))
+                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Lime, modifier = Modifier.size(24.dp))
             }
             Text("Treino feito", style = MaterialTheme.typography.headlineSmall, color = Ink)
             Text(
@@ -691,4 +691,4 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
     }
 }
 
-private fun formatClock(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
+private fun formatClock(seconds: Int): String = "${seconds / 60}:${pad2(seconds % 60)}"

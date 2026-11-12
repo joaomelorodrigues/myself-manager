@@ -1,8 +1,14 @@
 package com.myself.app.treino
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.isBefore
+import com.myself.app.platform.minusDays
+import com.myself.app.platform.plusDays
+import com.myself.app.platform.plusWeeks
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 
 data class ProgramDay(
     val id: String,
@@ -229,7 +235,7 @@ fun programExercise(program: TrainingProgram, dayId: String, exerciseId: String)
 
 fun weekOf(start: LocalDate, date: LocalDate, weeks: Int): Int {
     if (date.isBefore(start)) return 1
-    val count = (ChronoUnit.DAYS.between(start, date) / 7).toInt() + 1
+    val count = start.daysUntil(date) / 7 + 1
     return count.coerceIn(1, weeks)
 }
 
@@ -245,7 +251,7 @@ fun slotOn(
     val week = weekOf(start, date, program.weeks)
     val raw = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
     val pattern = adaptPattern(raw, tennis.blockedIndices())
-    val index = pattern[date.dayOfWeek.value - 1]
+    val index = pattern[date.dayOfWeek.isoDayNumber - 1]
     if (index < 0) return null
     return SessionPick(week, program.days[index].id, date)
 }
@@ -302,10 +308,13 @@ fun dateOf(
     dayId: String,
     tennis: Set<DayOfWeek> = emptySet(),
 ): LocalDate {
-    val monday = start.plusWeeks((week - 1).toLong()).with(DayOfWeek.MONDAY)
+    val monday = start.plusWeeks((week - 1).toLong()).mondayOfWeek()
     val raw = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
     val pattern = adaptPattern(raw, tennis.blockedIndices())
     val dayIndex = program.days.indexOfFirst { it.id == dayId }
     val offset = pattern.indexOf(dayIndex).coerceAtLeast(0)
     return monday.plusDays(offset.toLong())
 }
+
+/** Monday of the ISO week holding this date (java `with(DayOfWeek.MONDAY)`). */
+internal fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)

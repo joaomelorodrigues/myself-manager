@@ -1,14 +1,23 @@
 package com.myself.app.treino
 
-import android.app.Application
-import android.os.Build
-import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.myself.app.export.LisbonTime
+import com.myself.app.health.healthGateway
+import com.myself.app.notify.AppVisibility
+import com.myself.app.notify.NoticeChannel
+import com.myself.app.notify.Notifier
+import com.myself.app.notify.ReminderPrefs
+import com.myself.app.notify.ReminderScheduler
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.elapsedRealtimeMillis
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.plusDays
+import com.myself.app.platform.plusWeeks
+import com.myself.app.platform.vibrate
+import com.myself.app.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,14 +26,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.myself.app.export.LisbonTime
-import com.myself.app.notify.Notifier
-import com.myself.app.notify.ReminderPrefs
-import com.myself.app.notify.ReminderScheduler
-import com.myself.app.health.HealthConnectGateway
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class TreinoUi(
     val week: Int = 1,
@@ -53,9 +58,9 @@ data class TreinoUi(
     val tennis: Set<DayOfWeek> = emptySet(),
 )
 
-class TreinoViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = TreinoStore(app.filesDir)
-    private val gateway = HealthConnectGateway(app)
+class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
+    private val store = TreinoStore(app.filesPath)
+    private val gateway = healthGateway(app)
     private val _ui = MutableStateFlow(TreinoUi())
     val ui: StateFlow<TreinoUi> = _ui.asStateFlow()
     private var restJob: Job? = null
@@ -64,12 +69,12 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(getApplication())
+        val tennis = TennisPrefs.days(app)
         val pick = pickSession(program, start, LisbonTime.today(), tennis)
         open(pick.week, pick.dayId, announce = false)
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
-                runCatching { restoreTreinos(getApplication()) }.getOrDefault(0)
+                runCatching { restoreTreinos(app) }.getOrDefault(0)
             }
             if (restored > 0) {
                 open(_ui.value.week, _ui.value.day, announce = false)
@@ -80,8 +85,8 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setTennis(days: Set<DayOfWeek>) {
-        TennisPrefs.save(getApplication(), days)
-        ReminderScheduler.reschedule(getApplication())
+        TennisPrefs.save(app, days)
+        ReminderScheduler.reschedule(app)
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
@@ -96,7 +101,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(getApplication())
+        val tennis = TennisPrefs.days(app)
         val pick = pickSession(program, start, LisbonTime.today(), tennis)
         _ui.update { it.copy(session = TreinoSession(date = PLAN_START.toString(), week = 1, day = "A")) }
         open(pick.week, pick.dayId, announce = false)
@@ -114,7 +119,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     fun comecarPlano(id: String, start: LocalDate) {
         store.writeActive(ActivePlan(id, start.toString()))
         val program = programById(id)
-        val pick = pickSession(program, start, maxOf(start, LisbonTime.today()), TennisPrefs.days(getApplication()))
+        val pick = pickSession(program, start, maxOf(start, LisbonTime.today()), TennisPrefs.days(app))
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
     }
@@ -127,7 +132,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(getApplication())
+        val tennis = TennisPrefs.days(app)
         val date = dateOf(program, start, week, day, tennis)
         val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
         val session = existing ?: prefilled(date, week, day, light = false, program)
@@ -205,14 +210,14 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today(), TennisPrefs.days(getApplication()))
+        val pick = pickSession(program, start, LisbonTime.today(), TennisPrefs.days(app))
         open(pick.week, pick.dayId, announce = false)
         val current = _ui.value.session
         if (current.finishedAt != null) {
             _ui.update { it.copy(page = "resumo", exerciseIndex = 0, showSummary = true) }
             return
         }
-        val session = current.copy(startedAt = current.startedAt ?: LisbonTime.format(Instant.now()))
+        val session = current.copy(startedAt = current.startedAt ?: LisbonTime.format(Clock.System.now()))
         store.save(session)
         _ui.update { it.copy(session = session, page = "sessao", exerciseIndex = 0, showSummary = false) }
     }
@@ -353,21 +358,21 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun runRest(seconds: Int) {
         restJob?.cancel()
-        val endsAt = SystemClock.elapsedRealtime() + seconds * 1000L
+        val endsAt = elapsedRealtimeMillis() + seconds * 1000L
         _ui.update { it.copy(restLeft = seconds, restPaused = false) }
-        if (ReminderPrefs.restEnabled(getApplication())) {
-            ReminderScheduler.scheduleRest(getApplication(), seconds)
+        if (ReminderPrefs.restEnabled(app)) {
+            ReminderScheduler.scheduleRest(app, seconds)
         }
         restJob = viewModelScope.launch {
             var left = seconds
             while (left > 0) {
-                val untilTick = ((endsAt - SystemClock.elapsedRealtime()) % 1000L).let { if (it <= 0L) 1000L else it }
+                val untilTick = ((endsAt - elapsedRealtimeMillis()) % 1000L).let { if (it <= 0L) 1000L else it }
                 delay(untilTick)
-                left = restSecondsLeft(endsAt, SystemClock.elapsedRealtime())
+                left = restSecondsLeft(endsAt, elapsedRealtimeMillis())
                 _ui.update { state -> state.copy(restLeft = left) }
             }
             // The alarm is left alone: it shows the notification when the app is in the background.
-            if (com.myself.app.notify.AppVisibility.visible) vibrate()
+            if (AppVisibility.visible) vibrate()
             _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
         }
     }
@@ -380,7 +385,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
             runRest(left)
         } else {
             restJob?.cancel()
-            ReminderScheduler.cancelRest(getApplication())
+            ReminderScheduler.cancelRest(app)
             _ui.update { it.copy(restPaused = true) }
         }
     }
@@ -394,14 +399,14 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopRest() {
         restJob?.cancel()
-        ReminderScheduler.cancelRest(getApplication())
+        ReminderScheduler.cancelRest(app)
         _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
     }
 
     fun finish(walk: Boolean) {
         stopRest()
         val state = _ui.value
-        val now = LisbonTime.format(Instant.now())
+        val now = LisbonTime.format(Clock.System.now())
         val started = state.session.startedAt ?: now
         val minutes = if (walk) 35 else elapsedMinutes(started)
         val session = state.session.copy(
@@ -415,23 +420,23 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.save(session)
         _ui.update { it.copy(session = session, busy = true, showSummary = true, page = "resumo", banner = "A guardar no telemóvel…") }
-        runCatching { ReminderScheduler.reschedule(getApplication()) }
+        runCatching { ReminderScheduler.reschedule(app) }
         viewModelScope.launch {
             val nasReady = withContext(Dispatchers.IO) {
-                runCatching { com.myself.app.settings.SettingsRepository(getApplication()).get().isComplete }.getOrDefault(false)
+                runCatching { SettingsRepository(app).get().isComplete }.getOrDefault(false)
             }
             val sent = withContext(Dispatchers.IO) {
-                runCatching { uploadPendingTreinos(getApplication()) }
+                runCatching { uploadPendingTreinos(app) }
             }
             val outcome = finishOutcome(nasReady, sent.getOrNull(), sent.exceptionOrNull()?.message)
-            if (nasReady && ReminderPrefs.nasEnabled(getApplication())) {
+            if (nasReady && ReminderPrefs.nasEnabled(app)) {
                 Notifier.show(
-                    getApplication(),
+                    app,
                     14,
                     outcome.title,
                     outcome.body,
                     openWorkout = false,
-                    channel = com.myself.app.notify.NoticeChannel.TREINO,
+                    channel = NoticeChannel.TREINO,
                 )
             }
             val banner = outcome.banner
@@ -452,7 +457,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val exercises = state.session.exercises.toMutableList()
         if (exerciseIndex !in exercises.indices) return
         exercises[exerciseIndex] = block(exercises[exerciseIndex])
-        val started = state.session.startedAt ?: LisbonTime.format(Instant.now())
+        val started = state.session.startedAt ?: LisbonTime.format(Clock.System.now())
         val session = state.session.copy(exercises = exercises, startedAt = started, light = state.light)
         store.save(session)
         _ui.update { it.copy(session = session, hints = hintsFor(session)) }
@@ -529,21 +534,12 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun vibrate() {
-        val app = getApplication<Application>()
-        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
-            val manager = app.getSystemService(VibratorManager::class.java)
-            manager?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            app.getSystemService(Vibrator::class.java)
-        } ?: return
-        if (!vibrator.hasVibrator()) return
-        runCatching { vibrator.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE)) }
+        runCatching { app.vibrate(45) }
     }
 
     private fun elapsedMinutes(startedIso: String): Int {
-        val started = runCatching { java.time.OffsetDateTime.parse(startedIso).toInstant() }.getOrNull() ?: return 0
-        val minutes = java.time.Duration.between(started, Instant.now()).toMinutes().toInt()
+        val started = runCatching { Instant.parse(startedIso) }.getOrNull() ?: return 0
+        val minutes = (Clock.System.now() - started).inWholeMinutes.toInt()
         return minutes.coerceAtLeast(1)
     }
 

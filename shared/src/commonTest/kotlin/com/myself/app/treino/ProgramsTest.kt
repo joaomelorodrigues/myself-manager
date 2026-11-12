@@ -1,9 +1,9 @@
 package com.myself.app.treino
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.time.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class ProgramsTest {
     private val start = LocalDate.parse("2026-11-09")
