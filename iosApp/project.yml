@@ -23,6 +23,7 @@ targets:
       - sdk: HealthKit.framework
       - sdk: BackgroundTasks.framework
       - sdk: UserNotifications.framework
+      - sdk: Contacts.framework
     preBuildScripts:
       - name: Compile Kotlin Framework
         basedOnDependencyAnalysis: false

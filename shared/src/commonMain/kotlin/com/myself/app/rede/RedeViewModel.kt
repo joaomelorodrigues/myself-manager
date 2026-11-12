@@ -1,13 +1,29 @@
 package com.myself.app.rede
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.randomUuid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The "Importar contactos" page. */
+data class ImportUi(
+    val loading: Boolean = true,
+    val denied: Boolean = false,
+    val contacts: List<PhoneContact> = emptyList(),
+    val selected: Set<String> = emptySet(),
+    /** Android: show only contacts that have WhatsApp. */
+    val whatsOnly: Boolean = false,
+    val query: String = "",
+)
 
 data class RedeUi(
     val people: List<Person> = emptyList(),
@@ -18,9 +34,12 @@ data class RedeUi(
     val nameError: Boolean = false,
     val confirmDelete: Boolean = false,
     val modo: String = "lista",
+    val import: ImportUi = ImportUi(),
+    /** Short confirmation shown on the list, e.g. after an import. */
+    val note: String? = null,
 )
 
-class RedeViewModel(app: PlatformContext) : ViewModel() {
+class RedeViewModel(private val app: PlatformContext) : ViewModel() {
     private val store = RedeStore(app.filesPath)
     private val _ui = MutableStateFlow(RedeUi(people = store.list()))
     val ui: StateFlow<RedeUi> = _ui.asStateFlow()
@@ -73,9 +92,65 @@ class RedeViewModel(app: PlatformContext) : ViewModel() {
         _ui.update { it.copy(people = store.list(), page = "lista", personId = null, confirmDelete = false) }
     }
 
+    fun clearNote() = _ui.update { it.copy(note = null) }
+
+    fun openImport() = _ui.update { it.copy(page = "importar", import = ImportUi()) }
+
+    /** Reads the address book once access is known. */
+    fun loadContacts(granted: Boolean) {
+        if (!granted) {
+            _ui.update { it.copy(import = it.import.copy(loading = false, denied = true)) }
+            return
+        }
+        _ui.update { it.copy(import = it.import.copy(loading = true, denied = false)) }
+        viewModelScope.launch {
+            val contacts = withContext(Dispatchers.IO) { runCatching { PhoneContacts.read(app) }.getOrDefault(emptyList()) }
+            _ui.update {
+                it.copy(
+                    import = it.import.copy(
+                        loading = false,
+                        contacts = contacts,
+                        whatsOnly = PhoneContacts.detectsWhatsApp && contacts.any { c -> c.hasWhatsApp },
+                    ),
+                )
+            }
+        }
+    }
+
+    fun importQuery(value: String) = _ui.update { it.copy(import = it.import.copy(query = value)) }
+
+    fun whatsOnly(value: Boolean) = _ui.update { it.copy(import = it.import.copy(whatsOnly = value)) }
+
+    fun toggleContact(id: String) = _ui.update {
+        val selected = it.import.selected
+        it.copy(import = it.import.copy(selected = if (id in selected) selected - id else selected + id))
+    }
+
+    /** Selects every shown contact that isn't in Rede yet, or clears them when all are selected. */
+    fun toggleAll(shown: List<PhoneContact>) = _ui.update {
+        val ids = shown.filterNot { c -> alreadyInRede(c, it.people) }.map { c -> c.id }.toSet()
+        val selected = it.import.selected
+        it.copy(import = it.import.copy(selected = if (ids.isNotEmpty() && selected.containsAll(ids)) selected - ids else selected + ids))
+    }
+
+    fun importSelected() {
+        val state = _ui.value
+        val chosen = state.import.contacts.filter { it.id in state.import.selected }
+        val existing = store.list()
+        val added = peopleFromContacts(chosen, existing) { randomUuid() }
+        if (added.isNotEmpty()) store.replaceAll(existing + added)
+        val note = when (added.size) {
+            0 -> "Essas pessoas já estavam na rede."
+            1 -> "1 pessoa importada."
+            else -> "${added.size} pessoas importadas."
+        }
+        _ui.update { it.copy(people = store.list(), page = "lista", import = ImportUi(), note = note) }
+    }
+
     fun back() = _ui.update { state ->
         when (state.page) {
             "editar" -> if (state.personId == null) state.copy(page = "lista") else state.copy(page = "ficha", nameError = false)
+            "importar" -> state.copy(page = "lista", import = ImportUi())
             else -> state.copy(page = "lista", personId = null, confirmDelete = false)
         }
     }

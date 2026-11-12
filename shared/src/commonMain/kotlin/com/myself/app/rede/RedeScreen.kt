@@ -82,6 +82,14 @@ fun RedeTab(onClose: (() -> Unit)? = null) {
         onBack = model::back,
         onModo = model::modo,
         onClose = onClose,
+        onOpenImport = model::openImport,
+        onContactsAccess = model::loadContacts,
+        onImportQuery = model::importQuery,
+        onWhatsOnly = model::whatsOnly,
+        onToggleContact = model::toggleContact,
+        onToggleAllContacts = model::toggleAll,
+        onImport = model::importSelected,
+        onClearNote = model::clearNote,
     )
 }
 
@@ -100,8 +108,27 @@ fun RedeScreen(
     onBack: () -> Unit,
     onModo: (String) -> Unit,
     onClose: (() -> Unit)? = null,
+    onOpenImport: () -> Unit = {},
+    onContactsAccess: (Boolean) -> Unit = {},
+    onImportQuery: (String) -> Unit = {},
+    onWhatsOnly: (Boolean) -> Unit = {},
+    onToggleContact: (String) -> Unit = {},
+    onToggleAllContacts: (List<PhoneContact>) -> Unit = {},
+    onImport: () -> Unit = {},
+    onClearNote: () -> Unit = {},
 ) {
     when (state.page) {
+        "importar" -> ContactImportScreen(
+            state = state.import,
+            people = state.people,
+            onAccess = onContactsAccess,
+            onQuery = onImportQuery,
+            onWhatsOnly = onWhatsOnly,
+            onToggle = onToggleContact,
+            onToggleAll = onToggleAllContacts,
+            onImport = onImport,
+            onBack = onBack,
+        )
         "editar" -> PersonForm(state.draft, state.nameError, onDraft, onSave, onBack)
         "ficha" -> PersonDetail(
             person = state.people.firstOrNull { it.id == state.personId },
@@ -112,7 +139,14 @@ fun RedeScreen(
             onConfirmDelete = onConfirmDelete,
             onCancelDelete = onCancelDelete,
         )
-        else -> PersonList(state.people, state.query, state.modo, onQuery, onOpen, onAdd, onModo, onClose)
+        else -> Box(Modifier.fillMaxSize()) {
+            PersonList(state.people, state.query, state.modo, onQuery, onOpen, onAdd, onModo, onClose, onOpenImport)
+            com.myself.app.ui.theme.Toast(
+                state.note,
+                onDismiss = onClearNote,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 88.dp),
+            )
+        }
     }
 }
 
@@ -126,6 +160,7 @@ private fun PersonList(
     onAdd: () -> Unit,
     onModo: (String) -> Unit,
     onClose: (() -> Unit)? = null,
+    onOpenImport: () -> Unit = {},
 ) {
     val shown = sortPeople(people.filter { matchesQuery(it, query) })
     Column(
@@ -148,6 +183,8 @@ private fun PersonList(
                     "Ainda não há ninguém",
                     "Guarda quem conheces, como se conheceram e quando falaram pela última vez. Fica só neste telemóvel.",
                     icon = Res.drawable.ic_rede,
+                    action = "Importar dos contactos",
+                    onAction = onOpenImport,
                 )
             }
         } else if (modo == "mapa") {
@@ -192,8 +229,17 @@ private fun PersonList(
                 }
             }
         }
-        GlowButton(onClick = onAdd, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("Adicionar", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            androidx.compose.material3.OutlinedButton(
+                onClick = onOpenImport,
+                modifier = Modifier.weight(1f).height(52.dp),
+                shape = RoundedCornerShape(50),
+            ) {
+                Text("Importar", color = Violet, style = MaterialTheme.typography.titleMedium)
+            }
+            GlowButton(onClick = onAdd, modifier = Modifier.weight(1f).height(52.dp)) {
+                Text("Adicionar", style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
@@ -231,6 +277,9 @@ private fun PersonDetail(
             if (person.phone.isNotBlank() || person.email.isNotBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (person.phone.isNotBlank()) ContactButton("Ligar", Modifier.weight(1f)) { dial(context, person.phone) }
+                    whatsAppNumber(person.phone)?.let { number ->
+                        ContactButton("WhatsApp", Modifier.weight(1f)) { openUri(context, "https://wa.me/$number") }
+                    }
                     if (person.email.isNotBlank()) ContactButton("Email", Modifier.weight(1f)) { mail(context, person.email) }
                 }
             }

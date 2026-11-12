@@ -24,6 +24,8 @@
 	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSContactsUsageDescription</key>
+	<string>O Myself lê os teus contactos só quando escolhes importar pessoas para a Rede. Os contactos não saem do telemóvel.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>O Myself lê os teus dados do Apple Health (passos, sono, treinos, batimentos, peso, nutrição e outros) para guardar uma cópia, um ficheiro por dia, no teu NAS. Os dados não vão para mais lado nenhum.</string>
 	<key>NSLocalNetworkUsageDescription</key>
