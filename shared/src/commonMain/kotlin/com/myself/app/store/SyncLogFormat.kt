@@ -1,10 +1,11 @@
 package com.myself.app.store
 
 import com.myself.app.export.LisbonTime
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.myself.app.platform.hhmm
+import com.myself.app.platform.minusDays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 enum class SyncLogStatus {
     SUCCESS,
@@ -22,8 +23,8 @@ data class SyncLogRow(
     val count: Int,
 )
 
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
-private val dayFormat = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+/** English short month names, as `DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)` printed them. */
+private val shortMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val uploadedCount = Regex("""Uploaded (\d+)""")
 
 /**
@@ -56,16 +57,16 @@ fun presentSyncLog(entries: List<SyncLogEntry>, today: LocalDate): List<SyncLogR
 
 fun formatSyncTime(iso: String, today: LocalDate): String {
     val zoned = try {
-        OffsetDateTime.parse(iso).atZoneSameInstant(LisbonTime.zone)
+        Instant.parse(iso).toLocalDateTime(LisbonTime.zone)
     } catch (_: Exception) {
         return iso
     }
-    val clock = clockFormat.format(zoned)
-    val date = zoned.toLocalDate()
+    val clock = zoned.hhmm()
+    val date = zoned.date
     return when (date) {
         today -> "Today $clock"
         today.minusDays(1) -> "Yesterday $clock"
-        else -> "${dayFormat.format(zoned)} $clock"
+        else -> "${date.day} ${shortMonths[date.month.ordinal]} $clock"
     }
 }
 
@@ -73,7 +74,7 @@ fun triggerLabel(kind: String): String = when (kind) {
     "manual" -> "Manual"
     "periodic", "daily", "scheduled" -> "Scheduled"
     "backfill", "history" -> "Backfill"
-    else -> kind.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ENGLISH) else it.toString() }
+    else -> kind.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
 }
 
 fun logStatus(entry: SyncLogEntry): SyncLogStatus {

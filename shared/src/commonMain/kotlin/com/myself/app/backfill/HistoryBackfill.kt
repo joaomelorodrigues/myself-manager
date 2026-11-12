@@ -1,14 +1,16 @@
 package com.myself.app.backfill
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import com.myself.app.export.HealthDayDocument
-import com.myself.app.health.HealthPermissionException
-import com.myself.app.health.HealthQuota
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
-import java.time.LocalDate
+import com.myself.app.health.HealthPermissionException
+import com.myself.app.health.HealthQuota
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.plusDays
+import kotlinx.coroutines.CancellationException
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 interface BackfillCursorStore {
     fun load(): BackfillCursor?
@@ -96,7 +98,7 @@ class HistoryBackfill(
                         cursor = cursor,
                     )
                 }
-                val message = "$date: ${e.message ?: e.javaClass.simpleName}"
+                val message = "$date: ${e.message ?: (e::class.simpleName ?: "Error")}"
                 cursor = advanceCursor(cursor, DayOutcome.ERROR, at, message)
                 cursors.save(cursor)
                 continue
@@ -118,7 +120,7 @@ class HistoryBackfill(
             onFileWritten(date, body)
             progress(cursor, "uploading")
             val stored = try {
-                upload(healthFileName(date), body.toByteArray(Charsets.UTF_8))
+                upload(healthFileName(date), body.encodeToByteArray())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -167,7 +169,7 @@ class HistoryBackfill(
         progress(current, "summary")
         val payload = summaryJson.encodeToString(summaryFrom(current, at))
         val stored = try {
-            upload(BACKFILL_SUMMARY_NAME, payload.toByteArray(Charsets.UTF_8))
+            upload(BACKFILL_SUMMARY_NAME, payload.encodeToByteArray())
         } catch (e: CancellationException) {
             cursors.save(current)
             throw e

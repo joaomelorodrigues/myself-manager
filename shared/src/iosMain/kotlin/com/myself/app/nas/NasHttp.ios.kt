@@ -1,0 +1,34 @@
+package com.myself.app.nas
+
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.darwin.Darwin
+import platform.Foundation.NSURLAuthenticationMethodServerTrust
+import platform.Foundation.NSURLCredential
+import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
+import platform.Foundation.NSURLSessionAuthChallengeUseCredential
+import platform.Foundation.credentialForTrust
+import platform.Foundation.serverTrust
+
+/**
+ * URLSession engine for [NasHttp]. With [trustSelfSigned] on, the server-trust
+ * challenge is answered with the NAS's own certificate, but only when the challenge is
+ * for [host]; every other challenge gets the system's default handling. Redirects are
+ * left to Ktor, which [NasHttp] configures not to follow them.
+ */
+internal actual fun nasEngine(host: String, trustSelfSigned: Boolean): HttpClientEngine = Darwin.create {
+    if (trustSelfSigned) {
+        handleChallenge { _, _, challenge, completionHandler ->
+            val space = challenge.protectionSpace
+            val trust = space.serverTrust
+            if (
+                space.authenticationMethod == NSURLAuthenticationMethodServerTrust &&
+                sameNasHost(space.host, host) &&
+                trust != null
+            ) {
+                completionHandler(NSURLSessionAuthChallengeUseCredential, NSURLCredential.credentialForTrust(trust))
+            } else {
+                completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, null)
+            }
+        }
+    }
+}

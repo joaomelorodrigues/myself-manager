@@ -1,13 +1,5 @@
 package com.myself.app.backfill
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.HealthDayInputs
 import com.myself.app.export.OriginInput
@@ -16,12 +8,31 @@ import com.myself.app.export.StepsInput
 import com.myself.app.export.buildHealthDay
 import com.myself.app.export.hasRecords
 import com.myself.app.health.HealthQuota
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.plusDays
+import com.myself.app.platform.plusSeconds
 import com.myself.app.store.LocalHealthStore
-import java.nio.file.Files
-import java.time.Instant
-import java.time.LocalDate
+import com.myself.app.testing.restoreFileSystem
+import com.myself.app.testing.useFakeFileSystem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.serialization.json.Json
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class HistoryBackfillTest {
+    @AfterTest
+    fun tearDown() {
+        restoreFileSystem()
+    }
+
     private val day1 = LocalDate.parse("2020-01-01")
     private val day2 = LocalDate.parse("2020-01-02")
     private val day3 = LocalDate.parse("2020-01-03")
@@ -41,11 +52,11 @@ class HistoryBackfillTest {
         assertTrue("heartRate" in early)
         val absent = EarliestScan(dates = mapOf("steps" to day1), absent = setOf("weight"))
         assertFalse("weight" in typesForDay(absent, day3, all))
-        assertEquals(LocalDate.of(2015, 1, 1), HISTORY_FLOOR)
+        assertEquals(LocalDate(2015, 1, 1), HISTORY_FLOOR)
     }
 
     @Test
-    fun emptyDaysAreCountedAndNotUploaded() = runBlocking {
+    fun emptyDaysAreCountedAndNotUploaded() = runTest {
         val uploads = mutableListOf<String>()
         val written = mutableListOf<LocalDate>()
         val discarded = mutableListOf<LocalDate>()
@@ -79,7 +90,7 @@ class HistoryBackfillTest {
     }
 
     @Test
-    fun readErrorsWithoutRecordsAreNotEmptyFiles() = runBlocking {
+    fun readErrorsWithoutRecordsAreNotEmptyFiles() = runTest {
         val uploads = mutableListOf<String>()
         val written = mutableListOf<LocalDate>()
         val result = backfill(
@@ -97,7 +108,7 @@ class HistoryBackfillTest {
     }
 
     @Test
-    fun killedRunResumesAtTheCursorAndDoesNotRepeatUploads() = runBlocking {
+    fun killedRunResumesAtTheCursorAndDoesNotRepeatUploads() = runTest {
         val uploads = mutableListOf<String>()
         val cursors = MemoryCursors()
         val killed = runCatching {
@@ -131,7 +142,7 @@ class HistoryBackfillTest {
     }
 
     @Test
-    fun transientUploadKeepsTheFileAndTheSameCursorDay() = runBlocking {
+    fun transientUploadKeepsTheFileAndTheSameCursorDay() = runTest {
         val uploads = mutableListOf<String>()
         val kept = mutableListOf<LocalDate>()
         val removed = mutableListOf<LocalDate>()
@@ -149,7 +160,7 @@ class HistoryBackfillTest {
                     failOnce = false
                     DayUpload(success = false, transient = true, error = "NAS unreachable")
                 } else {
-                    if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.toString(Charsets.UTF_8)
+                    if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.decodeToString()
                     DayUpload(success = true)
                 }
             },
@@ -176,7 +187,7 @@ class HistoryBackfillTest {
 
     @Test
     fun cursorRoundTripResumesInsteadOfRestarting() {
-        val root = Files.createTempDirectory("backfill-cursor").toFile()
+        val root = useFakeFileSystem()
         val store = LocalHealthStore(root)
         val original = freshCursor(
             earliest = day1,
@@ -209,7 +220,7 @@ class HistoryBackfillTest {
     }
 
     @Test
-    fun rateLimitWaitsAndOtherErrorsDoNot() = runBlocking {
+    fun rateLimitWaitsAndOtherErrorsDoNot() = runTest {
         val waits = mutableListOf<Long>()
         var calls = 0
         val value = HealthQuota.retrying(
@@ -284,7 +295,7 @@ class HistoryBackfillTest {
         },
         upload = upload ?: { name, bytes ->
             uploads += name
-            if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.toString(Charsets.UTF_8)
+            if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.decodeToString()
             DayUpload(success = true)
         },
         onFileWritten = { date, _ -> written += date },
@@ -301,7 +312,7 @@ class HistoryBackfillTest {
             lastModified = Instant.parse("2020-01-01T00:00:00Z"),
         )
         val inputs = if (withStep) {
-            val start = date.atStartOfDay(com.myself.app.export.LisbonTime.zone).toInstant()
+            val start = date.atStartOfDayIn(com.myself.app.export.LisbonTime.zone)
             HealthDayInputs(
                 steps = listOf(StepsInput(start, start.plusSeconds(60), 12, origin)),
             )

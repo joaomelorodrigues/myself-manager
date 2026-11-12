@@ -1,16 +1,27 @@
 package com.myself.app.store
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.nio.file.Files
-import java.time.LocalDate
+import com.myself.app.platform.exists
+import com.myself.app.platform.isFile
+import com.myself.app.platform.length
+import com.myself.app.platform.pad2
+import com.myself.app.testing.restoreFileSystem
+import com.myself.app.testing.useFakeFileSystem
+import kotlinx.datetime.LocalDate
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LocalHealthStoreTest {
+    @AfterTest
+    fun tearDown() {
+        restoreFileSystem()
+    }
+
     @Test
     fun pendingFilesStayUntilUploadIsConfirmedAndLogKeepsFifty() {
-        val root = Files.createTempDirectory("health-sync").toFile()
+        val root = useFakeFileSystem()
         val store = LocalHealthStore(root)
         val date = LocalDate.parse("2026-10-21")
         val file = store.writeDay(date, """{"date":"2026-10-21"}""")
@@ -27,7 +38,7 @@ class LocalHealthStoreTest {
         repeat(60) { index ->
             store.appendLog(
                 SyncLogEntry(
-                    at = "2026-10-21T18:%02d:00+01:00".format(index % 60),
+                    at = "2026-10-21T18:${pad2(index % 60)}:00+01:00",
                     kind = "periodic",
                     success = index % 2 == 0,
                     message = "attempt $index",

@@ -1,7 +1,5 @@
 package com.myself.app.nas
 
-import java.net.URI
-
 data class NamedBytes(
     val fileName: String,
     val bytes: ByteArray,
@@ -17,10 +15,12 @@ data class UploadOneResult(
 /** One File Station login shared by many uploads. Close it when the run ends. */
 interface NasUploadSession {
     val deviceId: String?
-    fun upload(file: NamedBytes): UploadOneResult
-    fun listNames(): List<String>
-    fun download(name: String): String
-    fun close()
+    suspend fun upload(file: NamedBytes): UploadOneResult
+    suspend fun listNames(): List<String>
+    suspend fun download(name: String): String
+
+    /** Logs out. Runs to the end even when the calling coroutine is cancelled. */
+    suspend fun close()
 }
 
 data class UploadBatch(
@@ -96,25 +96,6 @@ class SynologyUploadFailed(
     message: String,
     val transient: Boolean,
 ) : SynologyException(message)
-
-fun normalizeNasBaseUrl(raw: String): String {
-    val trimmed = raw.trim().removeSuffix("/")
-    val withoutApi = if (trimmed.endsWith("/webapi")) trimmed.removeSuffix("/webapi") else trimmed
-    val uri = try {
-        URI(withoutApi)
-    } catch (e: Exception) {
-        throw IllegalArgumentException("NAS URL is not valid.", e)
-    }
-    if (uri.scheme != "http" && uri.scheme != "https") {
-        throw IllegalArgumentException("NAS URL must start with http:// or https://.")
-    }
-    if (uri.host.isNullOrBlank()) {
-        throw IllegalArgumentException("NAS URL needs a host.")
-    }
-    return withoutApi
-}
-
-fun nasHost(baseUrl: String): String = URI(normalizeNasBaseUrl(baseUrl)).host
 
 fun sanitizeNasMessage(message: String?): String {
     if (message.isNullOrBlank()) return "Unknown error"
