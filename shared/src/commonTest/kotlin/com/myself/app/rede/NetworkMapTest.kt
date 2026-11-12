@@ -1,12 +1,17 @@
 package com.myself.app.rede
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.io.File
+import com.myself.app.testing.restoreFileSystem
+import com.myself.app.testing.useFakeFileSystem
 import kotlin.math.hypot
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class NetworkMapTest {
+    @AfterTest
+    fun tearDown() = restoreFileSystem()
+
     @Test
     fun peopleWhoMetTheSameWaySitCloser() {
         val people = listOf(
@@ -24,14 +29,13 @@ class NetworkMapTest {
 
     @Test
     fun storeRoundTripKeepsContactsOnDisk() {
-        val root = File.createTempFile("rede", "dir").apply { delete(); mkdirs() }
+        val root = useFakeFileSystem()
         val store = RedeStore(root)
         store.save(Person("a", "Alex Rivera", met = "Northwind", tags = listOf("trabalho")))
         store.save(Person("b", "Sam Ortiz"))
         assertEquals(listOf("Alex Rivera", "Sam Ortiz"), store.list().map { it.name }.sorted())
         store.delete("a")
         assertEquals(listOf("Sam Ortiz"), store.list().map { it.name })
-        root.deleteRecursively()
     }
 
     private fun distance(a: MapNode, b: MapNode) = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble())

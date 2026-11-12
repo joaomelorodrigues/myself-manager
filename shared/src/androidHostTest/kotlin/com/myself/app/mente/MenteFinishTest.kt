@@ -1,6 +1,7 @@
 package com.myself.app.mente
 
 import androidx.test.core.app.ApplicationProvider
+import com.myself.app.platform.filesPath
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,7 +13,7 @@ import org.robolectric.annotation.Config
 class MenteFinishTest {
     private fun model(): MenteViewModel {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        MenteStore(app.filesDir).write(MenteFile())
+        MenteStore(app.filesPath).write(MenteFile())
         return MenteViewModel(app)
     }
 

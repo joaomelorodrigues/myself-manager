@@ -1,6 +1,5 @@
 package com.myself.app.mente
 
-import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,12 +34,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.filesPath
 import com.myself.app.rede.RedeStore
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
@@ -525,9 +525,9 @@ private val sampleFaces = listOf(
 
 @Composable
 internal fun RostosGame(onFinished: (PlayResult) -> Unit) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var useRede by remember { mutableStateOf(false) }
-    val redeNames = remember { runCatching { RedeStore(context.filesDir).list().map { it.name }.filter { it.isNotBlank() } }.getOrDefault(emptyList()) }
+    val redeNames = remember { runCatching { RedeStore(context.filesPath).list().map { it.name }.filter { it.isNotBlank() } }.getOrDefault(emptyList()) }
     var faces by remember { mutableStateOf(sampleFaces) }
     var phase by remember { mutableStateOf("study") }
     var shown by remember { mutableIntStateOf(0) }

@@ -1,12 +1,13 @@
 package com.myself.app.rede
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.randomUuid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.util.UUID
 
 data class RedeUi(
     val people: List<Person> = emptyList(),
@@ -19,8 +20,8 @@ data class RedeUi(
     val modo: String = "lista",
 )
 
-class RedeViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = RedeStore(app.filesDir)
+class RedeViewModel(app: PlatformContext) : ViewModel() {
+    private val store = RedeStore(app.filesPath)
     private val _ui = MutableStateFlow(RedeUi(people = store.list()))
     val ui: StateFlow<RedeUi> = _ui.asStateFlow()
 
@@ -49,7 +50,7 @@ class RedeViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val person = Person(
-            id = draft.id ?: UUID.randomUUID().toString(),
+            id = draft.id ?: randomUuid(),
             name = draft.name.trim(),
             role = draft.role.trim(),
             phone = draft.phone.trim(),

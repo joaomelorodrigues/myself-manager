@@ -1,6 +1,8 @@
 package com.myself.app.mente
 
-import android.content.Context
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -8,9 +10,14 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.isFile
+import com.myself.app.platform.mkdirs
+import com.myself.app.platform.readText
+import com.myself.app.platform.renameTo
+import com.myself.app.platform.writeText
 import com.myself.app.settings.SettingsRepository
-import java.io.File
-import java.time.LocalDate
+import okio.Path
 
 @Serializable
 data class MenteAttempt(
@@ -57,21 +64,21 @@ data class Intention(
     val done: Boolean? = null,
 )
 
-class MenteStore(private val root: File) {
-    private val file = File(root, "mente/history.json")
+class MenteStore(root: Path) {
+    private val folder = root / "mente"
+    private val file = folder / "history.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val lock = SynchronizedObject()
 
-    @Synchronized
-    fun read(): MenteFile {
+    fun read(): MenteFile = synchronized(lock) {
         if (!file.isFile) return MenteFile()
-        return runCatching { json.decodeFromString<MenteFile>(file.readText()) }.getOrDefault(MenteFile())
+        runCatching { json.decodeFromString<MenteFile>(file.readText()) }.getOrDefault(MenteFile())
     }
 
-    @Synchronized
-    fun write(data: MenteFile) {
-        file.parentFile?.mkdirs()
+    fun write(data: MenteFile): Unit = synchronized(lock) {
+        folder.mkdirs()
         val text = json.encodeToString(data)
-        val tmp = File(file.parentFile, "history.json.tmp")
+        val tmp = folder / "history.json.tmp"
         tmp.writeText(text)
         if (!tmp.renameTo(file)) file.writeText(text)
     }
@@ -89,7 +96,7 @@ fun menteDayPayload(data: MenteFile, day: LocalDate): String {
     return Json.encodeToString(MenteDayUpload(day.toString(), today))
 }
 
-fun uploadMenteDay(context: Context, data: MenteFile) {
+suspend fun uploadMenteDay(context: PlatformContext, data: MenteFile) {
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return
     val day = LisbonTime.today()
@@ -98,13 +105,13 @@ fun uploadMenteDay(context: Context, data: MenteFile) {
     val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
     val session = client.openSession(settings.username, settings.password, settings.menteFolder(), settings.deviceId, deviceName = settings.deviceName)
     try {
-        session.upload(com.myself.app.nas.NamedBytes("mente_${day}.json", body.toByteArray()))
+        session.upload(com.myself.app.nas.NamedBytes("mente_${day}.json", body.encodeToByteArray()))
     } finally {
         runCatching { session.close() }
     }
 }
 
 fun dueCards(cards: List<RecallCard>, today: LocalDate): List<RecallCard> =
-    cards.filter { runCatching { !LocalDate.parse(it.due).isAfter(today) }.getOrDefault(true) }
+    cards.filter { runCatching { LocalDate.parse(it.due) <= today }.getOrDefault(true) }
 
 val RECALL_GAPS = listOf(1, 3, 7, 14)

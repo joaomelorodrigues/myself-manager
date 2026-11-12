@@ -1,8 +1,5 @@
 package com.myself.app.rede
 
-import android.app.DatePickerDialog
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -20,25 +17,37 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.myself.app.R
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.appContext
+import com.myself.app.platform.epochDayToDate
+import com.myself.app.platform.localDateNow
+import com.myself.app.platform.openUri
+import com.myself.app.platform.toEpochDay
+import com.myself.app.platform.uriEncode
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_rede
 import com.myself.app.ui.ptShortDate
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
@@ -48,14 +57,15 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 @Composable
 fun RedeTab(onClose: (() -> Unit)? = null) {
-    val model: RedeViewModel = viewModel()
+    val context = LocalPlatformContext.current.appContext
+    val model: RedeViewModel = viewModel { RedeViewModel(context) }
     val state by model.ui.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(Unit) { model.reload() }
-    androidx.activity.compose.BackHandler(enabled = state.page != "lista" || state.confirmDelete) {
+    PlatformBackHandler(enabled = state.page != "lista" || state.confirmDelete) {
         if (state.confirmDelete) model.cancelDelete() else model.back()
     }
     RedeScreen(
@@ -137,7 +147,7 @@ private fun PersonList(
                 com.myself.app.ui.theme.EmptyState(
                     "Ainda não há ninguém",
                     "Guarda quem conheces, como se conheceram e quando falaram pela última vez. Fica só neste telemóvel.",
-                    icon = R.drawable.ic_rede,
+                    icon = Res.drawable.ic_rede,
                 )
             }
         } else if (modo == "mapa") {
@@ -199,7 +209,7 @@ private fun PersonDetail(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
 ) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     if (person == null) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Pessoa não encontrada.", color = TextPrimary, modifier = Modifier.weight(1f))
@@ -261,8 +271,15 @@ private fun PersonForm(
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val context = LocalContext.current
     val picked = contactDate(draft.lastContact)
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        ContactDatePicker(
+            start = picked ?: localDateNow(),
+            onPick = { onDraft(draft.copy(lastContact = it.toString())) },
+            onDismiss = { picking = false },
+        )
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -285,12 +302,7 @@ private fun PersonForm(
         FieldInput("Etiquetas", draft.tags) { onDraft(draft.copy(tags = it)) }
         Text("Separa as etiquetas com vírgulas.", color = Muted, style = MaterialTheme.typography.bodySmall)
         AppCard(
-            onClick = {
-                val start = picked ?: LocalDate.now()
-                DatePickerDialog(context, { _, year, month, day ->
-                    onDraft(draft.copy(lastContact = LocalDate.of(year, month + 1, day).toString()))
-                }, start.year, start.monthValue - 1, start.dayOfMonth).show()
-            },
+            onClick = { picking = true },
             accent = Violet,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -357,14 +369,33 @@ private fun FieldInput(
     )
 }
 
-private fun dial(context: android.content.Context, phone: String) {
-    val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone)}"))
-    runCatching { context.startActivity(intent) }
+/** Picks the "Último contacto" day. Material dates are UTC midnights, so the day number carries over unchanged. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ContactDatePicker(start: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = start.toEpochDay() * MILLIS_PER_DAY)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { onPick(epochDayToDate(it.floorDiv(MILLIS_PER_DAY))) }
+                onDismiss()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    ) {
+        DatePicker(state = state)
+    }
 }
 
-private fun mail(context: android.content.Context, email: String) {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(email)}"))
-    runCatching { context.startActivity(intent) }
+private const val MILLIS_PER_DAY = 86_400_000L
+
+private fun dial(context: PlatformContext, phone: String) {
+    openUri(context, "tel:${uriEncode(phone)}")
+}
+
+private fun mail(context: PlatformContext, email: String) {
+    openUri(context, "mailto:${uriEncode(email)}")
 }
 
 @Composable
