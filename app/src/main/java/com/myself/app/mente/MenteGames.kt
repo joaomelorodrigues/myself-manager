@@ -850,7 +850,7 @@ fun NBackPreview() {
             Box(
                 Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(if (cell == 4) MenteAccent else SurfaceHigh),
                 contentAlignment = Alignment.Center,
-            ) { if (cell == 4) Text("K", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+            ) { if (cell == 4) Text("K", color = com.myself.app.ui.theme.Ink, style = MaterialTheme.typography.headlineMedium) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BigButton("Diferente", Modifier.weight(1f)) {}

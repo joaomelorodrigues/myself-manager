@@ -163,8 +163,18 @@ fun mensagemSimples(raw: String?): String {
             "Ligação ao NAS confirmada."
         head.contains("Uploaded", true) || head.contains("concluída", true) || head.contains("Treinos enviados", true) ->
             "Sincronização concluída."
+        head.contains("Ligado.") || head.contains("Definições do NAS") || head.startsWith("A falar") || head.startsWith("A entrar") ->
+            head.take(180)
         head.contains("queued", true) || head.contains("fila", true) ->
             "Fica na fila e tenta outra vez quando houver rede."
+        head.contains("Nothing to upload", true) || head.contains("Nothing was uploaded", true) ->
+            "Nada novo para enviar."
+        head.contains("Sync finished", true) ->
+            "Sincronização concluída."
+        head.contains("folder", true) ->
+            "A pasta do NAS não é válida. Confirma em Definições."
+        head.contains("NAS URL", true) ->
+            if (head.contains("http")) "O endereço do NAS tem de começar por http:// ou https://." else "O endereço do NAS não é válido."
         else -> if (head.any { it.isLetter() && it.code > 127 } || head.contains("O ") || head.contains("A ")) {
             head.take(180)
         } else {

@@ -97,7 +97,7 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
             if (gif != null) HeroGif(gif, program.name, Modifier.fillMaxSize(), darken = true)
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color(0xCC0B1220), Color(0xE60F1724))),
+                    Brush.verticalGradient(listOf(Navy.copy(alpha = 0.75f), Navy.copy(alpha = 0.92f))),
                 ),
             )
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -143,11 +143,11 @@ private fun Badge(text: String, filled: Boolean, check: Boolean = false) {
                 Icon(
                     painterResource(R.drawable.ic_check),
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = if (filled) com.myself.app.ui.theme.Ink else Color.White,
                     modifier = Modifier.size(14.dp),
                 )
             }
-            Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White)
+            Text(text, style = MaterialTheme.typography.labelSmall, color = if (filled) com.myself.app.ui.theme.Ink else Color.White)
         }
     }
 }
@@ -223,7 +223,7 @@ fun PlanDetail(
                 if (hero != null) HeroGif(hero, program.name, Modifier.fillMaxSize(), darken = true)
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0x66101828), Color(0xF20F1724))),
+                        Brush.verticalGradient(listOf(Navy.copy(alpha = 0.3f), Navy.copy(alpha = 0.95f))),
                     ),
                 )
                 CloseButton(
@@ -233,7 +233,7 @@ fun PlanDetail(
                 )
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                     if (program.recommended) {
-                        Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Color(0xFFB9C6FF))
+                        Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Blue)
                     }
                     Text(program.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                 }
@@ -265,7 +265,7 @@ fun PlanDetail(
                         shape = RoundedCornerShape(20.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Blue,
-                            selectedLabelColor = Color.White,
+                            selectedLabelColor = com.myself.app.ui.theme.Ink,
                             containerColor = MaterialTheme.colorScheme.surfaceContainer,
                             labelColor = Color.White,
                         ),
@@ -318,7 +318,7 @@ private fun MetaChip(icon: Int, label: String) {
         colors = AssistChipDefaults.assistChipColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             labelColor = Color.White,
-            leadingIconContentColor = Color(0xFFB9C6FF),
+            leadingIconContentColor = Blue,
         ),
         border = AssistChipDefaults.assistChipBorder(enabled = true, borderColor = Color.Transparent),
     )

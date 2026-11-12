@@ -78,6 +78,7 @@ fun SaudeTab(onClose: (() -> Unit)? = null) {
     val model: SaudeViewModel = viewModel()
     val state by model.ui.collectAsStateWithLifecycle()
     val topic = state.detail
+    androidx.activity.compose.BackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {
         SaudeScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose)
     } else {
@@ -134,23 +135,72 @@ fun SaudeScreen(
             Text("Saúde", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
         }
-        if (loading) {
-            Text("A ler…", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        }
         note?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            AppCard(accent = HeartStart, modifier = Modifier.fillMaxWidth()) {
+                Text("Não consegui ler tudo", color = HeartEnd, style = MaterialTheme.typography.titleSmall)
+                Text(it, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         DayPills(recent.map { it.date }, selected, onSelect)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricRing(formatHours(day.sleep.hours), (day.sleep.hours ?: 0.0).toFloat() / SLEEP_TARGET_HOURS.toFloat(), "Sono", "7 h", SleepStart, SleepEnd, { onOpen(SaudeTopic.SONO) }, Modifier.weight(1f))
-            MetricRing(formatSteps(day.activity.steps), (day.activity.steps ?: 0L).toFloat() / STEP_TARGET, "Passos", "9 000", ActivityStart, ActivityEnd, { onOpen(SaudeTopic.ATIVIDADE) }, Modifier.weight(1f))
-            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / PROTEIN_MAX_G).toFloat(), "Proteína", "120 g", FoodStart, FoodEnd, { onOpen(SaudeTopic.ALIMENTACAO) }, Modifier.weight(1f))
+        if (loading && days.isEmpty()) {
+            com.myself.app.ui.theme.LoadingCard()
+            com.myself.app.ui.theme.LoadingCard(lines = 4)
+            return@Column
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricRing(formatBpm(day.heart.restingBpm), 0f, "Coração", "repouso", HeartStart, HeartEnd, { onOpen(SaudeTopic.CORACAO) }, Modifier.weight(1f))
-            MetricRing(formatKg(day.body.weightKg), 0f, "Corpo", "peso", BodyStart, BodyEnd, { onOpen(SaudeTopic.CORPO) }, Modifier.weight(1f))
+            MetricRing(formatHours(day.sleep.hours), (day.sleep.hours ?: 0.0).toFloat() / SLEEP_TARGET_HOURS.toFloat(), "Sono", "meta 7 h", SleepStart, SleepEnd, { onOpen(SaudeTopic.SONO) }, Modifier.weight(1f))
+            MetricRing(formatSteps(day.activity.steps), (day.activity.steps ?: 0L).toFloat() / STEP_TARGET, "Passos", "meta 9 000", ActivityStart, ActivityEnd, { onOpen(SaudeTopic.ATIVIDADE) }, Modifier.weight(1f))
+            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / PROTEIN_MIN_G).toFloat(), "Proteína", "meta 120 g", FoodStart, FoodEnd, { onOpen(SaudeTopic.ALIMENTACAO) }, Modifier.weight(1f))
         }
+        TrendCard(
+            title = "Coração",
+            value = formatBpm(day.heart.restingBpm),
+            caption = listOfNotNull("em repouso", day.heart.hrvMs?.let { "HRV ${it.roundToInt()} ms" }).joinToString(" · "),
+            values = week.map { (it.heart.restingBpm ?: 0).toFloat() },
+            labels = weekLabels(week),
+            start = HeartStart,
+            end = HeartEnd,
+            onClick = { onOpen(SaudeTopic.CORACAO) },
+            valueText = { "${it.roundToInt()} bpm" },
+        )
+        TrendCard(
+            title = "Corpo",
+            value = formatKg(day.body.weightKg),
+            caption = "${formatPercent(day.body.fatPercent)} gordura · ${formatKg(day.body.muscleKg)} músculo",
+            values = week.map { (it.body.weightKg ?: 0.0).toFloat() },
+            labels = weekLabels(week),
+            start = BodyStart,
+            end = BodyEnd,
+            onClick = { onOpen(SaudeTopic.CORPO) },
+            valueText = { formatKg(it.toDouble()) },
+        )
+        Text("Desliza para os lados para mudar de dia.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
     }
+}
+
+@Composable
+private fun TrendCard(
+    title: String,
+    value: String,
+    caption: String,
+    values: List<Float>,
+    labels: List<String>,
+    start: Color,
+    end: Color,
+    onClick: () -> Unit,
+    valueText: (Float) -> String,
+) {
+    AppCard(onClick = onClick, accent = start, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(8.dp).background(start, CircleShape))
+            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+            Text("›", style = MaterialTheme.typography.titleLarge, color = TextTertiary)
+        }
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
+        Text(caption, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        AreaChart(values, labels, start, end, valueText = valueText)
+    }
+
 }
 
 @Composable
@@ -175,10 +225,11 @@ fun SaudeDetail(
             Text(topic.title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = range == 7, onClick = { onRange(7) }, label = { Text("7 dias") })
-            FilterChip(selected = range == 30, onClick = { onRange(30) }, label = { Text("30 dias") })
-        }
+        com.myself.app.ui.theme.SegmentedTabs(
+            items = listOf("7 dias", "30 dias"),
+            selected = if (range == 30) 1 else 0,
+            onSelect = { onRange(if (it == 1) 30 else 7) },
+        )
         when (topic) {
             SaudeTopic.SONO -> {
                 val day = series.last()
@@ -229,12 +280,13 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
             val on = date == selected
             Surface(
                 onClick = { onSelect(date) },
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = if (on) com.myself.app.ui.theme.Primary else MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.size(width = 48.dp, height = 60.dp),
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(names[date.dayOfWeek.value - 1], color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    Text("${date.dayOfMonth}", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(names[date.dayOfWeek.value - 1], color = if (on) com.myself.app.ui.theme.Ink else Muted, style = MaterialTheme.typography.labelMedium)
+                    Text("${date.dayOfMonth}", color = if (on) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -317,10 +369,10 @@ private fun SectionCard(title: String, accent: Color, onClick: () -> Unit, conte
 @Composable
 private fun Stages(sleep: SleepView) {
     val parts = listOf(
-        sleep.deepMin to SleepStart,
+        sleep.deepMin to Color(0xFF7C6CFF),
         sleep.lightMin to SleepEnd,
-        sleep.remMin to Color(0xFF5EE0B5),
-        sleep.awakeMin to FoodEnd,
+        sleep.remMin to BodyStart,
+        sleep.awakeMin to FoodStart,
     )
     val total = parts.sumOf { it.first }.takeIf { it > 0.0 } ?: return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -332,7 +384,7 @@ private fun Stages(sleep: SleepView) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Profundo" to Color(0xFF7C6CFF), "Leve" to Color(0xFFA78BFA), "REM" to Color(0xFF5EE0B5), "Acordado" to Color(0xFFFBBF24)).forEach { (name, color) ->
+            listOf("Profundo" to Color(0xFF7C6CFF), "Leve" to SleepEnd, "REM" to BodyStart, "Acordado" to FoodStart).forEach { (name, color) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(6.dp).background(color, CircleShape))
                     Text(name, color = TextTertiary, style = MaterialTheme.typography.labelSmall)

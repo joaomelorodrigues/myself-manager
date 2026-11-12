@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -174,6 +178,7 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
 fun MenteScreen(onClose: () -> Unit) {
     val model: MenteViewModel = viewModel()
     val state by model.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.reload() }
     BackHandler {
         val result = menteBack(MentePlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
         if (result is MenteBack.Close) onClose() else model.back()
@@ -250,11 +255,26 @@ fun MenteHub(
             Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             CloseButton(onClick = onClose)
         }
-        AppCard(accent = Violet, modifier = Modifier.fillMaxWidth()) {
-            Text(if (light) "Mente leve" else "Sessão do dia", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-            Text(if (light) "Hoje há ténis." else "Cerca de 10 min.", color = TextSecondary)
-            GlowButton(onClick = onSession, modifier = Modifier.fillMaxWidth()) {
-                Text("Começar")
+        com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_mente),
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+            )
+            Text(if (light) "Mente leve" else "Sessão do dia", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (light) "Hoje há ténis: só respiração e revisão." else "Cerca de 10 min, um exercício de cada vez.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            androidx.compose.material3.Surface(
+                onClick = onSession,
+                shape = RoundedCornerShape(28.dp),
+                color = com.myself.app.ui.theme.Ink,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Começar", color = Violet, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
         val filters = listOf(
@@ -265,7 +285,7 @@ fun MenteHub(
             "coordenacao" to "Coordenação",
             "bemestar" to "Bem-estar",
         )
-        var filter by remember { mutableStateOf(initialFilter) }
+        var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEach { (id, label) ->
                 androidx.compose.material3.FilterChip(
@@ -284,13 +304,21 @@ fun MenteHub(
         shown.forEach { exercise ->
             val last = attempts.lastOrNull { it.exercise == exercise.id }
             AppCard(onClick = { onPlay(exercise.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        last?.let { Text(it.detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        last?.let {
+                            Text("Última: ${it.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    androidx.compose.material3.TextButton(onClick = { onInfo(exercise.id) }) { Text("Info") }
+                    androidx.compose.material3.IconButton(onClick = { onInfo(exercise.id) }, modifier = Modifier.size(48.dp)) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_info),
+                            contentDescription = "Sobre ${exercise.title}",
+                            tint = TextSecondary,
+                        )
+                    }
                 }
             }
         }
@@ -320,8 +348,8 @@ fun MindInfo(exercise: MindExercise, attempts: List<MenteAttempt>, onBack: () ->
             GradientBars(
                 values = chartScores(scores),
                 labels = mine.map { "" },
-                start = Violet,
-                end = Color(0xFF4F7CFF),
+                start = com.myself.app.ui.theme.LilacDeep,
+                end = Violet,
                 modifier = Modifier.fillMaxWidth(),
                 valueText = { chartScoreLabel(it, scores) },
             )
@@ -331,7 +359,7 @@ fun MindInfo(exercise: MindExercise, attempts: List<MenteAttempt>, onBack: () ->
         exercise.citations.forEach { cite ->
             Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
-        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF161D2E)) {
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = com.myself.app.ui.theme.SurfaceLow) {
             Text(MENTE_DISCLAIMER, color = TextSecondary, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
     }

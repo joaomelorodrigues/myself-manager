@@ -404,9 +404,11 @@ class MentePlayTest {
     @Test
     fun sessionMovesFromBreathToRecallAndBackToTheList() {
         val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Lisbon")).dayOfWeek
-        com.myself.app.treino.TennisPrefs.save(rule.activity.applicationContext, setOf(today))
+        // AndroidViewModelFactory is a JVM-wide singleton, so under Robolectric the model can hold an earlier test's Application.
+        val model = androidx.lifecycle.ViewModelProvider(rule.activity)[MenteViewModel::class.java]
+        com.myself.app.treino.TennisPrefs.save(model.getApplication(), setOf(today))
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        frame()
+        untilNode({ exists("Mente leve") }, "Mente leve")
         click("Começar")
         click("Começar 3 min")
         untilNode({ exists("Novo cartão") }, "cartão seguinte")
@@ -417,7 +419,7 @@ class MentePlayTest {
             frame()
         }
         untilNode({ exists("Sessão do dia") || exists("Mente leve") }, "lista da Mente")
-        rule.onNodeWithText("3 min · 0 distrações notadas").assertExists()
+        rule.onNodeWithText("3 min · 0 distrações notadas", substring = true).assertExists()
     }
 
     @Test
