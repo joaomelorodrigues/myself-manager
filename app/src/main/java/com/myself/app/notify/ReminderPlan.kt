@@ -7,7 +7,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Next instant at [hour]:[minute] on a day this plan actually trains. */
+/**
+ * Next instant at [hour]:[minute] on a day this plan actually trains and that has not been trained yet.
+ * Null when the plan has no training day in the next three weeks (finished plan), so nothing fires.
+ */
 fun nextTrainingAlarm(
     program: TrainingProgram,
     start: LocalDate,
@@ -15,14 +18,15 @@ fun nextTrainingAlarm(
     hour: Int,
     minute: Int,
     tennis: Set<java.time.DayOfWeek> = emptySet(),
-): ZonedDateTime {
+    trained: Set<LocalDate> = emptySet(),
+): ZonedDateTime? {
     var date = now.toLocalDate()
     repeat(21) {
         val at = date.atTime(hour, minute).atZone(now.zone)
-        if (slotOn(program, start, date, tennis) != null && at.isAfter(now)) return at
+        if (date !in trained && slotOn(program, start, date, tennis) != null && at.isAfter(now)) return at
         date = date.plusDays(1)
     }
-    return now.plusDays(1)
+    return null
 }
 
 fun nextWeekdayAlarm(now: ZonedDateTime, day: DayOfWeek, hour: Int, minute: Int): ZonedDateTime {
@@ -35,12 +39,12 @@ fun nextWeekdayAlarm(now: ZonedDateTime, day: DayOfWeek, hour: Int, minute: Int)
     return now.plusDays(7)
 }
 
-fun nextDailyAlarm(now: ZonedDateTime, hour: Int, minute: Int): ZonedDateTime {
+/** [doneToday] moves the reminder to tomorrow, e.g. when today's Mente session is already done. */
+fun nextDailyAlarm(now: ZonedDateTime, hour: Int, minute: Int, doneToday: Boolean = false): ZonedDateTime {
     var at = now.toLocalDate().atTime(hour, minute).atZone(now.zone)
-    if (!at.isAfter(now)) at = at.plusDays(1)
+    if (doneToday || !at.isAfter(now)) at = at.plusDays(1)
     return at
 }
-
 fun lisbonNow(nowMillis: Long = System.currentTimeMillis()): ZonedDateTime =
     ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(nowMillis), ZoneId.of("Europe/Lisbon"))
 

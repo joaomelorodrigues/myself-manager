@@ -114,13 +114,14 @@ fun NotificationSettings() {
                     null
                 },
             )
-            NoticeRow("Descansa acabou", "Quando o temporizador chega a zero", rest, {
+            NoticeRow("Fim do descanso", "Quando o temporizador chega a zero", rest, {
                 rest = it
-                ReminderPrefs.setRest(context, it)
+                arm(it) { on -> ReminderPrefs.setRest(context, on) }
+                if (!it) ReminderScheduler.cancelRest(context)
             })
             NoticeRow("Treino guardado no NAS", "Avisa se o envio correu bem ou falhou", nas, {
                 nas = it
-                ReminderPrefs.setNas(context, it)
+                arm(it) { on -> ReminderPrefs.setNas(context, on) }
             })
         }
         NoticeGroup("Nutrição") {
