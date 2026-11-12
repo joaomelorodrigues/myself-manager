@@ -129,5 +129,5 @@ private suspend fun uploadChoices(context: PlatformContext, body: String) {
 
 fun activeGymDays(context: PlatformContext): Set<String> {
     val active = TreinoStore(context.filesPath).readActive()
-    return gymDayCodes(programById(active.planId), com.myself.app.treino.TennisPrefs.days(context))
+    return gymDayCodes(programById(active.planId))
 }

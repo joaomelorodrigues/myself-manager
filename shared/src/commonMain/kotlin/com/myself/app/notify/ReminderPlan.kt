@@ -68,14 +68,13 @@ fun nextTrainingAlarm(
     now: LocalDateTime,
     hour: Int,
     minute: Int,
-    tennis: Set<DayOfWeek> = emptySet(),
     trained: Set<LocalDate> = emptySet(),
     zone: TimeZone = LisbonTime.zone,
 ): LocalDateTime? {
     var date = now.date
     repeat(21) {
         val at = at(date, hour, minute, zone)
-        if (date !in trained && slotOn(program, start, date, tennis) != null && after(at, now, zone)) return at
+        if (date !in trained && slotOn(program, start, date) != null && after(at, now, zone)) return at
         date = date.plusDays(1)
     }
     return null

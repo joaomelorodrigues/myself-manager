@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -55,7 +54,6 @@ data class TreinoUi(
     val showSummary: Boolean = false,
     val banner: String? = null,
     val busy: Boolean = false,
-    val tennis: Set<DayOfWeek> = emptySet(),
 )
 
 class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
@@ -69,8 +67,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(app)
-        val pick = pickSession(program, start, LisbonTime.today(), tennis)
+        val pick = pickSession(program, start, LisbonTime.today())
         open(pick.week, pick.dayId, announce = false)
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
@@ -84,25 +81,13 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    fun setTennis(days: Set<DayOfWeek>) {
-        TennisPrefs.save(app, days)
-        ReminderScheduler.reschedule(app)
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today(), days)
-        open(pick.week, pick.dayId, announce = false)
-        _ui.update { it.copy(tennis = days, page = "lista") }
-    }
-
-    /** Re-reads plan, tennis days and history from disk, e.g. after onboarding or a backup import. */
+    /** Re-reads plan and history from disk, e.g. after onboarding or a backup import. */
     fun reload() {
         stopRest()
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(app)
-        val pick = pickSession(program, start, LisbonTime.today(), tennis)
+        val pick = pickSession(program, start, LisbonTime.today())
         _ui.update { it.copy(session = TreinoSession(date = PLAN_START.toString(), week = 1, day = "A")) }
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", showSummary = false, exerciseIndex = 0) }
@@ -119,7 +104,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     fun comecarPlano(id: String, start: LocalDate) {
         store.writeActive(ActivePlan(id, start.toString()))
         val program = programById(id)
-        val pick = pickSession(program, start, maxOf(start, LisbonTime.today()), TennisPrefs.days(app))
+        val pick = pickSession(program, start, maxOf(start, LisbonTime.today()))
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
     }
@@ -132,8 +117,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val tennis = TennisPrefs.days(app)
-        val date = dateOf(program, start, week, day, tennis)
+        val date = dateOf(program, start, week, day)
         val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
         val session = existing ?: prefilled(date, week, day, light = false, program)
         _ui.update {
@@ -150,7 +134,6 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
                 hints = hintsFor(session),
                 history = store.list().filter { item -> item.finishedAt != null },
                 page = "hoje",
-                tennis = tennis,
                 banner = if (announce) null else it.banner,
                 hrvText = session.hrvMs?.let { value -> formatKg(value) }.orEmpty(),
                 hrText = session.restingHr?.toString().orEmpty(),
@@ -210,7 +193,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today(), TennisPrefs.days(app))
+        val pick = pickSession(program, start, LisbonTime.today())
         open(pick.week, pick.dayId, announce = false)
         val current = _ui.value.session
         if (current.finishedAt != null) {

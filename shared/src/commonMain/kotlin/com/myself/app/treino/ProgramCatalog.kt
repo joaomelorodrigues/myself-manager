@@ -5,7 +5,6 @@ import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.plusWeeks
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
@@ -243,14 +242,12 @@ fun slotOn(
     program: TrainingProgram,
     start: LocalDate,
     date: LocalDate,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): SessionPick? {
     if (date.isBefore(start)) return null
     val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
     if (date.isAfter(end)) return null
     val week = weekOf(start, date, program.weeks)
-    val raw = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
-    val pattern = adaptPattern(raw, tennis.blockedIndices())
+    val pattern = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
     val index = pattern[date.dayOfWeek.isoDayNumber - 1]
     if (index < 0) return null
     return SessionPick(week, program.days[index].id, date)
@@ -264,14 +261,13 @@ fun nextWorkout(
     program: TrainingProgram,
     start: LocalDate,
     today: LocalDate,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): SessionPick {
-    val upcoming = pickSession(program, start, today, tennis)
+    val upcoming = pickSession(program, start, today)
     if (upcoming.date != today) return upcoming
     val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
     var date = today.plusDays(1)
     while (!date.isAfter(end)) {
-        slotOn(program, start, date, tennis)?.let { return it }
+        slotOn(program, start, date)?.let { return it }
         date = date.plusDays(1)
     }
     return upcoming
@@ -281,13 +277,12 @@ fun pickSession(
     program: TrainingProgram,
     start: LocalDate,
     today: LocalDate,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): SessionPick {
     val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
     if (today.isBefore(start)) {
         var date = start
         repeat(7) {
-            slotOn(program, start, date, tennis)?.let { return it }
+            slotOn(program, start, date)?.let { return it }
             date = date.plusDays(1)
         }
     }
@@ -295,7 +290,7 @@ fun pickSession(
     val forward = !today.isAfter(end)
     var date = cursor
     repeat(8) {
-        slotOn(program, start, date, tennis)?.let { return it }
+        slotOn(program, start, date)?.let { return it }
         date = if (forward) date.plusDays(1) else date.minusDays(1)
     }
     return SessionPick(program.weeks, program.days.last().id, end)
@@ -306,11 +301,9 @@ fun dateOf(
     start: LocalDate,
     week: Int,
     dayId: String,
-    tennis: Set<DayOfWeek> = emptySet(),
 ): LocalDate {
     val monday = start.plusWeeks((week - 1).toLong()).mondayOfWeek()
-    val raw = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
-    val pattern = adaptPattern(raw, tennis.blockedIndices())
+    val pattern = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
     val dayIndex = program.days.indexOfFirst { it.id == dayId }
     val offset = pattern.indexOf(dayIndex).coerceAtLeast(0)
     return monday.plusDays(offset.toLong())
@@ -318,3 +311,13 @@ fun dateOf(
 
 /** Monday of the ISO week holding this date (java `with(DayOfWeek.MONDAY)`). */
 internal fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)
+
+private val SHORT_DAYS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+
+/** Weekdays this session falls on in the plan's usual week, e.g. "Seg · Qui". */
+fun sessionChipLabel(program: TrainingProgram, dayId: String): String {
+    val hits = program.pattern.mapIndexedNotNull { index, slot ->
+        if (program.days.getOrNull(slot)?.id == dayId) SHORT_DAYS[index] else null
+    }
+    return if (hits.isEmpty()) "—" else hits.joinToString(" · ")
+}

@@ -5,8 +5,6 @@ import kotlinx.serialization.json.Json
 import com.myself.app.platform.formatFixedPt
 import com.myself.app.platform.plusDays
 import com.myself.app.treino.TrainingProgram
-import com.myself.app.treino.blockedIndices
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
@@ -172,10 +170,9 @@ fun slotLabel(slot: String): String = when (slot) {
     else -> slot.replaceFirstChar { it.uppercase() }
 }
 
-fun gymDayCodes(program: TrainingProgram, tennis: Set<DayOfWeek> = emptySet()): Set<String> {
+fun gymDayCodes(program: TrainingProgram): Set<String> {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-    val pattern = com.myself.app.treino.adaptPattern(program.pattern, tennis.blockedIndices())
-    return pattern.mapIndexedNotNull { index, slot ->
+    return program.pattern.mapIndexedNotNull { index, slot ->
         if (slot < 0) return@mapIndexedNotNull null
         val id = program.days.getOrNull(slot)?.id
         if (id == null || id == "Z") null else names[index]

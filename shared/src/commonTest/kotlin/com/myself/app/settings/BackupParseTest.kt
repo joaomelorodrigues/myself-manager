@@ -52,6 +52,13 @@ class BackupParseTest {
     }
 
     @Test
+    fun oldBackupWithTennisDaysStillImports() {
+        val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "treinos": [], "rede": []}""")
+        assertEquals("Alex", file.profile.name)
+        assertEquals(0, file.treinos.size)
+    }
+
+    @Test
     fun summaryCountsWhatCameIn() {
         val file = parseBackup("""{"version": 2, "treinos": [], "rede": []}""")
         val line = importSummary(file, needsPassword = true)

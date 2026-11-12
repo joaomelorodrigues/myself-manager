@@ -48,7 +48,6 @@ import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.Violet
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.painterResource
@@ -59,7 +58,6 @@ fun ProgressScreen(
     program: TrainingProgram,
     start: LocalDate,
     onStart: () -> Unit = {},
-    tennis: Set<DayOfWeek> = emptySet(),
 ) {
     val finished = history.filter { it.finishedAt != null }
     val today = LisbonTime.today()
@@ -94,7 +92,7 @@ fun ProgressScreen(
             }
             VolumeChart(shown)
             BestLifts(finished)
-            MonthCard(planCalendar(program, start, today, finished, tennis), today)
+            MonthCard(planCalendar(program, start, today, finished), today)
             Spacer(Modifier.height(8.dp))
         }
     }

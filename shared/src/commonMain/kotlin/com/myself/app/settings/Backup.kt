@@ -1,9 +1,7 @@
 package com.myself.app.settings
 
 import com.myself.app.platform.PlatformContext
-import com.myself.app.platform.dayOfWeekOf
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.value
 import com.myself.app.mente.MenteFile
 import com.myself.app.mente.MenteStore
 import com.myself.app.nutri.DayChoice
@@ -11,7 +9,6 @@ import com.myself.app.nutri.NutriPrefs
 import com.myself.app.rede.Person
 import com.myself.app.rede.RedeStore
 import com.myself.app.treino.ActivePlan
-import com.myself.app.treino.TennisPrefs
 import com.myself.app.treino.TreinoSession
 import com.myself.app.treino.TreinoStore
 import kotlinx.serialization.Serializable
@@ -34,13 +31,13 @@ data class NutriBackup(
  * One JSON file the person keeps. It is not uploaded.
  * The NAS password is left out; type it again after import.
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
+ * Older files may still carry `tennisDays`; that field is ignored.
  */
 @Serializable
 data class BackupFile(
     val version: Int = BACKUP_VERSION,
     val app: String = BACKUP_APP,
     val profile: UserProfile = UserProfile(),
-    val tennisDays: List<Int> = emptyList(),
     val nasBaseUrl: String = "",
     val nasUsername: String = "",
     val nasBaseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
@@ -63,7 +60,6 @@ fun exportBackup(context: PlatformContext): String {
     val settings = SettingsRepository(context).get()
     val file = BackupFile(
         profile = ProfileStore(context.filesPath).read(),
-        tennisDays = TennisPrefs.days(context).map { it.value }.sorted(),
         nasBaseUrl = settings.baseUrl,
         nasUsername = settings.username,
         nasBaseFolder = settings.baseFolder,
@@ -93,7 +89,7 @@ fun parseBackup(text: String): BackupFile {
         ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version < 1) throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version > BACKUP_VERSION) throw BackupRejected("Cópia de uma versão mais recente da app. Atualiza a app primeiro.")
-    val known = setOf("profile", "treinos", "mente", "rede", "tennisDays", "activePlan", "nutri")
+    val known = setOf("profile", "treinos", "mente", "rede", "activePlan", "nutri")
     if (root.keys.none { it in known }) throw BackupRejected("A cópia está vazia. Nada foi alterado.")
     return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root) }
         .getOrElse { throw BackupRejected("A cópia está danificada. Nada foi alterado.") }
@@ -103,9 +99,6 @@ fun parseBackup(text: String): BackupFile {
 fun importBackup(context: PlatformContext, text: String): BackupFile {
     val file = parseBackup(text)
     ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
-    TennisPrefs.save(context, file.tennisDays.mapNotNull { day ->
-        runCatching { dayOfWeekOf(day) }.getOrNull()
-    }.toSet())
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
     val treinos = TreinoStore(context.filesPath)

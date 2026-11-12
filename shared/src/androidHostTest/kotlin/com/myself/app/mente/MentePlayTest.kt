@@ -458,23 +458,18 @@ class MentePlayTest {
     }
 
     @Test
-    fun sessionMovesFromBreathToRecallAndBackToTheList() {
-        val today = com.myself.app.export.LisbonTime.today().dayOfWeek
-        // MenteScreen builds its model from this activity's application context, so the tennis days go there.
-        com.myself.app.treino.TennisPrefs.save(rule.activity.applicationContext, setOf(today))
+    fun sessionMovesFromBreathToTheNextExerciseAndBackToTheList() {
+        // 3 minutes on weekdays, 10 at the weekend; the fast pace ends either in one tick.
+        val breath = breathMinutes(com.myself.app.export.LisbonTime.today())
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        untilNode({ exists("Mente leve") }, "Mente leve")
+        untilNode({ exists("Sessão do dia") }, "Sessão do dia")
         click("Começar")
-        click("Começar 3 min")
-        untilNode({ exists("Novo cartão") }, "cartão seguinte")
-        rule.onNodeWithText("Novo cartão").assertExists()
-        for (step in 0 until 6) {
-            if (!exists("Agora não")) break
-            click("Agora não")
-            frame()
-        }
-        untilNode({ exists("Sessão do dia") || exists("Mente leve") }, "lista da Mente")
-        rule.onNodeWithText("3 min · 0 distrações notadas", substring = true).assertExists()
+        click("Começar $breath min")
+        untilNode({ existsPart("Campo visual · 2/") }, "exercício seguinte")
+        rule.onNodeWithText("Campo visual · 2/", substring = true).assertExists()
+        clickDesc("Fechar")
+        untilNode({ exists("Sessão do dia") }, "lista da Mente")
+        rule.onNodeWithText("$breath min · 0 distrações notadas", substring = true).assertExists()
     }
 
     @Test
@@ -585,6 +580,8 @@ class MentePlayTest {
     }
 
     private fun exists(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun existsPart(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun hasDesc(text: String) = rule.onAllNodesWithContentDescription(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 

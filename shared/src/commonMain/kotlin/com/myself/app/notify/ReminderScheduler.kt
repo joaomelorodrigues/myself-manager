@@ -13,7 +13,6 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.plusDays
-import com.myself.app.treino.TennisPrefs
 import com.myself.app.treino.TreinoStore
 import com.myself.app.treino.programById
 import com.myself.app.treino.slotOn
@@ -104,14 +103,13 @@ object ReminderScheduler {
         val now = lisbonNow()
         val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
         val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
-        val tennis = TennisPrefs.days(context)
         val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
-        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, tennis, trainedDays(context))
+        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, trainedDays(context))
         if (whenAt == null) {
             cancel(context, action)
             return
         }
-        val pick = slotOn(program, start, whenAt.date, tennis)
+        val pick = slotOn(program, start, whenAt.date)
         val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
         val (title, body) = workoutCopy(program.name, session, afternoon)
         fire(context, action, lisbonMillis(whenAt), title, body)
