@@ -85,14 +85,15 @@ class UiShots {
         val next = nextWorkout(program, start, today)
         val nextDay = program.days.first { it.id == next.dayId }
         HomeScreen(
-            plan = program,
-            sessionTitle = day.label,
-            heroGif = com.myself.app.treino.heroGif(day.exercises),
-            exerciseCount = day.exercises.size,
-            sessionDuration = com.myself.app.treino.durationLabel(com.myself.app.treino.sessionSeconds(program, 1, day.exercises, light = false)),
+            treino = HojeTreino(
+                plan = program,
+                sessionTitle = day.label,
+                heroGif = com.myself.app.treino.heroGif(day.exercises),
+                exerciseCount = day.exercises.size,
+                sessionDuration = com.myself.app.treino.durationLabel(com.myself.app.treino.sessionSeconds(program, 1, day.exercises, light = false)),
+                nextWhen = "${nextDay.weekdayName} · ${nextDay.label}",
+            ),
             week = weekStrip(program, start, today, emptyList()),
-            nextWhen = "${nextDay.weekdayName} · ${nextDay.label}",
-            nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
             greeting = "Bom dia",
             dateLabel = "segunda, 9 de novembro",
             hoje = HojeSaude(sleep = "7h12", steps = "8 420", protein = "142 g"),
@@ -117,6 +118,22 @@ class UiShots {
                 DiaLinha("Almoço", true),
                 DiaLinha("Mente", false),
             ),
+        )
+    }
+
+    /** A fresh install: no plan, so the workout card suggests making one; nothing trained, so no week. */
+    @Test
+    fun hojeSemPlano() = shot("hoje-sem-plano") {
+        HomeScreen(
+            treino = null,
+            week = emptyList(),
+            greeting = "Boa tarde, Ana",
+            dateLabel = "quinta, 12 de novembro",
+            proxima = ProximaRefeicao("Frango com arroz e brócolos", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg"),
+            onPlans = {},
+            onStart = {},
+            onSettings = {},
+            dia = listOf(DiaLinha("Almoço", true), DiaLinha("Lanche", false), DiaLinha("Jantar", false)),
         )
     }
 
@@ -315,6 +332,28 @@ class UiShots {
             onFinish = {},
             onBackToList = {},
         )
+    }
+
+    /** Treino with no plan: the same card as on Hoje under the tab's title. */
+    @Test
+    fun treinoSemPlano() = shot("treino-sem-plano") {
+        TreinoScreen(
+            state = TreinoUi(page = "lista"),
+            onStart = {},
+            onFocus = {},
+            onToggle = { _, _ -> },
+            onBumpKg = { _, _, _ -> },
+            onBumpReps = { _, _, _ -> },
+            onLight = {},
+            onStopRest = {},
+            onFinish = {},
+            onBackToList = {},
+        )
+    }
+
+    @Test
+    fun progressoSemPlano() = shot("progresso-sem-plano") {
+        ProgressScreen(history = emptyList(), program = null, start = LocalDate.parse("2026-11-09"))
     }
 
     @Test

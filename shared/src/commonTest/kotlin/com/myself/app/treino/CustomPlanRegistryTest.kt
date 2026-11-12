@@ -87,18 +87,21 @@ class CustomPlanRegistryTest {
         store.writeActive(ActivePlan("meu-teste01", "2026-11-16"))
         val active = store.readActive(today = LocalDate(2027, 1, 4))
         assertEquals(ActivePlan("meu-teste01", "2026-11-16"), active)
-        assertEquals(active, migrateActive(active, LocalDate(2027, 1, 4)))
+        assertEquals(active, migrateActive(active!!, LocalDate(2027, 1, 4)))
     }
 
     @Test
-    fun aDeletedActivePlanBecomesTheGymPlan() {
+    fun aDeletedActivePlanLeavesNoPlanNotTheGymPlan() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
         CustomPlanStore(root).delete("meu-teste01", keepForHistory = true)
-        val moved = migrateActive(ActivePlan("meu-teste01", "2026-11-16"), LocalDate(2026, 11, 20))
-        assertEquals(GYM_PLAN_ID, moved.planId)
-        assertEquals("2026-11-16", moved.start)
-        assertEquals("meu-teste01", moved.replaced)
+        assertNull(migrateActive(ActivePlan("meu-teste01", "2026-11-16"), LocalDate(2026, 11, 20)))
+        // Also when the file still names it (a backup without your plans): no plan, file left alone.
+        val store = TreinoStore(root)
+        store.writeActive(ActivePlan("meu-teste01", "2026-11-16"))
+        assertNull(store.readActive(LocalDate(2026, 11, 20)))
+        CustomPlanStore(root).replaceAll(listOf(samplePlan()))
+        assertEquals("meu-teste01", store.readActive(LocalDate(2026, 11, 20))?.planId)
     }
 
     @Test

@@ -34,6 +34,7 @@ data class NutriBackup(
  * One JSON file the person keeps. It is not uploaded.
  * The NAS password is left out; type it again after import.
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
+ * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Criar o meu plano" have no `customPlans`; importing one keeps the plans on the phone.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
@@ -120,12 +121,17 @@ fun importBackup(context: PlatformContext, text: String): BackupFile {
 /**
  * Sessions, your plans and the active plan from a backup. The plans go first, so an active plan of
  * yours is known when it is read back. A file without `customPlans` leaves the phone's plans alone.
+ * A copy made with no plan (version 2, no `activePlan`) leaves no plan here either; a version 1
+ * file never had one, so the phone keeps its own.
  */
 internal fun restoreTreino(root: Path, file: BackupFile) {
     file.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
     val treinos = TreinoStore(root)
     treinos.replaceAll(file.treinos)
-    file.activePlan?.let { treinos.writeActive(it) }
+    when {
+        file.activePlan != null -> treinos.writeActive(file.activePlan)
+        file.version >= 2 -> treinos.writeActive(null)
+    }
 }
 
 /**

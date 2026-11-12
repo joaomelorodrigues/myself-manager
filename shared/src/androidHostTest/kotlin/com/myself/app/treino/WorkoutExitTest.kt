@@ -25,13 +25,18 @@ import com.myself.app.platform.filesPath
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.datetime.LocalDate
 
+/** The gym plan from this week's Monday: a fresh install has no plan, and these tests train one. */
+private fun android.app.Application.withGymPlan(): android.app.Application = also {
+    TreinoStore(filesPath).writeActive(ActivePlan(GYM_PLAN_ID, com.myself.app.export.LisbonTime.today().mondayOfWeek().toString()))
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = android.app.Application::class)
 class WorkoutExitTest {
     @Test
     fun cancelDropsTheSessionAndDoesNotCountIt() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val model = TreinoViewModel(app)
+        val model = TreinoViewModel(app.withGymPlan())
         model.comecar()
         model.bumpKg(0, 0, 20.0)
         model.startRest("60 s")
@@ -50,7 +55,7 @@ class WorkoutExitTest {
     @Test
     fun finishSavesTheSession() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val model = TreinoViewModel(app)
+        val model = TreinoViewModel(app.withGymPlan())
         model.comecar()
         model.bumpKg(0, 0, 40.0)
         val session = model.ui.value.session
@@ -68,7 +73,7 @@ class WorkoutExitTest {
     @Test
     fun backKeepsTheSessionSoItCanResume() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val model = TreinoViewModel(app)
+        val model = TreinoViewModel(app.withGymPlan())
         model.comecar()
         model.bumpKg(0, 0, 15.0)
         val session = model.ui.value.session

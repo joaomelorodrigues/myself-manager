@@ -39,6 +39,7 @@ import com.myself.app.platform.lengthOfMonth
 import com.myself.app.platform.withDayOfMonth
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_play
 import com.myself.app.ui.ptMonthTitle
 import com.myself.app.ui.theme.AppCard
@@ -52,10 +53,15 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.painterResource
 
+/**
+ * Workouts done, volume and the month. [program] is the active plan, null without one: then the
+ * volume chart (it counts plan weeks) is left out and the month shows the days trained only.
+ * [onStart] starts today's workout, or opens Treino to pick a plan when there is none.
+ */
 @Composable
 fun ProgressScreen(
     history: List<TreinoSession>,
-    program: TrainingProgram,
+    program: TrainingProgram?,
     start: LocalDate,
     onStart: () -> Unit = {},
 ) {
@@ -67,7 +73,7 @@ fun ProgressScreen(
         ) {
             Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                EmptyProgress(onStart)
+                EmptyProgress(hasPlan = program != null, onStart = onStart)
             }
         }
         return
@@ -81,6 +87,18 @@ fun ProgressScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        if (program == null) {
+            // No plan: what was done, without plan weeks or days to miss.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
+                Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))
+            }
+            BestLifts(finished)
+            BestReps(finished)
+            MonthCard(trainedCalendar(finished), today, planned = false)
+            Spacer(Modifier.height(8.dp))
+            return@Column
+        }
         run {
             // At home there is no load: the week is counted in sets done, and the best set in reps.
             val home = program.home
@@ -113,7 +131,7 @@ fun ProgressScreen(
 }
 
 @Composable
-private fun EmptyProgress(onStart: () -> Unit) {
+private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,15 +158,19 @@ private fun EmptyProgress(onStart: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Text(
-            "Quando terminares uma sessão, o volume e o calendário aparecem aqui.",
+            if (hasPlan) {
+                "Quando terminares uma sessão, o volume e o calendário aparecem aqui."
+            } else {
+                "Cria ou escolhe um plano de treino. Quando terminares uma sessão, o volume e o calendário aparecem aqui."
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
             textAlign = TextAlign.Center,
         )
         GlowButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp)) {
-            Icon(painterResource(Res.drawable.ic_play), contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(painterResource(if (hasPlan) Res.drawable.ic_play else Res.drawable.ic_layers), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text("Começar treino", style = MaterialTheme.typography.titleMedium)
+            Text(if (hasPlan) "Começar treino" else "Escolher um plano", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -244,8 +266,9 @@ private fun BestReps(history: List<TreinoSession>) {
     }
 }
 
+/** The month; [planned] false (no plan) leaves "em falta" and "planeado" out of the legend. */
 @Composable
-private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
+private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Boolean = true) {
     val marks = cells.associate { it.date to it.mark }
     val first = today.withDayOfMonth(1)
     val lead = first.dayOfWeek.isoDayNumber - 1
@@ -315,11 +338,11 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
-                listOf(
+                listOfNotNull(
                     Primary to "feito",
-                    Violet to "hoje",
-                    MissedDay to "em falta",
-                    MaterialTheme.colorScheme.surfaceContainerHigh to "planeado",
+                    if (planned) Violet to "hoje" else null,
+                    if (planned) MissedDay to "em falta" else null,
+                    if (planned) MaterialTheme.colorScheme.surfaceContainerHigh to "planeado" else null,
                 ).forEach { (color, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(10.dp).background(color, CircleShape))

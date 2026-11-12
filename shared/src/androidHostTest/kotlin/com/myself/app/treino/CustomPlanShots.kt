@@ -7,6 +7,11 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.myself.app.platform.filesPath
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.runBlocking
@@ -78,6 +83,36 @@ class CustomPlanShots {
         shot("meu-plano-editor", thumbs = 3) {
             PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
         }
+    }
+
+    /** The day's "⋯" menu open over the editor: lighter than the card, rounded, with an edge and icons. */
+    @Test
+    fun editorMenu() = menuShot("meu-plano-editor-menu", fullWeek = false)
+
+    /** Every weekday taken: "Duplicar dia" is off and says why, on one short line. */
+    @Test
+    fun editorMenuSemDiasLivres() = menuShot("meu-plano-editor-menu-sem-dias", fullWeek = true)
+
+    /** The menu is a popup, in its own window: the whole screen is captured, not the root alone. */
+    private fun menuShot(name: String, fullWeek: Boolean) {
+        CustomPlanFixtures.installGifs(app, online = false)
+        val plan = saved()
+        val model = PlanBuilderViewModel(app)
+        model.edit(plan.id)
+        if (fullWeek) listOf(2, 4, 6, 7).forEach(model::toggleWeekday)
+        rule.setContent {
+            HealthSyncTheme {
+                PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Opções de Treino A").performClick()
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithTag("day-menu").assertExists()
+        rule.onNodeWithText(if (fullWeek) "Sem dias livres na semana" else "Para terça").assertExists()
+        captureScreenRoboImage(File(dir, "$name.png"))
     }
 
     @Test

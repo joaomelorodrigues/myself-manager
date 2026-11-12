@@ -135,8 +135,8 @@ fun TreinoScreen(
                     },
                 )
             }
-            state.page == "detalhe" -> {
-                val viewed = state.detailPlanId ?: state.planId
+            state.page == "detalhe" && (state.detailPlanId ?: state.planId) != null -> {
+                val viewed = state.detailPlanId ?: state.planId ?: return@AnimatedContent
                 val program = programById(viewed)
                 val builder = planBuilder()
                 PlanDetail(
@@ -182,6 +182,18 @@ fun TreinoScreen(
                     },
                 )
             }
+            // No plan: in place of today's session, make one or pick a ready one.
+            !state.hasPlan -> {
+                val builder = planBuilder()
+                NoPlan(
+                    history = state.history.size,
+                    onCreate = {
+                        builder.newPlan()
+                        onOpenEditor()
+                    },
+                    onLibrary = onOpenPlans,
+                )
+            }
             state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
             state.page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
@@ -192,11 +204,38 @@ fun TreinoScreen(
     }
 }
 
-/** The editor's model, shared by the plan pages and kept while the app runs. */
+/** The editor's model, shared by the plan pages (and Hoje's "Criar plano") and kept while the app runs. */
 @Composable
-private fun planBuilder(): PlanBuilderViewModel {
+internal fun planBuilder(): PlanBuilderViewModel {
     val context = LocalPlatformContext.current
     return viewModel { PlanBuilderViewModel(context.appContext) }
+}
+
+/** Treino without a plan: the same card as on Hoje, under the tab's title. */
+@Composable
+private fun NoPlan(history: Int, onCreate: () -> Unit, onLibrary: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("treino-no-plan"),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        NoPlanCard(onCreate = onCreate, onLibrary = onLibrary)
+        Text(
+            if (history > 0) {
+                "Os treinos já feitos continuam em Progresso. Com um plano, aqui aparece o treino de cada dia, com os exercícios e o tempo."
+            } else {
+                "Com um plano, aqui aparece o treino de cada dia, com os exercícios e o tempo. Podes mudar de plano quando quiseres."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = Muted,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
 }
 
 @Composable
@@ -208,8 +247,8 @@ private fun Lista(
     onOpenPlans: () -> Unit,
     onResume: () -> Unit,
 ) {
-    val program = programById(state.planId)
-    val planDay = program.days.first { it.id == state.day }
+    val program = programById(state.planId ?: return)
+    val planDay = program.days.firstOrNull { it.id == state.day } ?: return
     // This week's exercises: later phases of some plans swap in harder versions.
     val dayExercises = planDay.exercisesAt(program.stageFor(state.week))
     var ajustes by rememberSaveable { mutableStateOf(false) }
@@ -394,7 +433,7 @@ private fun Sessao(
     val exercises = state.session.exercises
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
     val header = exercises[current]
-    val program = programById(state.planId)
+    val program = programById(state.planId ?: state.session.planId)
     val cue = sessionCue(state.session, header)
     val plan = planFor(program, state.day, header, state.week)
     val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }

@@ -45,7 +45,7 @@ class BackupCustomPlansTest {
         restoreTreino(root, parsed)
         assertEquals(plans, CustomPlanStore(root).all())
         // The active plan of yours is known straight away, and stays active.
-        assertEquals("meu-teste01", TreinoStore(root).readActive().planId)
+        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
         assertEquals("Força 2 dias", programById("meu-teste01").name)
         assertEquals(listOf(session), TreinoStore(root).list())
         assertTrue(importSummary(parsed, needsPassword = false).contains("1 plano teu"))
@@ -59,7 +59,7 @@ class BackupCustomPlansTest {
         assertNull(old.customPlans)
         restoreTreino(root, old)
         assertEquals(listOf("meu-teste01"), CustomPlanStore(root).all().map { it.id })
-        assertEquals("ginasio-12", TreinoStore(root).readActive().planId)
+        assertEquals("ginasio-12", TreinoStore(root).readActive()?.planId)
         assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
     }
 

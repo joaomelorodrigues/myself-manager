@@ -2,7 +2,6 @@ package com.myself.app.treino
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -187,8 +186,8 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
 
     /**
      * Deletes the plan open in the editor. Sessions already done with it keep it (hidden) for their
-     * history. When it was the active plan, the gym plan takes over from this week's Monday.
-     * Returns true when the active plan changed.
+     * history. When it was the active plan, there is no plan afterwards (no other plan takes its
+     * place): Hoje and Treino suggest making or picking one. Returns true when the active plan changed.
      */
     fun delete(): Boolean {
         val draft = _ui.value.draft ?: return false
@@ -196,10 +195,8 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         val active = treinos.readActive()
         val used = treinos.list().any { it.planId == draft.id }
         if (_ui.value.stored) store.delete(draft.id, keepForHistory = used)
-        val wasActive = active.planId == draft.id
-        if (wasActive) {
-            treinos.writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().mondayOfWeek().toString()))
-        }
+        val wasActive = active?.planId == draft.id
+        if (wasActive) treinos.writeActive(null)
         close()
         return wasActive
     }

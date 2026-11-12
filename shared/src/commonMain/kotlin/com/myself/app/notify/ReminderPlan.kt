@@ -5,7 +5,10 @@ import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.hhmm
 import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
+import com.myself.app.treino.ActivePlan
 import com.myself.app.treino.TrainingProgram
+import com.myself.app.treino.program
+import com.myself.app.treino.startDate
 import com.myself.app.treino.slotOn
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -78,6 +81,30 @@ fun nextTrainingAlarm(
         date = date.plusDays(1)
     }
     return null
+}
+
+/** A workout reminder: when, for which plan, and the session of that day ("Treino A"). */
+data class TrainingReminder(val program: TrainingProgram, val at: LocalDateTime, val session: String)
+
+/**
+ * The next workout reminder for the active plan. Null without a plan (there is nothing to remind
+ * of, and no plan is chosen for you), with a plan the app does not know, or when the plan has no
+ * training day ahead.
+ */
+fun nextTrainingReminder(
+    active: ActivePlan?,
+    now: LocalDateTime,
+    hour: Int,
+    minute: Int,
+    trained: Set<LocalDate> = emptySet(),
+    zone: TimeZone = LisbonTime.zone,
+): TrainingReminder? {
+    val program = active?.program() ?: return null
+    val start = active.startDate()
+    val at = nextTrainingAlarm(program, start, now, hour, minute, trained, zone) ?: return null
+    val pick = slotOn(program, start, at.date)
+    val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
+    return TrainingReminder(program, at, session)
 }
 
 fun nextWeekdayAlarm(

@@ -32,9 +32,13 @@ import kotlin.time.Instant
 
 data class TreinoUi(
     val week: Int = 1,
-    val day: String = "GA",
-    val planId: String = GYM_PLAN_ID,
-    val planName: String = GYM_PLAN.name,
+    val day: String = "",
+    /**
+     * The active plan, or null when there is none (a fresh install starts so, and deleting the
+     * active plan of yours comes back to it): Hoje and Treino then suggest making a plan.
+     */
+    val planId: String? = null,
+    val planName: String = "",
     val startDate: LocalDate = PLAN_START,
     val detailPlanId: String? = null,
     val date: LocalDate = PLAN_START,
@@ -58,9 +62,18 @@ data class TreinoUi(
     val busy: Boolean = false,
 )
 
-/** What the screen holds before the plan's session is opened. */
+/** There is a plan to train. Without one, Hoje and Treino suggest making one or picking a ready one. */
+val TreinoUi.hasPlan: Boolean get() = planId != null
+
+/** What the screen holds before the plan's session is opened, and while there is no plan. */
 private fun placeholderSession() =
-    TreinoSession(date = PLAN_START.toString(), week = 1, day = "GA", planId = GYM_PLAN_ID, planName = GYM_PLAN.name)
+    TreinoSession(date = PLAN_START.toString(), week = 1, day = "", planId = "", planName = "")
+
+/** Pages about today's session; without a plan they give way to the list (the "no plan" card). */
+private val TODAY_PAGES = setOf("hoje", "lista", "sessao", "resumo")
+
+/** Said once when the active plan went away (deleted): calm, the history is all there. */
+internal const val NO_PLAN_NOTE = "Ficaste sem plano ativo. Os treinos feitos ficam no histórico; cria ou escolhe outro quando quiseres."
 
 /** Said once after a plan that left the library was replaced by the new one. Nothing is lost, so nothing alarming. */
 internal fun replacedPlanNote(program: TrainingProgram): String =
@@ -77,13 +90,16 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     init {
         // Your plans, read fresh at start: the active plan may be one of them.
         CustomPlanRegistry.reload(app.filesPath)
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today())
-        open(pick.week, pick.dayId, announce = false)
-        noteReplacedPlan(active, program)
-        prefetchAnimations(program)
+        val current = current()
+        if (current == null) {
+            showNoPlan()
+        } else {
+            val (active, program) = current
+            val pick = pickSession(program, active.startDate(), LisbonTime.today())
+            open(pick.week, pick.dayId, announce = false)
+            noteReplacedPlan(active, program)
+            prefetchAnimations(program)
+        }
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
                 runCatching { restoreTreinos(app) }.getOrDefault(0)
@@ -100,14 +116,45 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     fun reload() {
         stopRest()
         stopWork()
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today())
+        val (active, program) = current() ?: run {
+            showNoPlan(page = "lista")
+            return
+        }
+        val pick = pickSession(program, active.startDate(), LisbonTime.today())
         _ui.update { it.copy(session = placeholderSession()) }
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", showSummary = false, exerciseIndex = 0) }
         noteReplacedPlan(active, program)
+    }
+
+    /** The active plan and its program, or null without a plan. Never the gym plan in its place. */
+    private fun current(): Pair<ActivePlan, TrainingProgram>? {
+        val active = store.readActive() ?: return null
+        val program = active.program() ?: return null
+        return active to program
+    }
+
+    /**
+     * No plan to train: Hoje and Treino suggest making one or picking a ready one. The history
+     * stays, and a page other than today's (the library, a plan's page, the editor) stays open.
+     */
+    private fun showNoPlan(page: String? = null) {
+        _ui.update {
+            it.copy(
+                planId = null,
+                planName = "",
+                week = 1,
+                day = "",
+                phaseName = "",
+                light = false,
+                session = placeholderSession(),
+                hints = emptyMap(),
+                exerciseIndex = 0,
+                showSummary = false,
+                history = store.list().filter { item -> item.finishedAt != null },
+                page = page ?: if (it.page in TODAY_PAGES) "lista" else it.page,
+            )
+        }
     }
 
     /** After an old plan moved to the new one (TreinoStore.readActive), tell the person once. */
@@ -126,8 +173,8 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     fun comecarPlano(id: String, start: LocalDate) {
+        val program = findProgram(id) ?: return
         store.writeActive(ActivePlan(id, start.toString()))
-        val program = programById(id)
         val pick = pickSession(program, start, maxOf(start, LisbonTime.today()))
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
@@ -145,9 +192,14 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
      */
     fun refreshPlan() {
         val state = _ui.value
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
+        val (active, program) = current() ?: run {
+            showNoPlan()
+            // The active plan was deleted: say so once, calmly.
+            if (state.planId != null) _ui.update { it.copy(banner = NO_PLAN_NOTE) }
+            runCatching { ReminderScheduler.reschedule(app) }
+            return
+        }
+        val start = active.startDate()
         val sameDay = state.planId == program.id && program.days.any { it.id == state.day } && state.startDate == start
         val (week, day) = if (sameDay) state.week to state.day else pickSession(program, start, LisbonTime.today()).let { it.week to it.dayId }
         if (state.session.startedAt == null && state.session.finishedAt == null) {
@@ -168,13 +220,15 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
 
     fun open(week: Int, day: String, announce: Boolean = true) {
         if (week != _ui.value.week || day != _ui.value.day) stopWork()
-        val current = _ui.value.session
-        if (current.finishedAt == null && current.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } }) {
-            store.save(current)
+        val shown = _ui.value.session
+        if (shown.finishedAt == null && shown.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } }) {
+            store.save(shown)
         }
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
+        val (active, program) = current() ?: run {
+            showNoPlan()
+            return
+        }
+        val start = active.startDate()
         val date = dateOf(program, start, week, day)
         val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
             ?: replacedSessionOn(date, program)
@@ -242,7 +296,10 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val state = _ui.value
         val session = state.session
         if (session.finishedAt == null) store.discard(session)
-        val program = programById(state.planId)
+        val program = state.planId?.let(::findProgram) ?: run {
+            showNoPlan(page = "lista")
+            return
+        }
         val fresh = prefilled(state.date, state.week, state.day, light = false, program)
         _ui.update {
             it.copy(
@@ -258,11 +315,13 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
+    /** Today's session. Without a plan (a reminder tapped, Progresso) Treino shows the "no plan" card. */
     fun comecar() {
-        val active = store.readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
-        val pick = pickSession(program, start, LisbonTime.today())
+        val (active, program) = current() ?: run {
+            showNoPlan(page = "lista")
+            return
+        }
+        val pick = pickSession(program, active.startDate(), LisbonTime.today())
         open(pick.week, pick.dayId, announce = false)
         val current = _ui.value.session
         if (current.finishedAt != null) {
@@ -284,7 +343,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val before = state.session
         val focus = state.exerciseIndex
         val wasDone = before.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
-        val program = programById(state.planId)
+        val program = state.planId?.let(::findProgram) ?: return
         val plan = before.exercises.getOrNull(exerciseIndex)?.let { planFor(program, state.day, it, state.week) }
         val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }
         // A timed set records its seconds when ticked, and forgets them when unticked.
@@ -320,7 +379,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         if (state.session.finishedAt != null) return
         val logged = state.session.exercises.getOrNull(exerciseIndex) ?: return
         if (setIndex !in logged.sets.indices) return
-        val program = programById(state.planId)
+        val program = state.planId?.let(::findProgram) ?: return
         val plan = planFor(program, state.day, logged, state.week) ?: return
         val work = timedWork(prescriptionFor(program, state.week, plan, state.light).reps) ?: return
         stopRest()

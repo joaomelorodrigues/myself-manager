@@ -98,7 +98,7 @@ const val HOME_SECTION_TITLE = "Em casa · sem máquinas"
  */
 @Composable
 fun PlanLibrary(
-    activeId: String,
+    activeId: String?,
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
     onCreate: () -> Unit = {},
@@ -147,7 +147,7 @@ fun PlanLibrary(
 @Composable
 private fun MyPlans(
     plans: List<TrainingProgram>,
-    activeId: String,
+    activeId: String?,
     onOpen: (String) -> Unit,
     onCreate: () -> Unit,
     onDuplicate: (String) -> Unit,

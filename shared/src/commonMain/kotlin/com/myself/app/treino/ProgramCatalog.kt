@@ -86,7 +86,8 @@ val ALL_PROGRAMS: List<TrainingProgram> by lazy { PROGRAMS + LEGACY_PROGRAMS }
 /**
  * A plan by id: the library, the retired plans, then your own (CustomPlanRegistry, deleted ones
  * included so their sessions keep their days). An id the app does not know reads as the plan
- * that replaces it.
+ * that replaces it. That is for saved sessions: the active plan is looked up with [findProgram]
+ * (`ActivePlan.program()`), so an unknown one is no plan, not the gym plan.
  */
 fun programById(id: String): TrainingProgram =
     findProgram(id) ?: PROGRAMS.first { it.id == currentPlanId(id) }

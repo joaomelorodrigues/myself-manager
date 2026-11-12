@@ -14,8 +14,7 @@ import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.plusDays
 import com.myself.app.treino.TreinoStore
-import com.myself.app.treino.programById
-import com.myself.app.treino.slotOn
+import com.myself.app.treino.program
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -96,24 +95,25 @@ object ReminderScheduler {
 
     fun cancelRest(context: PlatformContext) = cancel(context, ACTION_REST)
 
+    /** Without a plan nothing is scheduled (and an earlier reminder is cancelled). */
     private fun scheduleTraining(context: PlatformContext, afternoon: Boolean) {
         val active = TreinoStore(context.filesPath).readActive()
-        val program = programById(active.planId)
-        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(LocalDate(2026, 11, 9))
         val now = lisbonNow()
         val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
         val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
         val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
-        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, trainedDays(context))
-        if (whenAt == null) {
+        val next = nextTrainingReminder(active, now, hour, minute, trainedDays(context))
+        if (next == null) {
             cancel(context, action)
             return
         }
-        val pick = slotOn(program, start, whenAt.date)
-        val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
-        val (title, body) = workoutCopy(program.name, session, afternoon)
-        fire(context, action, lisbonMillis(whenAt), title, body)
+        val (title, body) = workoutCopy(next.program.name, next.session, afternoon)
+        fire(context, action, lisbonMillis(next.at), title, body)
     }
+
+    /** A plan to train: a workout reminder set before the plan was deleted stays quiet. */
+    private fun hasPlan(context: PlatformContext): Boolean =
+        TreinoStore(context.filesPath).readActive()?.program() != null
 
     private fun trainedDays(context: PlatformContext): Set<LocalDate> =
         TreinoStore(context.filesPath).list()
@@ -128,8 +128,8 @@ object ReminderScheduler {
 
     /** Checked when an alarm fires: a reminder switched off, or already done today, stays quiet. */
     fun stillWanted(context: PlatformContext, action: String?): Boolean = when (action) {
-        ACTION_TRAIN -> ReminderPrefs.trainingEnabled(context) && lisbonNow().date !in trainedDays(context)
-        ACTION_MORNING -> ReminderPrefs.morningEnabled(context) && lisbonNow().date !in trainedDays(context)
+        ACTION_TRAIN -> ReminderPrefs.trainingEnabled(context) && hasPlan(context) && lisbonNow().date !in trainedDays(context)
+        ACTION_MORNING -> ReminderPrefs.morningEnabled(context) && hasPlan(context) && lisbonNow().date !in trainedDays(context)
         ACTION_BED -> ReminderPrefs.bedtimeEnabled(context)
         ACTION_REST -> ReminderPrefs.restEnabled(context)
         ACTION_SUPPER -> ReminderPrefs.supperEnabled(context)

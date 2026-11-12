@@ -30,7 +30,8 @@ data class NutriUi(
     val eaten: Set<String> = emptySet(),
     val shop: Set<String> = emptySet(),
     val checks: Set<String> = emptySet(),
-    val gymDays: Set<String> = setOf("Seg", "Qua", "Sex"),
+    /** Gym days of the active plan, for the dots on the week. Empty without a plan. */
+    val gymDays: Set<String> = emptySet(),
     val food: FoodView? = null,
     val loading: Boolean = true,
     val selectedDate: LocalDate = LisbonTime.today(),
@@ -61,7 +62,7 @@ class NutriViewModel(private val app: PlatformContext) : ViewModel() {
             day = dayCode(today),
             eaten = NutriPrefs.eaten(context),
             shop = NutriPrefs.shop(context),
-            gymDays = runCatching { activeGymDays(context) }.getOrDefault(setOf("Seg", "Qua", "Sex")),
+            gymDays = runCatching { activeGymDays(context) }.getOrDefault(emptySet()),
             food = runCatching { foodLogFor(context, today) }.getOrNull(),
             loading = false,
             selectedDate = today,

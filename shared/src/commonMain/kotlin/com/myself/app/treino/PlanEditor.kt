@@ -28,8 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -71,8 +69,13 @@ import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_arrow_down
 import com.myself.app.resources.ic_arrow_up
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_copy
 import com.myself.app.resources.ic_delete
+import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
+import com.myself.app.ui.theme.AppMenu
+import com.myself.app.ui.theme.AppMenuDivider
+import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -100,7 +103,7 @@ import org.jetbrains.compose.resources.painterResource
 @Composable
 fun PlanEditor(
     model: PlanBuilderViewModel,
-    activeId: String,
+    activeId: String?,
     onClose: (String?) -> Unit,
     onStart: (String, LocalDate) -> Unit,
     onSaved: () -> Unit,
@@ -213,7 +216,7 @@ private fun EditorBody(
         ) {
             Text(
                 "${draft.name.ifBlank { "O plano" }} sai de Os meus planos. Os treinos já feitos ficam no histórico." +
-                    if (isActivePlan) " Como é o plano ativo, passas para o plano do ginásio." else "",
+                    if (isActivePlan) " Como é o plano ativo, ficas sem plano até criares ou escolheres outro." else "",
             )
         }
     }
@@ -229,7 +232,7 @@ private fun EditorBody(
                     TextButton(onClick = {
                         dropWeekday = null
                         model.toggleWeekday(weekday)
-                    }) { Text("Tirar") }
+                    }) { Text("Tirar", color = HeartStart) }
                 },
                 dismiss = { TextButton(onClick = { dropWeekday = null }) { Text("Cancelar") } },
             ) {
@@ -362,7 +365,7 @@ private fun EditorBody(
                     DayCard(
                         day = day,
                         seconds = sessionSeconds(program, 1, exercises, light = false),
-                        canDuplicate = nextFreeWeekday(draft, day.weekday) != null,
+                        duplicateTo = nextFreeWeekday(draft, day.weekday),
                         onAdd = { model.openPicker(day.id) },
                         onEditItem = { index -> editItem = day.id to index },
                         onMove = { index, delta -> model.moveItem(day.id, index, delta) },
@@ -471,7 +474,8 @@ private fun WeekdayToggles(days: List<CustomDay>, onToggle: (Int) -> Unit) {
 private fun DayCard(
     day: CustomDay,
     seconds: Int,
-    canDuplicate: Boolean,
+    /** The weekday "Duplicar dia" copies the day to; null when every weekday has a day. */
+    duplicateTo: Int?,
     onAdd: () -> Unit,
     onEditItem: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
@@ -502,14 +506,27 @@ private fun DayCard(
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções de ${day.label}", tint = MaterialTheme.colorScheme.onBackground)
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Mudar nome e dia") }, onClick = { menu = false; onEditDay() })
-                        DropdownMenuItem(
-                            text = { Text(if (canDuplicate) "Duplicar dia" else "Duplicar dia (sem dias livres)") },
-                            enabled = canDuplicate,
+                    AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("day-menu")) {
+                        AppMenuItem(
+                            "Mudar nome e dia",
+                            icon = Res.drawable.ic_edit,
+                            onClick = { menu = false; onEditDay() },
+                        )
+                        AppMenuItem(
+                            "Duplicar dia",
+                            icon = Res.drawable.ic_copy,
+                            detail = if (duplicateTo != null) "Para ${weekdayName(duplicateTo).lowercase()}" else "Sem dias livres na semana",
+                            enabled = duplicateTo != null,
                             onClick = { menu = false; onDuplicate() },
                         )
-                        DropdownMenuItem(text = { Text("Tirar do plano") }, onClick = { menu = false; onRemove() })
+                        AppMenuDivider()
+                        // A day with exercises only leaves after "Tirar Treino A?"; an empty one goes at once.
+                        AppMenuItem(
+                            "Tirar do plano",
+                            icon = Res.drawable.ic_delete,
+                            destructive = true,
+                            onClick = { menu = false; onRemove() },
+                        )
                     }
                 }
             }

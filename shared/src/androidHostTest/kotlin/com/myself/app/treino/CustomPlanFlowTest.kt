@@ -184,7 +184,7 @@ class CustomPlanFlowTest {
         assertEquals(saved.id, ui.planId)
         assertEquals("Força 2 dias", ui.planName)
         assertEquals("lista", ui.page)
-        assertEquals(saved.id, TreinoStore(app.filesPath).readActive().planId)
+        assertEquals(saved.id, TreinoStore(app.filesPath).readActive()?.planId)
         assertTrue(ui.session.exercises.isNotEmpty())
         assertTrue(ui.day in saved.days.map { it.id })
 

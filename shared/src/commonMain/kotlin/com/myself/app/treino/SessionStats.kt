@@ -95,8 +95,12 @@ fun bestReps(history: List<TreinoSession>, limit: Int = 4): List<Pair<String, In
 
 data class WeekDot(val label: String, val state: String, val today: Boolean = false)
 
+/**
+ * This week, Monday to Sunday. Without a plan ([program] null) nothing is planned: only the days
+ * already trained show, as done.
+ */
 fun weekStrip(
-    program: TrainingProgram,
+    program: TrainingProgram?,
     start: LocalDate,
     today: LocalDate,
     finished: List<TreinoSession>,
@@ -107,8 +111,9 @@ fun weekStrip(
     val done = trainedDates(finished)
     return labels.mapIndexed { index, label ->
         val date = monday.plusDays(index.toLong())
-        val slot = slotOn(program, start, date) ?: previewSlot(program, start, date)
+        val slot = program?.let { slotOn(it, start, date) ?: previewSlot(it, start, date) }
         val state = when {
+            program == null -> if (date.toString() in done) "feito" else "descanso"
             slot == null -> "descanso"
             date.toString() in done -> "feito"
             date == today -> "hoje"
@@ -173,6 +178,13 @@ fun planCalendar(
         }
     }
 }
+
+/** Without a plan nothing is planned or missed: the calendar marks the days trained, and nothing else. */
+fun trainedCalendar(finished: List<TreinoSession>): List<CalendarCell> =
+    finished.filter { it.finishedAt != null }.mapNotNull { session ->
+        val date = runCatching { LocalDate.parse(session.date) }.getOrNull() ?: return@mapNotNull null
+        CalendarCell(session.week, session.day, date, DayMark.DONE)
+    }.distinctBy { it.date }
 
 /** Health store named in [mensagemSimples]: Health Connect on Android, Apple Health on iOS. */
 private val HEALTH_STORE: String get() = if (isIos) "Apple Health" else "Health Connect"

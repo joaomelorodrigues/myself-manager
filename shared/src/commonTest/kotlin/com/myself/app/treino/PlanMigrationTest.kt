@@ -44,11 +44,11 @@ class PlanMigrationTest {
     @Test
     fun aPlanThatWouldAlreadyBeOverStartsAgainThisMonday() {
         // Started in June: twelve weeks of the new plan ended in September.
-        val moved = migrateActive(ActivePlan("ppl-6", "2026-06-01"), today)
+        val moved = migrateActive(ActivePlan("ppl-6", "2026-06-01"), today)!!
         assertEquals(GYM_PLAN_ID, moved.planId)
         assertEquals("2026-11-09", moved.start)
         // A start in the future stays.
-        assertEquals("2026-12-07", migrateActive(ActivePlan("casa-hiit", "2026-12-07"), today).start)
+        assertEquals("2026-12-07", migrateActive(ActivePlan("casa-hiit", "2026-12-07"), today)?.start)
     }
 
     @Test
@@ -57,12 +57,14 @@ class PlanMigrationTest {
         assertEquals(gym, migrateActive(gym, today))
         val home = ActivePlan(HOME_PLAN_ID, "2026-11-09")
         assertEquals(home, migrateActive(home, today))
-        // An id the app never had (a newer backup, a typo) falls back to the gym plan; "casa-…" to home.
-        assertEquals(GYM_PLAN_ID, migrateActive(ActivePlan("plano-x", "2026-11-09"), today).planId)
-        assertEquals(HOME_PLAN_ID, migrateActive(ActivePlan("casa-nova", "2026-11-09"), today).planId)
-        assertEquals(GYM_PLAN_ID, migrateActive(ActivePlan("corpo-12", "não é data"), today).planId)
+        // An id the app never had (a newer backup, a typo) is no plan: never the gym plan in its place.
+        assertNull(migrateActive(ActivePlan("plano-x", "2026-11-09"), today))
+        assertNull(migrateActive(ActivePlan("casa-nova", "2026-11-09"), today))
+        assertNull(migrateActive(ActivePlan("meu-apagado", "2026-11-09"), today))
+        // A retired plan with an unreadable start moves and starts from the library's first Monday.
+        assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09", replaced = "corpo-12"), migrateActive(ActivePlan("corpo-12", "não é data"), today))
+        // Saved sessions still find a plan for an unknown id (their exercises, their day names).
         assertEquals(GYM_PLAN_ID, programById("plano-x").id)
-        assertEquals(GYM_PLAN_ID, ActivePlan().planId)
     }
 
     @Test
@@ -71,7 +73,7 @@ class PlanMigrationTest {
         val store = TreinoStore(root)
         // As the old app wrote it.
         (root / "treino-active.json").writeText("""{"planId":"upper-lower","start":"2026-11-09"}""")
-        val first = store.readActive(today)
+        val first = store.readActive(today)!!
         assertEquals(GYM_PLAN_ID, first.planId)
         assertEquals("2026-11-09", first.start)
         assertEquals("upper-lower", first.replaced)
@@ -82,7 +84,7 @@ class PlanMigrationTest {
         assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09"), store.readActive(today))
         // A backup made with an old plan id imports and moves the same way.
         store.writeActive(ActivePlan("casa-forca", "2026-11-09"))
-        assertEquals(HOME_PLAN_ID, store.readActive(today).planId)
+        assertEquals(HOME_PLAN_ID, store.readActive(today)?.planId)
         assertTrue(replacedPlanNote(programById(HOME_PLAN_ID)).contains("histórico"))
     }
 
