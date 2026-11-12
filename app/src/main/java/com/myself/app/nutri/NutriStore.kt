@@ -33,12 +33,25 @@ object NutriPrefs {
     fun choice(context: Context, date: java.time.LocalDate): DayChoice =
         choices(context)[date.toString()] ?: DayChoice()
 
+    /** Local only. Call [syncChoices] off the main thread to copy the choices to the NAS. */
     fun saveChoice(context: Context, date: java.time.LocalDate, choice: DayChoice) {
         val next = choices(context).toMutableMap()
         next[date.toString()] = choice
-        val body = choicesJson.encodeToString(next)
-        prefs(context).edit().putString("choices", body).apply()
-        runCatching { uploadChoices(context, """{"choices":$body}""") }
+        prefs(context).edit().putString("choices", choicesJson.encodeToString(next)).commit()
+    }
+
+    /** Network call: never on the main thread. */
+    fun syncChoices(context: Context) {
+        val body = choicesJson.encodeToString(choices(context))
+        uploadChoices(context, """{"choices":$body}""")
+    }
+
+    fun restore(context: Context, eaten: Set<String>, shop: Set<String>, choices: Map<String, DayChoice>) {
+        prefs(context).edit()
+            .putStringSet("eaten", eaten)
+            .putStringSet("shop", shop)
+            .putString("choices", choicesJson.encodeToString(choices))
+            .commit()
     }
 
     private fun toggle(context: Context, field: String, key: String) {

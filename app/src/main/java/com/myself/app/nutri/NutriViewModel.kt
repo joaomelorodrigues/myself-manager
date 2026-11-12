@@ -36,7 +36,13 @@ data class NutriUi(
     val windowEnd: String? = null,
     val editingWindow: Boolean = false,
     val now: LocalTime = LocalTime.now(),
+    val today: LocalDate = LisbonTime.today(),
+    val todayChoice: DayChoice = DayChoice(),
+    val tomorrowChoice: DayChoice = DayChoice(),
 )
+
+val NutriUi.selectedChoice: DayChoice get() = DayChoice(mode, windowStart, windowEnd)
+val NutriUi.isToday: Boolean get() = selectedDate == today
 
 class NutriViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(NutriUi())
@@ -60,6 +66,9 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
             windowStart = choice.start,
             windowEnd = choice.end,
             now = LocalTime.now(),
+            today = today,
+            todayChoice = choice,
+            tomorrowChoice = NutriPrefs.choice(context, today.plusDays(1)),
         )
         viewModelScope.launch {
             val updated = withContext(Dispatchers.IO) { runCatching { refreshNutriPlan(context) }.getOrNull() }
@@ -68,6 +77,45 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
                 ReminderScheduler.reschedule(context)
             }
         }
+    }
+
+    /** On resume: the clock, the date (after midnight) and anything changed elsewhere, e.g. a backup import. */
+    fun refresh() {
+        val context = getApplication<Application>()
+        val today = LisbonTime.today()
+        _ui.update { state ->
+            val dayChanged = state.today != today
+            val selected = if (dayChanged) today else state.selectedDate
+            val choice = NutriPrefs.choice(context, selected)
+            state.copy(
+                now = LocalTime.now(),
+                today = today,
+                selectedDate = selected,
+                day = dayCode(selected),
+                mode = choice.mode,
+                windowStart = choice.start,
+                windowEnd = choice.end,
+                todayChoice = NutriPrefs.choice(context, today),
+                tomorrowChoice = NutriPrefs.choice(context, today.plusDays(1)),
+                eaten = NutriPrefs.eaten(context),
+                shop = NutriPrefs.shop(context),
+                gymDays = runCatching { activeGymDays(context) }.getOrDefault(state.gymDays),
+                food = runCatching { foodLogFor(context, today) }.getOrNull(),
+            )
+        }
+    }
+
+    private fun saveChoice(date: LocalDate, choice: DayChoice) {
+        val context = getApplication<Application>()
+        NutriPrefs.saveChoice(context, date, choice)
+        _ui.update { state ->
+            state.copy(
+                todayChoice = if (date == state.today) choice else state.todayChoice,
+                tomorrowChoice = if (date == state.today.plusDays(1)) choice else state.tomorrowChoice,
+            )
+        }
+        ReminderScheduler.reschedule(context)
+        viewModelScope.launch(Dispatchers.IO) { runCatching { NutriPrefs.syncChoices(context) } }
     }
 
     fun refreshGymDays() {
@@ -90,9 +138,8 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
             val fast = plan.fasting.mode(mode) ?: return
             com.myself.app.nutri.shiftWindow(fast, DayChoice(mode), 0)
         }
-        NutriPrefs.saveChoice(getApplication(), state.selectedDate, choice)
         _ui.update { it.copy(mode = choice.mode, windowStart = choice.start, windowEnd = choice.end, editingWindow = false) }
-        ReminderScheduler.reschedule(getApplication())
+        saveChoice(state.selectedDate, choice)
     }
 
     fun editWindow(open: Boolean) = _ui.update { it.copy(editingWindow = open) }
@@ -101,9 +148,8 @@ class NutriViewModel(app: Application) : AndroidViewModel(app) {
         val state = _ui.value
         val fast = state.plan?.fasting?.mode(state.mode) ?: return
         val choice = com.myself.app.nutri.shiftWindow(fast, DayChoice(state.mode, state.windowStart, state.windowEnd), minutes)
-        NutriPrefs.saveChoice(getApplication(), state.selectedDate, choice)
         _ui.update { it.copy(windowStart = choice.start, windowEnd = choice.end) }
-        ReminderScheduler.reschedule(getApplication())
+        saveChoice(state.selectedDate, choice)
     }
     fun openRecipe(id: String, servings: Double) = _ui.update { it.copy(recipeId = id, servings = servings) }
     fun closeRecipe() = _ui.update { it.copy(recipeId = null) }
