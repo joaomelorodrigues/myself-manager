@@ -1,0 +1,11 @@
+# Copy to nas.properties (gitignored) for your own notes.
+# The app does not read this file. Enter these values in Definições on the phone.
+# Do not commit nas.properties, passwords, or a real address.
+baseUrl=https://nas.example:5001
+username=
+password=
+destinationFolder=/MyHealth/Samsung Health
+foodFolder=/MyHealth/Food Log
+treinoFolder=/MyHealth/Treinos
+nutriFolder=/MyHealth/Nutricao
+menteFolder=/MyHealth/Mente

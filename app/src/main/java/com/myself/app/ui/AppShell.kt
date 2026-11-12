@@ -1,0 +1,360 @@
+package com.myself.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.ime
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import com.myself.app.R
+import com.myself.app.export.LisbonTime
+import com.myself.app.mente.MenteScreen
+import com.myself.app.nutri.NutriTab
+import com.myself.app.rede.RedeTab
+import com.myself.app.nutri.NutriViewModel
+import com.myself.app.nutri.nextMeal
+import com.myself.app.nutri.scaled
+import com.myself.app.saude.SaudeTab
+import com.myself.app.saude.SaudeViewModel
+import com.myself.app.saude.formatGrams
+import com.myself.app.saude.formatHours
+import com.myself.app.saude.formatSteps
+import com.myself.app.treino.canResume
+import com.myself.app.treino.ProgressScreen
+import com.myself.app.treino.mensagemSimples
+import com.myself.app.treino.nextWorkout
+import com.myself.app.treino.programById
+import com.myself.app.treino.weekStrip
+import com.myself.app.treino.TreinoScreen
+import com.myself.app.treino.TreinoUi
+import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.Muted
+private enum class Destino(val label: String, val icon: Int) {
+    HOJE("Hoje", R.drawable.ic_nav_home),
+    TREINO("Treino", R.drawable.ic_fitness),
+    NUTRI("Nutrição", R.drawable.ic_nutri),
+    PROGRESSO("Progresso", R.drawable.ic_nav_chart),
+    MAIS("Mais", R.drawable.ic_layers),
+}
+
+@Composable
+fun AppShell(
+    health: UiState,
+    treino: TreinoUi,
+    onStartWorkout: () -> Unit,
+    onGrant: () -> Unit,
+    onHealthSettings: () -> Unit,
+    onInstall: () -> Unit,
+    onSync: () -> Unit,
+    onBackfill: (Int) -> Unit,
+    onAllHistory: () -> Unit,
+    onAllowPast: () -> Unit,
+    onTest: () -> Unit,
+    onBattery: () -> Unit,
+    onOtp: () -> Unit,
+    onDismissOtp: () -> Unit,
+    onSubmitOtp: (String) -> Unit,
+    onClearLog: () -> Unit,
+    onSave: (String, String, String, String, Boolean, String) -> String?,
+    onFocus: (Int) -> Unit,
+    onToggle: (Int, Int) -> Unit,
+    onBumpKg: (Int, Int, Double) -> Unit,
+    onBumpReps: (Int, Int, Int) -> Unit,
+    onSwap: (Int) -> Unit,
+    onLight: (Boolean) -> Unit,
+    onStopRest: () -> Unit,
+    onPauseRest: () -> Unit,
+    onFinish: (Boolean) -> Unit,
+    onBackToList: () -> Unit,
+    onOpenPlans: () -> Unit,
+    onOpenDetail: (String) -> Unit,
+    onStartPlan: (String, java.time.LocalDate) -> Unit,
+    onTennis: (Set<java.time.DayOfWeek>) -> Unit = {},
+    onCancelWorkout: () -> Unit = {},
+    onResumeWorkout: () -> Unit = {},
+    onAddSet: (Int) -> Unit = {},
+    onSkip: () -> Unit = {},
+) {
+    var destino by rememberSaveable { mutableStateOf(Destino.HOJE) }
+    var definicoes by rememberSaveable { mutableStateOf(false) }
+    var mente by rememberSaveable { mutableStateOf(false) }
+    var mais by rememberSaveable { mutableStateOf<String?>(null) }
+    val saudeModel: SaudeViewModel = viewModel()
+    val saude by saudeModel.ui.collectAsStateWithLifecycle()
+    val nutriModel: NutriViewModel = viewModel()
+    val nutri by nutriModel.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(treino.page) {
+        if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe") {
+            destino = Destino.TREINO
+            definicoes = false
+        }
+    }
+    val hideNav = definicoes || mente || treino.page == "sessao" || treino.page == "detalhe"
+    Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
+        bottomBar = {
+            if (!hideNav) {
+                com.myself.app.ui.theme.NavBar(
+                    items = Destino.entries.map { it.label to it.icon },
+                    selected = Destino.entries.indexOf(destino),
+                    onSelect = { index ->
+                        definicoes = false
+                        mais = null
+                        destino = Destino.entries[index]
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
+            if (mente) {
+                MenteScreen(onClose = { mente = false })
+            } else if (definicoes) {
+                DefinicoesScreen(
+                    state = health,
+                    onSave = onSave,
+                    onGrant = onGrant,
+                    onHealthSettings = onHealthSettings,
+                    onInstall = onInstall,
+                    onSync = onSync,
+                    onBackfill = onBackfill,
+                    onAllHistory = onAllHistory,
+                    onAllowPast = onAllowPast,
+                    onTest = onTest,
+                    onBattery = onBattery,
+                    onOtp = onOtp,
+                    onClearLog = onClearLog,
+                    onBack = { definicoes = false },
+                )
+            } else when (destino) {
+                Destino.HOJE -> {
+                    val program = programById(treino.planId)
+                    val today = LisbonTime.today()
+                    val next = nextWorkout(program, treino.startDate, today, treino.tennis)
+                    val nextDay = program.days.first { it.id == next.dayId }
+                    val shown = program.days.firstOrNull { it.id == treino.day } ?: nextDay
+                    val todayHealth = saude.days.find { it.date == today }
+                    val yesterday = saude.days.find { it.date == today.minusDays(1) }
+                    val nutriPlan = nutri.plan
+                    val todayChoice = com.myself.app.nutri.DayChoice(nutri.mode, nutri.windowStart, nutri.windowEnd)
+                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, java.time.LocalTime.now(), todayChoice)
+                    val upcomingRecipe = upcoming?.let { meal -> nutriPlan?.recipes?.firstOrNull { it.id == meal.recipeId } }
+                    val upcomingMacros = if (upcoming != null && upcomingRecipe != null) scaled(upcomingRecipe, upcoming.servings) else null
+                    val fastingChip = nutriPlan?.fasting?.modes?.firstOrNull { it.id == nutri.mode }?.let { mode ->
+                        val window = com.myself.app.nutri.windowOf(mode, todayChoice)
+                        "${nutri.mode} · ${com.myself.app.nutri.fastingLabel(java.time.LocalTime.now(), window.first, window.second).substringBefore(" · ")}"
+                    }
+                    HomeScreen(
+                        plan = program,
+                        sessionTitle = shown.label,
+                        heroGif = shown.exercises.firstOrNull()?.gif,
+                        exerciseCount = shown.exercises.size,
+                        week = weekStrip(program, treino.startDate, today, treino.history, treino.tennis),
+                        nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
+                        nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
+                        greeting = greetingNow(),
+                        dateLabel = ptLongDate(today),
+                        hoje = HojeSaude(
+                            sleep = formatHours(yesterday?.sleep?.hours),
+                            steps = formatSteps(todayHealth?.activity?.steps),
+                            protein = formatGrams(todayHealth?.food?.proteinG),
+                        ),
+                        onPlans = {
+                            onOpenPlans()
+                            destino = Destino.TREINO
+                        },
+                        onStart = {
+                            onStartWorkout()
+                            destino = Destino.TREINO
+                        },
+                        resume = canResume(treino.session) && treino.page != "sessao",
+                        onResume = {
+                            destino = Destino.TREINO
+                            onResumeWorkout()
+                        },
+                        onSettings = { definicoes = true },
+                        onHealth = {
+                            destino = Destino.MAIS
+                            mais = "saude"
+                        },
+                        dia = diaDeHoje(program, treino, nutri, today),
+                        menteNote = if (today.dayOfWeek in treino.tennis) {
+                            "Mente leve · hoje há ténis"
+                        } else {
+                            "Sessão do dia · cerca de 10 min"
+                        },
+                        onMente = { mente = true },
+                        proxima = upcoming?.let {
+                            ProximaRefeicao(
+                                title = it.recipeName,
+                                meta = "${upcomingMacros?.kcal?.toInt() ?: "—"} kcal · ${upcomingMacros?.protein_g?.toInt() ?: "—"} g",
+                                image = upcomingRecipe?.imageFile,
+                                fasting = fastingChip,
+                            )
+                        },
+                        onMeal = {
+                            upcoming?.let { nutriModel.openRecipe(it.recipeId, it.servings) }
+                            destino = Destino.NUTRI
+                        },
+                    )
+                }
+                Destino.TREINO -> TreinoScreen(
+                    state = treino,
+                    onStart = onStartWorkout,
+                    onFocus = onFocus,
+                    onToggle = onToggle,
+                    onBumpKg = onBumpKg,
+                    onBumpReps = onBumpReps,
+                    onSwap = onSwap,
+                    onLight = onLight,
+                    onStopRest = onStopRest,
+                    onPauseRest = onPauseRest,
+                    onFinish = onFinish,
+                    onCancel = onCancelWorkout,
+                    onResume = onResumeWorkout,
+                    onAddSet = onAddSet,
+                    onSkip = onSkip,
+                    onBackToList = onBackToList,
+                    onOpenPlans = onOpenPlans,
+                    onOpenDetail = onOpenDetail,
+                    onStartPlan = onStartPlan,
+                    onTennis = { days ->
+                        onTennis(days)
+                        nutriModel.refreshGymDays()
+                    },
+                )
+                Destino.NUTRI -> NutriTab()
+                Destino.MAIS -> when (mais) {
+                    "saude" -> SaudeTab(onClose = { mais = null })
+                    "rede" -> RedeTab(onClose = { mais = null })
+                    else -> MaisScreen(
+                        onSaude = { mais = "saude" },
+                        onRede = { mais = "rede" },
+                        onMente = { mente = true },
+                        onDefinicoes = { definicoes = true },
+                    )
+                }
+                Destino.PROGRESSO -> ProgressScreen(
+                    history = treino.history,
+                    program = programById(treino.planId),
+                    start = treino.startDate,
+                    tennis = treino.tennis,
+                    onStart = {
+                        onStartWorkout()
+                        destino = Destino.TREINO
+                    },
+                )
+            }
+        }
+    }
+    health.otpPrompt?.let { prompt ->
+        var code by rememberSaveable { mutableStateOf("") }
+        DismissDialog(
+            onDismiss = onDismissOtp,
+            title = "Código do NAS",
+            confirm = {
+                Button(onClick = { onSubmitOtp(code) }, enabled = code.length >= 6) { Text("Entrar") }
+            },
+            dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancelar") } },
+        ) { ColumnDialog(mensagemSimples(prompt.message), code) { code = it } }
+    }
+}
+
+@Composable
+internal fun MaisScreen(
+    onSaude: () -> Unit,
+    onRede: () -> Unit,
+    onMente: () -> Unit,
+    onDefinicoes: () -> Unit,
+) {
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        MaisRow("Saúde", onSaude)
+        MaisRow("Rede", onRede)
+        MaisRow("Mente", onMente)
+        MaisRow("Definições", onDefinicoes)
+    }
+}
+
+@Composable
+private fun MaisRow(title: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(title, modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private fun diaDeHoje(
+    program: com.myself.app.treino.TrainingProgram,
+    treino: TreinoUi,
+    nutri: com.myself.app.nutri.NutriUi,
+    today: java.time.LocalDate,
+): List<DiaLinha> {
+    val lines = mutableListOf<DiaLinha>()
+    val slot = com.myself.app.treino.slotOn(program, treino.startDate, today, treino.tennis)
+    if (slot != null) {
+        val done = treino.history.any { it.finishedAt != null && it.date == today.toString() && it.day == slot.dayId } ||
+            (treino.session.finishedAt != null && treino.session.date == today.toString() && treino.session.day == slot.dayId)
+        lines += DiaLinha("Treino", done)
+    }
+    val plan = nutri.plan
+    if (plan != null) {
+        val choice = com.myself.app.nutri.DayChoice(nutri.mode, nutri.windowStart, nutri.windowEnd)
+        com.myself.app.nutri.agenda(plan, today, choice).forEach { meal ->
+            lines += DiaLinha(meal.title.ifBlank { meal.recipeName }, meal.key in nutri.eaten)
+        }
+    }
+    return lines
+}
+
+@Composable
+private fun ColumnDialog(message: String, code: String, onCode: (String) -> Unit) {
+    androidx.compose.foundation.layout.Column {
+        Text(message)
+        OutlinedTextField(
+            value = code,
+            onValueChange = { onCode(it.filter { ch -> !ch.isWhitespace() }.take(12)) },
+            label = { Text("Código") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        )
+    }
+}

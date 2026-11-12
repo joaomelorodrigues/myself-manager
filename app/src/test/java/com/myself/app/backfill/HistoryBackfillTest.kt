@@ -1,0 +1,321 @@
+package com.myself.app.backfill
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import com.myself.app.export.HealthDayDocument
+import com.myself.app.export.HealthDayInputs
+import com.myself.app.export.OriginInput
+import com.myself.app.export.ReadErrorInput
+import com.myself.app.export.StepsInput
+import com.myself.app.export.buildHealthDay
+import com.myself.app.export.hasRecords
+import com.myself.app.health.HealthQuota
+import com.myself.app.store.LocalHealthStore
+import java.nio.file.Files
+import java.time.Instant
+import java.time.LocalDate
+
+class HistoryBackfillTest {
+    private val day1 = LocalDate.parse("2020-01-01")
+    private val day2 = LocalDate.parse("2020-01-02")
+    private val day3 = LocalDate.parse("2020-01-03")
+    private val yesterday = day3
+    private val at = "2026-10-21T12:00:00+01:00"
+    private val scan = EarliestScan(dates = mapOf("steps" to day1, "weight" to day3))
+
+    @Test
+    fun rangeStopsAtYesterdayAndSkipsTypesThatHaveNotStarted() {
+        assertEquals(listOf(day1, day2, day3), datesThrough(day1, yesterday))
+        assertEquals(3, inclusiveDayCount(day1, yesterday))
+        assertTrue(datesThrough(day1, yesterday).none { it.isAfter(yesterday) })
+        val all = setOf("steps", "weight", "heartRate")
+        val early = typesForDay(scan, day1, all)
+        assertTrue("steps" in early)
+        assertFalse("weight" in early)
+        assertTrue("heartRate" in early)
+        val absent = EarliestScan(dates = mapOf("steps" to day1), absent = setOf("weight"))
+        assertFalse("weight" in typesForDay(absent, day3, all))
+        assertEquals(LocalDate.of(2015, 1, 1), HISTORY_FLOOR)
+    }
+
+    @Test
+    fun emptyDaysAreCountedAndNotUploaded() = runBlocking {
+        val uploads = mutableListOf<String>()
+        val written = mutableListOf<LocalDate>()
+        val discarded = mutableListOf<LocalDate>()
+        val cursors = MemoryCursors()
+        val result = backfill(
+            cursors = cursors,
+            uploads = uploads,
+            written = written,
+            discarded = discarded,
+            days = mapOf(day1 to false, day2 to true, day3 to false),
+        ).run(scan, yesterday, at)
+        assertTrue(result.success)
+        assertEquals(listOf("health_2020-01-02.json", BACKFILL_SUMMARY_NAME), uploads)
+        assertEquals(listOf(day2), written)
+        assertEquals(listOf(day1, day3), discarded)
+        assertEquals(1, result.cursor.uploaded)
+        assertEquals(2, result.cursor.emptyDays)
+        assertEquals(0, result.cursor.errorCount)
+        assertTrue(result.cursor.finished)
+        assertTrue(result.cursor.summaryUploaded)
+        assertEquals("2020-01-03", result.cursor.earliestByType.getValue("weight"))
+        val summary = Json { ignoreUnknownKeys = true }.decodeFromString<BackfillSummaryDocument>(
+            lastSummary,
+        )
+        assertEquals("2020-01-01", summary.earliestDate)
+        assertEquals("2020-01-03", summary.throughDate)
+        assertEquals(1, summary.daysUploaded)
+        assertEquals(2, summary.daysEmpty)
+        assertEquals("2020-01-03", summary.earliestByType.getValue("weight"))
+        assertTrue(result.message.contains("skipped 2 empty"))
+    }
+
+    @Test
+    fun readErrorsWithoutRecordsAreNotEmptyFiles() = runBlocking {
+        val uploads = mutableListOf<String>()
+        val written = mutableListOf<LocalDate>()
+        val result = backfill(
+            cursors = MemoryCursors(),
+            uploads = uploads,
+            written = written,
+            days = mapOf(day1 to false),
+            errorOn = setOf(day1),
+        ).run(EarliestScan(dates = mapOf("steps" to day1)), day1, at)
+        assertTrue(uploads.none { it.startsWith("health_") })
+        assertTrue(written.isEmpty())
+        assertEquals(0, result.cursor.emptyDays)
+        assertEquals(1, result.cursor.errorCount)
+        assertTrue(result.cursor.errors.single().contains("denied"))
+    }
+
+    @Test
+    fun killedRunResumesAtTheCursorAndDoesNotRepeatUploads() = runBlocking {
+        val uploads = mutableListOf<String>()
+        val cursors = MemoryCursors()
+        val killed = runCatching {
+            backfill(
+                cursors = cursors,
+                uploads = uploads,
+                days = mapOf(day1 to true, day2 to false, day3 to true),
+                cancelOn = day3,
+            ).run(scan, yesterday, at)
+        }.exceptionOrNull()
+        assertTrue(killed is CancellationException)
+        assertEquals(day3.toString(), cursors.cursor!!.nextDate)
+        assertEquals(1, cursors.cursor!!.uploaded)
+        assertEquals(1, cursors.cursor!!.emptyDays)
+        assertEquals(listOf("health_2020-01-01.json"), uploads)
+        assertFalse(cursors.cursor!!.finished)
+
+        val second = backfill(
+            cursors = cursors,
+            uploads = uploads,
+            days = mapOf(day1 to true, day2 to false, day3 to true),
+        ).run(scan, yesterday, at)
+        assertTrue(second.success)
+        assertEquals(
+            listOf("health_2020-01-01.json", "health_2020-01-03.json", BACKFILL_SUMMARY_NAME),
+            uploads,
+        )
+        assertEquals(2, second.cursor.uploaded)
+        assertEquals(1, second.cursor.emptyDays)
+        assertTrue(second.cursor.finished)
+    }
+
+    @Test
+    fun transientUploadKeepsTheFileAndTheSameCursorDay() = runBlocking {
+        val uploads = mutableListOf<String>()
+        val kept = mutableListOf<LocalDate>()
+        val removed = mutableListOf<LocalDate>()
+        val cursors = MemoryCursors()
+        var failOnce = true
+        val first = backfill(
+            cursors = cursors,
+            uploads = uploads,
+            written = kept,
+            uploadedDays = removed,
+            days = mapOf(day1 to true, day2 to true),
+            upload = { name, bytes ->
+                uploads += name
+                if (name.startsWith("health_") && failOnce) {
+                    failOnce = false
+                    DayUpload(success = false, transient = true, error = "NAS unreachable")
+                } else {
+                    if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.toString(Charsets.UTF_8)
+                    DayUpload(success = true)
+                }
+            },
+        ).run(EarliestScan(dates = mapOf("steps" to day1)), day2, at)
+        assertFalse(first.success)
+        assertTrue(first.retry)
+        assertEquals(day1.toString(), first.cursor.nextDate)
+        assertEquals(listOf(day1), kept)
+        assertTrue(removed.isEmpty())
+        assertFalse(first.cursor.summaryUploaded)
+
+        val second = backfill(
+            cursors = cursors,
+            uploads = uploads,
+            written = kept,
+            uploadedDays = removed,
+            days = mapOf(day1 to true, day2 to true),
+        ).run(EarliestScan(dates = mapOf("steps" to day1)), day2, at)
+        assertTrue(second.cursor.finished)
+        assertEquals(2, second.cursor.uploaded)
+        assertEquals(listOf(day1, day2), removed)
+        assertEquals(day2.plusDays(1).toString(), second.cursor.nextDate)
+    }
+
+    @Test
+    fun cursorRoundTripResumesInsteadOfRestarting() {
+        val root = Files.createTempDirectory("backfill-cursor").toFile()
+        val store = LocalHealthStore(root)
+        val original = freshCursor(
+            earliest = day1,
+            yesterday = yesterday,
+            earliestByType = mapOf("steps" to day1.toString()),
+            at = at,
+        ).copy(nextDate = day2.toString(), doneDays = 1, uploaded = 1, emptyDays = 0)
+        store.writeBackfill(original)
+        val loaded = store.readBackfill()
+        assertEquals(original, loaded)
+        val planned = planCursor(
+            existing = loaded,
+            earliest = day1,
+            yesterday = yesterday,
+            earliestByType = mapOf("steps" to day1.toString()),
+            at = "2026-10-22T08:00:00+01:00",
+        )
+        assertEquals(day2.toString(), planned.nextDate)
+        assertEquals(1, planned.uploaded)
+        assertFalse(planned.finished)
+        val restarted = planCursor(
+            existing = loaded!!.copy(finished = true, summaryUploaded = true),
+            earliest = day1,
+            yesterday = yesterday,
+            earliestByType = mapOf("steps" to day1.toString()),
+            at = at,
+        )
+        assertEquals(day1.toString(), restarted.nextDate)
+        assertEquals(0, restarted.uploaded)
+    }
+
+    @Test
+    fun rateLimitWaitsAndOtherErrorsDoNot() = runBlocking {
+        val waits = mutableListOf<Long>()
+        var calls = 0
+        val value = HealthQuota.retrying(
+            attempts = 4,
+            initialDelayMillis = 10,
+            maxDelayMillis = 40,
+            sleep = { waits += it },
+        ) {
+            calls += 1
+            if (calls < 3) throw IllegalStateException("Quota exceeded")
+            "ok"
+        }
+        assertEquals("ok", value)
+        assertEquals(listOf(10L, 20L), waits)
+
+        var other = 0
+        val error = runCatching {
+            HealthQuota.retrying(attempts = 4, sleep = { error("should not wait") }) {
+                other += 1
+                throw IllegalStateException("parse")
+            }
+        }.exceptionOrNull()
+        assertEquals(1, other)
+        assertEquals("parse", error!!.message)
+        assertTrue(HealthQuota.isRateLimit(IllegalStateException("rate limit from Health Connect")))
+        assertFalse(HealthQuota.isRateLimit(IllegalStateException("parse")))
+    }
+
+    @Test
+    fun documentWithNoRecordsIsEmpty() {
+        val empty = dayDocument(day1, withStep = false)
+        val filled = dayDocument(day1, withStep = true)
+        val errored = buildHealthDay(
+            day1,
+            Instant.parse("2026-10-21T10:00:00Z"),
+            HealthDayInputs(),
+            readErrors = listOf(ReadErrorInput("steps", "denied")),
+        )
+        assertFalse(empty.records.hasRecords())
+        assertEquals(DayOutcome.EMPTY, emptyDayOutcome(empty))
+        assertNull(emptyDayOutcome(filled))
+        assertTrue(filled.records.hasRecords())
+        assertEquals(DayOutcome.ERROR, emptyDayOutcome(errored))
+    }
+
+    private var lastSummary: String = ""
+
+    private fun backfill(
+        cursors: MemoryCursors,
+        uploads: MutableList<String>,
+        written: MutableList<LocalDate> = mutableListOf(),
+        discarded: MutableList<LocalDate> = mutableListOf(),
+        uploadedDays: MutableList<LocalDate> = mutableListOf(),
+        days: Map<LocalDate, Boolean>,
+        errorOn: Set<LocalDate> = emptySet(),
+        cancelOn: LocalDate? = null,
+        upload: (suspend (String, ByteArray) -> DayUpload)? = null,
+    ): HistoryBackfill = HistoryBackfill(
+        cursors = cursors,
+        readDay = { date, _ ->
+            if (date == cancelOn) throw CancellationException("killed")
+            if (date in errorOn) {
+                buildHealthDay(
+                    date,
+                    Instant.parse("2026-10-21T10:00:00Z"),
+                    HealthDayInputs(),
+                    readErrors = listOf(ReadErrorInput("steps", "denied")),
+                )
+            } else {
+                dayDocument(date, withStep = days.getValue(date))
+            }
+        },
+        upload = upload ?: { name, bytes ->
+            uploads += name
+            if (name == BACKFILL_SUMMARY_NAME) lastSummary = bytes.toString(Charsets.UTF_8)
+            DayUpload(success = true)
+        },
+        onFileWritten = { date, _ -> written += date },
+        onUploaded = { uploadedDays += it },
+        onDiscard = { discarded += it },
+        allTypes = setOf("steps", "weight", "heartRate"),
+    )
+
+    private fun dayDocument(date: LocalDate, withStep: Boolean): HealthDayDocument {
+        val origin = OriginInput(
+            recordId = "r",
+            sourcePackage = "com.sec.android.app.shealth",
+            recordingMethod = "automatic",
+            lastModified = Instant.parse("2020-01-01T00:00:00Z"),
+        )
+        val inputs = if (withStep) {
+            val start = date.atStartOfDay(com.myself.app.export.LisbonTime.zone).toInstant()
+            HealthDayInputs(
+                steps = listOf(StepsInput(start, start.plusSeconds(60), 12, origin)),
+            )
+        } else {
+            HealthDayInputs()
+        }
+        return buildHealthDay(date, Instant.parse("2026-10-21T10:00:00Z"), inputs)
+    }
+
+    private class MemoryCursors : BackfillCursorStore {
+        var cursor: BackfillCursor? = null
+        override fun load(): BackfillCursor? = cursor
+        override fun save(cursor: BackfillCursor) {
+            this.cursor = cursor
+        }
+    }
+}
