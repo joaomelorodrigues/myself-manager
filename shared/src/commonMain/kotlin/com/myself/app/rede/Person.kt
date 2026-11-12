@@ -1,7 +1,7 @@
 package com.myself.app.rede
 
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 @Serializable
 data class Person(

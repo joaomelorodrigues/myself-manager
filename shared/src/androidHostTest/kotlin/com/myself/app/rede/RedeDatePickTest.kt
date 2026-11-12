@@ -1,0 +1,67 @@
+package com.myself.app.rede
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.myself.app.platform.localDateNow
+import com.myself.app.ui.theme.HealthSyncTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+class RedeDatePickTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun run(initial: String?): String? {
+        var last: String? = "unset"
+        rule.setContent {
+            var draft by remember { mutableStateOf(PersonDraft(name = "A", lastContact = initial)) }
+            HealthSyncTheme {
+                RedeScreen(RedeUi(page = "editar", draft = draft), {}, {}, {}, {}, { draft = it; last = it.lastContact }, {}, {}, {}, {}, {}, {})
+            }
+        }
+        rule.onNodeWithText(if (initial == null) "Escolher data" else "Último contacto").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("OK").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("OK").assertDoesNotExist()
+        return last
+    }
+
+    @Test
+    fun okWithoutChangingPicksToday() {
+        assertEquals(localDateNow().toString(), run(null))
+    }
+
+    @Test
+    fun aSavedDateComesBackUnchanged() {
+        assertEquals("2026-03-29", run("2026-03-29"))
+    }
+
+    @Test
+    fun cancelKeepsTheDraft() {
+        var last: String? = "unset"
+        rule.setContent {
+            HealthSyncTheme {
+                RedeScreen(RedeUi(page = "editar"), {}, {}, {}, {}, { last = it.lastContact }, {}, {}, {}, {}, {}, {})
+            }
+        }
+        rule.onNodeWithText("Escolher data").performClick()
+        rule.onNodeWithText("Cancelar").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Cancelar").assertDoesNotExist()
+        assertEquals("unset", last)
+    }
+}

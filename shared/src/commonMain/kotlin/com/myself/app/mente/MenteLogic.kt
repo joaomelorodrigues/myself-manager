@@ -1,10 +1,16 @@
 package com.myself.app.mente
 
+import com.myself.app.export.LisbonTime
+import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.stripAccents
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.toLocalDateTime
 import kotlin.random.Random
+import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 internal object MentePace {
     var fast: Boolean = false
@@ -31,10 +37,10 @@ internal object MentePace {
             var left = ms
             while (left > 0) {
                 paused.first { !it }
-                val start = System.nanoTime()
+                val start = TimeSource.Monotonic.markNow()
                 val interrupted = withTimeoutOrNull(left) { paused.first { it } } != null
                 if (!interrupted) return
-                left -= (System.nanoTime() - start) / 1_000_000
+                left -= start.elapsedNow().inWholeMilliseconds
             }
             return
         }
@@ -131,7 +137,7 @@ fun nBackScore(n: Int, percent: Int): Int = if (percent >= 70) n else (n - 1).co
 
 /** Day of an attempt in Lisbon. Attempts are stored as UTC instants; a 00:30 session in summer is still today. */
 fun attemptDay(at: String): String = runCatching {
-    java.time.Instant.parse(at).atZone(com.myself.app.export.LisbonTime.zone).toLocalDate().toString()
+    Instant.parse(at).toLocalDateTime(LisbonTime.zone).date.toString()
 }.getOrElse { at.take(10) }
 
 fun nextSessionStep(queue: List<String>, step: Int): Pair<Int, String>? {
@@ -172,7 +178,7 @@ fun chartScoreLabel(shown: Float, scores: List<Float>): String {
 }
 
 /** One decimal with a comma, as written in Portugal. */
-fun ptDecimal(value: Double): String = String.format(java.util.Locale.US, "%.1f", value).replace('.', ',')
+fun ptDecimal(value: Double): String = formatFixedPt(value, 1)
 
 /** Mean of the slow condition minus the fast one. Null when either side has no correct answers yet. */
 fun reactionCost(slow: List<Long>, fast: List<Long>): Double? {
@@ -194,8 +200,7 @@ fun cowanK(setSize: Int, hits: Int, changeTrials: Int, falseAlarms: Int, sameTri
 fun sameAnswer(typed: String, expected: String): Boolean = foldAnswer(typed) == foldAnswer(expected) && foldAnswer(expected).isNotEmpty()
 
 private fun foldAnswer(text: String): String =
-    java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
+    stripAccents(text.trim().lowercase())
         .replace(Regex("\\s+"), " ")
 
 /** Where the circles appear in a prospective-memory round: never first, never back to back, not always last. */

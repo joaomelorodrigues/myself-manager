@@ -1,8 +1,10 @@
 package com.myself.app.mente
 
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.temporal.WeekFields
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.plus
 
 enum class Evidence { FORTE, MODERADA, LIMITADA }
 
@@ -310,8 +312,13 @@ fun evidenceLabel(evidence: Evidence) = when (evidence) {
     Evidence.LIMITADA -> "Evidência limitada"
 }
 
-fun weekB(date: LocalDate): Boolean =
-    date.get(WeekFields.ISO.weekOfWeekBasedYear()) % 2 == 1
+fun weekB(date: LocalDate): Boolean = isoWeekOfYear(date) % 2 == 1
+
+/** ISO-8601 week number (weeks start on Monday; week 1 holds the year's first Thursday). */
+internal fun isoWeekOfYear(date: LocalDate): Int {
+    val thursday = date.plus(DayOfWeek.THURSDAY.isoDayNumber - date.dayOfWeek.isoDayNumber, DateTimeUnit.DAY)
+    return (thursday.dayOfYear - 1) / 7 + 1
+}
 
 /** About 10 minutes. Even ISO weeks are the original core; odd weeks use exercises 13–17. Tennis days stay light. */
 fun sessionPlan(date: LocalDate, tennis: Set<DayOfWeek>): List<String> {

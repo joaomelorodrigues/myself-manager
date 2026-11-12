@@ -1,8 +1,5 @@
 package com.myself.app.mente
 
-import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,12 +40,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.plusDays
+import com.myself.app.platform.randomUuid
+import com.myself.app.platform.uptimeMillis
+import com.myself.app.platform.vibrate
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
@@ -362,12 +363,12 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
     var incongruentRt by remember { mutableStateOf(listOf<Long>()) }
     var word by remember { mutableIntStateOf(0) }
     var color by remember { mutableIntStateOf(1) }
-    var started by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    var started by remember { mutableLongStateOf(uptimeMillis()) }
     var open by remember { mutableStateOf(true) }
     fun deal() {
         word = Random.nextInt(4)
         color = if (Random.nextBoolean()) word else (word + Random.nextInt(1, 4)) % 4
-        started = SystemClock.uptimeMillis()
+        started = uptimeMillis()
         open = true
     }
     fun advance(ok: Boolean, rt: Long) {
@@ -411,7 +412,7 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (name, tint) ->
                     BigButton(name, Modifier.weight(1f), tint) {
-                        advance(stroopIsInk(name, ink[color].first), SystemClock.uptimeMillis() - started)
+                        advance(stroopIsInk(name, ink[color].first), uptimeMillis() - started)
                     }
                 }
             }
@@ -479,13 +480,13 @@ private fun TrocaGame(onFinished: (PlayResult) -> Unit) {
     var switchRt by remember { mutableStateOf(listOf<Long>()) }
     var repeatRt by remember { mutableStateOf(listOf<Long>()) }
     var correct by remember { mutableIntStateOf(0) }
-    var started by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    var started by remember { mutableLongStateOf(uptimeMillis()) }
     var open by remember { mutableStateOf(true) }
     fun deal() {
         val switch = index > 0 && index % 3 == 0
         parity = if (switch) !parity else parity
         number = listOf(1, 2, 3, 4, 6, 7, 8, 9).random()
-        started = SystemClock.uptimeMillis()
+        started = uptimeMillis()
         open = true
     }
     LaunchedEffect(index) { deal() }
@@ -502,7 +503,7 @@ private fun TrocaGame(onFinished: (PlayResult) -> Unit) {
                 BigButton(label, Modifier.weight(1f)) {
                     if (!open) return@BigButton
                     open = false
-                    val rt = SystemClock.uptimeMillis() - started
+                    val rt = uptimeMillis() - started
                     val leftCorrect = if (parity) number % 2 == 0 else number < 5
                     val ok = isLeft == leftCorrect
                     if (ok) correct++
@@ -714,7 +715,7 @@ private fun RecordarGame(cards: List<RecallCard>, onCards: (List<RecallCard>) ->
             OutlinedTextField(answer, { answer = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Resposta") })
             BigButton("Guardar cartão") {
                 if (prompt.isBlank() || answer.isBlank()) return@BigButton
-                val id = java.util.UUID.randomUUID().toString()
+                val id = randomUuid()
                 // Asked for the first time tomorrow: quizzing it now, with the answer just typed, proves nothing.
                 val firstReview = todayDate.plusDays(RECALL_GAPS[0].toLong()).toString()
                 onCards(cards + RecallCard(id, prompt.trim(), answer.trim(), 0, firstReview))
@@ -823,11 +824,11 @@ private fun SchulteGame(startLevel: Int, onFinished: (PlayResult) -> Unit, onEng
                 }
                 if (started == 0L) {
                     onEngage()
-                    started = SystemClock.uptimeMillis()
+                    started = uptimeMillis()
                 }
                 next++
                     if (next > size * size) {
-                        val seconds = (SystemClock.uptimeMillis() - started) / 1000.0
+                        val seconds = (uptimeMillis() - started) / 1000.0
                         times = times + seconds
                         if (grid + 1 >= grids) {
                             val mean = times.average()
@@ -891,7 +892,7 @@ fun NBackPreview() {
 
 @Composable
 private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: () -> Unit) {
-    val context = LocalContext.current
+    val context = LocalPlatformContext.current
     var bpm by remember { mutableIntStateOf(startBpm.coerceIn(40, 90)) }
     var beat by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
@@ -912,8 +913,7 @@ private fun MaosGame(startBpm: Int, onFinished: (PlayResult) -> Unit, onEngage: 
                 continue
             }
             MentePace.hold(60_000L / bpm)
-            val vibrator = context.getSystemService(Vibrator::class.java)
-            if (!MentePace.fast) runCatching { vibrator?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE)) }
+            if (!MentePace.fast) runCatching { context.vibrate(25) }
             count++
             beat = count
             if (count % batch == 0) ask = true

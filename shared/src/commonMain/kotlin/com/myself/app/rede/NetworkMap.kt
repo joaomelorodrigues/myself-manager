@@ -14,11 +14,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myself.app.ui.theme.FoodEnd
 import com.myself.app.ui.theme.Primary
@@ -102,6 +106,7 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
     var scale by remember(people) { mutableFloatStateOf(1f) }
     var pan by remember(people) { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
     Box(
         modifier
             .fillMaxSize()
@@ -165,50 +170,40 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
                 val center = at(node)
                 val radius = if (node.kind == "eu") 28.dp.toPx() else 16.dp.toPx()
                 drawCircle(node.color, radius, center)
-                drawIntoCanvas { canvas ->
-                    val paint = android.graphics.Paint().apply {
-                        isAntiAlias = true
-                        textAlign = android.graphics.Paint.Align.CENTER
-                        color = Color.White.toArgb()
-                        textSize = 13.dp.toPx()
+                if (node.kind == "eu") {
+                    drawLabel(measurer, "Eu", center.x, center.y + 5.dp.toPx(), LabelAlign.CENTER, Color.White, 13.dp)
+                } else {
+                    val label = if (node.title.length > 18) node.title.take(17) + "…" else node.title
+                    val gap = radius + 8.dp.toPx()
+                    val align: LabelAlign
+                    val nameX: Float
+                    val nameY: Float
+                    when {
+                        node.x > 0.18f -> {
+                            align = LabelAlign.LEFT
+                            nameX = center.x + gap
+                            nameY = center.y + 4.dp.toPx()
+                        }
+                        node.x < -0.18f -> {
+                            align = LabelAlign.RIGHT
+                            nameX = center.x - gap
+                            nameY = center.y + 4.dp.toPx()
+                        }
+                        node.y < 0f -> {
+                            align = LabelAlign.CENTER
+                            nameX = center.x
+                            nameY = center.y - gap - 4.dp.toPx()
+                        }
+                        else -> {
+                            align = LabelAlign.CENTER
+                            nameX = center.x
+                            nameY = center.y + gap + 14.dp.toPx()
+                        }
                     }
-                    if (node.kind == "eu") {
-                        canvas.nativeCanvas.drawText("Eu", center.x, center.y + 5.dp.toPx(), paint)
-                    } else {
-                        val label = if (node.title.length > 18) node.title.take(17) + "…" else node.title
-                        paint.color = TextPrimary.toArgb()
-                        val gap = radius + 8.dp.toPx()
-                        val nameX: Float
-                        val nameY: Float
-                        when {
-                            node.x > 0.18f -> {
-                                paint.textAlign = android.graphics.Paint.Align.LEFT
-                                nameX = center.x + gap
-                                nameY = center.y + 4.dp.toPx()
-                            }
-                            node.x < -0.18f -> {
-                                paint.textAlign = android.graphics.Paint.Align.RIGHT
-                                nameX = center.x - gap
-                                nameY = center.y + 4.dp.toPx()
-                            }
-                            node.y < 0f -> {
-                                paint.textAlign = android.graphics.Paint.Align.CENTER
-                                nameX = center.x
-                                nameY = center.y - gap - 4.dp.toPx()
-                            }
-                            else -> {
-                                paint.textAlign = android.graphics.Paint.Align.CENTER
-                                nameX = center.x
-                                nameY = center.y + gap + 14.dp.toPx()
-                            }
-                        }
-                        canvas.nativeCanvas.drawText(label, nameX, nameY, paint)
-                        if (node.caption.isNotBlank()) {
-                            paint.color = node.color.toArgb()
-                            paint.textSize = 11.dp.toPx()
-                            val captionY = if (node.y < 0f && node.x in -0.18f..0.18f) nameY - 14.dp.toPx() else nameY + 14.dp.toPx()
-                            canvas.nativeCanvas.drawText(node.caption, nameX, captionY, paint)
-                        }
+                    drawLabel(measurer, label, nameX, nameY, align, TextPrimary, 13.dp)
+                    if (node.caption.isNotBlank()) {
+                        val captionY = if (node.y < 0f && node.x in -0.18f..0.18f) nameY - 14.dp.toPx() else nameY + 14.dp.toPx()
+                        drawLabel(measurer, node.caption, nameX, captionY, align, node.color, 11.dp)
                     }
                 }
             }
@@ -216,9 +211,32 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
     }
 }
 
-private fun Color.toArgb(): Int = android.graphics.Color.argb(
-    (alpha * 255).toInt(),
-    (red * 255).toInt(),
-    (green * 255).toInt(),
-    (blue * 255).toInt(),
-)
+private enum class LabelAlign { LEFT, CENTER, RIGHT }
+
+/**
+ * One line of text placed like `android.graphics.Paint.drawText`: [y] is the baseline and
+ * [x] is the left edge, centre or right edge depending on [align]. [size] is in dp so the
+ * labels keep their size whatever the system font scale.
+ */
+private fun DrawScope.drawLabel(
+    measurer: TextMeasurer,
+    text: String,
+    x: Float,
+    y: Float,
+    align: LabelAlign,
+    color: Color,
+    size: Dp,
+) {
+    val layout = measurer.measure(
+        text,
+        style = TextStyle(color = color, fontSize = size.toSp()),
+        softWrap = false,
+        maxLines = 1,
+    )
+    val left = when (align) {
+        LabelAlign.LEFT -> x
+        LabelAlign.CENTER -> x - layout.size.width / 2f
+        LabelAlign.RIGHT -> x - layout.size.width
+    }
+    drawText(layout, topLeft = Offset(left, y - layout.firstBaseline))
+}

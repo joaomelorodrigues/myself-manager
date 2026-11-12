@@ -1,10 +1,10 @@
 package com.myself.app.mente
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class MentePlanTest {
     @Test
@@ -31,6 +31,18 @@ class MentePlanTest {
         val plan = sessionPlan(monday, setOf(DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
         assertEquals(true, plan.contains("span"))
         assertEquals(false, plan.contains("nback"))
+    }
+
+    @Test
+    fun isoWeeksMatchAcrossYearEdges() {
+        // Same numbers as java.time WeekFields.ISO.weekOfWeekBasedYear().
+        assertEquals(46, isoWeekOfYear(LocalDate.parse("2026-11-09")))
+        assertEquals(47, isoWeekOfYear(LocalDate.parse("2026-11-16")))
+        assertEquals(53, isoWeekOfYear(LocalDate.parse("2026-12-31")))
+        assertEquals(53, isoWeekOfYear(LocalDate.parse("2027-01-03")))
+        assertEquals(1, isoWeekOfYear(LocalDate.parse("2027-01-04")))
+        assertEquals(1, isoWeekOfYear(LocalDate.parse("2024-12-30")))
+        assertEquals(52, isoWeekOfYear(LocalDate.parse("2023-01-01")))
     }
 
     @Test

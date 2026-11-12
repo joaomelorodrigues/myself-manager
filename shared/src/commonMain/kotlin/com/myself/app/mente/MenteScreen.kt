@@ -1,6 +1,5 @@
 package com.myself.app.mente
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,22 +25,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import android.app.Application
-import java.time.LocalDate
-import java.time.DayOfWeek
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.myself.app.export.LisbonTime
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.appContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.randomUuid
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_info
+import com.myself.app.resources.ic_mente
 import com.myself.app.treino.TennisPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.ui.theme.AppCard
@@ -53,7 +60,8 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
-import java.time.Instant
+import org.jetbrains.compose.resources.painterResource
+import kotlin.time.Clock
 
 data class MenteUi(
     val file: MenteFile = MenteFile(),
@@ -67,10 +75,11 @@ data class MenteUi(
     val confirmLeave: Boolean = false,
 )
 
-class MenteViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = MenteStore(app.filesDir)
+class MenteViewModel(app: PlatformContext) : ViewModel() {
+    private val context = app
+    private val store = MenteStore(app.filesPath)
     private val today get() = LisbonTime.today()
-    private val tennis get() = TennisPrefs.days(getApplication())
+    private val tennis get() = TennisPrefs.days(context)
     private val _ui = MutableStateFlow(
         MenteUi(
             file = store.read(),
@@ -134,7 +143,7 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveNote(kind: String, body: String, before: Int, after: Int) {
         if (body.isBlank()) return
-        val note = PrivateNote(java.util.UUID.randomUUID().toString(), kind, Instant.now().toString(), body, before, after)
+        val note = PrivateNote(randomUuid(), kind, Clock.System.now().toString(), body, before, after)
         val next = _ui.value.file.copy(notes = _ui.value.file.notes + note)
         store.write(next)
         _ui.update { it.copy(file = next) }
@@ -142,7 +151,7 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveIntention(text: String) {
         if (text.isBlank()) return
-        val item = Intention(java.util.UUID.randomUUID().toString(), text.trim(), today.toString(), null)
+        val item = Intention(randomUuid(), text.trim(), today.toString(), null)
         val next = _ui.value.file.copy(intentions = _ui.value.file.intentions + item)
         store.write(next)
         _ui.update { it.copy(file = next) }
@@ -165,10 +174,9 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
         val next = if (result.skipped) {
             _ui.value.file
         } else {
-            val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
+            val attempt = MenteAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level)
             _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt).also { saved ->
                 store.write(saved)
-                val context = getApplication<Application>()
                 viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, saved) } }
                 if (_ui.value.queue.isEmpty() || nextSessionStep(_ui.value.queue, _ui.value.step) == null) {
                     runCatching { ReminderScheduler.reschedule(context) }
@@ -187,7 +195,8 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
 
 @Composable
 fun MenteScreen(onClose: () -> Unit) {
-    val model: MenteViewModel = viewModel()
+    val context = LocalPlatformContext.current.appContext
+    val model: MenteViewModel = viewModel { MenteViewModel(context) }
     val state by model.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.reload() }
     // Game clocks stop behind the leave dialog and while the app is in the background.
@@ -198,19 +207,14 @@ fun MenteScreen(onClose: () -> Unit) {
         MentePace.paused.value = state.page == "play" && (state.confirmLeave || hidden)
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MentePace.paused.value = false } }
-    // Breathing and open monitoring run for minutes with little touching: keep the screen awake while playing.
-    val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(state.page) {
-        view.keepScreenOn = state.page == "play"
-        onDispose { view.keepScreenOn = false }
-    }
-    BackHandler {
+    PlatformBackHandler {
         val result = menteBack(MentePlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
         if (result is MenteBack.Close) onClose() else model.back()
     }
     when (state.page) {
         "info" -> MindInfo(mindExercise(state.exerciseId ?: "campo"), state.file.attempts, model::back)
-        "play" -> Column(Modifier.fillMaxSize()) {
+        // Breathing and open monitoring run for minutes with little touching: keep the screen awake while playing.
+        "play" -> Column(Modifier.fillMaxSize().keepScreenOn()) {
             Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     buildString {
@@ -284,7 +288,7 @@ fun MenteHub(
         }
         com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
             androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_mente),
+                painterResource(Res.drawable.ic_mente),
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
             )
@@ -341,7 +345,7 @@ fun MenteHub(
                     }
                     androidx.compose.material3.IconButton(onClick = { onInfo(exercise.id) }, modifier = Modifier.size(48.dp)) {
                         androidx.compose.material3.Icon(
-                            androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_info),
+                            painterResource(Res.drawable.ic_info),
                             contentDescription = "Sobre ${exercise.title}",
                             tint = TextSecondary,
                         )

@@ -459,10 +459,9 @@ class MentePlayTest {
 
     @Test
     fun sessionMovesFromBreathToRecallAndBackToTheList() {
-        val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Lisbon")).dayOfWeek
-        // AndroidViewModelFactory is a JVM-wide singleton, so under Robolectric the model can hold an earlier test's Application.
-        val model = androidx.lifecycle.ViewModelProvider(rule.activity)[MenteViewModel::class.java]
-        com.myself.app.treino.TennisPrefs.save(model.getApplication(), setOf(today))
+        val today = com.myself.app.export.LisbonTime.today().dayOfWeek
+        // MenteScreen builds its model from this activity's application context, so the tennis days go there.
+        com.myself.app.treino.TennisPrefs.save(rule.activity.applicationContext, setOf(today))
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
         untilNode({ exists("Mente leve") }, "Mente leve")
         click("Começar")
