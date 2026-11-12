@@ -1,13 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Myself logo: a lime "M" drawn in one stroke with a lilac dot, a person with raised arms.
+     Source: docs/logo/myself-logo.svg. Scaled to 72% so it stays inside the adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#F4FBF8"
-        android:pathData="M54,30c-7.2,0 -12.5,4.6 -14.5,10.2C37.4,34.6 32.2,30 25,30c-8.2,0 -14,6.4 -14,14.8 0,12.6 14.2,22.4 24.6,29.2 4.2,2.8 8.6,5 12.4,6.4 3.8,-1.4 8.2,-3.6 12.4,-6.4 10.4,-6.8 24.6,-16.6 24.6,-29.2 0,-8.4 -5.8,-14.8 -14,-14.8 -7.2,0 -12.4,4.6 -14.5,10.2C66.5,34.6 61.2,30 54,30z" />
-    <path
-        android:fillColor="#0E6B62"
-        android:pathData="M28,58h10l4,-10 6,18 5,-12h27v6H57l-2.2,5.2L48,47l-6,16 -3.2,-8H28z" />
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M300,724 V376 L512,616 L724,376 V724"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="112">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="0"
+                    android:endY="780"
+                    android:startX="0"
+                    android:startY="320"
+                    android:type="linear">
+                    <item android:color="#FFE6F98A" android:offset="0" />
+                    <item android:color="#FFC6E63C" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M448,318 a64,64 0 1,0 128,0 a64,64 0 1,0 -128,0">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="576"
+                    android:endY="382"
+                    android:startX="448"
+                    android:startY="254"
+                    android:type="linear">
+                    <item android:color="#FFD3C8FA" android:offset="0" />
+                    <item android:color="#FF9F8BEE" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>
