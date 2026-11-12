@@ -361,13 +361,13 @@ sealed interface MenteBack {
     data object Close : MenteBack
 }
 
-/** System back. A run in progress asks before leaving and never records a score. */
+/** System back. A run (or a game) in progress asks before leaving and never records a score. */
 fun menteBack(place: MentePlace): MenteBack = when {
     place.confirmLeave -> MenteBack.Update(place.copy(confirmLeave = false))
     place.page == "hub" -> MenteBack.Close
     place.page == "info" -> MenteBack.Update(place.copy(page = "hub", exerciseId = null))
-    place.page == "play" && place.engaged -> MenteBack.Update(place.copy(confirmLeave = true))
-    place.page == "play" -> MenteBack.Update(leaveExercise(place))
+    (place.page == "play" || place.page == "jogo") && place.engaged -> MenteBack.Update(place.copy(confirmLeave = true))
+    place.page == "play" || place.page == "jogo" -> MenteBack.Update(leaveExercise(place))
     else -> MenteBack.Close
 }
 

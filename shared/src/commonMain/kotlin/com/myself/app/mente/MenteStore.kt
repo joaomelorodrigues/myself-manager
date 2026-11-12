@@ -44,6 +44,8 @@ data class MenteFile(
     val cards: List<RecallCard> = emptyList(),
     val notes: List<PrivateNote> = emptyList(),
     val intentions: List<Intention> = emptyList(),
+    /** Best result per game in Mente → Jogos, by game id. Each finished game is also an attempt. */
+    val games: Map<String, GameBest> = emptyMap(),
 )
 
 @Serializable
