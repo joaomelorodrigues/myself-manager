@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -210,19 +211,21 @@ fun NavBar(
     ) {
         items.forEachIndexed { index, (label, icon) ->
             val on = index == selected
+            val pill by androidx.compose.animation.core.animateDpAsState(if (on) 44.dp else 36.dp, tween(180), label = "nav")
+            val fill by androidx.compose.animation.animateColorAsState(if (on) Lime else Color.Transparent, tween(180), label = "navFill")
             Box(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 52.dp)
                     .clip(CircleShape)
-                    .clickable { onSelect(index) }
-                    .padding(vertical = 4.dp),
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier
-                        .size(if (on) 44.dp else 36.dp)
+                        .size(pill)
                         .clip(CircleShape)
-                        .background(if (on) Lime else Color.Transparent),
+                        .background(fill),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
