@@ -113,7 +113,6 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             onToggle = treino::toggleSet,
             onBumpKg = treino::bumpKg,
             onBumpReps = treino::bumpReps,
-            onSwap = treino::swap,
             onLight = treino::setLight,
             onStopRest = treino::stopRest,
             onPauseRest = treino::pauseRest,

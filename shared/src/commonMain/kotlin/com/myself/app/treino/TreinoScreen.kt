@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,8 +46,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -89,7 +86,6 @@ fun TreinoScreen(
     onToggle: (Int, Int) -> Unit,
     onBumpKg: (Int, Int, Double) -> Unit,
     onBumpReps: (Int, Int, Int) -> Unit,
-    onSwap: (Int) -> Unit,
     onLight: (Boolean) -> Unit,
     onStopRest: () -> Unit,
     onPauseRest: () -> Unit = {},
@@ -125,7 +121,7 @@ fun TreinoScreen(
             }
             state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
             state.page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
-                state, onFocus, onToggle, onBumpKg, onBumpReps, onSwap, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
+                state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
                 onAddRest, onNotes,
             )
             else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onTennis, onResume)
@@ -146,13 +142,27 @@ private fun Lista(
     val program = programById(state.planId)
     val planDay = program.days.first { it.id == state.day }
     var ajustes by rememberSaveable { mutableStateOf(false) }
+    // Exercise open in the read-only view, as an index into today's session. Null when closed.
+    var preview by rememberSaveable { mutableStateOf<Int?>(null) }
+    val scroll = rememberScrollState()
     val resume = canResume(state.session)
     val done = state.session.finishedAt != null
+    preview?.let { index ->
+        ExercisePreview(
+            title = "${planDay.label} · Semana ${state.week}",
+            exercises = planDay.exercises,
+            doses = planDay.exercises.map { prescriptionFor(program, state.week, it, state.light) },
+            index = index,
+            onIndex = { preview = it },
+            onClose = { preview = null },
+        )
+        return
+    }
     Column(
         Modifier
             .fillMaxSize()
             .background(Color.Transparent)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -234,11 +244,24 @@ private fun Lista(
                 Text("Hoje uma caminhada rende mais. Podes treinar na mesma em Ajustes, escolhendo Leve.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        com.myself.app.ui.theme.SectionLabel("Exercícios")
+        Row(Modifier.fillMaxWidth()) {
+            com.myself.app.ui.theme.SectionLabel("Exercícios", Modifier.weight(1f).alignByBaseline())
+            TextButton(onClick = { preview = 0 }, modifier = Modifier.heightIn(min = 48.dp).alignByBaseline()) {
+                Text("Ver exercícios", color = Lilac, style = MaterialTheme.typography.labelLarge)
+            }
+        }
         com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
             planDay.exercises.forEachIndexed { index, exercise ->
                 val rx = prescriptionFor(program, state.week, exercise, state.light)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClickLabel = "Ver exercício") { preview = index },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Box(
                         Modifier.size(32.dp).clip(CircleShape).background(com.myself.app.ui.theme.SurfaceHigh),
                         contentAlignment = Alignment.Center,
@@ -254,6 +277,7 @@ private fun Lista(
                         modifier = Modifier.weight(1f),
                     )
                     Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text("›", color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.titleLarge)
                 }
             }
         }
@@ -282,7 +306,6 @@ private fun Sessao(
     onToggle: (Int, Int) -> Unit,
     onBumpKg: (Int, Int, Double) -> Unit,
     onBumpReps: (Int, Int, Int) -> Unit,
-    onSwap: (Int) -> Unit,
     onStopRest: () -> Unit,
     onPauseRest: () -> Unit,
     onFinish: (Boolean) -> Unit,
@@ -296,7 +319,9 @@ private fun Sessao(
     val exercises = state.session.exercises
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
     val header = exercises[current]
-    val cue = cueFor(programById(state.planId), state.day, header)
+    val program = programById(state.planId)
+    val cue = cueFor(program, state.day, header)
+    val dose = planFor(program, state.day, header)?.let { prescriptionFor(program, state.week, it, state.light) }
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
     val finishedExercises = exercises.count { it.sets.isNotEmpty() && it.sets.all { set -> set.done } }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
@@ -392,47 +417,34 @@ private fun Sessao(
                     onReps = { delta -> onBumpReps(current, setIndex, delta) },
                 )
             }
-            if (exercises.size > 1) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    exercises.forEachIndexed { index, logged ->
-                        val complete = logged.sets.isNotEmpty() && logged.sets.all { it.done }
-                        Surface(
-                            onClick = { onFocus(index) },
-                            shape = RoundedCornerShape(50),
-                            color = when {
-                                index == current -> Lilac
-                                complete -> Lime.copy(alpha = 0.18f)
-                                else -> com.myself.app.ui.theme.Surface
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ir para ${logged.name}" },
-                        ) {
-                            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    "${index + 1}",
-                                    color = if (index == current) Ink else if (complete) Lime else TextSecondary,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
-        GlowButton(
-            onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
-            enabled = !state.busy && state.session.finishedAt == null,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
-        ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
+        // Fixed bottom bar: the exercise pills sit just above Terminar, so they stay in the same
+        // place whatever the number of sets.
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (exercises.size > 1) {
+                ExercisePager(
+                    names = exercises.map { it.name },
+                    current = current,
+                    onSelect = onFocus,
+                    complete = { index -> exercises[index].sets.let { sets -> sets.isNotEmpty() && sets.all { it.done } } },
+                )
+            }
+            GlowButton(
+                onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
+                enabled = !state.busy && state.session.finishedAt == null,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
+        }
         if (maisAcoes) {
             com.myself.app.ui.theme.DismissDialog(onDismiss = { maisAcoes = false }, title = header.name) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    cue.steps.forEach { step ->
-                        Text("· $step", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
-                    }
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ExerciseInfo(cue, dose, chipColor = com.myself.app.ui.theme.SurfaceHigh)
                     Spacer(Modifier.height(8.dp))
                     ActionRow("Adicionar série") { onAddSet(current) }
                     if (current < exercises.lastIndex) ActionRow("Saltar") { maisAcoes = false; onSkip() }
-                    ActionRow("Trocar exercício") { onSwap(current) }
                     var notes by rememberSaveable { mutableStateOf(state.session.notes) }
                     androidx.compose.material3.OutlinedTextField(
                         value = notes,
@@ -444,21 +456,7 @@ private fun Sessao(
                 }
             }
         }
-        if (enlarged) {
-            Dialog(
-                onDismissRequest = { enlarged = false },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-            ) {
-                Box(Modifier.fillMaxSize().background(Color.White)) {
-                    WorkoutGif(cue.gif, header.name, cue.steps, Modifier.fillMaxSize())
-                    com.myself.app.ui.theme.CloseButton(
-                        onClick = { enlarged = false },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Ink.copy(alpha = 0.6f)),
-                        tint = Color.White,
-                    )
-                }
-            }
-        }
+        if (enlarged) GifZoom(cue.gif, header.name, cue.steps) { enlarged = false }
         if (confirmCancel) {
             com.myself.app.ui.theme.DismissDialog(
                 onDismiss = { confirmCancel = false },

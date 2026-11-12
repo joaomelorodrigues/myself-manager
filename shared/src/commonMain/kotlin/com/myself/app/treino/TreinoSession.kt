@@ -17,6 +17,7 @@ data class LoggedExercise(
     val id: String,
     val name: String,
     val datasetName: String,
+    /** True in sessions saved with the old exercise swap. Kept so those files still read the same. */
     val substitute: Boolean = false,
     val sets: List<LoggedSet> = emptyList(),
 )

@@ -15,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -33,6 +35,7 @@ import com.myself.app.saude.SaudeTopic
 import com.myself.app.saude.sampleSaude
 import com.myself.app.treino.LoggedExercise
 import com.myself.app.treino.LoggedSet
+import com.myself.app.treino.ExercisePreview
 import com.myself.app.treino.PlanDetail
 import com.myself.app.treino.PlanLibrary
 import com.myself.app.treino.ProgressScreen
@@ -41,6 +44,7 @@ import com.myself.app.treino.TreinoSession
 import com.myself.app.treino.TreinoUi
 import com.myself.app.treino.blankSession
 import com.myself.app.treino.nextWorkout
+import com.myself.app.treino.prescriptionFor
 import com.myself.app.treino.programById
 import com.myself.app.treino.weekStrip
 import com.myself.app.ui.theme.HealthSyncTheme
@@ -168,6 +172,33 @@ class UiShots {
         PlanDetail(program = programById("corpo-12"), active = false, onBack = {}, onStart = {})
     }
 
+    /** Scrolled to the last exercise: the day chips stay pinned under the top edge. */
+    @Test
+    fun planoDetalheFixo() {
+        rule.setContent {
+            HealthSyncTheme {
+                PlanDetail(program = programById("corpo-12"), active = false, onBack = {}, onStart = {})
+            }
+        }
+        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(9)
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "plano-detalhe-fixo.png"))
+    }
+
+    @Test
+    fun treinoExercicio() = shot("treino-exercicio") {
+        val program = programById("corpo-12")
+        val day = program.days.first()
+        ExercisePreview(
+            title = "${day.label} · Semana 1",
+            exercises = day.exercises,
+            doses = day.exercises.map { prescriptionFor(program, 1, it, light = false) },
+            index = 1,
+            onIndex = {},
+            onClose = {},
+        )
+    }
+
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
     fun treinoEsforco() = shot("treino-esforco") {
@@ -191,7 +222,6 @@ class UiShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onSwap = {},
             onLight = {},
             onStopRest = {},
             onFinish = {},
@@ -243,7 +273,6 @@ class UiShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onSwap = {},
             onLight = {},
             onStopRest = {},
             onFinish = {},
@@ -286,7 +315,6 @@ class UiShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onSwap = {},
             onLight = {},
             onStopRest = {},
             onFinish = {},
@@ -580,7 +608,7 @@ class UiShots {
         TreinoScreen(
             state = TreinoUi(planId = program.id, planName = program.name, startDate = start, date = start, page = "resumo", showSummary = true, session = session),
             onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
-            onSwap = {}, onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
+            onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
         )
     }
 

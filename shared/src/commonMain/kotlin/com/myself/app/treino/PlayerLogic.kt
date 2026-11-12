@@ -4,21 +4,46 @@ data class ExerciseCue(
     val gif: String?,
     val muscles: String,
     val steps: List<String>,
+    val equip: String = "",
+)
+
+/** The plan exercise behind a logged one. Sessions saved with an old swap carry the substitute's id. */
+fun planFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): PlanExercise? =
+    program.days.firstOrNull { it.id == dayId }?.exercises
+        ?.firstOrNull { it.id == logged.id || it.substitute.id == logged.id }
+
+/** Animation, muscles, equipment and every step of a plan exercise, for the read-only view. */
+fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
+    gif = exercise.gif.takeUnless { it.isBlank() },
+    muscles = musclesOf(exercise),
+    steps = exercise.steps,
+    equip = exercise.equip,
 )
 
 fun cueFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): ExerciseCue {
-    val plan = program.days.firstOrNull { it.id == dayId }?.exercises
-        ?.firstOrNull { it.id == logged.id || it.substitute.id == logged.id }
-    val gif = when {
-        plan == null -> null
-        logged.substitute || logged.id == plan.substitute.id -> plan.substitute.gif
-        else -> plan.gif
-    }.takeUnless { it.isNullOrBlank() }
-    val muscles = listOfNotNull(
-        plan?.target?.takeIf { it.isNotBlank() },
-        plan?.secondary?.takeIf { it.isNotBlank() },
-    ).joinToString(" · ")
-    return ExerciseCue(gif, muscles, plan?.steps.orEmpty().take(3))
+    val plan = planFor(program, dayId, logged) ?: return ExerciseCue(null, "", emptyList())
+    val legacySwap = logged.substitute || logged.id == plan.substitute.id
+    return if (legacySwap) {
+        cueOf(plan).copy(gif = plan.substitute.gif.takeUnless { it.isBlank() }, equip = plan.substitute.equip)
+    } else {
+        cueOf(plan)
+    }
+}
+
+private fun musclesOf(exercise: PlanExercise): String = listOfNotNull(
+    exercise.target.takeIf { it.isNotBlank() },
+    exercise.secondary.takeIf { it.isNotBlank() },
+).joinToString(" · ")
+
+/** "6–7" reads "Esforço 6–7/10". The light day's "6–7 (−1)" is one point lower: "Esforço 5–6/10". */
+fun effortText(rpe: String): String {
+    val base = rpe.substringBefore(" (").trim()
+    val value = if (rpe.contains("(−1)")) {
+        Regex("\\d+").replace(base) { match -> (match.value.toInt() - 1).coerceAtLeast(1).toString() }
+    } else {
+        base
+    }
+    return "Esforço $value/10"
 }
 
 fun toggleSetIn(session: TreinoSession, exerciseIndex: Int, setIndex: Int): TreinoSession {
