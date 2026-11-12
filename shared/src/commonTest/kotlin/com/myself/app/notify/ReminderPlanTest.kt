@@ -1,5 +1,6 @@
 package com.myself.app.notify
 
+import com.myself.app.treino.GYM_PLAN_ID
 import com.myself.app.treino.programById
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -12,7 +13,7 @@ import kotlin.test.assertNull
 class ReminderPlanTest {
     @Test
     fun trainingAlarmSkipsRestDays() {
-        val plan = programById("corpo-12")
+        val plan = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val tuesdayMorning = LocalDateTime(2026, 11, 10, 9, 0)
         val next = nextTrainingAlarm(plan, start, tuesdayMorning, 18, 0)!!
@@ -22,7 +23,7 @@ class ReminderPlanTest {
 
     @Test
     fun trainingAlarmSkipsADayAlreadyTrained() {
-        val plan = programById("corpo-12")
+        val plan = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val mondayMorning = LocalDateTime(2026, 11, 9, 9, 0)
         assertEquals(9, nextTrainingAlarm(plan, start, mondayMorning, 18, 0)!!.day)
@@ -32,7 +33,7 @@ class ReminderPlanTest {
 
     @Test
     fun finishedPlanSchedulesNoTrainingAlarm() {
-        val plan = programById("corpo-12")
+        val plan = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val longAfter = LocalDateTime(2027, 6, 1, 9, 0)
         assertNull(nextTrainingAlarm(plan, start, longAfter, 18, 0))

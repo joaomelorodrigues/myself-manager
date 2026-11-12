@@ -84,7 +84,7 @@ fun ProgressScreen(
         run {
             // At home there is no load: the week is counted in sets done, and the best set in reps.
             val home = program.home
-            val planSessions = finished.filter { it.planId == program.id }
+            val planSessions = sessionsOfPlan(finished, program, start)
             val volume = if (home) weeklySets(planSessions) else weeklyVolume(planSessions)
             val lastWeek = volume.indexOfLast { it.second > 0.0 }
             val cap = if (home) minOf(volume.size, maxOf(4, program.weeks)) else volume.size

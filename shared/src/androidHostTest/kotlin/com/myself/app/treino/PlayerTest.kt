@@ -25,6 +25,8 @@ import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.myself.app.platform.bundledFileExists
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.plusDays
 import com.myself.app.resources.Res
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,9 +51,10 @@ class PlayerTest {
 
     @Test
     fun everyPlanExerciseHasAGifAsset() {
-        // Every phase of every day, so the harder versions of the at-home plans are checked too.
-        val exercises = PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }
-        assertTrue(exercises.distinctBy { it.id }.size > 150)
+        // Every phase of every day of both plans, and of the retired plans that old sessions still name.
+        val exercises = ALL_PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }
+        assertTrue(exercises.distinctBy { it.id }.size > 170)
+        assertTrue(PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }.distinctBy { it.id }.size > 90)
         exercises.forEach { exercise ->
             assertTrue("${exercise.pt} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
             assertTrue(
@@ -240,9 +243,17 @@ class PlayerRotationTest {
 
     @Test
     fun kgSurvivesRotation() {
+        // The gym plan from a Monday two weeks ahead: the session is always Treino A, whatever today is.
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val monday = com.myself.app.export.LisbonTime.today().mondayOfWeek().plusDays(14)
+        TreinoStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, monday.toString()))
         var controller = Robolectric.buildActivity(PlayerHostActivity::class.java).setup()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Começar treino").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        // Past the warm-up, to the squat.
+        rule.onNodeWithContentDescription("Ir para Agachamento com barra").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onAllNodesWithContentDescription("Mais kg")[0].performSemanticsAction(SemanticsActions.OnClick)

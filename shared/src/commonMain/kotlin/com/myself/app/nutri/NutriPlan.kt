@@ -174,8 +174,9 @@ fun gymDayCodes(program: TrainingProgram): Set<String> {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
     return program.pattern.mapIndexedNotNull { index, slot ->
         if (slot < 0) return@mapIndexedNotNull null
-        val id = program.days.getOrNull(slot)?.id
-        if (id == null || id == "Z") null else names[index]
+        val day = program.days.getOrNull(slot)
+        // Easy zone-2 cardio is not a gym day.
+        if (day == null || day.zone2 || day.id == "Z") null else names[index]
     }.toSet()
 }
 

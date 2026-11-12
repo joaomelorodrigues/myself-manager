@@ -1,24 +1,52 @@
 package com.myself.app.treino
 
+import com.myself.app.export.LisbonTime
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.listFiles
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
 import com.myself.app.platform.renameTo
+import com.myself.app.platform.isAfter
+import com.myself.app.platform.minusDays
+import com.myself.app.platform.plusWeeks
 import com.myself.app.platform.writeText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ActivePlan(
-    val planId: String = "corpo-12",
+    val planId: String = GYM_PLAN_ID,
     val start: String = "2026-11-09",
+    /**
+     * The retired plan this one replaced, until the app has said so once. Left out of the JSON
+     * while null, so the file reads as before.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val replaced: String? = null,
 )
+
+/**
+ * The active plan in today's library. A plan that left the library becomes the new plan of the
+ * same kind (gym or home) and keeps its start date, so the week and phase carry on; if the new
+ * plan would already be over by [today], it starts again on this week's Monday.
+ */
+fun migrateActive(plan: ActivePlan, today: LocalDate): ActivePlan {
+    if (PROGRAMS.any { it.id == plan.planId }) return plan
+    val next = programById(currentPlanId(plan.planId))
+    val start = runCatching { LocalDate.parse(plan.start) }.getOrDefault(PLAN_START)
+    val end = start.plusWeeks(next.weeks.toLong()).minusDays(1)
+    val kept = if (today.isAfter(end)) today.mondayOfWeek() else start
+    return ActivePlan(next.id, kept.toString(), replaced = plan.planId)
+}
 
 /** One JSON file per session under filesDir/treinos. Works with no network. */
 class TreinoStore(root: Path) {
@@ -58,9 +86,13 @@ class TreinoStore(root: Path) {
         }
     }
 
-    fun readActive(): ActivePlan = synchronized(lock) {
+    /** The active plan, moved to the library plan of the same kind if it left the library (saved again). */
+    fun readActive(today: LocalDate = LisbonTime.today()): ActivePlan = synchronized(lock) {
         if (!activeFile.isFile) return@synchronized ActivePlan()
-        runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrDefault(ActivePlan())
+        val stored = runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrDefault(ActivePlan())
+        val current = migrateActive(stored, today)
+        if (current != stored) runCatching { activeFile.writeText(json.encodeToString(current)) }
+        current
     }
 
     fun writeActive(plan: ActivePlan) {

@@ -7,9 +7,8 @@ import kotlin.math.roundToInt
  *
  * Each set is its reps at a controlled ~4 s each plus ~15 s to get into position, then
  * the prescribed rest. The rest after the last set counts too: it is the walk to the next
- * station. Timed work ("30 min") counts its minutes. A timed set ("40 s", "30 s por lado")
- * counts its seconds on each side plus ~5 s to get into position, then the rest.
- * Ranges use their middle.
+ * station. A timed set ("40 s", "30 s por lado", "5 min") counts its seconds on each side plus
+ * ~5 s to get into position, then the rest. Ranges use their middle.
  */
 
 const val SECONDS_PER_REP = 4
@@ -22,20 +21,30 @@ data class TimedWork(val seconds: Int, val sides: Int) {
 }
 
 private val TIMED_SET = Regex("^\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?\\s*s(?:\\s|$)")
+private val TIMED_MINUTES = Regex("^\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?\\s*min(?:\\s|$)")
 
 private fun bothSides(reps: String): Boolean =
     reps.contains("por perna") || reps.contains("/lado") || reps.contains("por lado")
 
 /**
- * A set held or worked for a number of seconds: "30 s" → 30 s once, "30–40 s" → 35 s,
- * "30 s por lado" → 30 s on each side. Null for reps ("8–10") and for whole blocks in minutes ("30 min").
+ * A set held or worked against the clock: "30 s" → 30 s once, "30–40 s" → 35 s,
+ * "30 s por lado" → 30 s on each side, "5 min" → 300 s (a warm-up or a cardio block). Null for reps ("8–10").
  */
 fun timedWork(reps: String): TimedWork? {
-    val match = TIMED_SET.find(reps) ?: return null
-    val low = match.groupValues[1].toInt()
-    val high = match.groupValues[2].toIntOrNull() ?: low
-    return TimedWork(((low + high) / 2.0).roundToInt(), if (bothSides(reps)) 2 else 1)
+    TIMED_SET.find(reps)?.let { match ->
+        val low = match.groupValues[1].toInt()
+        val high = match.groupValues[2].toIntOrNull() ?: low
+        return TimedWork(((low + high) / 2.0).roundToInt(), if (bothSides(reps)) 2 else 1)
+    }
+    val minutes = TIMED_MINUTES.find(reps) ?: return null
+    val low = minutes.groupValues[1].toInt()
+    val high = minutes.groupValues[2].toIntOrNull() ?: low
+    return TimedWork(((low + high) * 30.0).roundToInt(), 1)
 }
+
+/** The seconds of one side of a timed set: "45 s", or "5 min" for whole minutes. */
+fun timedLabel(work: TimedWork): String =
+    if (work.seconds >= 60 && work.seconds % 60 == 0) "${work.seconds / 60} min" else "${work.seconds} s"
 
 /** Middle of a rep prescription, doubled for "por perna" and "/lado". Null for timed work. */
 fun repsPerSet(reps: String): Double? {
@@ -73,9 +82,9 @@ fun exerciseSeconds(rx: Prescription): Int {
 fun sessionSeconds(program: TrainingProgram, week: Int, exercises: List<PlanExercise>, light: Boolean): Int =
     exercises.sumOf { exerciseSeconds(prescriptionFor(program, week, it, light)) }
 
-/** Average session length of a program in its first week, for the plan cards. */
+/** Average session length of a program in its first week, for the plan cards. Easy cardio days do not count. */
 fun programSessionSeconds(program: TrainingProgram): Int {
-    val days = program.days.filter { it.exercises.isNotEmpty() }
+    val days = program.days.filter { it.exercises.isNotEmpty() && !it.zone2 }
     if (days.isEmpty()) return 0
     return days.sumOf { sessionSeconds(program, 1, exercisesFor(program, it.id, 1), light = false) } / days.size
 }

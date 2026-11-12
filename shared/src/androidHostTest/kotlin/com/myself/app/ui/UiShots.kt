@@ -77,7 +77,7 @@ class UiShots {
 
     @Test
     fun hoje() = shot("hoje") {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val day = program.days.first()
         val start = LocalDate.parse("2026-11-09")
         val today = LocalDate.parse("2026-11-09")
@@ -86,8 +86,9 @@ class UiShots {
         HomeScreen(
             plan = program,
             sessionTitle = day.label,
-            heroGif = day.exercises.first().gif,
+            heroGif = com.myself.app.treino.heroGif(day.exercises),
             exerciseCount = day.exercises.size,
+            sessionDuration = com.myself.app.treino.durationLabel(com.myself.app.treino.sessionSeconds(program, 1, day.exercises, light = false)),
             week = weekStrip(program, start, today, emptyList()),
             nextWhen = "${nextDay.weekdayName} · ${nextDay.label}",
             nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
@@ -153,12 +154,12 @@ class UiShots {
 
     @Test
     fun planos() = shot("planos") {
-        PlanLibrary(activeId = "corpo-12", onOpen = {}, onBack = {})
+        PlanLibrary(activeId = com.myself.app.treino.GYM_PLAN_ID, onOpen = {}, onBack = {})
     }
 
     @Test
     fun planoDetalhe() = shot("plano-detalhe") {
-        PlanDetail(program = programById("corpo-12"), active = false, onBack = {}, onStart = {})
+        PlanDetail(program = programById(com.myself.app.treino.GYM_PLAN_ID), active = false, onBack = {}, onStart = {})
     }
 
     /** Scrolled to the last exercise: the day chips stay pinned under the top edge. */
@@ -166,7 +167,7 @@ class UiShots {
     fun planoDetalheFixo() {
         rule.setContent {
             HealthSyncTheme {
-                PlanDetail(program = programById("corpo-12"), active = false, onBack = {}, onStart = {})
+                PlanDetail(program = programById(com.myself.app.treino.GYM_PLAN_ID), active = false, onBack = {}, onStart = {})
             }
         }
         rule.onNodeWithTag("plan-detail-list").performScrollToIndex(9)
@@ -176,13 +177,13 @@ class UiShots {
 
     @Test
     fun treinoExercicio() = shot("treino-exercicio") {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val day = program.days.first()
         ExercisePreview(
             title = "${day.label} · Semana 1",
             exercises = day.exercises,
             doses = day.exercises.map { prescriptionFor(program, 1, it, light = false) },
-            index = 1,
+            index = 3,
             onIndex = {},
             onClose = {},
         )
@@ -191,12 +192,12 @@ class UiShots {
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
     fun treinoEsforco() = shot("treino-esforco") {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         TreinoScreen(
             state = TreinoUi(
                 week = 1,
-                day = "A",
+                day = "GA",
                 planId = program.id,
                 planName = program.name,
                 startDate = start,
@@ -227,22 +228,24 @@ class UiShots {
 
     @androidx.compose.runtime.Composable
     private fun playerShot(done: Boolean) {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         TreinoScreen(
             state = TreinoUi(
                 week = 1,
-                day = "A",
+                day = "GA",
                 planId = program.id,
                 planName = program.name,
                 startDate = start,
                 date = start,
                 phaseName = "Fase 1 · Base e técnica",
-                exerciseIndex = 0,
-                session = blankSession(start, 1, "A", false, program).let { session ->
+                exerciseIndex = 2,
+                session = blankSession(start, 1, "GA", false, program).let { session ->
                     session.copy(
                         exercises = session.exercises.mapIndexed { index, exercise ->
-                            if (index == 0) {
+                            if (index < 2) {
+                                exercise.copy(sets = exercise.sets.map { it.copy(done = true) })
+                            } else if (index == 2) {
                                 exercise.copy(
                                     sets = exercise.sets.map { set ->
                                         set.copy(done = done, kg = 40.0, reps = 8)
@@ -270,21 +273,24 @@ class UiShots {
 
     @Test
     fun treino() = shot("treino") {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         TreinoScreen(
             state = TreinoUi(
                 week = 1,
-                day = "A",
+                day = "GA",
                 planId = program.id,
                 planName = program.name,
                 startDate = start,
                 date = start,
                 phaseName = "Fase 1 · Base e técnica",
-                session = blankSession(start, 1, "A", false, program).let { session ->
+                exerciseIndex = 2,
+                session = blankSession(start, 1, "GA", false, program).let { session ->
                     session.copy(
                         exercises = session.exercises.mapIndexed { index, exercise ->
-                            if (index == 0) {
+                            if (index < 2) {
+                                exercise.copy(sets = exercise.sets.map { it.copy(done = true) })
+                            } else if (index == 2) {
                                 exercise.copy(
                                     sets = exercise.sets.mapIndexed { setIndex, set ->
                                         set.copy(done = setIndex == 0, kg = 40.0, reps = 8)
@@ -312,12 +318,13 @@ class UiShots {
 
     @Test
     fun progressoVazio() = shot("progresso-vazio") {
-        ProgressScreen(history = emptyList(), program = programById("corpo-12"), start = LocalDate.parse("2026-11-09"))
+        ProgressScreen(history = emptyList(), program = programById(com.myself.app.treino.GYM_PLAN_ID), start = LocalDate.parse("2026-11-09"))
     }
 
     @Test
     fun progresso() = shot("progresso") {
         val sets = listOf(LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true))
+        // The first two were saved with the first 12-week plan; they carry over to the gym plan.
         val history = listOf(
             TreinoSession(
                 date = "2026-11-09",
@@ -336,12 +343,13 @@ class UiShots {
             TreinoSession(
                 date = "2026-11-16",
                 week = 2,
-                day = "A",
+                day = "GA",
+                planId = com.myself.app.treino.GYM_PLAN_ID,
                 finishedAt = "2026-11-16T19:00:00+00:00",
                 exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = listOf(LoggedSet(70.0, 6, true), LoggedSet(70.0, 6, true)))),
             ),
         )
-        ProgressScreen(history = history, program = programById("corpo-12"), start = LocalDate.parse("2026-11-09"))
+        ProgressScreen(history = history, program = programById(com.myself.app.treino.GYM_PLAN_ID), start = LocalDate.parse("2026-11-09"))
     }
 
     @Test
@@ -636,9 +644,9 @@ class UiShots {
 
     @Test
     fun treinoResumo() = shot("treino-resumo") {
-        val program = programById("corpo-12")
+        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
-        val session = blankSession(start, 1, "A", false, program).let { s ->
+        val session = blankSession(start, 1, "GA", false, program).let { s ->
             s.copy(
                 finishedAt = "2026-11-09T19:00:00+00:00",
                 durationMinutes = 48,

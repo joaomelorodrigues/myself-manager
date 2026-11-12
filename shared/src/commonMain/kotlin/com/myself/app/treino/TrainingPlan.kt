@@ -9,7 +9,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
-/** Monday 9 Nov 2026, week 1 of the 12-week plan. */
+/** Monday 9 Nov 2026, week 1 of the first 12-week plan. Also the start of an active plan saved without one. */
 val PLAN_START: LocalDate = LocalDate(2026, 11, 9)
 
 const val PLAN_WEEKS = 12
@@ -46,8 +46,10 @@ data class PlanExercise(
     val gif: String,
     val substitute: Substitute,
     val legs: Boolean,
-    /** Done against the clock: the plan gives seconds ("30 s") instead of reps. */
+    /** Done against the clock: the plan gives seconds ("30 s") or minutes ("5 min") instead of reps. */
     val timed: Boolean = false,
+    /** The same dose in every phase, whatever the role: warm-up, cool-down and steady cardio. */
+    val fixed: Prescription? = null,
 )
 
 data class Prescription(
@@ -174,8 +176,13 @@ internal fun ex(
     repNote: String? = null,
     legs: Boolean = false,
     timed: Boolean = false,
-) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed)
+    fixed: Prescription? = null,
+) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed, fixed)
 
+/**
+ * The days of the first 12-week plan ("corpo-12"). That plan left the library; it stays here so
+ * sessions saved with it keep their exercises, animations and doses (LegacyPrograms.kt).
+ */
 val PLAN_DAYS: Map<DayKey, PlanDay> = mapOf(
     DayKey.A to PlanDay(DayKey.A, "Treino A", "Segunda", listOf(
         ex("0043", "Agachamento com barra", "barbell full squat", "Glúteos", "quadríceps, isquiotibiais, gémeos, core", "Barra", Role.P,
@@ -252,8 +259,16 @@ val MAIN_LIFTS: List<Pair<String, DayKey>> = listOf(
     "0739" to DayKey.C,
 )
 
-fun exerciseById(id: String): PlanExercise? =
-    PLAN_DAYS.values.asSequence().flatMap { it.exercises }.firstOrNull { it.id == id || it.substitute.id == id }
+/**
+ * Any exercise the app has ever planned, by dataset id: the library plans first, then the retired
+ * ones. An exercise's own id wins over a plan that only listed it as the old swap, so the leg press
+ * is the leg press and not the squat it once replaced.
+ */
+fun exerciseById(id: String): PlanExercise? {
+    val known = ALL_PROGRAMS.asSequence().flatMap { it.days.asSequence() }.flatMap { it.allExercises().asSequence() } +
+        PLAN_DAYS.values.asSequence().flatMap { it.exercises.asSequence() }
+    return known.firstOrNull { it.id == id } ?: known.firstOrNull { it.substitute.id == id }
+}
 
 fun planExercise(day: DayKey, id: String): PlanExercise? =
     PLAN_DAYS.getValue(day).exercises.firstOrNull { it.id == id }
