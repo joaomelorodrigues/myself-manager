@@ -12,8 +12,8 @@
 		4482060698C31292FC3B99A3 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 53B4B42F48DE988451DF3FAF /* UserNotifications.framework */; };
 		860E82D8F2C462452547F145 /* BackgroundTasks.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0CFD1AFA6EDF6C6F682AE6F3 /* BackgroundTasks.framework */; };
 		A1DD9C5CEFDC5A610EFCD0BC /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 406949BDE05A97C338FFFAD2 /* HealthKit.framework */; };
+		E834FF6A70B77E0AEF039109 /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D249FF954380D3964C4E0AF8 /* AVFAudio.framework */; };
 		E9D1E4ACF2F4B72CB117DD6C /* Contacts.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1A415F2F30994F30BB63F5F0 /* Contacts.framework */; };
-		B7A3D2F1C4E5968A0D1F2E3C /* AVFAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C2E8A9D1B3F4A6E7D8C9B0A /* AVFAudio.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,11 +21,11 @@
 		1A415F2F30994F30BB63F5F0 /* Contacts.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Contacts.framework; path = System/Library/Frameworks/Contacts.framework; sourceTree = SDKROOT; };
 		406949BDE05A97C338FFFAD2 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		53B4B42F48DE988451DF3FAF /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
-		5C2E8A9D1B3F4A6E7D8C9B0A /* AVFAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFAudio.framework; path = System/Library/Frameworks/AVFAudio.framework; sourceTree = SDKROOT; };
 		668CECA83ACC03A83C85A623 /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
 		86038AE1032E284E79B32AD6 /* iosApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C117AD187833E2513BD2F553 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C49B0B02429FBBC9F867DDE1 /* iosApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
+		D249FF954380D3964C4E0AF8 /* AVFAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFAudio.framework; path = System/Library/Frameworks/AVFAudio.framework; sourceTree = SDKROOT; };
 		F543015C899423D4B01CEB2E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -38,7 +38,7 @@
 				860E82D8F2C462452547F145 /* BackgroundTasks.framework in Frameworks */,
 				4482060698C31292FC3B99A3 /* UserNotifications.framework in Frameworks */,
 				E9D1E4ACF2F4B72CB117DD6C /* Contacts.framework in Frameworks */,
-				B7A3D2F1C4E5968A0D1F2E3C /* AVFAudio.framework in Frameworks */,
+				E834FF6A70B77E0AEF039109 /* AVFAudio.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -59,7 +59,7 @@
 		3666012298E772D226418813 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
-				5C2E8A9D1B3F4A6E7D8C9B0A /* AVFAudio.framework */,
+				D249FF954380D3964C4E0AF8 /* AVFAudio.framework */,
 				0CFD1AFA6EDF6C6F682AE6F3 /* BackgroundTasks.framework */,
 				1A415F2F30994F30BB63F5F0 /* Contacts.framework */,
 				406949BDE05A97C338FFFAD2 /* HealthKit.framework */,
