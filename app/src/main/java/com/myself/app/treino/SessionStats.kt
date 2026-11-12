@@ -1,0 +1,174 @@
+package com.myself.app.treino
+
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+enum class DayMark { DONE, MISSED, TODAY, AHEAD }
+
+data class CalendarCell(
+    val week: Int,
+    val dayId: String,
+    val date: LocalDate,
+    val mark: DayMark,
+)
+
+data class SessionRecap(
+    val volumeKg: Double,
+    val setsDone: Int,
+    val setsPlanned: Int,
+    val prs: List<String>,
+)
+
+fun sessionVolume(session: TreinoSession): Double =
+    session.exercises.sumOf { exercise ->
+        exercise.sets.filter { it.done }.sumOf { set -> (set.kg ?: 0.0) * (set.reps ?: 0) }
+    }
+
+fun personalRecords(session: TreinoSession, earlier: List<TreinoSession>): List<String> =
+    session.exercises.mapNotNull { exercise ->
+        val best = exercise.sets.filter { it.done }.mapNotNull { it.kg }.maxOrNull() ?: return@mapNotNull null
+        val previousBest = earlier
+            .flatMap { it.exercises }
+            .filter { it.id == exercise.id }
+            .flatMap { it.sets }
+            .mapNotNull { it.kg }
+            .maxOrNull()
+        if (previousBest == null || best > previousBest) {
+            "${exercise.name} · ${formatKg(best)} kg"
+        } else {
+            null
+        }
+    }
+
+fun recap(session: TreinoSession, earlier: List<TreinoSession>): SessionRecap = SessionRecap(
+    volumeKg = sessionVolume(session),
+    setsDone = session.exercises.sumOf { exercise -> exercise.sets.count { it.done } },
+    setsPlanned = session.exercises.sumOf { it.sets.size },
+    prs = personalRecords(session, earlier),
+)
+
+fun weeklyVolume(history: List<TreinoSession>): List<Pair<Int, Double>> =
+    (1..PLAN_WEEKS).map { week ->
+        week to history.filter { it.week == week && it.finishedAt != null }.sumOf { sessionVolume(it) }
+    }
+
+data class WeekDot(val label: String, val state: String, val today: Boolean = false)
+
+fun weekStrip(
+    program: TrainingProgram,
+    start: LocalDate,
+    today: LocalDate,
+    finished: List<TreinoSession>,
+    tennis: Set<DayOfWeek> = emptySet(),
+): List<WeekDot> {
+    val labels = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
+    val monday = today.with(DayOfWeek.MONDAY)
+    val done = finished.filter { it.finishedAt != null }.map { it.date to it.day }.toSet()
+    return labels.mapIndexed { index, label ->
+        val date = monday.plusDays(index.toLong())
+        val slot = slotOn(program, start, date, tennis) ?: previewSlot(program, start, date, tennis)
+        val state = when {
+            date.dayOfWeek in tennis -> "tenis"
+            slot == null -> "descanso"
+            done.contains(date.toString() to slot.dayId) -> "feito"
+            date == today -> "hoje"
+            else -> "planeado"
+        }
+        WeekDot(label, state, today = date == today)
+    }
+}
+
+/** Training weekdays stay visible before the plan's start date. */
+private fun previewSlot(
+    program: TrainingProgram,
+    start: LocalDate,
+    date: LocalDate,
+    tennis: Set<DayOfWeek>,
+): SessionPick? {
+    if (!date.isBefore(start)) return null
+    val pattern = adaptPattern(program.pattern, tennis.blockedIndices())
+    val index = pattern[date.dayOfWeek.value - 1]
+    if (index < 0) return null
+    return SessionPick(1, program.days[index].id, date)
+}
+
+fun currentStreak(finished: List<TreinoSession>, today: LocalDate): Int {
+    val dates = finished
+        .filter { it.finishedAt != null }
+        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+        .distinct()
+        .sortedDescending()
+    if (dates.isEmpty() || dates.first().isBefore(today.minusDays(6))) return 0
+    var count = 1
+    for (index in 1 until dates.size) {
+        val gap = java.time.temporal.ChronoUnit.DAYS.between(dates[index], dates[index - 1])
+        if (gap in 1..7) count++ else break
+    }
+    return count
+}
+
+fun planCalendar(
+    program: TrainingProgram,
+    start: LocalDate,
+    today: LocalDate,
+    finished: List<TreinoSession>,
+    tennis: Set<DayOfWeek> = emptySet(),
+): List<CalendarCell> {
+    val done = finished.filter { it.finishedAt != null && it.planId == program.id }.map { it.date to it.day }.toSet()
+    return (1..program.weeks).flatMap { week ->
+        program.days.map { day ->
+            val date = dateOf(program, start, week, day.id, tennis)
+            val mark = when {
+                done.contains(date.toString() to day.id) -> DayMark.DONE
+                date.isAfter(today) -> DayMark.AHEAD
+                date == today -> DayMark.TODAY
+                else -> DayMark.MISSED
+            }
+            CalendarCell(week, day.id, date, mark)
+        }
+    }
+}
+
+/** Short Portuguese line for banners. Technical NAS text stays out of the main screens. */
+fun mensagemSimples(raw: String?): String {
+    if (raw.isNullOrBlank()) return "Sem novidades."
+    val head = raw
+        .substringBefore(" DSM response:")
+        .substringBefore(" Earlier attempt")
+        .replace(Regex("\\(error \\d+\\)"), "")
+        .replace(Regex("(?i)error \\d+"), "")
+        .trim()
+    return when {
+        head.contains("OpenVPN", true) || head.contains("unreachable", true) || head.contains("não está acessível", true) ->
+            "O NAS não está acessível. Os dados ficam no telemóvel."
+        head.contains("revoked", true) || head.contains("device token", true) || head.contains("já não reconhece", true) ->
+            "O NAS já não reconhece este telemóvel. É preciso um código novo."
+        head.contains("one-time", true) || head.contains("autenticador", true) ->
+            "O NAS pediu o código do autenticador."
+        head.contains("password", true) || head.contains("palavra-passe", true) || head.contains("username", true) ->
+            "O NAS não aceitou o nome ou a palavra-passe."
+        head.contains("permission", true) || head.contains("permissão", true) ->
+            "Falta permissão no Health Connect."
+        head.contains("not installed", true) || head.contains("not available", true) || head.contains("não está instalado", true) ->
+            "O Health Connect não está disponível."
+        head.contains("needs an update", true) ->
+            "O Health Connect precisa de uma atualização."
+        head.contains("incomplete", true) || head.contains("Falta configurar", true) || head.contains("Save NAS", true) ->
+            "Falta configurar o NAS."
+        head.contains("empty days", true) ->
+            head.replace("Skipped ", "").replace(" empty days.", " dias sem dados foram ignorados.")
+        head.contains("history cleared", true) || head.contains("limpo", true) ->
+            "Histórico de sincronização limpo."
+        head.contains("Connected", true) || head.contains("Ligação ao NAS", true) ->
+            "Ligação ao NAS confirmada."
+        head.contains("Uploaded", true) || head.contains("concluída", true) || head.contains("Treinos enviados", true) ->
+            "Sincronização concluída."
+        head.contains("queued", true) || head.contains("fila", true) ->
+            "Fica na fila e tenta outra vez quando houver rede."
+        else -> if (head.any { it.isLetter() && it.code > 127 } || head.contains("O ") || head.contains("A ")) {
+            head.take(180)
+        } else {
+            "Não foi possível terminar. Os dados ficam no telemóvel."
+        }
+    }
+}

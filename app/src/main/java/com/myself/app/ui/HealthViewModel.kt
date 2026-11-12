@@ -1,0 +1,429 @@
+package com.myself.app.ui
+
+import android.app.Application
+import android.content.Context
+import android.os.PowerManager
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.myself.app.backfill.summaryMessage
+import com.myself.app.health.HealthConnectGateway
+import com.myself.app.health.HealthPermissions
+import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.settings.NasSettings
+import com.myself.app.settings.SettingsRepository
+import com.myself.app.store.LocalHealthStore
+import com.myself.app.store.SyncLogEntry
+import com.myself.app.sync.NasSignIn
+import com.myself.app.sync.SyncScheduler
+import com.myself.app.sync.signInToNas
+import androidx.health.connect.client.HealthConnectClient
+
+data class UiState(
+    val healthAvailable: Boolean = false,
+    val healthNeedsUpdate: Boolean = false,
+    val healthStatus: String = "Checking Health Connect…",
+    val grantedCount: Int = 0,
+    val requiredCount: Int = HealthPermissions.all().size,
+    val backgroundGranted: Boolean = false,
+    val historyGranted: Boolean = false,
+    val dataGranted: Boolean = false,
+    val settingsComplete: Boolean = false,
+    val baseUrl: String = NasSettings.DEFAULT_BASE_URL,
+    val username: String = "",
+    val folder: String = NasSettings.DEFAULT_BASE_FOLDER,
+    val deviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
+    val trustSelfSigned: Boolean = true,
+    val hasPassword: Boolean = false,
+    val lastSuccess: String? = null,
+    val lastError: String? = null,
+    val pendingCount: Int = 0,
+    val log: List<SyncLogEntry> = emptyList(),
+    val batteryUnrestricted: Boolean = false,
+    val syncRunning: Boolean = false,
+    val todaySteps: Long? = null,
+    val sleepHours: Double? = null,
+    val historyFeatureAvailable: Boolean = false,
+    val history: HistoryUi = HistoryUi(),
+    val banner: String? = null,
+    val deviceTrusted: Boolean = false,
+    val otpNeeded: Boolean = false,
+    val otpPrompt: OtpPrompt? = null,
+)
+
+data class HistoryUi(
+    val running: Boolean = false,
+    val paused: Boolean = false,
+    val currentDate: String? = null,
+    val done: Int = 0,
+    val total: Int = 0,
+    val uploaded: Int = 0,
+    val emptyDays: Int = 0,
+    val errors: Int = 0,
+    val earliest: String? = null,
+    val through: String? = null,
+    val earliestByType: Map<String, String> = emptyMap(),
+    val finished: Boolean = false,
+    val message: String? = null,
+)
+
+fun historyAccessMessage(featureAvailable: Boolean): String = if (featureAvailable) {
+    "Sem a permissão de histórico, o Health Connect só mostra cerca de 30 dias antes da primeira autorização. Abre o Health Connect e permite dados antigos."
+} else {
+    "Esta versão do Health Connect não deixa ler dados antigos. As leituras ficam limitadas a cerca de 30 dias."
+}
+
+data class OtpPrompt(
+    val message: String,
+    val kind: String,
+    val backfillDays: Int,
+)
+
+class HealthViewModel(app: Application) : AndroidViewModel(app) {
+    private val gateway = HealthConnectGateway(app)
+    private val settings = SettingsRepository(app)
+    private val store = LocalHealthStore(app.filesDir)
+    private val _ui = MutableStateFlow(UiState())
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val manager = WorkManager.getInstance(app)
+            combine(
+                manager.getWorkInfosForUniqueWorkFlow(SyncScheduler.WORK_IMMEDIATE),
+                manager.getWorkInfosForUniqueWorkFlow(SyncScheduler.WORK_HISTORY),
+            ) { immediate, history ->
+                val syncing = immediate.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+                val backingUp = history.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+                syncing to backingUp
+            }.collect { (syncing, backingUp) ->
+                reload(syncRunning = syncing, historyRunning = backingUp)
+            }
+        }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            reload(syncRunning = _ui.value.syncRunning, historyRunning = _ui.value.history.running)
+        }
+    }
+
+    fun clearBanner() {
+        _ui.update { it.copy(banner = null) }
+    }
+
+    fun clearLog() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.clearLog() }
+            reload(
+                syncRunning = _ui.value.syncRunning,
+                historyRunning = _ui.value.history.running,
+                banner = "Sync history cleared.",
+            )
+        }
+    }
+
+    fun syncNow() = contactNas("manual", 0, requireHealth = true)
+
+    fun backfill(days: Int) = contactNas("backfill", days, requireHealth = true)
+
+    fun backfillAll() {
+        val state = _ui.value
+        if (!state.historyFeatureAvailable || !state.historyGranted) {
+            _ui.update { it.copy(banner = historyAccessMessage(state.historyFeatureAvailable)) }
+            return
+        }
+        contactNas("history", 0, requireHealth = true)
+    }
+
+    fun testNas() = contactNas("test", 0, requireHealth = false)
+
+    fun requestOtpPrompt() {
+        val state = _ui.value
+        _ui.update {
+            it.copy(
+                otpPrompt = OtpPrompt(
+                    message = state.lastError
+                        ?: "Enter the current code from your authenticator app. Myself remembers this phone afterwards.",
+                    kind = "test",
+                    backfillDays = 0,
+                ),
+            )
+        }
+    }
+
+    fun dismissOtp() {
+        _ui.update { it.copy(otpPrompt = null) }
+    }
+
+    fun submitOtp(code: String) {
+        val prompt = _ui.value.otpPrompt ?: return
+        val trimmed = code.trim()
+        if (trimmed.length < 6) {
+            _ui.update {
+                it.copy(otpPrompt = prompt.copy(message = "Enter the code from your authenticator app."))
+            }
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(banner = "Signing in with the one-time code…", otpPrompt = null) }
+            val auth = withContext(Dispatchers.IO) { signInToNas(getApplication(), trimmed) }
+            handleAuth(auth, prompt.kind, prompt.backfillDays)
+        }
+    }
+
+    private fun contactNas(kind: String, days: Int, requireHealth: Boolean) {
+        if (!readyForNas(requireHealth)) return
+        viewModelScope.launch {
+            _ui.update { it.copy(banner = "Contacting the NAS…", otpPrompt = null) }
+            val auth = withContext(Dispatchers.IO) { signInToNas(getApplication(), otpCode = null) }
+            handleAuth(auth, kind, days)
+        }
+    }
+
+    private suspend fun handleAuth(auth: NasSignIn, kind: String, days: Int) {
+        when (auth) {
+            is NasSignIn.Success -> {
+                if (kind == "test") {
+                    reload(syncRunning = _ui.value.syncRunning, historyRunning = _ui.value.history.running, banner = auth.message)
+                } else {
+                    val queued = when (kind) {
+                        "backfill" ->
+                            "Signed in. Backfill of $days days queued. Files stay on this phone until the NAS accepts them."
+                        "history" ->
+                            "Signed in. All history is running in the foreground, from the earliest record through yesterday. Empty days are skipped."
+                        else ->
+                            "Signed in. Sync queued. It runs when the phone has a network connection."
+                    }
+                    enqueue(kind, days, queued)
+                    reload(
+                        syncRunning = kind != "history" || _ui.value.syncRunning,
+                        historyRunning = kind == "history" || _ui.value.history.running,
+                        banner = queued,
+                    )
+                }
+            }
+            is NasSignIn.OtpRequired -> {
+                reload(syncRunning = _ui.value.syncRunning, banner = auth.message)
+                _ui.update {
+                    it.copy(
+                        otpPrompt = OtpPrompt(auth.message, kind, days),
+                        banner = auth.message,
+                    )
+                }
+            }
+            is NasSignIn.Failed -> {
+                if (auth.unreachable && kind != "test") {
+                    val queued = "${auth.message} The sync stays queued and will retry."
+                    enqueue(kind, days, queued)
+                    reload(
+                        syncRunning = kind != "history" || _ui.value.syncRunning,
+                        historyRunning = kind == "history" || _ui.value.history.running,
+                        banner = queued,
+                    )
+                } else {
+                    reload(
+                        syncRunning = _ui.value.syncRunning,
+                        historyRunning = _ui.value.history.running,
+                        banner = auth.message,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun readyForNas(requireHealth: Boolean): Boolean {
+        val state = _ui.value
+        if (!state.settingsComplete) {
+            _ui.update { it.copy(banner = "Save NAS settings before syncing.") }
+            return false
+        }
+        if (!requireHealth) return true
+        if (!state.healthAvailable) {
+            _ui.update { it.copy(banner = state.healthStatus) }
+            return false
+        }
+        if (!state.dataGranted) {
+            _ui.update { it.copy(banner = "Grant Health Connect read access first.") }
+            return false
+        }
+        return true
+    }
+
+    fun saveSettings(
+        baseUrl: String,
+        username: String,
+        password: String,
+        folder: String,
+        trustSelfSigned: Boolean,
+        deviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
+    ): String? {
+        val existing = settings.get()
+        val resolvedPassword = password.ifBlank { existing.password }
+        val normalized = try {
+            normalizeNasBaseUrl(baseUrl.trim())
+        } catch (e: IllegalArgumentException) {
+            return e.message
+        }
+        val folderTrimmed = folder.trim()
+        if (!folderTrimmed.startsWith("/")) {
+            return "The destination folder must start with /."
+        }
+        if (username.trim().isBlank() || resolvedPassword.isBlank()) {
+            return "Username and password are required."
+        }
+        val sameAccount = existing.username == username.trim() &&
+            runCatching { normalizeNasBaseUrl(existing.baseUrl) }.getOrDefault(existing.baseUrl) == normalized
+        settings.save(
+            NasSettings(
+                baseUrl = normalized,
+                username = username.trim(),
+                password = resolvedPassword,
+                destinationFolder = folderTrimmed,
+                trustSelfSigned = trustSelfSigned,
+                deviceId = if (sameAccount) existing.deviceId else null,
+                otpNeeded = if (sameAccount) existing.otpNeeded else false,
+                baseFolder = folderTrimmed,
+                deviceName = deviceName.trim().ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
+            ),
+        )
+        viewModelScope.launch {
+            reload(
+                syncRunning = _ui.value.syncRunning,
+                historyRunning = _ui.value.history.running,
+                banner = "NAS settings saved.",
+            )
+        }
+        return null
+    }
+
+    private fun enqueue(kind: String, days: Int, banner: String) {
+        val state = _ui.value
+        if (!state.settingsComplete) {
+            _ui.update { it.copy(banner = "Save NAS settings before syncing.") }
+            return
+        }
+        if (!state.healthAvailable) {
+            _ui.update { it.copy(banner = state.healthStatus) }
+            return
+        }
+        if (!state.dataGranted) {
+            _ui.update { it.copy(banner = "Grant Health Connect read access first.") }
+            return
+        }
+        if (kind == "history") {
+            SyncScheduler.enqueueHistory(getApplication())
+        } else {
+            SyncScheduler.enqueue(getApplication(), kind, days)
+        }
+        _ui.update {
+            it.copy(
+                syncRunning = if (kind == "history") it.syncRunning else true,
+                history = if (kind == "history") it.history.copy(running = true, paused = false) else it.history,
+                banner = banner,
+            )
+        }
+    }
+
+    private suspend fun reload(syncRunning: Boolean, historyRunning: Boolean = _ui.value.history.running, banner: String? = null) {
+        val loaded = withContext(Dispatchers.IO) { snapshot(syncRunning, historyRunning) }
+        _ui.update { current ->
+            loaded.copy(
+                banner = banner ?: current.banner,
+                otpPrompt = current.otpPrompt,
+            )
+        }
+    }
+
+    private suspend fun snapshot(syncRunning: Boolean, historyRunning: Boolean): UiState {
+        val app = getApplication<Application>()
+        val saved = settings.get()
+        val status = gateway.sdkStatus()
+        val available = status == HealthConnectClient.SDK_AVAILABLE
+        val needsUpdate = status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED
+        val granted = if (available) {
+            try {
+                gateway.grantedPermissions()
+            } catch (_: Exception) {
+                emptySet()
+            }
+        } else {
+            emptySet()
+        }
+        val data = HealthPermissions.dataPermissions()
+        val recordPermissions = data - HealthPermissions.backgroundPermission() - HealthPermissions.historyPermission()
+        val dataGranted = recordPermissions.any { it in granted }
+        val snapshot = store.snapshot()
+        val cursor = store.readBackfill()
+        val history = if (cursor == null) {
+            HistoryUi(running = historyRunning)
+        } else {
+            HistoryUi(
+                running = historyRunning,
+                paused = !cursor.finished && !historyRunning,
+                currentDate = cursor.currentDate ?: cursor.nextDate.takeIf { !cursor.finished },
+                done = cursor.doneDays,
+                total = cursor.totalDays,
+                uploaded = cursor.uploaded,
+                emptyDays = cursor.emptyDays,
+                errors = cursor.errorCount,
+                earliest = cursor.earliest.takeIf { it.isNotBlank() },
+                through = cursor.lastInclusive,
+                earliestByType = cursor.earliestByType,
+                finished = cursor.finished,
+                message = if (cursor.finished || cursor.doneDays > 0) summaryMessage(cursor) else null,
+            )
+        }
+        val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+        return UiState(
+            healthAvailable = available,
+            healthNeedsUpdate = needsUpdate,
+            healthStatus = when {
+                available -> "O Health Connect está pronto."
+                needsUpdate -> "O Health Connect precisa de uma atualização."
+                else -> "O Health Connect não está instalado. O Samsung Health sincroniza para lá."
+            },
+            grantedCount = HealthPermissions.all().count { it in granted },
+            requiredCount = HealthPermissions.all().size,
+            backgroundGranted = HealthPermissions.backgroundPermission() in granted,
+            historyGranted = HealthPermissions.historyPermission() in granted,
+            historyFeatureAvailable = if (available) gateway.historyFeatureAvailable() else false,
+            history = history,
+            dataGranted = dataGranted,
+            settingsComplete = saved.isComplete,
+            baseUrl = saved.baseUrl,
+            username = saved.username,
+            folder = saved.baseFolder,
+            deviceName = saved.deviceName,
+            trustSelfSigned = saved.trustSelfSigned,
+            hasPassword = saved.password.isNotEmpty(),
+            deviceTrusted = !saved.deviceId.isNullOrBlank(),
+            otpNeeded = saved.otpNeeded,
+            lastSuccess = snapshot.lastSuccessAt,
+            lastError = snapshot.lastError,
+            pendingCount = store.pendingDates().size,
+            log = store.log(),
+            batteryUnrestricted = pm.isIgnoringBatteryOptimizations(app.packageName),
+            syncRunning = syncRunning,
+            todaySteps = if (available && dataGranted) {
+                runCatching { gateway.readTodaySteps(com.myself.app.export.LisbonTime.today()) }.getOrNull()
+            } else {
+                null
+            },
+            sleepHours = if (available && dataGranted) {
+                runCatching { gateway.readNightSleepHours(com.myself.app.export.LisbonTime.today()) }.getOrNull()
+            } else {
+                null
+            },
+        )
+    }
+}

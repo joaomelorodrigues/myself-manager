@@ -1,0 +1,327 @@
+package com.myself.app.mente
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import android.app.Application
+import java.time.LocalDate
+import java.time.DayOfWeek
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import com.myself.app.export.LisbonTime
+import com.myself.app.treino.TennisPrefs
+import com.myself.app.ui.theme.AppCard
+import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.GlowButton
+import com.myself.app.ui.theme.GradientBars
+import com.myself.app.ui.theme.Muted
+import com.myself.app.ui.theme.TextPrimary
+import com.myself.app.ui.theme.TextSecondary
+import com.myself.app.ui.theme.Violet
+import java.time.Instant
+
+data class MenteUi(
+    val file: MenteFile = MenteFile(),
+    val page: String = "hub",
+    val exerciseId: String? = null,
+    val queue: List<String> = emptyList(),
+    val step: Int = 0,
+    val light: Boolean = false,
+    val breath: Int = 3,
+    val engaged: Boolean = false,
+    val confirmLeave: Boolean = false,
+)
+
+class MenteViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = MenteStore(app.filesDir)
+    private val today = LisbonTime.today()
+    private val tennis = TennisPrefs.days(app)
+    private val _ui = MutableStateFlow(
+        MenteUi(
+            file = store.read(),
+            light = today.dayOfWeek in tennis,
+            breath = breathMinutes(today, tennis),
+        ),
+    )
+    val ui: StateFlow<MenteUi> = _ui.asStateFlow()
+
+    fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
+    fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
+    fun engage() = _ui.update { it.copy(engaged = true) }
+    fun back() = apply(menteBack(place()))
+
+    fun confirmLeave() = apply(MenteBack.Update(leaveExercise(place())))
+
+    private fun place() = _ui.value.let {
+        MentePlace(it.page, it.queue, it.step, it.exerciseId, it.engaged, it.confirmLeave)
+    }
+
+    private fun apply(result: MenteBack) {
+        when (result) {
+            MenteBack.Close -> Unit
+            is MenteBack.Update -> _ui.update {
+                it.copy(
+                    page = result.place.page,
+                    queue = result.place.queue,
+                    step = result.place.step,
+                    exerciseId = result.place.exerciseId,
+                    engaged = result.place.engaged,
+                    confirmLeave = result.place.confirmLeave,
+                )
+            }
+        }
+    }
+
+    fun startSession() {
+        val plan = sessionPlan(today, tennis)
+        _ui.update { it.copy(page = "play", queue = plan, step = 0, exerciseId = plan.first(), engaged = false, confirmLeave = false) }
+    }
+
+    fun savePlaces(places: List<String>) {
+        val next = _ui.value.file.copy(places = places)
+        store.write(next)
+        _ui.update { it.copy(file = next) }
+    }
+
+    fun saveCards(cards: List<RecallCard>) {
+        val next = _ui.value.file.copy(cards = cards)
+        store.write(next)
+        _ui.update { it.copy(file = next) }
+    }
+
+    fun saveNote(kind: String, body: String, before: Int, after: Int) {
+        if (body.isBlank()) return
+        val note = PrivateNote(java.util.UUID.randomUUID().toString(), kind, Instant.now().toString(), body, before, after)
+        val next = _ui.value.file.copy(notes = _ui.value.file.notes + note)
+        store.write(next)
+        _ui.update { it.copy(file = next) }
+    }
+
+    fun saveIntention(text: String) {
+        if (text.isBlank()) return
+        val item = Intention(java.util.UUID.randomUUID().toString(), text.trim(), today.toString(), null)
+        val next = _ui.value.file.copy(intentions = _ui.value.file.intentions + item)
+        store.write(next)
+        _ui.update { it.copy(file = next) }
+    }
+
+    fun finish(result: PlayResult) {
+        if (_ui.value.page != "play") return
+        val id = _ui.value.exerciseId ?: return
+        val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
+        val next = _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt)
+        store.write(next)
+        val context = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, next) } }
+        val state = _ui.value
+        val advanced = nextSessionStep(state.queue, state.step)
+        if (advanced != null) {
+            _ui.update { it.copy(file = next, step = advanced.first, exerciseId = advanced.second, engaged = false, confirmLeave = false) }
+        } else {
+            _ui.update { it.copy(file = next, page = "hub", exerciseId = null, queue = emptyList(), engaged = false, confirmLeave = false) }
+        }
+    }
+}
+
+@Composable
+fun MenteScreen(onClose: () -> Unit) {
+    val model: MenteViewModel = viewModel()
+    val state by model.ui.collectAsStateWithLifecycle()
+    BackHandler {
+        val result = menteBack(MentePlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
+        if (result is MenteBack.Close) onClose() else model.back()
+    }
+    when (state.page) {
+        "info" -> MindInfo(mindExercise(state.exerciseId ?: "campo"), state.file.attempts, model::back)
+        "play" -> Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildString {
+                        append(mindExercise(state.exerciseId ?: "respirar").title)
+                        if (state.queue.isNotEmpty()) append(" · ${state.step + 1}/${state.queue.size}")
+                        if (state.light && state.queue.isNotEmpty()) append(" · leve")
+                    },
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f).padding(start = 16.dp),
+                )
+                CloseButton(onClick = model::back)
+            }
+            androidx.compose.runtime.key(state.exerciseId, state.step) {
+                MindGame(
+                    id = state.exerciseId ?: "respirar",
+                    startLevel = state.file.attempts.lastOrNull { it.exercise == state.exerciseId }?.level ?: 0,
+                    places = state.file.places,
+                    cards = state.file.cards,
+                    breathMinutes = state.breath,
+                    onPlaces = model::savePlaces,
+                    onCards = model::saveCards,
+                    onFinished = model::finish,
+                    onNote = model::saveNote,
+                    onEngage = model::engage,
+                    onIntention = model::saveIntention,
+                )
+            }
+        }
+        else -> Unit
+    }
+    if (state.confirmLeave) {
+        DismissDialog(
+            onDismiss = model::back,
+            title = "Sair do exercício?",
+            confirm = { TextButton(onClick = model::confirmLeave) { Text("Sair") } },
+            dismiss = { TextButton(onClick = model::back) { Text("Continuar") } },
+        ) { Text("Esta ronda não fica gravada.", color = TextSecondary) }
+    }
+    if (state.page == "hub") {
+        MenteHub(
+            light = state.light,
+            attempts = state.file.attempts,
+            onClose = onClose,
+            onSession = model::startSession,
+            onPlay = model::play,
+            onInfo = model::info,
+        )
+    }
+}
+
+@Composable
+fun MenteHub(
+    light: Boolean,
+    attempts: List<MenteAttempt>,
+    onClose: () -> Unit,
+    onSession: () -> Unit,
+    onPlay: (String) -> Unit,
+    onInfo: (String) -> Unit,
+    initialFilter: String = "essenciais",
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            CloseButton(onClick = onClose)
+        }
+        AppCard(accent = Violet, modifier = Modifier.fillMaxWidth()) {
+            Text(if (light) "Mente leve" else "Sessão do dia", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+            Text(if (light) "Hoje há ténis." else "Cerca de 10 min.", color = TextSecondary)
+            GlowButton(onClick = onSession, modifier = Modifier.fillMaxWidth()) {
+                Text("Começar")
+            }
+        }
+        val filters = listOf(
+            "essenciais" to "Essenciais",
+            "atencao" to "Atenção",
+            "memoria" to "Memória",
+            "raciocinio" to "Raciocínio",
+            "coordenacao" to "Coordenação",
+            "bemestar" to "Bem-estar",
+        )
+        var filter by remember { mutableStateOf(initialFilter) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            filters.forEach { (id, label) ->
+                androidx.compose.material3.FilterChip(
+                    selected = filter == id,
+                    onClick = { filter = id },
+                    label = { Text(label) },
+                )
+            }
+        }
+        if (filter == "bemestar") {
+            Text("Fica só neste telemóvel.", color = TextSecondary)
+        }
+        val shown = MIND_EXERCISES.filter { exercise ->
+            if (filter == "essenciais") exercise.essential else exercise.group == filter
+        }
+        shown.forEach { exercise ->
+            val last = attempts.lastOrNull { it.exercise == exercise.id }
+            AppCard(onClick = { onPlay(exercise.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        last?.let { Text(it.detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    androidx.compose.material3.TextButton(onClick = { onInfo(exercise.id) }) { Text("Info") }
+                }
+            }
+        }
+        Text(MENTE_FOOTER, color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+fun MindInfo(exercise: MindExercise, attempts: List<MenteAttempt>, onBack: () -> Unit) {
+    val mine = attempts.filter { it.exercise == exercise.id }.takeLast(8)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            CloseButton(onClick = onBack)
+        }
+        Text(evidenceLabel(exercise.evidence), color = Violet, style = MaterialTheme.typography.titleMedium)
+        Text(exercise.trains, color = TextPrimary)
+        Text(exercise.honest, color = TextSecondary)
+        if (mine.isEmpty()) {
+            Text("Ainda sem sessões deste exercício.", color = Muted)
+        } else {
+            Text(exercise.metric, color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+            val scores = mine.map { it.score.toFloat() }
+            GradientBars(
+                values = chartScores(scores),
+                labels = mine.map { "" },
+                start = Violet,
+                end = Color(0xFF4F7CFF),
+                modifier = Modifier.fillMaxWidth(),
+                valueText = { chartScoreLabel(it, scores) },
+            )
+            if (exercise.lowerBetter) Text("Neste gráfico, um valor mais baixo é melhor.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Text("Referências", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        exercise.citations.forEach { cite ->
+            Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF161D2E)) {
+            Text(MENTE_DISCLAIMER, color = TextSecondary, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+fun sampleAttempts(): List<MenteAttempt> = listOf(
+    MenteAttempt("schulte", "2026-11-09T10:00:00Z", 48.0, "48 s", 1),
+    MenteAttempt("schulte", "2026-11-10T10:00:00Z", 41.0, "41 s", 1),
+    MenteAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80 %", 2),
+)

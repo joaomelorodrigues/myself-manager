@@ -1,0 +1,22 @@
+package com.myself.app.treino
+
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.nio.file.Files
+
+class TreinoStoreTest {
+    @Test
+    fun discardRemovesOnlyAnUnfinishedSession() {
+        val root = Files.createTempDirectory("treino").toFile()
+        val store = TreinoStore(root)
+        val open = TreinoSession(date = "2026-11-11", week = 1, day = "A", startedAt = "2026-11-11T18:00:00Z")
+        val done = TreinoSession(date = "2026-11-10", week = 1, day = "B", finishedAt = "2026-11-10T19:00:00Z")
+        store.save(open)
+        store.save(done)
+        store.discard(open)
+        store.discard(done)
+        assertNull(store.find("2026-11-11", "A"))
+        assertNotNull(store.find("2026-11-10", "B"))
+    }
+}

@@ -1,0 +1,576 @@
+package com.myself.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import com.myself.app.nutri.NutriScreen
+import com.myself.app.nutri.NutriUi
+import com.myself.app.nutri.decodeNutriPlan
+import com.myself.app.saude.SaudeDetail
+import com.myself.app.saude.SaudeScreen
+import com.myself.app.saude.SaudeTopic
+import com.myself.app.saude.sampleSaude
+import com.myself.app.treino.LoggedExercise
+import com.myself.app.treino.LoggedSet
+import com.myself.app.treino.PlanDetail
+import com.myself.app.treino.PlanLibrary
+import com.myself.app.treino.ProgressScreen
+import com.myself.app.treino.TreinoScreen
+import com.myself.app.treino.TreinoSession
+import com.myself.app.treino.TreinoUi
+import com.myself.app.treino.blankSession
+import com.myself.app.treino.nextWorkout
+import com.myself.app.treino.programById
+import com.myself.app.treino.weekStrip
+import com.myself.app.ui.theme.HealthSyncTheme
+import com.myself.app.ui.theme.NavBar
+import com.myself.app.ui.theme.TextPrimary
+import java.io.File
+import java.time.LocalDate
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+class UiShots {
+    @get:Rule
+    val rule = createComposeRule()
+
+    @Test
+    fun tenisDias() = shot("tenis-dias") {
+        Column(Modifier.padding(16.dp)) {
+            com.myself.app.treino.TennisCard(
+                program = programById("corpo-12"),
+                selected = com.myself.app.treino.DEFAULT_TENNIS,
+                onChange = {},
+            )
+        }
+    }
+
+    @Test
+    fun semanaTenis() = shot("semana-tenis") {
+        val program = programById("corpo-12")
+        Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+            Text("Esta semana", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            WeekMarks(com.myself.app.treino.previewWeek(program, com.myself.app.treino.DEFAULT_TENNIS))
+            Text("Lima é ginásio, âmbar é ténis.", color = com.myself.app.ui.theme.Muted)
+        }
+    }
+
+    @Test
+    fun mais() = shot("mais", "redesign-mais.png") {
+        MaisScreen(onSaude = {}, onRede = {}, onMente = {}, onDefinicoes = {})
+    }
+
+    @Test
+    fun hoje() = shot("hoje", "redesign-hoje.png") {
+        val program = programById("corpo-12")
+        val day = program.days.first()
+        val start = LocalDate.parse("2026-11-09")
+        val today = LocalDate.parse("2026-11-09")
+        val next = nextWorkout(program, start, today)
+        val nextDay = program.days.first { it.id == next.dayId }
+        HomeScreen(
+            plan = program,
+            sessionTitle = day.label,
+            heroGif = day.exercises.first().gif,
+            exerciseCount = day.exercises.size,
+            week = weekStrip(program, start, today, emptyList()),
+            nextWhen = "${nextDay.weekdayName} · ${nextDay.label}",
+            nextDetail = "${ptLongDate(next.date)} · ${nextDay.exercises.size} exercícios",
+            greeting = "Bom dia",
+            dateLabel = "segunda, 9 de novembro",
+            hoje = HojeSaude(sleep = "7h12", steps = "8 420", protein = "142 g"),
+            proxima = ProximaRefeicao(
+                "Overnight oats de skyr e frutos vermelhos",
+                "527 kcal · 29 g",
+                "img/overnight-oats-skyr.jpg",
+                fasting = "16:8 · Em jejum",
+            ),
+            onPlans = {},
+            onStart = {},
+            onSettings = {},
+            onHealth = {},
+            dia = listOf(
+                DiaLinha("Treino", false),
+                DiaLinha("Almoço", true),
+                DiaLinha("Mente", false),
+            ),
+        )
+    }
+
+    @Test
+    fun saude() = shot("saude", "redesign-saude.png") {
+        val days = sampleSaude()
+        SaudeScreen(days, days.last().date, loading = false, onSelect = {}, onOpen = {})
+    }
+
+    @Test
+    fun saudeSono() = detail(SaudeTopic.SONO, "saude-sono")
+
+    @Test
+    fun saudeAtividade() = detail(SaudeTopic.ATIVIDADE, "saude-atividade")
+
+    @Test
+    fun saudeCoracao() = detail(SaudeTopic.CORACAO, "saude-coracao")
+
+    @Test
+    fun saudeCorpo() = detail(SaudeTopic.CORPO, "saude-corpo")
+
+    @Test
+    fun saudeAlimentacao() = detail(SaudeTopic.ALIMENTACAO, "saude-alimentacao")
+
+    @Test
+    fun saudeComidaVazia() = shot("saude-comida-vazia") {
+        val days = sampleSaude()
+        val empty = days.first { !it.food.logged }
+        SaudeDetail(SaudeTopic.ALIMENTACAO, days, empty.date, range = 7, onRange = {}, onBack = {})
+    }
+
+    private fun detail(topic: SaudeTopic, name: String) = shot(name) {
+        val days = sampleSaude()
+        SaudeDetail(topic, days, days.last().date, range = 7, onRange = {}, onBack = {})
+    }
+
+    @Test
+    fun planos() = shot("planos") {
+        PlanLibrary(activeId = "corpo-12", onOpen = {}, onBack = {})
+    }
+
+    @Test
+    fun planoDetalhe() = shot("plano-detalhe") {
+        PlanDetail(program = programById("corpo-12"), active = false, onBack = {}, onStart = {})
+    }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    fun treinoEsforco() = shot("treino-esforco", "redesign-treino.png") {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        TreinoScreen(
+            state = TreinoUi(
+                week = 1,
+                day = "A",
+                planId = program.id,
+                planName = program.name,
+                startDate = start,
+                date = start,
+                phaseName = "Fase 1 · Base e técnica",
+                light = false,
+                page = "lista",
+                tennis = com.myself.app.treino.DEFAULT_TENNIS,
+            ),
+            onStart = {},
+            onFocus = {},
+            onToggle = { _, _ -> },
+            onBumpKg = { _, _, _ -> },
+            onBumpReps = { _, _, _ -> },
+            onSwap = {},
+            onLight = {},
+            onStopRest = {},
+            onFinish = {},
+            onBackToList = {},
+        )
+    }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    fun treinoPlayer() = shot("treino-player") { playerShot(done = false) }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    fun treinoPlayerConcluido() = shot("treino-player-concluido") { playerShot(done = true) }
+
+    @androidx.compose.runtime.Composable
+    private fun playerShot(done: Boolean) {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        TreinoScreen(
+            state = TreinoUi(
+                week = 1,
+                day = "A",
+                planId = program.id,
+                planName = program.name,
+                startDate = start,
+                date = start,
+                phaseName = "Fase 1 · Base e técnica",
+                exerciseIndex = 0,
+                session = blankSession(start, 1, "A", false, program).let { session ->
+                    session.copy(
+                        exercises = session.exercises.mapIndexed { index, exercise ->
+                            if (index == 0) {
+                                exercise.copy(
+                                    sets = exercise.sets.map { set ->
+                                        set.copy(done = done, kg = 40.0, reps = 8)
+                                    },
+                                )
+                            } else {
+                                exercise
+                            }
+                        },
+                    )
+                },
+                page = "sessao",
+            ),
+            onStart = {},
+            onFocus = {},
+            onToggle = { _, _ -> },
+            onBumpKg = { _, _, _ -> },
+            onBumpReps = { _, _, _ -> },
+            onSwap = {},
+            onLight = {},
+            onStopRest = {},
+            onFinish = {},
+            onBackToList = {},
+        )
+    }
+
+    @Test
+    fun treino() = shot("treino", "redesign-treino-player.png") {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        TreinoScreen(
+            state = TreinoUi(
+                week = 1,
+                day = "A",
+                planId = program.id,
+                planName = program.name,
+                startDate = start,
+                date = start,
+                phaseName = "Fase 1 · Base e técnica",
+                session = blankSession(start, 1, "A", false, program).let { session ->
+                    session.copy(
+                        exercises = session.exercises.mapIndexed { index, exercise ->
+                            if (index == 0) {
+                                exercise.copy(
+                                    sets = exercise.sets.mapIndexed { setIndex, set ->
+                                        set.copy(done = setIndex == 0, kg = 40.0, reps = 8)
+                                    },
+                                )
+                            } else {
+                                exercise
+                            }
+                        },
+                    )
+                },
+                page = "sessao",
+            ),
+            onStart = {},
+            onFocus = {},
+            onToggle = { _, _ -> },
+            onBumpKg = { _, _, _ -> },
+            onBumpReps = { _, _, _ -> },
+            onSwap = {},
+            onLight = {},
+            onStopRest = {},
+            onFinish = {},
+            onBackToList = {},
+        )
+    }
+
+    @Test
+    fun progressoVazio() = shot("progresso-vazio") {
+        ProgressScreen(history = emptyList(), program = programById("corpo-12"), start = LocalDate.parse("2026-11-09"))
+    }
+
+    @Test
+    fun progresso() = shot("progresso", "redesign-progresso.png") {
+        val sets = listOf(LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true), LoggedSet(60.0, 8, true))
+        val history = listOf(
+            TreinoSession(
+                date = "2026-11-09",
+                week = 1,
+                day = "A",
+                finishedAt = "2026-11-09T19:00:00+00:00",
+                exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = sets)),
+            ),
+            TreinoSession(
+                date = "2026-11-11",
+                week = 1,
+                day = "B",
+                finishedAt = "2026-11-11T19:00:00+00:00",
+                exercises = listOf(LoggedExercise("0085", "Peso morto romeno", "rdl", sets = sets)),
+            ),
+            TreinoSession(
+                date = "2026-11-16",
+                week = 2,
+                day = "A",
+                finishedAt = "2026-11-16T19:00:00+00:00",
+                exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = listOf(LoggedSet(70.0, 6, true), LoggedSet(70.0, 6, true)))),
+            ),
+        )
+        ProgressScreen(history = history, program = programById("corpo-12"), start = LocalDate.parse("2026-11-09"))
+    }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = android.app.Application::class)
+    fun definicoesNotificacoes() = shot("definicoes-notificacoes") {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp)) {
+            NotificationSettings()
+        }
+    }
+
+    @Test
+    fun definicoes() = shot("definicoes", "redesign-definicoes.png") {
+        DefinicoesScreen(
+            state = UiState(
+                healthAvailable = true,
+                healthStatus = "Health Connect ligado.",
+                grantedCount = 18,
+                requiredCount = 18,
+                historyGranted = true,
+                historyFeatureAvailable = true,
+                dataGranted = true,
+                settingsComplete = true,
+                baseUrl = "https://nas.example:5001",
+                username = "alex",
+                hasPassword = true,
+                deviceTrusted = true,
+                batteryUnrestricted = true,
+            ),
+            onSave = { _, _, _, _, _, _ -> null },
+            onGrant = {},
+            onHealthSettings = {},
+            onInstall = {},
+            onSync = {},
+            onBackfill = {},
+            onAllHistory = {},
+            onAllowPast = {},
+            onTest = {},
+            onBattery = {},
+            onOtp = {},
+            onClearLog = {},
+        )
+    }
+
+    @Test
+    fun nutricaoLivre() = shot("nutricao-livre") {
+        NutriScreen(nutri("plano"), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun nutricao168() = shot("nutricao-168", "redesign-nutricao.png") {
+        NutriScreen(nutri("plano", mode = "16:8", now = java.time.LocalTime.of(9, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun nutricao1410() = shot("nutricao-1410") {
+        NutriScreen(nutri("plano", mode = "14:10", now = java.time.LocalTime.of(11, 0)), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun jejumJanela() = shot("jejum-janela-edit") {
+        NutriScreen(
+            nutri("plano", mode = "16:8", now = java.time.LocalTime.of(9, 0), editing = true),
+            {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    @Test
+    fun dicasJejum() = shot("dicas-jejum") {
+        NutriScreen(nutri("dicas"), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun receita() = shot("receita") {
+        NutriScreen(nutri("plano", recipe = "overnight-oats-skyr", servings = 1.0), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun receitas() = shot("receitas") {
+        NutriScreen(nutri("receitas"), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun compras() = shot("compras") {
+        NutriScreen(nutri("compras"), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun dicas() = shot("dicas") {
+        NutriScreen(nutri("dicas"), {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    private fun nutri(
+        section: String,
+        recipe: String? = null,
+        servings: Double = 1.0,
+        mode: String = "livre",
+        now: java.time.LocalTime = java.time.LocalTime.of(8, 0),
+        editing: Boolean = false,
+    ): NutriUi {
+        val file = listOf(
+            java.io.File("app/src/main/assets/nutri/plano_nutricao.json"),
+            java.io.File("src/main/assets/nutri/plano_nutricao.json"),
+        ).first { it.isFile }
+        return NutriUi(
+            plan = decodeNutriPlan(file.readText()),
+            section = section,
+            day = "Seg",
+            selectedDate = java.time.LocalDate.parse("2026-11-09"),
+            recipeId = recipe,
+            servings = servings,
+            gymDays = setOf("Seg", "Qua", "Sex"),
+            loading = false,
+            mode = mode,
+            now = now,
+            editingWindow = editing,
+        )
+    }
+
+    @Test
+    fun navInset() = shot("nav-inset") {
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize()) {
+                Text(
+                    "Hoje",
+                    modifier = Modifier.padding(24.dp),
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                Spacer(Modifier.weight(1f))
+                NavBar(
+                    items = listOf(
+                        "Hoje" to com.myself.app.R.drawable.ic_nav_home,
+                        "Treino" to com.myself.app.R.drawable.ic_fitness,
+                        "Saúde" to com.myself.app.R.drawable.ic_health,
+                        "Progresso" to com.myself.app.R.drawable.ic_nav_chart,
+                    ),
+                    selected = 2,
+                    onSelect = {},
+                    bottomInset = 48.dp,
+                )
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp).background(Color(0xE6000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("navegação do sistema", color = Color.White)
+            }
+        }
+    }
+
+    @Test
+    fun menteLista() = shot("mente-lista", "redesign-mente.png") {
+        com.myself.app.mente.MenteHub(false, emptyList(), {}, {}, {}, {}, initialFilter = "essenciais")
+    }
+
+    @Test
+    fun menteMot() = shot("mente-mot") { com.myself.app.mente.MotPreview() }
+
+    @Test
+    fun menteRaciocinio() = shot("mente-raciocinio") { com.myself.app.mente.RaciocinioPreview() }
+
+    @Test
+    fun menteRostos() = shot("mente-rostos") { com.myself.app.mente.RostosPreview() }
+
+    @Test
+    fun menteBemestar() = shot("mente-bemestar") {
+        com.myself.app.mente.MenteHub(false, emptyList(), {}, {}, {}, {}, initialFilter = "bemestar")
+    }
+
+    @Test
+    fun menteInicio() = shot("mente-inicio") {
+        com.myself.app.mente.MenteHub(
+            light = false,
+            attempts = com.myself.app.mente.sampleAttempts(),
+            onClose = {},
+            onSession = {},
+            onPlay = {},
+            onInfo = {},
+        )
+    }
+
+    @Test
+    fun menteSchulte() = shot("mente-schulte", "redesign-mente-jogo.png") { com.myself.app.mente.SchultePreview() }
+
+    @Test
+    fun menteStroop() = shot("mente-stroop") { com.myself.app.mente.StroopPreview() }
+
+    @Test
+    fun menteNback() = shot("mente-nback") { com.myself.app.mente.NBackPreview() }
+
+    @Test
+    fun menteInfo() = shot("mente-info") {
+        com.myself.app.mente.MindInfo(
+            com.myself.app.mente.mindExercise("nback"),
+            com.myself.app.mente.sampleAttempts(),
+            {},
+        )
+    }
+
+    @Test
+    fun redeVazia() = shot("rede-vazia") { rede(com.myself.app.rede.RedeUi()) }
+
+    @Test
+    fun redeLista() = shot("rede-lista", "redesign-rede.png") {
+        rede(com.myself.app.rede.RedeUi(people = samplePeople()))
+    }
+
+    @Test
+    fun redeNova() = shot("rede-nova") {
+        rede(com.myself.app.rede.RedeUi(page = "editar"))
+    }
+
+    @Test
+    fun redeFicha() = shot("rede-ficha") {
+        val people = samplePeople()
+        rede(com.myself.app.rede.RedeUi(people = people, page = "ficha", personId = people.first().id))
+    }
+
+    @Test
+    fun redeMapa() = shot("rede-mapa") {
+        rede(com.myself.app.rede.RedeUi(people = samplePeople(), modo = "mapa"))
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun rede(state: com.myself.app.rede.RedeUi) {
+        com.myself.app.rede.RedeScreen(
+            state, {}, {}, {}, {}, { _ -> }, {}, {}, {}, {}, {}, {},
+        )
+    }
+
+    private fun samplePeople() = listOf(
+        com.myself.app.rede.Person("1", "Alex Rivera", "Product at Northwind", "+1 555 010 1001", "alex@example.com", "Northwind", listOf("trabalho"), "2026-11-02", "Talked about the training plan."),
+        com.myself.app.rede.Person("2", "Sam Ortiz", "Engineering at Northwind", "", "sam@example.com", "Northwind", listOf("trabalho"), "2026-10-20", ""),
+        com.myself.app.rede.Person("3", "Riley Chen", "", "+1 555 010 1003", "", "Workshop", listOf("evento"), "2026-09-14", ""),
+        com.myself.app.rede.Person("4", "Jordan Lee", "", "", "", "Friend", emptyList(), null, "Met at a class."),
+    )
+
+    private fun shot(name: String, redesign: String? = null, content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent { HealthSyncTheme(content) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "$name.png"))
+        if (redesign != null) rule.onRoot().captureRoboImage(File(dir, redesign))
+    }
+
+    companion object {
+        private val dir = File("/opt/cursor/artifacts/screenshots")
+
+        @JvmStatic
+        @BeforeClass
+        fun prepare() {
+            dir.mkdirs()
+        }
+    }
+}

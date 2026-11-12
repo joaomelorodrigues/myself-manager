@@ -1,0 +1,169 @@
+package com.myself.app.nutri
+
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+@Serializable
+data class FastingPlan(
+    val enabled: Boolean = false,
+    val defaultMode: String = "livre",
+    val recommendedStartingMode: String = "14:10",
+    val guidance: List<String> = emptyList(),
+    val caveats: List<NutriPrinciple> = emptyList(),
+    val modes: List<FastMode> = emptyList(),
+)
+
+@Serializable
+data class FastMode(
+    val id: String = "",
+    val name: String = "",
+    val eatHours: Int = 8,
+    val defaultWindow: FastWindow = FastWindow(),
+    val description: String = "",
+    val mealSchedules: List<FastDay> = emptyList(),
+)
+
+@Serializable
+data class FastWindow(val start: String = "12:00", val end: String = "20:00")
+
+@Serializable
+data class FastDay(
+    val day: String = "",
+    val training: Boolean = false,
+    val targetType: String = "restDay",
+    val eatingOccasions: List<EatingOccasion> = emptyList(),
+    val dayTotals: DayTotals = DayTotals(),
+    val trainingNote: String = "",
+)
+
+@Serializable
+data class EatingOccasion(
+    val id: String = "",
+    val time: String = "",
+    val name: String = "",
+    val components: List<MealComponent> = emptyList(),
+    val note: String = "",
+)
+
+@Serializable
+data class MealComponent(
+    val recipeId: String = "",
+    val servings: Double = 1.0,
+    val recipeName: String = "",
+    val originalSlot: String = "",
+    val complement: Boolean = false,
+)
+
+@Serializable
+data class DayChoice(
+    val mode: String = "livre",
+    val start: String? = null,
+    val end: String? = null,
+)
+
+data class AgendaItem(
+    val time: LocalTime,
+    val title: String,
+    val recipeId: String,
+    val recipeName: String,
+    val servings: Double,
+    val slot: String,
+    val key: String,
+)
+
+private val clock: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+fun FastingPlan.mode(id: String): FastMode? = modes.firstOrNull { it.id == id }
+
+fun dateForCode(today: LocalDate, code: String): LocalDate {
+    val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+    val monday = today.with(java.time.DayOfWeek.MONDAY)
+    return monday.plusDays(names.indexOf(code).coerceAtLeast(0).toLong())
+}
+
+fun windowOf(mode: FastMode, choice: DayChoice): Pair<LocalTime, LocalTime> {
+    val raw = if (choice.start.isNullOrBlank()) mode.defaultWindow.start else choice.start
+    val start = clampStart(parseClock(raw), mode.eatHours)
+    return start to start.plusMinutes(mode.eatHours * 60L)
+}
+
+fun clampStart(start: LocalTime, eatHours: Int): LocalTime {
+    val latest = (24 * 60 - eatHours * 60).coerceAtLeast(0)
+    val minutes = (start.hour * 60 + start.minute).coerceIn(5 * 60, latest)
+    return LocalTime.of(minutes / 60, minutes % 60)
+}
+
+fun shiftWindow(mode: FastMode, choice: DayChoice, deltaMinutes: Int): DayChoice {
+    val start = windowOf(mode, choice).first.plusMinutes(deltaMinutes.toLong())
+    val clamped = clampStart(start, mode.eatHours)
+    val end = clamped.plusMinutes(mode.eatHours * 60L)
+    return choice.copy(mode = mode.id, start = clock.format(clamped), end = clock.format(end))
+}
+
+fun fastingLabel(now: LocalTime, start: LocalTime, end: LocalTime): String = when {
+    now.isBefore(start) -> "Em jejum · a janela abre às ${clock.format(start)}"
+    now.isBefore(end) -> "A comer · a janela fecha às ${clock.format(end)}"
+    else -> "Janela fechada · horário previsto"
+}
+
+fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem> {
+    val code = dayCode(date)
+    if (choice.mode == "livre") {
+        val day = plan.day(code) ?: return emptyList()
+        return timedMeals(day).map { timed ->
+            AgendaItem(
+                time = timed.time,
+                title = slotLabel(timed.meal.slot),
+                recipeId = timed.meal.recipeId,
+                recipeName = timed.meal.recipeName,
+                servings = timed.meal.servings,
+                slot = timed.meal.slot,
+                key = "$date|livre|${timed.index}|${timed.meal.recipeId}",
+            )
+        }
+    }
+    val mode = plan.fasting.mode(choice.mode) ?: return emptyList()
+    val schedule = mode.mealSchedules.firstOrNull { it.day == code } ?: return emptyList()
+    val delta = java.time.Duration.between(parseClock(mode.defaultWindow.start), windowOf(mode, choice).first)
+    return schedule.eatingOccasions.flatMap { occasion ->
+        val time = parseClock(occasion.time).plus(delta)
+        occasion.components.map { component ->
+            AgendaItem(
+                time = time,
+                title = occasion.name,
+                recipeId = component.recipeId,
+                recipeName = component.recipeName,
+                servings = component.servings,
+                slot = component.originalSlot.ifBlank { occasion.name },
+                key = "$date|${choice.mode}|${occasion.id}|${component.recipeId}",
+            )
+        }
+    }.sortedBy { it.time }
+}
+
+fun dayTotalsFor(plan: NutriPlan, date: LocalDate, choice: DayChoice): DayTotals {
+    if (choice.mode == "livre") return plan.day(dayCode(date))?.dayTotals ?: DayTotals()
+    return plan.fasting.mode(choice.mode)?.mealSchedules?.firstOrNull { it.day == dayCode(date) }?.dayTotals ?: DayTotals()
+}
+
+fun trainingTip(plan: NutriPlan, date: LocalDate, choice: DayChoice): String? {
+    if (choice.mode == "livre") return null
+    val note = plan.fasting.mode(choice.mode)?.mealSchedules?.firstOrNull { it.day == dayCode(date) }?.trainingNote
+    return note?.takeIf { it.isNotBlank() }
+}
+
+fun nextAgenda(plan: NutriPlan, date: LocalDate, now: LocalTime, choice: DayChoice): AgendaItem? {
+    return agenda(plan, date, choice).firstOrNull { !it.time.isBefore(now) }
+        ?: agenda(plan, date.plusDays(1), DayChoice()).firstOrNull()
+}
+
+/** The 22:30 supper reminder only fires when that time is still inside the eating window. */
+fun supperInsideWindow(choice: DayChoice, windowEnd: LocalTime?): Boolean {
+    if (choice.mode == "livre" || windowEnd == null) return true
+    return !LocalTime.of(22, 30).isAfter(windowEnd)
+}
+
+private fun parseClock(value: String?): LocalTime =
+    runCatching { LocalTime.parse(value?.take(5)) }.getOrDefault(LocalTime.NOON)
