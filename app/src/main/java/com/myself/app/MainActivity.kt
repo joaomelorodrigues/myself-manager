@@ -14,8 +14,9 @@ import androidx.core.content.ContextCompat
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.myself.app.treino.canResume
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -59,15 +60,20 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(Notifier.EXTRA_OPEN_WORKOUT, false)) {
-            treino.comecar()
-        }
+        openWorkoutFrom(intent)
+    }
+
+    /** A notification tap opens the workout once; the extra is consumed so a later recreate does not restart it. */
+    private fun openWorkoutFrom(intent: Intent?) {
+        if (intent?.getBooleanExtra(Notifier.EXTRA_OPEN_WORKOUT, false) != true) return
+        intent.removeExtra(Notifier.EXTRA_OPEN_WORKOUT)
+        if (canResume(treino.ui.value.session)) treino.retomar() else treino.comecar()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (Build.VERSION.SDK_INT >= 33 &&
+        if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -78,16 +84,18 @@ class MainActivity : ComponentActivity() {
                 model.refresh()
             }
         }
-        if (intent.getBooleanExtra(Notifier.EXTRA_OPEN_WORKOUT, false)) {
-            treino.comecar()
-        }
+        if (savedInstanceState == null) openWorkoutFrom(intent)
         setContent {
             val state by model.ui.collectAsState()
             val treinoState by treino.ui.collectAsState()
             HealthSyncTheme {
-                var ready by remember { mutableStateOf(ProfileStore(filesDir).read().onboarded) }
+                var ready by rememberSaveable { mutableStateOf(ProfileStore(filesDir).read().onboarded) }
                 if (!ready) {
-                    OnboardingScreen { ready = true }
+                    OnboardingScreen {
+                        ready = true
+                        model.refresh()
+                        treino.reload()
+                    }
                     return@HealthSyncTheme
                 }
                 AppShell(
