@@ -1,22 +1,13 @@
 package com.myself.app.ui
 
-import android.Manifest
-import android.app.AlarmManager
-import android.app.TimePickerDialog
-import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.core.app.NotificationManagerCompat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,11 +27,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.canScheduleExactAlarms
+import com.myself.app.platform.hasExactAlarmSetting
+import com.myself.app.platform.isIos
+import com.myself.app.platform.notificationsEnabled
+import com.myself.app.platform.openExactAlarmSettings
+import com.myself.app.platform.openNotificationSettings
+import com.myself.app.platform.pad2
+import com.myself.app.platform.rememberNotificationPermissionRequest
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.Primary
@@ -51,17 +49,18 @@ import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun NotificationSettings() {
-    val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val context = LocalPlatformContext.current
+    var allowed by remember { mutableStateOf(notificationsEnabled(context)) }
+    // Android can have the permission and still have the app's notifications switched off.
+    val ask = rememberNotificationPermissionRequest { granted -> allowed = granted && (isIos || notificationsEnabled(context)) }
     fun arm(enable: Boolean, save: (Boolean) -> Unit) {
         save(enable)
         ReminderScheduler.reschedule(context)
-        if (enable && Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        // Android 13+ asks for the runtime permission; iOS asks for authorization once.
+        if (enable && !notificationsEnabled(context)) ask()
     }
+    /** Which reminder's time is being picked: "train", "morning", "mente" or "bemestar". */
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var training by rememberSaveable { mutableStateOf(ReminderPrefs.trainingEnabled(context)) }
     var trainHour by rememberSaveable { mutableStateOf(ReminderPrefs.trainingHour(context)) }
     var trainMinute by rememberSaveable { mutableStateOf(ReminderPrefs.trainingMinute(context)) }
@@ -86,12 +85,11 @@ fun NotificationSettings() {
     var bemestarHour by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarHour(context)) }
     var bemestarMinute by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarMinute(context)) }
 
-    var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
-    var exact by remember { mutableStateOf(exactAlarmsAllowed(context)) }
+    var exact by remember { mutableStateOf(canScheduleExactAlarms(context)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         // Back from the system screens: pick up the new state and put the alarms on the exact clock.
-        allowed = notificationsAllowed(context)
-        val nowExact = exactAlarmsAllowed(context)
+        allowed = notificationsEnabled(context)
+        val nowExact = canScheduleExactAlarms(context)
         if (nowExact && !exact) ReminderScheduler.reschedule(context)
         exact = nowExact
         onPauseOrDispose { }
@@ -100,18 +98,13 @@ fun NotificationSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Notificações", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         if (!allowed) {
-            SystemNotice("O Android tem as notificações desta app desligadas. Nenhum lembrete aparece.", "Ligar") {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-                )
+            val device = if (isIos) "O iPhone" else "O Android"
+            SystemNotice("$device tem as notificações desta app desligadas. Nenhum lembrete aparece.", "Ligar") {
+                openNotificationSettings(context)
             }
-        } else if (!exact && Build.VERSION.SDK_INT >= 31) {
+        } else if (!exact && hasExactAlarmSetting) {
             SystemNotice("Sem hora exata, os lembretes e o fim do descanso podem chegar atrasados.", "Permitir") {
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")),
-                    )
-                }
+                openExactAlarmSettings(context)
             }
         }
         NoticeGroup("Treino") {
@@ -120,36 +113,14 @@ fun NotificationSettings() {
                 "${clock(trainHour, trainMinute)} · só nos dias com sessão",
                 training,
                 { training = it; arm(it, { on -> ReminderPrefs.setTraining(context, on) }) },
-                if (training) {
-                    {
-                        TimePickerDialog(context, { _, h, m ->
-                            trainHour = h
-                            trainMinute = m
-                            ReminderPrefs.setTrainingTime(context, h, m)
-                            ReminderScheduler.reschedule(context)
-                        }, trainHour, trainMinute, true).show()
-                    }
-                } else {
-                    null
-                },
+                if (training) { { picking = "train" } } else null,
             )
             NoticeRow(
                 "Próximo treino",
                 "${clock(morningHour, morningMinute)} · nome do plano e da sessão",
                 morning,
                 { morning = it; arm(it, { on -> ReminderPrefs.setMorning(context, on) }) },
-                if (morning) {
-                    {
-                        TimePickerDialog(context, { _, h, m ->
-                            morningHour = h
-                            morningMinute = m
-                            ReminderPrefs.setMorningTime(context, h, m)
-                            ReminderScheduler.reschedule(context)
-                        }, morningHour, morningMinute, true).show()
-                    }
-                } else {
-                    null
-                },
+                if (morning) { { picking = "morning" } } else null,
             )
             NoticeRow("Fim do descanso", "Quando o temporizador chega a zero", rest, {
                 rest = it
@@ -198,36 +169,14 @@ fun NotificationSettings() {
                 "${clock(menteHour, menteMinute)} · foco do dia",
                 mente,
                 { mente = it; arm(it) { on -> ReminderPrefs.setMente(context, on) } },
-                if (mente) {
-                    {
-                        TimePickerDialog(context, { _, h, m ->
-                            menteHour = h
-                            menteMinute = m
-                            ReminderPrefs.setMenteTime(context, h, m)
-                            ReminderScheduler.reschedule(context)
-                        }, menteHour, menteMinute, true).show()
-                    }
-                } else {
-                    null
-                },
+                if (mente) { { picking = "mente" } } else null,
             )
             NoticeRow(
                 "Bem-estar à noite",
                 "${clock(bemestarHour, bemestarMinute)} · gratidão, não é treino",
                 bemestar,
                 { bemestar = it; arm(it) { on -> ReminderPrefs.setBemEstar(context, on) } },
-                if (bemestar) {
-                    {
-                        TimePickerDialog(context, { _, h, m ->
-                            bemestarHour = h
-                            bemestarMinute = m
-                            ReminderPrefs.setBemEstarTime(context, h, m)
-                            ReminderScheduler.reschedule(context)
-                        }, bemestarHour, bemestarMinute, true).show()
-                    }
-                } else {
-                    null
-                },
+                if (bemestar) { { picking = "bemestar" } } else null,
             )
         }
         NoticeGroup("Sono / geral") {
@@ -249,6 +198,60 @@ fun NotificationSettings() {
                     }) { Text("$minutes min", color = TextPrimary) }
                 }
             }
+        }
+    }
+    when (picking) {
+        "train" -> TimeDialog("Lembrete de dia de treino", trainHour, trainMinute, onDismiss = { picking = null }) { h, m ->
+            trainHour = h
+            trainMinute = m
+            ReminderPrefs.setTrainingTime(context, h, m)
+            ReminderScheduler.reschedule(context)
+        }
+        "morning" -> TimeDialog("Próximo treino", morningHour, morningMinute, onDismiss = { picking = null }) { h, m ->
+            morningHour = h
+            morningMinute = m
+            ReminderPrefs.setMorningTime(context, h, m)
+            ReminderScheduler.reschedule(context)
+        }
+        "mente" -> TimeDialog("Sessão Mente", menteHour, menteMinute, onDismiss = { picking = null }) { h, m ->
+            menteHour = h
+            menteMinute = m
+            ReminderPrefs.setMenteTime(context, h, m)
+            ReminderScheduler.reschedule(context)
+        }
+        "bemestar" -> TimeDialog("Bem-estar à noite", bemestarHour, bemestarMinute, onDismiss = { picking = null }) { h, m ->
+            bemestarHour = h
+            bemestarMinute = m
+            ReminderPrefs.setBemEstarTime(context, h, m)
+            ReminderScheduler.reschedule(context)
+        }
+    }
+}
+
+/** 24-hour clock picker (replaces Android's `TimePickerDialog`, which iOS does not have). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(
+    title: String,
+    hour: Int,
+    minute: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int, Int) -> Unit,
+) {
+    val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
+    DismissDialog(
+        onDismiss = onDismiss,
+        title = title,
+        confirm = {
+            TextButton(onClick = {
+                onPick(state.hour, state.minute)
+                onDismiss()
+            }) { Text("OK", color = Primary) }
+        },
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar", color = TextPrimary) } },
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            TimePicker(state = state)
         }
     }
 }
@@ -293,13 +296,7 @@ private fun NoticeRow(
     }
 }
 
-private fun clock(hour: Int, minute: Int) = "%02d:%02d".format(hour, minute)
-
-private fun notificationsAllowed(context: Context): Boolean =
-    NotificationManagerCompat.from(context).areNotificationsEnabled()
-
-private fun exactAlarmsAllowed(context: Context): Boolean =
-    Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() != false
+private fun clock(hour: Int, minute: Int) = "${pad2(hour)}:${pad2(minute)}"
 
 /** A system setting that stops reminders from working, with the one button that fixes it. */
 @Composable

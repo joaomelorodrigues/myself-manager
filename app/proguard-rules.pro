@@ -79,6 +79,20 @@
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
 -dontwarn okio.**
 
+# --- Ktor (NAS client, OkHttp engine) ---
+# ktor-utils looks for an attached debugger through java.lang.management, and
+# ktor-client-core logs through slf4j. Neither exists on Android; both paths are
+# guarded at runtime, so only the missing-class warnings need silencing.
+
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
+-dontwarn org.slf4j.**
+
+# --- Compose Multiplatform resources ---
+# Icons, the font, GIFs and the meal plan are read from assets/composeResources
+# by path, which R8 resource shrinking does not touch. The generated Res
+# accessors are plain Kotlin and need no rule.
+
 # --- EncryptedSharedPreferences / Tink ---
 # security-crypto registers Tink key managers by reflection. Shrinking those
 # classes makes the first settings save crash. Gson is not called by this app;

@@ -10,45 +10,21 @@ class ReminderReceiver : BroadcastReceiver() {
             if (intent.action != ReminderScheduler.ACTION_REST) ReminderScheduler.reschedule(context)
             return
         }
-        when (intent.action) {
-            ReminderScheduler.ACTION_TRAIN -> show(context, 11, intent, NoticeChannel.TREINO, "Treino daqui a pouco", "Hoje há treino.", openWorkout = true)
-            ReminderScheduler.ACTION_MORNING -> show(context, 19, intent, NoticeChannel.TREINO, "Treino de hoje", "Hoje há treino.", openWorkout = true)
-            ReminderScheduler.ACTION_BED -> show(context, 12, intent, NoticeChannel.SONO, "Hora de deitar", "Alvo 23:30.")
-            ReminderScheduler.ACTION_REST -> {
-                // On screen, the countdown and a short vibration already say it.
-                if (!AppVisibility.visible) {
-                    Notifier.show(context, 13, "Descanso acabou", "Podes continuar a série.", openWorkout = true, channel = NoticeChannel.TREINO)
-                }
+        val kind = ReminderScheduler.kind(intent.action)
+        if (kind != null) {
+            // Rest: on screen, the countdown and a short vibration already say it.
+            if (kind.action != ReminderScheduler.ACTION_REST || !AppVisibility.visible) {
+                Notifier.show(
+                    context,
+                    kind.request,
+                    intent.getStringExtra(ReminderAlarms.EXTRA_TITLE) ?: kind.title,
+                    intent.getStringExtra(ReminderAlarms.EXTRA_BODY) ?: kind.body,
+                    kind.openWorkout,
+                    kind.channel,
+                )
             }
-            ReminderScheduler.ACTION_SUPPER -> show(context, 15, intent, NoticeChannel.NUTRI, "Ceia às 22:30", "Quark, se ainda estiveres na janela.")
-            ReminderScheduler.ACTION_BATCH -> show(context, 16, intent, NoticeChannel.NUTRI, "Preparação de domingo", "Refeições da semana, às 10:00.")
-            ReminderScheduler.ACTION_FAST_OPEN -> show(context, 17, intent, NoticeChannel.JEJUM, "Janela a abrir", "Faltam 5 minutos.")
-            ReminderScheduler.ACTION_FAST_CLOSE -> show(context, 18, intent, NoticeChannel.JEJUM, "Janela a fechar", "Faltam 30 minutos.")
-            ReminderScheduler.ACTION_FAST_SUMMARY -> show(context, 21, intent, NoticeChannel.JEJUM, "Jejum de amanhã", "A janela de amanhã já está escolhida.")
-            ReminderScheduler.ACTION_MEAL -> show(context, 20, intent, NoticeChannel.NUTRI, "Próxima refeição", "Está quase na hora.")
-            ReminderScheduler.ACTION_MENTE -> show(context, 22, intent, NoticeChannel.MENTE, "Sessão Mente", "Uns minutos de foco, quando puderes.")
-            ReminderScheduler.ACTION_BEMESTAR -> show(context, 23, intent, NoticeChannel.MENTE, "Bem-estar", "Três coisas boas, se te apetecer. Não é treino.")
         }
         if (intent.action != ReminderScheduler.ACTION_REST) ReminderScheduler.reschedule(context)
-    }
-
-    private fun show(
-        context: Context,
-        id: Int,
-        intent: Intent,
-        channel: NoticeChannel,
-        fallbackTitle: String,
-        fallbackBody: String,
-        openWorkout: Boolean = false,
-    ) {
-        Notifier.show(
-            context,
-            id,
-            intent.getStringExtra("title") ?: fallbackTitle,
-            intent.getStringExtra("body") ?: fallbackBody,
-            openWorkout,
-            channel,
-        )
     }
 }
 

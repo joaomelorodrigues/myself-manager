@@ -1,6 +1,8 @@
 package com.myself.app.health
 
 import android.content.Context
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.minusDays
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -27,7 +29,6 @@ import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
-import com.myself.app.backfill.HISTORY_FLOOR
 import com.myself.app.backfill.EarliestScan
 import com.myself.app.export.AggregateTotals
 import com.myself.app.export.nightSleepHours
@@ -54,14 +55,34 @@ import com.myself.app.export.SleepSessionInput
 import com.myself.app.export.SleepStageInput
 import com.myself.app.export.StepsInput
 import com.myself.app.export.buildHealthDay
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+import kotlin.time.toJavaInstant
+import kotlin.time.toKotlinInstant
 import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 
-class HealthConnectGateway(private val context: Context) {
+/** Android: Health Connect (Samsung Health syncs into it). */
+actual fun healthGateway(context: PlatformContext): HealthGateway = HealthConnectGateway(context.applicationContext)
+
+class HealthConnectGateway(private val context: Context) : HealthGateway {
+    override val storeName: String = "Health Connect"
+
+    override val recordTypeNames: List<String> = HealthPermissions.recordTypes.map { it.first }
+
     fun sdkStatus(): Int = HealthConnectClient.getSdkStatus(context)
 
-    fun isAvailable(): Boolean = sdkStatus() == HealthConnectClient.SDK_AVAILABLE
+    override fun status(): HealthStoreStatus = when (sdkStatus()) {
+        HealthConnectClient.SDK_AVAILABLE -> HealthStoreStatus.AVAILABLE
+        HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthStoreStatus.NEEDS_UPDATE
+        else -> HealthStoreStatus.NOT_INSTALLED
+    }
+
+    override fun isAvailable(): Boolean = sdkStatus() == HealthConnectClient.SDK_AVAILABLE
 
     private fun client(): HealthConnectClient = HealthConnectClient.getOrCreate(context)
 
@@ -70,8 +91,33 @@ class HealthConnectGateway(private val context: Context) {
         return client().permissionController.getGrantedPermissions()
     }
 
+    /** Each read permission as Health Connect reports it; nothing while it is unavailable. */
+    override suspend fun access(): HealthAccess {
+        val granted = if (isAvailable()) {
+            try {
+                grantedPermissions()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
+        } else {
+            emptySet()
+        }
+        val recordPermissions = HealthPermissions.dataPermissions() -
+            HealthPermissions.backgroundPermission() -
+            HealthPermissions.historyPermission()
+        return HealthAccess(
+            grantedCount = HealthPermissions.all().count { it in granted },
+            requiredCount = HealthPermissions.all().size,
+            dataGranted = recordPermissions.any { it in granted },
+            backgroundGranted = HealthPermissions.backgroundPermission() in granted,
+            historyGranted = HealthPermissions.historyPermission() in granted,
+        )
+    }
+
     /** False when this Health Connect build cannot grant past-data reads. */
-    fun historyFeatureAvailable(): Boolean {
+    override fun historyFeatureAvailable(): Boolean {
         if (!isAvailable()) return false
         return try {
             client().features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
@@ -85,15 +131,15 @@ class HealthConnectGateway(private val context: Context) {
      * Earliest Lisbon day per record type, from [floor] forward.
      * One page of size 1, oldest first. Types with no rows are [EarliestScan.absent].
      */
-    suspend fun findEarliest(floor: LocalDate = HISTORY_FLOOR): EarliestScan {
+    override suspend fun findEarliest(floor: LocalDate): EarliestScan {
         if (!isAvailable()) {
             throw HealthPermissionException(
                 "Health Connect is not available, so nothing was read.",
                 blocksSync = true,
             )
         }
-        val start = LisbonTime.dayRange(floor).first
-        val end = Instant.now().plusSeconds(48 * 3600)
+        val start = LisbonTime.dayRange(floor).first.toJavaInstant()
+        val end = java.time.Instant.now().plusSeconds(48 * 3600)
         val hc = client()
         val dates = linkedMapOf<String, LocalDate>()
         val absent = linkedSetOf<String>()
@@ -107,8 +153,8 @@ class HealthConnectGateway(private val context: Context) {
                 if (instant == null) {
                     absent += name
                 } else {
-                    val day = instant.atZone(LisbonTime.zone).toLocalDate()
-                    dates[name] = if (day.isBefore(floor)) floor else day
+                    val day = instant.toKotlinInstant().toLocalDateTime(LisbonTime.zone).date
+                    dates[name] = if (day < floor) floor else day
                 }
             } catch (e: SecurityException) {
                 securityFailures += 1
@@ -129,9 +175,9 @@ class HealthConnectGateway(private val context: Context) {
         return EarliestScan(dates, absent, errors)
     }
 
-    suspend fun readTodaySteps(date: LocalDate): Long? {
+    override suspend fun readTodaySteps(date: LocalDate): Long? {
         if (!isAvailable()) return null
-        val (start, end) = LisbonTime.dayRange(date)
+        val (start, end) = javaDayRange(date)
         return try {
             val result = HealthQuota.retrying {
                 client().aggregate(
@@ -148,13 +194,13 @@ class HealthConnectGateway(private val context: Context) {
     }
 
     /** Sleep hours from 18:00 the previous Lisbon day until 14:00 on [morning]. */
-    suspend fun readNightSleepHours(morning: LocalDate): Double? {
+    override suspend fun readNightSleepHours(morning: LocalDate): Double? {
         if (!isAvailable()) return null
-        val start = morning.minusDays(1).atTime(18, 0).atZone(LisbonTime.zone).toInstant()
-        val end = morning.atTime(14, 0).atZone(LisbonTime.zone).toInstant()
+        val start = LocalDateTime(morning.minusDays(1), LocalTime(18, 0)).toInstant(LisbonTime.zone)
+        val end = LocalDateTime(morning, LocalTime(14, 0)).toInstant(LisbonTime.zone)
         return try {
             val records = HealthQuota.retrying {
-                readAll(client(), SleepSessionRecord::class, start, end)
+                readAll(client(), SleepSessionRecord::class, start.toJavaInstant(), end.toJavaInstant())
             }
             nightSleepHours(records.map { it.toInput() }, start, end).takeIf { it > 0.0 }
         } catch (_: Exception) {
@@ -162,10 +208,10 @@ class HealthConnectGateway(private val context: Context) {
         }
     }
 
-    suspend fun readDay(
+    override suspend fun readDay(
         date: LocalDate,
-        exportedAt: Instant = Instant.now(),
-        activeTypes: Set<String>? = null,
+        exportedAt: Instant,
+        activeTypes: Set<String>?,
     ): HealthDayDocument {
         if (!isAvailable()) {
             throw HealthPermissionException(
@@ -173,7 +219,7 @@ class HealthConnectGateway(private val context: Context) {
                 blocksSync = true,
             )
         }
-        val (start, end) = LisbonTime.dayRange(date)
+        val (start, end) = javaDayRange(date)
         val hc = client()
         val errors = mutableListOf<ReadErrorInput>()
         var securityFailures = 0
@@ -258,8 +304,8 @@ class HealthConnectGateway(private val context: Context) {
 
     private suspend fun readAggregates(
         client: HealthConnectClient,
-        start: Instant,
-        end: Instant,
+        start: java.time.Instant,
+        end: java.time.Instant,
         errors: MutableList<ReadErrorInput>,
     ): AggregateTotals {
         return try {
@@ -294,8 +340,8 @@ class HealthConnectGateway(private val context: Context) {
     private suspend fun <T : Record> readAll(
         client: HealthConnectClient,
         recordType: KClass<T>,
-        start: Instant,
-        end: Instant,
+        start: java.time.Instant,
+        end: java.time.Instant,
     ): List<T> {
         val out = mutableListOf<T>()
         var token: String? = null
@@ -320,9 +366,9 @@ class HealthConnectGateway(private val context: Context) {
     private suspend fun <T : Record> earliestInstant(
         client: HealthConnectClient,
         recordType: KClass<T>,
-        start: Instant,
-        end: Instant,
-    ): Instant? {
+        start: java.time.Instant,
+        end: java.time.Instant,
+    ): java.time.Instant? {
         val response = client.readRecords(
             ReadRecordsRequest(
                 recordType = recordType,
@@ -335,7 +381,7 @@ class HealthConnectGateway(private val context: Context) {
         return recordInstant(record)
     }
 
-    private fun recordInstant(record: Record): Instant = when (record) {
+    private fun recordInstant(record: Record): java.time.Instant = when (record) {
         is StepsRecord -> record.startTime
         is DistanceRecord -> record.startTime
         is ActiveCaloriesBurnedRecord -> record.startTime
@@ -357,6 +403,12 @@ class HealthConnectGateway(private val context: Context) {
         else -> record.metadata.lastModifiedTime
     }
 
+    /** The Lisbon day as the java.time instants Health Connect takes. */
+    private fun javaDayRange(date: LocalDate): Pair<java.time.Instant, java.time.Instant> {
+        val (start, end) = LisbonTime.dayRange(date)
+        return start.toJavaInstant() to end.toJavaInstant()
+    }
+
     private fun securityMessage(type: String, error: SecurityException): String {
         val detail = error.message?.takeIf { it.isNotBlank() } ?: "permission denied"
         return "No read access for $type ($detail)."
@@ -367,29 +419,29 @@ private fun Metadata.toOrigin() = OriginInput(
     recordId = id,
     sourcePackage = dataOrigin.packageName,
     recordingMethod = recordingMethodName(recordingMethod),
-    lastModified = lastModifiedTime,
+    lastModified = lastModifiedTime.toKotlinInstant(),
     device = deviceLabel(device),
 )
 
-private fun StepsRecord.toInput() = StepsInput(startTime, endTime, count, metadata.toOrigin())
+private fun StepsRecord.toInput() = StepsInput(startTime.toKotlinInstant(), endTime.toKotlinInstant(), count, metadata.toOrigin())
 
 private fun DistanceRecord.toInput() = DistanceInput(
-    startTime,
-    endTime,
+    startTime.toKotlinInstant(),
+    endTime.toKotlinInstant(),
     distance.inMeters,
     metadata.toOrigin(),
 )
 
 private fun ActiveCaloriesBurnedRecord.toInput() = CaloriesInput(
-    startTime,
-    endTime,
+    startTime.toKotlinInstant(),
+    endTime.toKotlinInstant(),
     energy.inKilocalories,
     metadata.toOrigin(),
 )
 
 private fun TotalCaloriesBurnedRecord.toInput() = CaloriesInput(
-    startTime,
-    endTime,
+    startTime.toKotlinInstant(),
+    endTime.toKotlinInstant(),
     energy.inKilocalories,
     metadata.toOrigin(),
 )
@@ -405,23 +457,23 @@ private fun ExerciseSessionRecord.toInput(): ExerciseSessionInput {
         "consent_required"
     }
     return ExerciseSessionInput(
-        start = startTime,
-        end = endTime,
+        start = startTime.toKotlinInstant(),
+        end = endTime.toKotlinInstant(),
         exerciseType = exerciseTypeName(exerciseType),
         title = title,
         notes = notes,
         segments = segments.map {
             ExerciseSegmentInput(
-                start = it.startTime,
-                end = it.endTime,
+                start = it.startTime.toKotlinInstant(),
+                end = it.endTime.toKotlinInstant(),
                 segmentType = segmentTypeName(it.segmentType),
                 repetitions = it.repetitions,
             )
         },
         laps = laps.map {
             ExerciseLapInput(
-                start = it.startTime,
-                end = it.endTime,
+                start = it.startTime.toKotlinInstant(),
+                end = it.endTime.toKotlinInstant(),
                 lengthMeters = it.length?.inMeters,
             )
         },
@@ -431,52 +483,52 @@ private fun ExerciseSessionRecord.toInput(): ExerciseSessionInput {
 }
 
 private fun HeartRateRecord.toInput() = HeartRateInput(
-    start = startTime,
-    end = endTime,
-    samples = samples.map { HeartRateSampleInput(it.time, it.beatsPerMinute) },
+    start = startTime.toKotlinInstant(),
+    end = endTime.toKotlinInstant(),
+    samples = samples.map { HeartRateSampleInput(it.time.toKotlinInstant(), it.beatsPerMinute) },
     origin = metadata.toOrigin(),
 )
 
 private fun RestingHeartRateRecord.toInput() = RestingHeartRateInput(
-    time,
+    time.toKotlinInstant(),
     beatsPerMinute,
     metadata.toOrigin(),
 )
 
 private fun HeartRateVariabilityRmssdRecord.toInput() = HrvInput(
-    time,
+    time.toKotlinInstant(),
     heartRateVariabilityMillis,
     metadata.toOrigin(),
 )
 
 private fun SleepSessionRecord.toInput() = SleepSessionInput(
-    start = startTime,
-    end = endTime,
+    start = startTime.toKotlinInstant(),
+    end = endTime.toKotlinInstant(),
     title = title,
     notes = notes,
     stages = stages.map {
         SleepStageInput(
-            start = it.startTime,
-            end = it.endTime,
+            start = it.startTime.toKotlinInstant(),
+            end = it.endTime.toKotlinInstant(),
             stage = sleepStageName(it.stage),
         )
     },
     origin = metadata.toOrigin(),
 )
 
-private fun WeightRecord.toInput() = InstantMeasureInput(time, weight.inKilograms, metadata.toOrigin())
+private fun WeightRecord.toInput() = InstantMeasureInput(time.toKotlinInstant(), weight.inKilograms, metadata.toOrigin())
 
-private fun BodyFatRecord.toInput() = InstantMeasureInput(time, percentage.value, metadata.toOrigin())
+private fun BodyFatRecord.toInput() = InstantMeasureInput(time.toKotlinInstant(), percentage.value, metadata.toOrigin())
 
-private fun LeanBodyMassRecord.toInput() = InstantMeasureInput(time, mass.inKilograms, metadata.toOrigin())
+private fun LeanBodyMassRecord.toInput() = InstantMeasureInput(time.toKotlinInstant(), mass.inKilograms, metadata.toOrigin())
 
-private fun HeightRecord.toInput() = InstantMeasureInput(time, height.inMeters * 100.0, metadata.toOrigin())
+private fun HeightRecord.toInput() = InstantMeasureInput(time.toKotlinInstant(), height.inMeters * 100.0, metadata.toOrigin())
 
 private fun OxygenSaturationRecord.toInput() =
-    InstantMeasureInput(time, percentage.value, metadata.toOrigin())
+    InstantMeasureInput(time.toKotlinInstant(), percentage.value, metadata.toOrigin())
 
 private fun BloodPressureRecord.toInput() = BloodPressureInput(
-    time = time,
+    time = time.toKotlinInstant(),
     systolicMmHg = systolic.inMillimetersOfMercury,
     diastolicMmHg = diastolic.inMillimetersOfMercury,
     bodyPosition = bodyPositionName(bodyPosition),
@@ -484,7 +536,7 @@ private fun BloodPressureRecord.toInput() = BloodPressureInput(
     origin = metadata.toOrigin(),
 )
 
-private fun RespiratoryRateRecord.toInput() = InstantMeasureInput(time, rate, metadata.toOrigin())
+private fun RespiratoryRateRecord.toInput() = InstantMeasureInput(time.toKotlinInstant(), rate, metadata.toOrigin())
 
 private fun NutritionRecord.toInput(): NutritionInput {
     val nutrients = linkedMapOf<String, NutrientInput>()
@@ -537,8 +589,8 @@ private fun NutritionRecord.toInput(): NutritionInput {
     mass("vitaminK", vitaminK)
     mass("zinc", zinc)
     return NutritionInput(
-        start = startTime,
-        end = endTime,
+        start = startTime.toKotlinInstant(),
+        end = endTime.toKotlinInstant(),
         name = name,
         mealType = mealTypeName(mealType),
         nutrients = nutrients,
@@ -547,8 +599,8 @@ private fun NutritionRecord.toInput(): NutritionInput {
 }
 
 private fun HydrationRecord.toInput() = HydrationInput(
-    start = startTime,
-    end = endTime,
+    start = startTime.toKotlinInstant(),
+    end = endTime.toKotlinInstant(),
     milliliters = volume.inMilliliters,
     origin = metadata.toOrigin(),
 )

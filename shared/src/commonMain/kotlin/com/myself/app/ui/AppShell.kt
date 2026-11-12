@@ -32,11 +32,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
-import com.myself.app.R
 import com.myself.app.export.LisbonTime
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.appContext
+import com.myself.app.platform.localTimeNow
+import com.myself.app.platform.minusDays
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_mente
+import com.myself.app.resources.ic_nav_chart
+import com.myself.app.resources.ic_nav_home
+import com.myself.app.resources.ic_nutri
+import com.myself.app.resources.ic_rede
+import com.myself.app.resources.ic_settings
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.DrawableResource
 import com.myself.app.mente.MenteScreen
 import com.myself.app.nutri.NutriTab
 import com.myself.app.rede.RedeTab
@@ -62,12 +78,12 @@ import com.myself.app.ui.theme.ListRow
 import com.myself.app.ui.theme.Toast
 import androidx.compose.foundation.verticalScroll
 import com.myself.app.ui.theme.Muted
-private enum class Destino(val label: String, val icon: Int) {
-    HOJE("Hoje", R.drawable.ic_nav_home),
-    TREINO("Treino", R.drawable.ic_fitness),
-    NUTRI("Nutrição", R.drawable.ic_nutri),
-    PROGRESSO("Progresso", R.drawable.ic_nav_chart),
-    MAIS("Mais", R.drawable.ic_layers),
+private enum class Destino(val label: String, val icon: DrawableResource) {
+    HOJE("Hoje", Res.drawable.ic_nav_home),
+    TREINO("Treino", Res.drawable.ic_fitness),
+    NUTRI("Nutrição", Res.drawable.ic_nutri),
+    PROGRESSO("Progresso", Res.drawable.ic_nav_chart),
+    MAIS("Mais", Res.drawable.ic_layers),
 }
 
 @Composable
@@ -101,8 +117,8 @@ fun AppShell(
     onBackToList: () -> Unit,
     onOpenPlans: () -> Unit,
     onOpenDetail: (String) -> Unit,
-    onStartPlan: (String, java.time.LocalDate) -> Unit,
-    onTennis: (Set<java.time.DayOfWeek>) -> Unit = {},
+    onStartPlan: (String, LocalDate) -> Unit,
+    onTennis: (Set<DayOfWeek>) -> Unit = {},
     onCancelWorkout: () -> Unit = {},
     onResumeWorkout: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
@@ -117,9 +133,10 @@ fun AppShell(
     var definicoes by rememberSaveable { mutableStateOf(false) }
     var mente by rememberSaveable { mutableStateOf(false) }
     var mais by rememberSaveable { mutableStateOf<String?>(null) }
-    val saudeModel: SaudeViewModel = viewModel()
+    val ctx = LocalPlatformContext.current
+    val saudeModel: SaudeViewModel = viewModel { SaudeViewModel(ctx.appContext) }
     val saude by saudeModel.ui.collectAsStateWithLifecycle()
-    val nutriModel: NutriViewModel = viewModel()
+    val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
     val nutri by nutriModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(treino.page) {
         if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe") {
@@ -132,7 +149,7 @@ fun AppShell(
         onPauseOrDispose { }
     }
     val treinoSub = treino.page == "planos" || treino.page == "detalhe" || treino.page == "resumo"
-    androidx.activity.compose.BackHandler(
+    PlatformBackHandler(
         enabled = definicoes || (destino == Destino.MAIS && mais != null) || (destino == Destino.TREINO && treinoSub) || destino != Destino.HOJE,
     ) {
         when {
@@ -196,12 +213,12 @@ fun AppShell(
                     val yesterday = saude.days.find { it.date == today.minusDays(1) }
                     val nutriPlan = nutri.plan
                     val todayChoice = nutri.todayChoice
-                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, java.time.LocalTime.now(), todayChoice, nutri.tomorrowChoice)
+                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, localTimeNow(), todayChoice, nutri.tomorrowChoice)
                     val upcomingRecipe = upcoming?.let { meal -> nutriPlan?.recipes?.firstOrNull { it.id == meal.recipeId } }
                     val upcomingMacros = if (upcoming != null && upcomingRecipe != null) scaled(upcomingRecipe, upcoming.servings) else null
                     val fastingChip = nutriPlan?.fasting?.modes?.firstOrNull { it.id == todayChoice.mode }?.let { mode ->
                         val window = com.myself.app.nutri.windowOf(mode, todayChoice)
-                        "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(java.time.LocalTime.now(), window.first, window.second).substringBefore(" · ")}"
+                        "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(localTimeNow(), window.first, window.second).substringBefore(" · ")}"
                     }
                     HomeScreen(
                         plan = program,
@@ -349,13 +366,13 @@ internal fun MaisScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = R.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onSaude)
-        ListRow("Mente", detail = "Sessão do dia e exercícios", icon = R.drawable.ic_mente, tint = com.myself.app.ui.theme.Lilac, onClick = onMente)
-        ListRow("Rede", detail = "Pessoas e contactos", icon = R.drawable.ic_rede, tint = com.myself.app.ui.theme.BodyStart, onClick = onRede)
+        ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onSaude)
+        ListRow("Mente", detail = "Sessão do dia e exercícios", icon = Res.drawable.ic_mente, tint = com.myself.app.ui.theme.Lilac, onClick = onMente)
+        ListRow("Rede", detail = "Pessoas e contactos", icon = Res.drawable.ic_rede, tint = com.myself.app.ui.theme.BodyStart, onClick = onRede)
         ListRow(
             "Definições",
             detail = syncNote ?: "Perfil, NAS, lembretes e cópia",
-            icon = R.drawable.ic_settings,
+            icon = Res.drawable.ic_settings,
             tint = if (syncError) com.myself.app.ui.theme.HeartStart else com.myself.app.ui.theme.Lime,
             onClick = onDefinicoes,
         )
@@ -375,7 +392,7 @@ private fun diaDeHoje(
     program: com.myself.app.treino.TrainingProgram,
     treino: TreinoUi,
     nutri: com.myself.app.nutri.NutriUi,
-    today: java.time.LocalDate,
+    today: LocalDate,
 ): List<DiaLinha> {
     val lines = mutableListOf<DiaLinha>()
     val slot = com.myself.app.treino.slotOn(program, treino.startDate, today, treino.tennis)

@@ -1,6 +1,9 @@
 package com.myself.app.settings
 
-import android.content.Context
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.dayOfWeekOf
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.value
 import com.myself.app.mente.MenteFile
 import com.myself.app.mente.MenteStore
 import com.myself.app.nutri.DayChoice
@@ -56,20 +59,20 @@ private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true;
 
 class BackupRejected(message: String) : IllegalArgumentException(message)
 
-fun exportBackup(context: Context): String {
+fun exportBackup(context: PlatformContext): String {
     val settings = SettingsRepository(context).get()
     val file = BackupFile(
-        profile = ProfileStore(context.filesDir).read(),
+        profile = ProfileStore(context.filesPath).read(),
         tennisDays = TennisPrefs.days(context).map { it.value }.sorted(),
         nasBaseUrl = settings.baseUrl,
         nasUsername = settings.username,
         nasBaseFolder = settings.baseFolder,
         nasDeviceName = settings.deviceName,
         nasTrustSelfSigned = settings.trustSelfSigned,
-        treinos = TreinoStore(context.filesDir).list(),
-        mente = MenteStore(context.filesDir).read(),
-        rede = RedeStore(context.filesDir).list(),
-        activePlan = TreinoStore(context.filesDir).readActive(),
+        treinos = TreinoStore(context.filesPath).list(),
+        mente = MenteStore(context.filesPath).read(),
+        rede = RedeStore(context.filesPath).list(),
+        activePlan = TreinoStore(context.filesPath).readActive(),
         nutri = NutriBackup(
             choices = NutriPrefs.choices(context),
             eaten = NutriPrefs.eaten(context).sorted(),
@@ -97,19 +100,19 @@ fun parseBackup(text: String): BackupFile {
 }
 
 /** Returns what was restored, for the confirmation line. Throws [BackupRejected] and changes nothing on a bad file. */
-fun importBackup(context: Context, text: String): BackupFile {
+fun importBackup(context: PlatformContext, text: String): BackupFile {
     val file = parseBackup(text)
-    ProfileStore(context.filesDir).write(file.profile.copy(onboarded = true))
+    ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
     TennisPrefs.save(context, file.tennisDays.mapNotNull { day ->
-        runCatching { java.time.DayOfWeek.of(day) }.getOrNull()
+        runCatching { dayOfWeekOf(day) }.getOrNull()
     }.toSet())
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
-    val treinos = TreinoStore(context.filesDir)
+    val treinos = TreinoStore(context.filesPath)
     treinos.replaceAll(file.treinos)
     file.activePlan?.let { treinos.writeActive(it) }
-    MenteStore(context.filesDir).write(file.mente)
-    RedeStore(context.filesDir).replaceAll(file.rede)
+    MenteStore(context.filesPath).write(file.mente)
+    RedeStore(context.filesPath).replaceAll(file.rede)
     file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
     return file
 }

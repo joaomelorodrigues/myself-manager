@@ -7,10 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import com.myself.app.MainActivity
-import com.myself.app.R
+import com.myself.app.platform.PlatformContext
+import com.myself.app.shared.R
 
-object Notifier {
+actual object Notifier {
     const val EXTRA_OPEN_WORKOUT = "open_workout"
 
     fun ensure(context: Context) {
@@ -23,9 +23,16 @@ object Notifier {
         }
     }
 
-    fun show(context: Context, id: Int, title: String, text: String, openWorkout: Boolean, channel: NoticeChannel) {
+    actual fun show(
+        context: PlatformContext,
+        id: Int,
+        title: String,
+        text: String,
+        openWorkout: Boolean,
+        channel: NoticeChannel,
+    ) {
         ensure(context)
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = launchIntent(context).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (openWorkout) putExtra(EXTRA_OPEN_WORKOUT, true)
         }
@@ -45,5 +52,16 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)
+    }
+
+    /**
+     * MainActivity lives in the app module, so it is found through the launcher entry.
+     * Only its component is kept, like the explicit `Intent(context, MainActivity::class.java)`
+     * used before the move.
+     */
+    private fun launchIntent(context: Context): Intent {
+        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val component = launch?.component
+        return if (component != null) Intent().setComponent(component) else launch ?: Intent()
     }
 }
