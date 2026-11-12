@@ -94,6 +94,12 @@ class UiShots {
                 "img/overnight-oats-skyr.jpg",
                 fasting = "16:8 · Em jejum",
             ),
+            rede = RedeHoje(
+                listOf(
+                    com.myself.app.rede.FollowUp("1", "Marta Silva", 74),
+                    com.myself.app.rede.FollowUp("2", "Pedro Alves", 41),
+                ),
+            ),
             onPlans = {},
             onStart = {},
             onSettings = {},

@@ -44,6 +44,7 @@ import com.myself.app.settings.ProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import com.myself.app.platform.localTimeNow
 import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
@@ -138,6 +139,15 @@ fun AppShell(
     var mente by rememberSaveable { mutableStateOf(false) }
     var mais by rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = LocalPlatformContext.current
+    var redePeople by remember { mutableStateOf<List<com.myself.app.rede.Person>>(emptyList()) }
+    var redePerson by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Rede can change in its own tab, in Definições (backup) or from the home card.
+    LaunchedEffect(destino, mais, definicoes) {
+        if (destino == Destino.HOJE) {
+            redePeople = withContext(Dispatchers.IO) { com.myself.app.rede.RedeStore(ctx.filesPath).list() }
+        }
+    }
     // Re-read after Definições closes, where the name can change (or a backup be imported).
     var profileName by remember { mutableStateOf("") }
     LaunchedEffect(definicoes) {
@@ -280,6 +290,25 @@ fun AppShell(
                             upcoming?.let { nutriModel.openRecipe(it.recipeId, it.servings) }
                             destino = Destino.NUTRI
                         },
+                        rede = if (redePeople.isEmpty()) null else RedeHoje(com.myself.app.rede.followUps(redePeople, today)),
+                        onRede = {
+                            destino = Destino.MAIS
+                            mais = "rede"
+                        },
+                        onPerson = { id ->
+                            redePerson = id
+                            destino = Destino.MAIS
+                            mais = "rede"
+                        },
+                        onContacted = { id ->
+                            scope.launch {
+                                redePeople = withContext(Dispatchers.IO) {
+                                    val store = com.myself.app.rede.RedeStore(ctx.filesPath)
+                                    store.list().firstOrNull { it.id == id }?.let { store.save(it.copy(lastContact = today.toString())) }
+                                    store.list()
+                                }
+                            }
+                        },
                     )
                 }
                 Destino.TREINO -> TreinoScreen(
@@ -308,7 +337,12 @@ fun AppShell(
                 Destino.NUTRI -> NutriTab(nutriModel)
                 Destino.MAIS -> when (mais) {
                     "saude" -> SaudeTab(onClose = { mais = null })
-                    "rede" -> RedeTab(onClose = { mais = null })
+                    "rede" -> {
+                        val open = redePerson
+                        RedeTab(onClose = { mais = null }, openPersonId = open)
+                        // Opened once from the home card; later visits start on the list.
+                        LaunchedEffect(open) { redePerson = null }
+                    }
                     else -> MaisScreen(
                         onSaude = { mais = "saude" },
                         onRede = { mais = "rede" },

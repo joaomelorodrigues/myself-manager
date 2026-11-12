@@ -60,11 +60,14 @@ import com.myself.app.ui.theme.Violet
 import kotlinx.datetime.LocalDate
 
 @Composable
-fun RedeTab(onClose: (() -> Unit)? = null) {
+fun RedeTab(onClose: (() -> Unit)? = null, openPersonId: String? = null) {
     val context = LocalPlatformContext.current.appContext
     val model: RedeViewModel = viewModel { RedeViewModel(context) }
     val state by model.ui.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(Unit) { model.reload() }
+    androidx.compose.runtime.LaunchedEffect(openPersonId) {
+        model.reload()
+        if (openPersonId != null) model.open(openPersonId)
+    }
     PlatformBackHandler(enabled = state.page != "lista" || state.confirmDelete) {
         if (state.confirmDelete) model.cancelDelete() else model.back()
     }

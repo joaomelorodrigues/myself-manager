@@ -39,6 +39,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
+import com.myself.app.rede.sinceLabel
+import com.myself.app.rede.FollowUp
+import com.myself.app.ui.theme.Violet
+import com.myself.app.resources.ic_rede
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_mente
@@ -84,6 +88,10 @@ fun HomeScreen(
     resume: Boolean = false,
     onResume: () -> Unit = {},
     nasAlert: String? = null,
+    rede: RedeHoje? = null,
+    onRede: () -> Unit = {},
+    onPerson: (String) -> Unit = {},
+    onContacted: (String) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -185,6 +193,7 @@ fun HomeScreen(
                 }
             }
         }
+        rede?.let { RedeCard(it, onRede, onPerson, onContacted) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AccentCard(color = Lilac, modifier = Modifier.weight(1f).height(132.dp), onClick = onMente) {
                 Icon(painterResource(Res.drawable.ic_mente), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
@@ -282,5 +291,51 @@ private fun minuteRange(plan: TrainingProgram): String = "${plan.sessionMinutes}
 data class HojeSaude(val sleep: String, val steps: String, val protein: String)
 
 data class DiaLinha(val label: String, val done: Boolean)
+
+/** Rede on the home screen: who to talk to again. Null hides the card (nobody in Rede yet). */
+data class RedeHoje(val due: List<FollowUp>)
+
+@Composable
+private fun RedeCard(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
+    AppCard(onClick = onRede, accent = Violet, modifier = Modifier.fillMaxWidth().testTag("home-rede")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconPill(Res.drawable.ic_rede, Violet)
+            Column(Modifier.weight(1f)) {
+                Text("Rede", color = Muted, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    when (rede.due.size) {
+                        0 -> "Em dia com toda a gente"
+                        1 -> "1 pessoa para voltar a falar"
+                        else -> "${rede.due.size} pessoas para voltar a falar"
+                    },
+                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        rede.due.take(3).forEach { person ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = "Abrir ${person.name}") { onPerson(person.personId) }
+                    .padding(start = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(person.name, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Último contacto ${sinceLabel(person.daysSince)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+                androidx.compose.material3.TextButton(onClick = { onContacted(person.personId) }) {
+                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Violet, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Falei hoje", color = Violet, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
 
 data class ProximaRefeicao(val title: String, val meta: String, val image: String?, val fasting: String? = null)
