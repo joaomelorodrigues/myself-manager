@@ -15,6 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +43,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.myself.app.export.LisbonTime
 import com.myself.app.treino.TennisPrefs
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -64,8 +69,8 @@ data class MenteUi(
 
 class MenteViewModel(app: Application) : AndroidViewModel(app) {
     private val store = MenteStore(app.filesDir)
-    private val today = LisbonTime.today()
-    private val tennis = TennisPrefs.days(app)
+    private val today get() = LisbonTime.today()
+    private val tennis get() = TennisPrefs.days(getApplication())
     private val _ui = MutableStateFlow(
         MenteUi(
             file = store.read(),
@@ -74,6 +79,14 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
         ),
     )
     val ui: StateFlow<MenteUi> = _ui.asStateFlow()
+
+    /** Called when Mente opens: picks up a new day, changed tennis days, or an imported backup. */
+    fun reload() {
+        if (_ui.value.page != "hub") return
+        val date = today
+        val days = tennis
+        _ui.update { it.copy(file = store.read(), light = date.dayOfWeek in days, breath = breathMinutes(date, days)) }
+    }
 
     fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
     fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
@@ -135,14 +148,33 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(file = next) }
     }
 
+    /**
+     * [playing] and [atStep] say which round the result belongs to. A second call from the same round
+     * (two taps in one frame) would otherwise be saved under the next exercise in the session.
+     */
+    fun finish(playing: String?, atStep: Int, result: PlayResult) {
+        val state = _ui.value
+        if (state.page != "play" || state.confirmLeave) return
+        if (playing != state.exerciseId || atStep != state.step) return
+        finish(result)
+    }
+
     fun finish(result: PlayResult) {
         if (_ui.value.page != "play") return
         val id = _ui.value.exerciseId ?: return
-        val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
-        val next = _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt)
-        store.write(next)
-        val context = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, next) } }
+        val next = if (result.skipped) {
+            _ui.value.file
+        } else {
+            val attempt = MenteAttempt(id, Instant.now().toString(), result.score, result.detail, result.level)
+            _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt).also { saved ->
+                store.write(saved)
+                val context = getApplication<Application>()
+                viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, saved) } }
+                if (_ui.value.queue.isEmpty() || nextSessionStep(_ui.value.queue, _ui.value.step) == null) {
+                    runCatching { ReminderScheduler.reschedule(context) }
+                }
+            }
+        }
         val state = _ui.value
         val advanced = nextSessionStep(state.queue, state.step)
         if (advanced != null) {
@@ -157,6 +189,21 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
 fun MenteScreen(onClose: () -> Unit) {
     val model: MenteViewModel = viewModel()
     val state by model.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { model.reload() }
+    // Game clocks stop behind the leave dialog and while the app is in the background.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val life by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val hidden = !life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+    LaunchedEffect(state.page, state.confirmLeave, hidden) {
+        MentePace.paused.value = state.page == "play" && (state.confirmLeave || hidden)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MentePace.paused.value = false } }
+    // Breathing and open monitoring run for minutes with little touching: keep the screen awake while playing.
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(state.page) {
+        view.keepScreenOn = state.page == "play"
+        onDispose { view.keepScreenOn = false }
+    }
     BackHandler {
         val result = menteBack(MentePlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
         if (result is MenteBack.Close) onClose() else model.back()
@@ -178,6 +225,8 @@ fun MenteScreen(onClose: () -> Unit) {
                 CloseButton(onClick = model::back)
             }
             androidx.compose.runtime.key(state.exerciseId, state.step) {
+                val playing = state.exerciseId
+                val atStep = state.step
                 MindGame(
                     id = state.exerciseId ?: "respirar",
                     startLevel = state.file.attempts.lastOrNull { it.exercise == state.exerciseId }?.level ?: 0,
@@ -186,7 +235,7 @@ fun MenteScreen(onClose: () -> Unit) {
                     breathMinutes = state.breath,
                     onPlaces = model::savePlaces,
                     onCards = model::saveCards,
-                    onFinished = model::finish,
+                    onFinished = { result -> model.finish(playing, atStep, result) },
                     onNote = model::saveNote,
                     onEngage = model::engage,
                     onIntention = model::saveIntention,
@@ -233,11 +282,26 @@ fun MenteHub(
             Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             CloseButton(onClick = onClose)
         }
-        AppCard(accent = Violet, modifier = Modifier.fillMaxWidth()) {
-            Text(if (light) "Mente leve" else "Sessão do dia", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-            Text(if (light) "Hoje há ténis." else "Cerca de 10 min.", color = TextSecondary)
-            GlowButton(onClick = onSession, modifier = Modifier.fillMaxWidth()) {
-                Text("Começar")
+        com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_mente),
+                contentDescription = null,
+                modifier = Modifier.size(28.dp),
+            )
+            Text(if (light) "Mente leve" else "Sessão do dia", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                if (light) "Hoje há ténis: só respiração e revisão." else "Cerca de 10 min, um exercício de cada vez.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            androidx.compose.material3.Surface(
+                onClick = onSession,
+                shape = RoundedCornerShape(28.dp),
+                color = com.myself.app.ui.theme.Ink,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("Começar", color = Violet, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
         val filters = listOf(
@@ -248,7 +312,7 @@ fun MenteHub(
             "coordenacao" to "Coordenação",
             "bemestar" to "Bem-estar",
         )
-        var filter by remember { mutableStateOf(initialFilter) }
+        var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEach { (id, label) ->
                 androidx.compose.material3.FilterChip(
@@ -267,13 +331,21 @@ fun MenteHub(
         shown.forEach { exercise ->
             val last = attempts.lastOrNull { it.exercise == exercise.id }
             AppCard(onClick = { onPlay(exercise.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        last?.let { Text(it.detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        last?.let {
+                            Text("Última: ${it.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    androidx.compose.material3.TextButton(onClick = { onInfo(exercise.id) }) { Text("Info") }
+                    androidx.compose.material3.IconButton(onClick = { onInfo(exercise.id) }, modifier = Modifier.size(48.dp)) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.ui.res.painterResource(com.myself.app.R.drawable.ic_info),
+                            contentDescription = "Sobre ${exercise.title}",
+                            tint = TextSecondary,
+                        )
+                    }
                 }
             }
         }
@@ -303,8 +375,8 @@ fun MindInfo(exercise: MindExercise, attempts: List<MenteAttempt>, onBack: () ->
             GradientBars(
                 values = chartScores(scores),
                 labels = mine.map { "" },
-                start = Violet,
-                end = Color(0xFF4F7CFF),
+                start = com.myself.app.ui.theme.LilacDeep,
+                end = Violet,
                 modifier = Modifier.fillMaxWidth(),
                 valueText = { chartScoreLabel(it, scores) },
             )
@@ -314,7 +386,7 @@ fun MindInfo(exercise: MindExercise, attempts: List<MenteAttempt>, onBack: () ->
         exercise.citations.forEach { cite ->
             Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
-        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF161D2E)) {
+        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = com.myself.app.ui.theme.SurfaceLow) {
             Text(MENTE_DISCLAIMER, color = TextSecondary, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
         }
     }

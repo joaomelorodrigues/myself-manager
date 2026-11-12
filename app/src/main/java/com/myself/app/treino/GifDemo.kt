@@ -91,7 +91,7 @@ fun WorkoutGif(
         contentDescription = "Animação de $name",
         modifier = modifier
             .testTag("workout-gif")
-            .background(Background)
+            .background(androidx.compose.ui.graphics.Color.White)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentScale = ContentScale.Fit,
         onSuccess = { state ->

@@ -154,9 +154,16 @@ fun trainingTip(plan: NutriPlan, date: LocalDate, choice: DayChoice): String? {
     return note?.takeIf { it.isNotBlank() }
 }
 
-fun nextAgenda(plan: NutriPlan, date: LocalDate, now: LocalTime, choice: DayChoice): AgendaItem? {
+/** [tomorrow] is the choice saved for the next day, so a 16:8 tomorrow shows its first meal at the window start. */
+fun nextAgenda(
+    plan: NutriPlan,
+    date: LocalDate,
+    now: LocalTime,
+    choice: DayChoice,
+    tomorrow: DayChoice = DayChoice(),
+): AgendaItem? {
     return agenda(plan, date, choice).firstOrNull { !it.time.isBefore(now) }
-        ?: agenda(plan, date.plusDays(1), DayChoice()).firstOrNull()
+        ?: agenda(plan, date.plusDays(1), tomorrow).firstOrNull()
 }
 
 /** The 22:30 supper reminder only fires when that time is still inside the eating window. */

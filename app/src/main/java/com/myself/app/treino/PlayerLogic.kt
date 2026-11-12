@@ -59,6 +59,37 @@ fun canResume(session: TreinoSession): Boolean =
 /** Only a finished workout counts. A cancelled one must not. */
 fun workoutCounts(session: TreinoSession): Boolean = session.finishedAt != null
 
+data class FinishOutcome(val title: String, val body: String, val banner: String)
+
+/** What the person sees after Terminar. Without a NAS the workout is simply kept on the phone, no error. */
+fun finishOutcome(nasReady: Boolean, sent: Int?, error: String?): FinishOutcome = when {
+    !nasReady -> FinishOutcome("Treino guardado", "Fica neste telemóvel.", "Treino guardado neste telemóvel.")
+    sent != null && sent > 0 -> FinishOutcome("Treino guardado no NAS", "O ficheiro foi enviado.", "Treino guardado no NAS.")
+    error != null -> FinishOutcome(
+        "Treino ficou no telemóvel",
+        "O NAS não respondeu. Tenta de novo em Definições.",
+        "Guardado no telemóvel. O NAS não respondeu ($error).",
+    )
+    else -> FinishOutcome(
+        "Treino ficou no telemóvel",
+        "O NAS não aceitou o envio.",
+        "Guardado no telemóvel. O NAS não aceitou o envio.",
+    )
+}
+
+/**
+ * Whole seconds of rest left until [endsAtMillis], rounded up so 200 ms still reads 1 s.
+ * Both clocks must count deep sleep (elapsedRealtime), so the screen-off time is not lost.
+ */
+fun restSecondsLeft(endsAtMillis: Long, nowMillis: Long): Int {
+    val remaining = endsAtMillis - nowMillis
+    if (remaining <= 0) return 0
+    return ((remaining + 999) / 1000).toInt()
+}
+
+/** Sets not yet ticked across the whole session. */
+fun openSets(session: TreinoSession): Int = session.exercises.sumOf { exercise -> exercise.sets.count { !it.done } }
+
 fun withExtraSet(session: TreinoSession, exerciseIndex: Int): TreinoSession {
     val exercises = session.exercises.toMutableList()
     val exercise = exercises.getOrNull(exerciseIndex) ?: return session

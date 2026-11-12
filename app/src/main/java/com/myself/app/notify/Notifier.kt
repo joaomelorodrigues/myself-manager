@@ -16,6 +16,7 @@ enum class NoticeChannel(val id: String, val label: String, val description: Str
     JEJUM("myself_jejum", "Jejum", "Abertura, fecho e resumo da janela."),
     SONO("myself_sono", "Sono", "Hora de deitar."),
     MENTE("myself_mente", "Mente", "Lembrete da sessão de foco."),
+    NAS("myself_nas", "NAS", "Quando o envio para o NAS precisa de ti."),
 }
 
 object Notifier {

@@ -16,9 +16,34 @@ class ReminderPlanTest {
         val plan = programById("corpo-12")
         val start = LocalDate.parse("2026-11-09")
         val tuesdayMorning = ZonedDateTime.of(2026, 11, 10, 9, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
-        val next = nextTrainingAlarm(plan, start, tuesdayMorning, 18, 0)
+        val next = nextTrainingAlarm(plan, start, tuesdayMorning, 18, 0)!!
         assertEquals(11, next.dayOfMonth)
         assertEquals(18, next.hour)
+    }
+
+    @Test
+    fun trainingAlarmSkipsADayAlreadyTrained() {
+        val plan = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        val mondayMorning = ZonedDateTime.of(2026, 11, 9, 9, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
+        assertEquals(9, nextTrainingAlarm(plan, start, mondayMorning, 18, 0)!!.dayOfMonth)
+        val trained = setOf(LocalDate.parse("2026-11-09"))
+        assertEquals(11, nextTrainingAlarm(plan, start, mondayMorning, 18, 0, trained = trained)!!.dayOfMonth)
+    }
+
+    @Test
+    fun finishedPlanSchedulesNoTrainingAlarm() {
+        val plan = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        val longAfter = ZonedDateTime.of(2027, 6, 1, 9, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
+        assertNull(nextTrainingAlarm(plan, start, longAfter, 18, 0))
+    }
+
+    @Test
+    fun menteReminderMovesToTomorrowWhenDoneToday() {
+        val morning = ZonedDateTime.of(2026, 11, 10, 7, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
+        assertEquals(10, nextDailyAlarm(morning, 8, 0).dayOfMonth)
+        assertEquals(11, nextDailyAlarm(morning, 8, 0, doneToday = true).dayOfMonth)
     }
 
     @Test

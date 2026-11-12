@@ -98,7 +98,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
             Citation("Allom, Mullan e Hagger (2016). Does inhibitory control training improve health behaviour? Health Psychol Rev.", "https://doi.org/10.1080/17437199.2015.1051078"),
             enge,
         ),
-        "Erros No-Go", true, group = "atencao",
+        "Erros (vermelho + verde)", true, group = "atencao",
     ),
     MindExercise(
         "troca", "Troca de tarefas", "2 min",
@@ -366,19 +366,9 @@ fun menteBack(place: MentePlace): MenteBack = when {
     else -> MenteBack.Close
 }
 
-fun leaveExercise(place: MentePlace): MentePlace {
-    if (place.queue.isNotEmpty() && place.step > 0) {
-        val step = place.step - 1
-        return place.copy(
-            page = "play",
-            step = step,
-            exerciseId = place.queue[step],
-            engaged = false,
-            confirmLeave = false,
-        )
-    }
-    return place.copy(page = "hub", exerciseId = null, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
-}
+/** X or back always lands on the Mente list. Exercises already finished in a session keep their score. */
+fun leaveExercise(place: MentePlace): MentePlace =
+    place.copy(page = "hub", exerciseId = null, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
 
 fun stair(level: Int, streak: Int, correct: Boolean, min: Int, max: Int): Pair<Int, Int> {
     if (!correct) return level.minus(1).coerceAtLeast(min) to 0

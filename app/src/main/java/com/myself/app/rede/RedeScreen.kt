@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +54,10 @@ import java.time.LocalDate
 fun RedeTab(onClose: (() -> Unit)? = null) {
     val model: RedeViewModel = viewModel()
     val state by model.ui.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { model.reload() }
+    androidx.activity.compose.BackHandler(enabled = state.page != "lista" || state.confirmDelete) {
+        if (state.confirmDelete) model.cancelDelete() else model.back()
+    }
     RedeScreen(
         state = state,
         onQuery = model::search,
@@ -119,18 +126,23 @@ private fun PersonList(
             Text("Rede", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             if (onClose != null) CloseButton(onClick = onClose)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ModeChip("Lista", modo == "lista") { onModo("lista") }
-            ModeChip("Mapa", modo == "mapa") { onModo("mapa") }
-        }
-        if (modo == "mapa") {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (people.isEmpty()) Text("Ainda não há ninguém.", color = Muted)
-                NetworkMap(people, onOpen, Modifier.weight(1f))
+        com.myself.app.ui.theme.SegmentedTabs(
+            items = listOf("Lista", "Mapa"),
+            selected = if (modo == "mapa") 1 else 0,
+            onSelect = { onModo(if (it == 1) "mapa" else "lista") },
+            accent = Violet,
+        )
+        if (people.isEmpty()) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                com.myself.app.ui.theme.EmptyState(
+                    "Ainda não há ninguém",
+                    "Guarda quem conheces, como se conheceram e quando falaram pela última vez. Fica só neste telemóvel.",
+                    icon = R.drawable.ic_rede,
+                )
             }
-        } else if (people.isEmpty()) {
+        } else if (modo == "mapa") {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Ainda não há ninguém.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                NetworkMap(people, onOpen, Modifier.weight(1f))
             }
         } else {
             OutlinedTextField(
@@ -138,20 +150,34 @@ private fun PersonList(
                 onValueChange = onQuery,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                shape = RoundedCornerShape(24.dp),
                 label = { Text("Procurar") },
+                trailingIcon = if (query.isNotEmpty()) {
+                    { CloseButton(onClick = { onQuery("") }) }
+                } else {
+                    null
+                },
             )
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (shown.isEmpty()) {
-                    Text("Ninguém corresponde à pesquisa.", color = Muted)
+                    com.myself.app.ui.theme.EmptyState("Ninguém encontrado", "Experimenta outro nome, empresa ou etiqueta.")
                 }
                 shown.forEach { person ->
                     AppCard(onClick = { onOpen(person.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                        Text(person.name, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val subtitle = person.subtitle()
-                        if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Avatar(person.name)
+                            Column(Modifier.weight(1f)) {
+                                Text(person.name, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val subtitle = person.subtitle()
+                                if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            contactDate(person.lastContact)?.let {
+                                Text(ptShortDate(it), color = Muted, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
             }
@@ -185,45 +211,36 @@ private fun PersonDetail(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(person.name, color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             CloseButton(onClick = onBack)
         }
-        if (person.role.isNotBlank()) Field("Empresa / cargo", person.role)
+        com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
+            Avatar(person.name, onAccent = true)
+            Text(person.name, style = MaterialTheme.typography.headlineSmall)
+            if (person.role.isNotBlank()) Text(person.role, style = MaterialTheme.typography.bodyMedium)
+            if (person.phone.isNotBlank() || person.email.isNotBlank()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (person.phone.isNotBlank()) ContactButton("Ligar", Modifier.weight(1f)) { dial(context, person.phone) }
+                    if (person.email.isNotBlank()) ContactButton("Email", Modifier.weight(1f)) { mail(context, person.email) }
+                }
+            }
+        }
+        if (person.phone.isNotBlank()) Field("Telefone", person.phone)
+        if (person.email.isNotBlank()) Field("Email", person.email)
         if (person.met.isNotBlank()) Field("Como nos conhecemos", person.met)
-        if (person.phone.isNotBlank()) {
-            AppCard(onClick = { dial(context, person.phone) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                Text("Telefone", color = Muted, style = MaterialTheme.typography.labelMedium)
-                Text(person.phone, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text("Ligar", color = Violet, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        if (person.email.isNotBlank()) {
-            AppCard(onClick = { mail(context, person.email) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                Text("Email", color = Muted, style = MaterialTheme.typography.labelMedium)
-                Text(person.email, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text("Enviar email", color = Violet, style = MaterialTheme.typography.labelLarge)
-            }
-        }
         contactDate(person.lastContact)?.let { date -> Field("Último contacto", ptShortDate(date)) }
         if (person.tags.isNotEmpty()) {
             Text("Etiquetas", color = Muted, style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 person.tags.forEach { tag ->
-                    Text(
-                        tag,
-                        color = TextPrimary,
-                        modifier = Modifier
-                            .padding(0.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    com.myself.app.ui.theme.AccentChip(tag, com.myself.app.ui.theme.SurfaceHigh)
                 }
             }
         }
         if (person.notes.isNotBlank()) Field("Notas", person.notes)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onEdit) { Text("Editar") }
-            TextButton(onClick = onAskDelete) { Text("Apagar", color = Color(0xFFF43F5E)) }
+            androidx.compose.material3.OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).height(48.dp)) { Text("Editar") }
+            TextButton(onClick = onAskDelete, modifier = Modifier.weight(1f).height(48.dp)) { Text("Apagar", color = com.myself.app.ui.theme.HeartStart) }
         }
     }
     if (confirmDelete) {
@@ -260,7 +277,7 @@ private fun PersonForm(
             CloseButton(onClick = onBack)
         }
         FieldInput("Nome", draft.name, nameError) { onDraft(draft.copy(name = it)) }
-        if (nameError) Text("O nome é obrigatório.", color = Color(0xFFF43F5E), style = MaterialTheme.typography.bodySmall)
+        if (nameError) Text("O nome é obrigatório.", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.bodySmall)
         FieldInput("Empresa ou cargo", draft.role) { onDraft(draft.copy(role = it)) }
         FieldInput("Telefone", draft.phone, keyboard = KeyboardType.Phone) { onDraft(draft.copy(phone = it)) }
         FieldInput("Email", draft.email, keyboard = KeyboardType.Email) { onDraft(draft.copy(email = it)) }
@@ -290,7 +307,7 @@ private fun PersonForm(
             label = { Text("Notas") },
         )
         GlowButton(onClick = onSave, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("Guardar", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("Guardar", style = MaterialTheme.typography.titleMedium)
         }
         Box(Modifier.height(24.dp))
     }
@@ -307,7 +324,7 @@ private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = if (selected) Color.White else TextSecondary,
+            color = if (selected) com.myself.app.ui.theme.Ink else TextSecondary,
             style = MaterialTheme.typography.titleSmall,
         )
     }
@@ -348,4 +365,32 @@ private fun dial(context: android.content.Context, phone: String) {
 private fun mail(context: android.content.Context, email: String) {
     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(email)}"))
     runCatching { context.startActivity(intent) }
+}
+
+@Composable
+private fun Avatar(name: String, onAccent: Boolean = false) {
+    val initials = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (onAccent) com.myself.app.ui.theme.Ink else Violet.copy(alpha = 0.2f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initials.ifBlank { "?" }, color = Violet, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun ContactButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = com.myself.app.ui.theme.Ink,
+        modifier = modifier.height(48.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, color = Violet, style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }

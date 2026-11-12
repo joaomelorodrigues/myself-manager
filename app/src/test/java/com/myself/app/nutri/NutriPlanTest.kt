@@ -36,4 +36,17 @@ class NutriPlanTest {
         assertTrue(plan.fasting.guidance.isNotEmpty())
         assertTrue(plan.disclaimer.contains("nutricionista"))
     }
+
+    @Test
+    fun afterTheLastMealTheNextOneUsesTomorrowsChoice() {
+        val file = listOf(
+            java.io.File("app/src/main/assets/nutri/plano_nutricao.json"),
+            java.io.File("src/main/assets/nutri/plano_nutricao.json"),
+        ).first { it.isFile }
+        val plan = decodeNutriPlan(file.readText())
+        val monday = LocalDate.parse("2026-11-09")
+        val tomorrow = DayChoice("16:8")
+        val next = nextAgenda(plan, monday, LocalTime.of(23, 59), DayChoice(), tomorrow)!!
+        assertEquals(agenda(plan, monday.plusDays(1), tomorrow).first().time, next.time)
+    }
 }

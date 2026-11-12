@@ -13,6 +13,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -38,6 +39,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,15 +126,18 @@ fun GlowButton(
     val shape = RoundedCornerShape(28.dp)
     Row(
         modifier
+            .heightIn(min = 52.dp)
             .clip(shape)
-            .background(Lime)
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(if (enabled) Lime else SurfaceHigh)
+            .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val row = this
-        CompositionLocalProvider(LocalContentColor provides Ink) { row.content() }
+        CompositionLocalProvider(LocalContentColor provides if (enabled) Ink else TextTertiary) {
+            androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.labelLarge) { row.content() }
+        }
     }
 }
 
@@ -202,19 +211,21 @@ fun NavBar(
     ) {
         items.forEachIndexed { index, (label, icon) ->
             val on = index == selected
+            val pill by androidx.compose.animation.core.animateDpAsState(if (on) 44.dp else 36.dp, tween(180), label = "nav")
+            val fill by androidx.compose.animation.animateColorAsState(if (on) Lime else Color.Transparent, tween(180), label = "navFill")
             Box(
                 Modifier
                     .weight(1f)
+                    .heightIn(min = 52.dp)
                     .clip(CircleShape)
-                    .clickable { onSelect(index) }
-                    .padding(vertical = 4.dp),
+                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     Modifier
-                        .size(if (on) 44.dp else 36.dp)
+                        .size(pill)
                         .clip(CircleShape)
-                        .background(if (on) Lime else Color.Transparent),
+                        .background(fill),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -257,18 +268,11 @@ fun MetricRing(
     val reveal = rememberReveal()
     AppCard(modifier = modifier, onClick = onClick, accent = start) {
         Box(Modifier.fillMaxWidth().height(84.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-                val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+            Canvas(Modifier.size(80.dp).padding(5.dp)) {
+                val stroke = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
                 drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, style = stroke)
                 drawArc(
-                    color = Lilac.copy(alpha = 0.35f),
-                    startAngle = -90f,
-                    sweepAngle = 360f,
-                    useCenter = false,
-                    style = stroke,
-                )
-                drawArc(
-                    brush = Brush.sweepGradient(listOf(Lime, Lilac, Lime)),
+                    brush = Brush.sweepGradient(listOf(start, end, start)),
                     startAngle = -90f,
                     sweepAngle = 360f * progress.coerceIn(0f, 1f) * reveal,
                     useCenter = false,
@@ -319,16 +323,30 @@ fun GradientBars(
                 }
                 values.forEachIndexed { index, value ->
                     val shown = value * reveal
-                    if (shown <= 0f) return@forEachIndexed
+                    if (shown <= 0f) {
+                        val left = index * (bar + gap)
+                        drawRoundRect(
+                            Color.White.copy(alpha = 0.08f),
+                            topLeft = Offset(left, plot - 4.dp.toPx()),
+                            size = Size(bar, 4.dp.toPx()),
+                            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                        )
+                        return@forEachIndexed
+                    }
                     val h = plot * (shown / peak)
                     val left = index * (bar + gap)
-                    val alpha = if (index == selected) 1f else 0.4f
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(end.copy(alpha = alpha), start.copy(alpha = alpha))),
-                        topLeft = Offset(left, plot - h),
-                        size = Size(bar, h),
-                        cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                    )
+                    val radius = CornerRadius(minOf(10.dp.toPx(), bar / 2), minOf(10.dp.toPx(), bar / 2))
+                    if (index == selected) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(end, start), startY = plot - h, endY = plot),
+                            topLeft = Offset(left, plot - h),
+                            size = Size(bar, h),
+                            cornerRadius = radius,
+                        )
+                    } else {
+                        // A flat tint of the series colour: the gradient at low alpha turned muddy on the dark card.
+                        drawRoundRect(start.copy(alpha = 0.32f), topLeft = Offset(left, plot - h), size = Size(bar, h), cornerRadius = radius)
+                    }
                 }
                 if (target != null && target > 0f) {
                     val y = plot - plot * (target / peak)
@@ -355,9 +373,14 @@ fun GradientBars(
                 )
             }
         }
-        if (selected in values.indices && values[selected] > 0f) {
-            Text(valueText(values[selected]), color = end, style = MaterialTheme.typography.labelLarge)
-        }
+        val picked = if (selected in values.indices) values[selected] else 0f
+        // The axis below already highlights the selected label, so it is not repeated here.
+        Text(
+            if (picked > 0f) valueText(picked) else "Sem registo",
+            color = if (picked > 0f) end else TextTertiary,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+        )
         if (labels.isNotEmpty()) {
             Row(Modifier.fillMaxWidth()) {
                 labels.forEachIndexed { index, label ->
@@ -386,7 +409,12 @@ fun AreaChart(
 ) {
     val reveal = rememberReveal()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(132.dp)) {
+        if (values.count { it > 0f } < 2) {
+            Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
+                Text("Poucos registos para uma linha.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Canvas(Modifier.fillMaxWidth().height(if (values.count { it > 0f } < 2) 0.dp else 132.dp)) {
             val positive = values.filter { it > 0f }
             if (positive.size < 2) return@Canvas
             val min = positive.min()
@@ -400,7 +428,11 @@ fun AreaChart(
                 return size.height - 8.dp.toPx() - (size.height - 16.dp.toPx()) * t * reveal
             }
             val step = size.width / (values.size - 1).coerceAtLeast(1)
-            val points = values.mapIndexed { index, value -> Offset(index * step, yOf(value)) }
+            repeat(3) { row ->
+                val y = size.height * (row + 1) / 4f
+                drawLine(Color.White.copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            val points = values.mapIndexedNotNull { index, value -> if (value > 0f) Offset(index * step, yOf(value)) else null }
             val line = smooth(points)
             val area = Path().apply {
                 addPath(line)
@@ -443,4 +475,204 @@ private fun smooth(points: List<Offset>): Path {
         path.cubicTo(midX, previous.y, midX, current.y, current.x, current.y)
     }
     return path
+}
+
+
+/** Short message at the bottom of the screen with a round X. It goes away by itself after a few seconds. */
+@Composable
+fun Toast(
+    message: String?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    error: Boolean = false,
+    autoHideMillis: Long = 6000,
+) {
+    if (message == null) return
+    LaunchedEffect(message) {
+        kotlinx.coroutines.delay(autoHideMillis)
+        onDismiss()
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .shadow(12.dp, CardShape, clip = false)
+            .clip(RoundedCornerShape(24.dp))
+            .background(if (error) Color(0xFF3A2420) else SurfaceHigh)
+            .border(1.dp, Hairline, RoundedCornerShape(24.dp))
+            .padding(start = 16.dp)
+            .androidx_semantics_live(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (error) HeartStart else Lime))
+        Text(
+            message,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp),
+            color = if (error) Color(0xFFFFD2C8) else TextPrimary,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        CloseButton(onClick = onDismiss)
+    }
+}
+
+private fun Modifier.androidx_semantics_live(): Modifier =
+    this.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
+
+/** Pill row of mutually exclusive sections. Each segment is at least 48dp tall. */
+@Composable
+fun SegmentedTabs(
+    items: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color = Lime,
+    track: Color = SurfaceLow,
+    selectedText: Color = Ink,
+    text: Color = TextSecondary,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(ChipShape)
+            .background(track)
+            .border(1.dp, Hairline, ChipShape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items.forEachIndexed { index, label ->
+            val on = index == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(ChipShape)
+                    .background(if (on) accent else Color.Transparent)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(index) }
+                    .androidx_selected(on),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (on) selectedText else text,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_selected(on: Boolean): Modifier =
+    this.semantics { selected = on }
+
+/** Calm placeholder for a list or chart with nothing in it yet, with one optional action. */
+@Composable
+fun EmptyState(
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    icon: Int? = null,
+    action: String? = null,
+    onAction: () -> Unit = {},
+) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(SurfaceHigh), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = null, tint = Lilac, modifier = Modifier.size(26.dp))
+            }
+        }
+        Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Text(body, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        if (action != null) {
+            Spacer(Modifier.height(4.dp))
+            GlowButton(onClick = onAction) { Text(action) }
+        }
+    }
+}
+
+/** Grey blocks that pulse while something loads, shaped like the card that will replace them. */
+@Composable
+fun LoadingCard(modifier: Modifier = Modifier, lines: Int = 3) {
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "loading")
+    val alpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.7f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "alpha",
+    )
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(Surface)
+            .padding(16.dp)
+            .semantics { contentDescription = "A carregar" },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        repeat(lines) { line ->
+            Box(
+                Modifier
+                    .fillMaxWidth(if (line == 0) 0.5f else 1f - line * 0.15f)
+                    .height(if (line == 0) 20.dp else 14.dp)
+                    .clip(ChipShape)
+                    .background(SurfaceHigh.copy(alpha = alpha)),
+            )
+        }
+    }
+}
+
+/** One tappable row: icon in a soft circle, title, optional detail, chevron. Height at least 64dp. */
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    icon: Int? = null,
+    tint: Color = Lime,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = Surface, modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (icon != null) IconPill(icon, tint)
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (detail != null) {
+                    Text(detail, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (trailing != null) trailing() else Text("›", color = TextTertiary, style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+fun IconPill(icon: Int, tint: Color, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/** Small uppercase-free section label used between groups of cards. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier.padding(top = 8.dp, start = 4.dp),
+        color = TextTertiary,
+        style = MaterialTheme.typography.labelLarge,
+    )
 }

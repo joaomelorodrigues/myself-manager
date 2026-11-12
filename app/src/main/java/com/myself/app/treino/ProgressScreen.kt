@@ -79,12 +79,15 @@ fun ProgressScreen(
         Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         run {
             val volume = weeklyVolume(finished.filter { it.planId == program.id })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Metric("${finished.size}", "treinos", Modifier.weight(1f))
+            val lastWeek = volume.indexOfLast { it.second > 0.0 }
+            val shown = volume.take((lastWeek + 2).coerceIn(4, volume.size))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
                 Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))
+                Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg na semana", Modifier.weight(1f))
             }
-            Text("Volume", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-            VolumeChart(volume)
+            VolumeChart(shown)
+            BestLifts(finished)
             MonthCard(planCalendar(program, start, today, finished, tennis), today)
             Spacer(Modifier.height(8.dp))
         }
@@ -133,19 +136,59 @@ private fun EmptyProgress(onStart: () -> Unit) {
 }
 
 @Composable
-private fun Metric(value: String, label: String, modifier: Modifier) {
-    AppCard(modifier = modifier, accent = Primary) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1, color = MaterialTheme.colorScheme.onBackground)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Muted)
+private fun Metric(value: String, label: String, modifier: Modifier, highlight: Boolean = false) {
+    if (highlight) {
+        com.myself.app.ui.theme.AccentCard(color = Primary, modifier = modifier) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        }
+    } else {
+        AppCard(modifier = modifier, accent = Primary) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1, color = MaterialTheme.colorScheme.onBackground)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
+        }
+    }
+}
+
+/** Heaviest completed set per exercise, newest exercises first. */
+internal fun bestLifts(history: List<TreinoSession>, limit: Int = 4): List<Pair<String, Double>> =
+    history.sortedByDescending { it.date }
+        .flatMap { session -> session.exercises }
+        .groupBy { it.name }
+        .mapNotNull { (name, logged) ->
+            val best = logged.flatMap { it.sets }.filter { it.done }.mapNotNull { it.kg }.maxOrNull()
+            best?.takeIf { it > 0.0 }?.let { name to it }
+        }
+        .take(limit)
+
+@Composable
+private fun BestLifts(history: List<TreinoSession>) {
+    val lifts = bestLifts(history)
+    if (lifts.isEmpty()) return
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Text("Melhores cargas", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        val top = lifts.maxOf { it.second }
+        lifts.forEach { (name, kg) ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text("${formatKg(kg)} kg", style = MaterialTheme.typography.labelLarge, color = Violet)
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
+                    Box(Modifier.fillMaxWidth((kg / top).toFloat()).height(6.dp).background(Violet, RoundedCornerShape(3.dp)))
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun VolumeChart(points: List<Pair<Int, Double>>) {
     AppCard(modifier = Modifier.fillMaxWidth(), accent = Primary) {
+        Text("Volume por semana", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         GradientBars(
             values = points.map { it.second.toFloat() },
-            labels = points.map { "${it.first}" },
+            labels = points.map { "S${it.first}" },
             start = Primary,
             end = Violet,
             modifier = Modifier
@@ -191,9 +234,9 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                                 val date = first.withDayOfMonth(dayNum)
                                 val mark = marks[date]
                                 val color = when (mark) {
-                                    DayMark.DONE -> Blue
-                                    DayMark.TODAY -> MaterialTheme.colorScheme.secondary
-                                    DayMark.MISSED -> MaterialTheme.colorScheme.errorContainer
+                                    DayMark.DONE -> Primary
+                                    DayMark.TODAY -> Violet
+                                    DayMark.MISSED -> MissedDay
                                     DayMark.AHEAD -> MaterialTheme.colorScheme.surfaceContainerHigh
                                     null -> Color.Transparent
                                 }
@@ -206,7 +249,7 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                                 }
                                 Box(
                                     Modifier
-                                        .size(32.dp)
+                                        .size(34.dp)
                                         .background(color, CircleShape)
                                         .semantics { contentDescription = "$dayNum $label" },
                                     contentAlignment = Alignment.Center,
@@ -214,7 +257,11 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                                     Text(
                                         "$dayNum",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (mark == null) Muted else Color.White,
+                                        color = when (mark) {
+                                            null -> Muted
+                                            DayMark.DONE, DayMark.TODAY -> com.myself.app.ui.theme.Ink
+                                            else -> Color.White
+                                        },
                                     )
                                 }
                             }
@@ -222,6 +269,22 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate) {
                     }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
+                listOf(
+                    Primary to "feito",
+                    Violet to "hoje",
+                    MissedDay to "em falta",
+                    MaterialTheme.colorScheme.surfaceContainerHigh to "planeado",
+                ).forEach { (color, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(10.dp).background(color, CircleShape))
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
+                    }
+                }
+            }
         }
     }
 }
+
+/** Missed sessions: a soft coral, visible on the dark card without shouting. */
+private val MissedDay = com.myself.app.ui.theme.HeartStart.copy(alpha = 0.38f)

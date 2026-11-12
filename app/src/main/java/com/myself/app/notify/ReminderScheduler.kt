@@ -62,13 +62,45 @@ object ReminderScheduler {
         val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
         val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
         val tennis = com.myself.app.treino.TennisPrefs.days(context)
-        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, tennis)
+        val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
+        val request = if (afternoon) 11 else 19
+        val whenAt = nextTrainingAlarm(program, start, now, hour, minute, tennis, trainedDays(context))
+        if (whenAt == null) {
+            cancel(context, action, request)
+            return
+        }
         val pick = slotOn(program, start, whenAt.toLocalDate(), tennis)
         val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
         val (title, body) = workoutCopy(program.name, session, afternoon)
-        val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
-        val request = if (afternoon) 11 else 19
         fire(context, action, request, whenAt.toInstant().toEpochMilli(), bundle(title, body))
+    }
+
+    private fun trainedDays(context: Context): Set<LocalDate> =
+        TreinoStore(context.filesDir).list()
+            .filter { it.finishedAt != null }
+            .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+            .toSet()
+
+    private fun menteDoneToday(context: Context): Boolean {
+        val today = lisbonNow().toLocalDate().toString()
+        return com.myself.app.mente.MenteStore(context.filesDir).read().attempts.any { com.myself.app.mente.attemptDay(it.at) == today }
+    }
+
+    /** Checked when an alarm fires: a reminder switched off, or already done today, stays quiet. */
+    fun stillWanted(context: Context, action: String?): Boolean = when (action) {
+        ACTION_TRAIN -> ReminderPrefs.trainingEnabled(context) && lisbonNow().toLocalDate() !in trainedDays(context)
+        ACTION_MORNING -> ReminderPrefs.morningEnabled(context) && lisbonNow().toLocalDate() !in trainedDays(context)
+        ACTION_BED -> ReminderPrefs.bedtimeEnabled(context)
+        ACTION_REST -> ReminderPrefs.restEnabled(context)
+        ACTION_SUPPER -> ReminderPrefs.supperEnabled(context)
+        ACTION_BATCH -> ReminderPrefs.batchEnabled(context)
+        ACTION_FAST_OPEN -> ReminderPrefs.fastOpenEnabled(context)
+        ACTION_FAST_CLOSE -> ReminderPrefs.fastCloseEnabled(context)
+        ACTION_FAST_SUMMARY -> ReminderPrefs.fastSummaryEnabled(context)
+        ACTION_MEAL -> ReminderPrefs.mealEnabled(context)
+        ACTION_MENTE -> ReminderPrefs.menteEnabled(context) && !menteDoneToday(context)
+        ACTION_BEMESTAR -> ReminderPrefs.bemEstarEnabled(context)
+        else -> false
     }
 
     private fun scheduleSupper(context: Context) {
@@ -155,7 +187,7 @@ object ReminderScheduler {
     }
 
     private fun scheduleMente(context: Context) {
-        val whenAt = nextDailyAlarm(lisbonNow(), ReminderPrefs.menteHour(context), ReminderPrefs.menteMinute(context))
+        val whenAt = nextDailyAlarm(lisbonNow(), ReminderPrefs.menteHour(context), ReminderPrefs.menteMinute(context), menteDoneToday(context))
         fire(context, ACTION_MENTE, 22, whenAt.toInstant().toEpochMilli(), bundle("Sessão Mente", "Uns minutos de foco, quando puderes."))
     }
 

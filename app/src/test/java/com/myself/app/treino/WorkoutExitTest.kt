@@ -148,4 +148,44 @@ class CancelSheetTest {
         assertTrue(cancelled)
         assertFalse(left)
     }
+
+    @Test
+    fun finishingWithOpenSetsAsksFirst() {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        var finished = 0
+        val session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z")
+        rule.setContent {
+            HealthSyncTheme {
+                TreinoScreen(
+                    state = TreinoUi(week = 1, day = "A", planId = program.id, date = start, session = session, page = "sessao"),
+                    onStart = {},
+                    onFocus = {},
+                    onToggle = { _, _ -> },
+                    onBumpKg = { _, _, _ -> },
+                    onBumpReps = { _, _, _ -> },
+                    onSwap = {},
+                    onLight = {},
+                    onStopRest = {},
+                    onFinish = { finished++ },
+                    onBackToList = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Terminar treino").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        assertEquals(0, finished)
+        rule.onNodeWithText("Terminar treino?").assertExists()
+        rule.onNodeWithText("Faltam ${openSets(session)} séries", substring = true).assertExists()
+        rule.onNodeWithText("Continuar").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        assertEquals(0, finished)
+        rule.onNodeWithText("Terminar treino").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.onNodeWithText("Terminar").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, finished)
+    }
 }

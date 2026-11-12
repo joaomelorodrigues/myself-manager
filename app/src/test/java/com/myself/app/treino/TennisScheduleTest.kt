@@ -45,7 +45,7 @@ class TennisScheduleTest {
     fun remindersSkipTennisDays() {
         val corpo = programById("corpo-12")
         val wednesday = ZonedDateTime.of(2026, 11, 11, 9, 0, 0, 0, ZoneId.of("Europe/Lisbon"))
-        val next = nextTrainingAlarm(corpo, start, wednesday, 18, 0, tennis)
+        val next = nextTrainingAlarm(corpo, start, wednesday, 18, 0, tennis)!!
         assertEquals(12, next.dayOfMonth)
         assertEquals(18, next.hour)
     }

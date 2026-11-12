@@ -2,6 +2,7 @@ package com.myself.app.treino
 
 import android.app.Application
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -42,6 +43,7 @@ data class TreinoUi(
     val hints: Map<String, String> = emptyMap(),
     val restLabel: String? = null,
     val restLeft: Int? = null,
+    val restPaused: Boolean = false,
     val history: List<TreinoSession> = emptyList(),
     val page: String = "lista",
     val exerciseIndex: Int = 0,
@@ -86,6 +88,19 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         val pick = pickSession(program, start, LisbonTime.today(), days)
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(tennis = days, page = "lista") }
+    }
+
+    /** Re-reads plan, tennis days and history from disk, e.g. after onboarding or a backup import. */
+    fun reload() {
+        stopRest()
+        val active = store.readActive()
+        val program = programById(active.planId)
+        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
+        val tennis = TennisPrefs.days(getApplication())
+        val pick = pickSession(program, start, LisbonTime.today(), tennis)
+        _ui.update { it.copy(session = TreinoSession(date = PLAN_START.toString(), week = 1, day = "A")) }
+        open(pick.week, pick.dayId, announce = false)
+        _ui.update { it.copy(page = "lista", showSummary = false, exerciseIndex = 0) }
     }
 
     fun mostrarPlanos() {
@@ -152,7 +167,12 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun voltarLista() {
-        _ui.update { it.copy(page = "lista", showSummary = false) }
+        // The summary already showed where the workout was saved; do not repeat it as a toast.
+        _ui.update { it.copy(page = "lista", showSummary = false, banner = if (it.showSummary || it.page == "resumo") null else it.banner) }
+    }
+
+    fun clearBanner() {
+        _ui.update { it.copy(banner = null) }
     }
 
     fun retomar() {
@@ -189,7 +209,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         open(pick.week, pick.dayId, announce = false)
         val current = _ui.value.session
         if (current.finishedAt != null) {
-            _ui.update { it.copy(page = "sessao", exerciseIndex = 0, showSummary = false) }
+            _ui.update { it.copy(page = "resumo", exerciseIndex = 0, showSummary = true) }
             return
         }
         val session = current.copy(startedAt = current.startedAt ?: LisbonTime.format(Instant.now()))
@@ -316,40 +336,70 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setNotes(text: String) {
-        _ui.update { it.copy(session = it.session.copy(notes = text)) }
+        val session = _ui.value.session.copy(notes = text)
+        if (session.startedAt != null) store.save(session)
+        _ui.update { it.copy(session = session) }
     }
 
     fun startRest(rest: String) {
         val total = restSeconds(rest) ?: return
+        _ui.update { it.copy(restLabel = rest) }
+        runRest(total)
+    }
+
+    /**
+     * Counts down against an end time on the elapsedRealtime clock, which keeps running in deep sleep.
+     * A plain `delay(1000)` loop stalls while the screen is off and comes back showing time still left.
+     */
+    private fun runRest(seconds: Int) {
         restJob?.cancel()
-        _ui.update { it.copy(restLabel = rest, restLeft = total) }
+        val endsAt = SystemClock.elapsedRealtime() + seconds * 1000L
+        _ui.update { it.copy(restLeft = seconds, restPaused = false) }
         if (ReminderPrefs.restEnabled(getApplication())) {
-            ReminderScheduler.scheduleRest(getApplication(), total)
+            ReminderScheduler.scheduleRest(getApplication(), seconds)
         }
         restJob = viewModelScope.launch {
-            var left = total
+            var left = seconds
             while (left > 0) {
-                delay(1000)
-                left -= 1
+                val untilTick = ((endsAt - SystemClock.elapsedRealtime()) % 1000L).let { if (it <= 0L) 1000L else it }
+                delay(untilTick)
+                left = restSecondsLeft(endsAt, SystemClock.elapsedRealtime())
                 _ui.update { state -> state.copy(restLeft = left) }
             }
-            ReminderScheduler.cancelRest(getApplication())
-            _ui.update { it.copy(restLeft = null, restLabel = null) }
+            // The alarm is left alone: it shows the notification when the app is in the background.
+            if (com.myself.app.notify.AppVisibility.visible) vibrate()
+            _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
         }
     }
 
+    /** Pauses a running rest timer, or resumes a paused one from where it stopped. */
     fun pauseRest() {
-        restJob?.cancel()
-        ReminderScheduler.cancelRest(getApplication())
+        val state = _ui.value
+        val left = state.restLeft ?: return
+        if (state.restPaused) {
+            runRest(left)
+        } else {
+            restJob?.cancel()
+            ReminderScheduler.cancelRest(getApplication())
+            _ui.update { it.copy(restPaused = true) }
+        }
+    }
+
+    fun addRest(seconds: Int) {
+        val state = _ui.value
+        val left = state.restLeft ?: return
+        val next = (left + seconds).coerceAtLeast(1)
+        if (state.restPaused) _ui.update { it.copy(restLeft = next) } else runRest(next)
     }
 
     fun stopRest() {
         restJob?.cancel()
         ReminderScheduler.cancelRest(getApplication())
-        _ui.update { it.copy(restLeft = null, restLabel = null) }
+        _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
     }
 
     fun finish(walk: Boolean) {
+        stopRest()
         val state = _ui.value
         val now = LisbonTime.format(Instant.now())
         val started = state.session.startedAt ?: now
@@ -365,22 +415,26 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.save(session)
         _ui.update { it.copy(session = session, busy = true, showSummary = true, page = "resumo", banner = "A guardar no telemóvel…") }
+        runCatching { ReminderScheduler.reschedule(getApplication()) }
         viewModelScope.launch {
-            val sent = withContext(Dispatchers.IO) {
-                runCatching { uploadPendingTreinos(getApplication()) }.getOrNull()
+            val nasReady = withContext(Dispatchers.IO) {
+                runCatching { com.myself.app.settings.SettingsRepository(getApplication()).get().isComplete }.getOrDefault(false)
             }
-            val ok = sent != null && sent > 0
-            if (ReminderPrefs.nasEnabled(getApplication())) {
+            val sent = withContext(Dispatchers.IO) {
+                runCatching { uploadPendingTreinos(getApplication()) }
+            }
+            val outcome = finishOutcome(nasReady, sent.getOrNull(), sent.exceptionOrNull()?.message)
+            if (nasReady && ReminderPrefs.nasEnabled(getApplication())) {
                 Notifier.show(
                     getApplication(),
                     14,
-                    if (ok) "Treino guardado no NAS" else "Treino ficou no telemóvel",
-                    if (ok) "O ficheiro foi enviado." else "O NAS não aceitou o envio.",
+                    outcome.title,
+                    outcome.body,
                     openWorkout = false,
                     channel = com.myself.app.notify.NoticeChannel.TREINO,
                 )
             }
-            val banner = if (ok) "Treino guardado no NAS" else "Treino guardado neste telemóvel."
+            val banner = outcome.banner
             _ui.update {
                 it.copy(
                     busy = false,
@@ -417,7 +471,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
                 session = state.session.copy(sleepHours = hours),
                 light = if (suggest) true else state.light,
                 banner = when {
-                    ready.suggestWalk -> "Dois sinais de cansaço. Uma caminhada de 30–40 min chega melhor."
+                    ready.suggestWalk && !state.readiness.suggestWalk -> "Dois sinais de cansaço. Uma caminhada de 30–40 min chega melhor."
                     suggest -> "Dormiste menos de 6 h. A versão leve está ligada."
                     else -> state.banner
                 },
@@ -484,7 +538,7 @@ class TreinoViewModel(app: Application) : AndroidViewModel(app) {
             app.getSystemService(Vibrator::class.java)
         } ?: return
         if (!vibrator.hasVibrator()) return
-        vibrator.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
+        runCatching { vibrator.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE)) }
     }
 
     private fun elapsedMinutes(startedIso: String): Int {

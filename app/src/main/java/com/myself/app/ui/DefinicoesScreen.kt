@@ -41,6 +41,11 @@ import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
 import com.myself.app.settings.importBackup
+import com.myself.app.settings.importSummary
+import com.myself.app.settings.BackupRejected
+import com.myself.app.R
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import androidx.compose.ui.graphics.Color
@@ -74,6 +79,7 @@ fun DefinicoesScreen(
     onOtp: () -> Unit,
     onClearLog: () -> Unit,
     onBack: (() -> Unit)? = null,
+    onImported: () -> Unit = {},
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(state.baseUrl) }
     var username by rememberSaveable { mutableStateOf(state.username) }
@@ -96,10 +102,12 @@ fun DefinicoesScreen(
             Text("Definições", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onBack != null) CloseButton(onClick = onBack)
         }
+        SyncStatusCard(state, onSync, onTest)
         ProfileCard()
-        BackupCard()
-        NotificationSettings()
-        SettingsCard("Health Connect") {
+        SettingsCard("Lembretes", detail = "Treino, refeições, jejum, sono e Mente", icon = R.drawable.ic_bell) {
+            NotificationSettings()
+        }
+        SettingsCard("Health Connect", detail = "${state.grantedCount} de ${state.requiredCount} permissões", icon = R.drawable.ic_health) {
             Text(state.healthStatus)
             Text("${state.grantedCount} de ${state.requiredCount} permissões")
             if (!state.healthAvailable) {
@@ -115,98 +123,115 @@ fun DefinicoesScreen(
                 }
             }
         }
-        SettingsCard("NAS") {
-        Text(
-            "A palavra-passe fica no cofre do Android. Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        OutlinedTextField(username, { username = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
-            password,
-            { password = it },
-            label = { Text("Palavra-passe") },
-            supportingText = { Text(if (state.hasPassword) "Em branco mantém a que já está guardada." else "Fica cifrada neste telemóvel.") },
-            singleLine = true,
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Mostrar palavra-passe")
-            Switch(showPassword, { showPassword = it })
-        }
-        OutlinedTextField(folder, { folder = it }, label = { Text("Pasta base") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Nome do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Confiar no certificado deste NAS", modifier = Modifier.weight(1f))
-            Switch(trust, { trust = it })
-        }
-        note?.let { Text(mensagemSimples(it), color = MaterialTheme.colorScheme.error) }
-        Button(
-            onClick = {
-                val error = onSave(baseUrl, username, password, folder, trust, deviceName)
-                note = error?.let { mensagemSimples(it) }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Guardar") }
-        OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth()) { Text("Testar ligação") }
-        if (state.otpNeeded) {
-            OutlinedButton(onClick = onOtp, modifier = Modifier.fillMaxWidth()) { Text("Introduzir código") }
-        }
-        Text(
-            if (state.deviceTrusted) "Este telemóvel já está autorizado no NAS." else "Ainda sem autorização guardada.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        }
-        SettingsCard("Sincronizar") {
-        Button(onClick = onSync, enabled = !state.syncRunning, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(if (state.syncRunning) "Em curso" else "Sincronizar agora")
-        }
-        Text("Dias para trás. Os dias sem dados não são enviados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 30, 90, 365).forEach { days ->
-                FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days") })
-            }
-            FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("Tudo") })
-        }
-        if (state.history.running || state.history.paused || state.history.finished) {
+        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Configurado" } else "Opcional · por configurar", icon = R.drawable.ic_cloud) {
             Text(
-                buildString {
-                    if (state.history.running) append("Histórico em curso. ")
-                    append("${state.history.done} de ${state.history.total}. ${state.history.uploaded} ficheiros.")
+                "A palavra-passe fica no cofre do Android. Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            OutlinedTextField(username, { username = it }, label = { Text("Utilizador") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                password,
+                { password = it },
+                label = { Text("Palavra-passe") },
+                supportingText = { Text(if (state.hasPassword) "Em branco mantém a que já está guardada." else "Fica cifrada neste telemóvel.") },
+                singleLine = true,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(),
+                trailingIcon = {
+                    TextButton(onClick = { showPassword = !showPassword }, modifier = Modifier.height(48.dp)) {
+                        Text(if (showPassword) "Ocultar" else "Mostrar")
+                    }
                 },
             )
-        }
-            if (!state.batteryUnrestricted) {
-                OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth()) { Text("Permitir em segundo plano") }
+            OutlinedTextField(folder, { folder = it }, label = { Text("Pasta base") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Nome do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Confiar no certificado deste NAS", modifier = Modifier.weight(1f))
+                Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Confiar no certificado deste NAS" })
+            }
+            note?.let { Text(mensagemSimples(it), color = MaterialTheme.colorScheme.error) }
+            Button(
+                onClick = {
+                    val error = onSave(baseUrl, username, password, folder, trust, deviceName)
+                    note = error?.let { mensagemSimples(it) }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("Guardar") }
+            if (state.settingsComplete) {
+                OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Testar ligação") }
+            }
+            if (state.otpNeeded) {
+                OutlinedButton(onClick = onOtp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Introduzir código") }
+            }
+            if (state.settingsComplete) {
+                Text(
+                    if (state.deviceTrusted) "Este telemóvel já está autorizado no NAS." else "Ainda sem autorização guardada.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
-        SectionTitle("Sincronizações recentes")
-        if (rows.isEmpty()) {
-            Text("Ainda não há tentativas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            TextButton(onClick = { confirmClear = true }) { Text("Limpar lista") }
-        }
-        rows.forEach { row ->
-            var open by rememberSaveable(row.key) { mutableStateOf(false) }
-            Card(
-                onClick = { if (row.detail != null) open = !open },
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                modifier = Modifier.fillMaxWidth(),
+        if (state.settingsComplete) {
+            SettingsCard(
+                "Sincronizar",
+                detail = when {
+                    state.syncRunning -> "Em curso"
+                    rows.isEmpty() -> "Dias para trás e registo"
+                    else -> "Dias para trás · ${rows.size} registos"
+                },
+                icon = R.drawable.ic_stat_sync,
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(traduzHora(row.timeLabel) + if (row.count > 1) "  ×${row.count}" else "")
-                    Text("${estado(row.status)} · ${origem(row.trigger)}", style = MaterialTheme.typography.labelLarge)
-                    Text(mensagemSimples(row.summary))
-                    if (open && row.detail != null) {
-                        Text("Detalhe técnico", style = MaterialTheme.typography.labelLarge)
-                        Text(row.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                Text("Enviar dias para trás. Os dias sem dados não são enviados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(7, 30, 90, 365).forEach { days ->
+                        FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days dias") })
+                    }
+                    FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("Tudo") })
+                }
+                if (state.history.running || state.history.paused || state.history.finished) {
+                    Text(
+                        buildString {
+                            if (state.history.running) append("Histórico em curso. ")
+                            append("${state.history.done} de ${state.history.total}. ${state.history.uploaded} ficheiros.")
+                        },
+                    )
+                }
+                if (!state.batteryUnrestricted) {
+                    OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Permitir em segundo plano") }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Registo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (rows.isNotEmpty()) {
+                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.height(48.dp)) { Text("Limpar") }
+                    }
+                }
+                if (rows.isEmpty()) {
+                    Text("Ainda não há tentativas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                rows.forEach { row ->
+                    var open by rememberSaveable(row.key) { mutableStateOf(false) }
+                    Card(
+                        onClick = { if (row.detail != null) open = !open },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(traduzHora(row.timeLabel) + if (row.count > 1) "  ×${row.count}" else "")
+                            Text("${estado(row.status)} · ${origem(row.trigger)}", style = MaterialTheme.typography.labelLarge)
+                            Text(mensagemSimples(row.summary))
+                            if (open && row.detail != null) {
+                                Text("Detalhe técnico", style = MaterialTheme.typography.labelLarge)
+                                Text(row.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                            }
+                        }
                     }
                 }
             }
         }
+        BackupCard(onImported)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
         if (confirmClear) {
             DismissDialog(
                 onDismiss = { confirmClear = false },
@@ -226,14 +251,89 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun SettingsCard(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(title)
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+private fun SettingsCard(
+    title: String,
+    detail: String? = null,
+    icon: Int? = null,
+    startOpen: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { open = !open }
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics { contentDescription = title + if (open) ", aberto" else ", fechado" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (icon != null) com.myself.app.ui.theme.IconPill(icon, com.myself.app.ui.theme.Lime)
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Text(if (open) "−" else "+", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.animation.AnimatedVisibility(open) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            }
         }
     }
 }
+
+/** Top of Definições: whether the NAS is up to date, the last error in plain words, and the main action. */
+@Composable
+private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Unit) {
+    val error = state.lastError
+    val (title, body, tint) = when {
+        !state.settingsComplete -> Triple("Só neste telemóvel", "Sem NAS configurado. Tudo fica guardado aqui.", com.myself.app.ui.theme.Lilac)
+        error != null -> Triple("O NAS falhou", mensagemSimples(error), com.myself.app.ui.theme.HeartStart)
+        state.syncRunning -> Triple("A sincronizar", "Os dados vão para o NAS.", com.myself.app.ui.theme.Lilac)
+        state.pendingCount > 0 -> Triple("Por enviar", "${state.pendingCount} dias à espera do NAS.", com.myself.app.ui.theme.FoodStart)
+        else -> Triple("Tudo em dia", state.lastSuccess?.let { "Última vez: ${quando(it)}" } ?: "Ainda sem envios.", com.myself.app.ui.theme.Lime)
+    }
+    com.myself.app.ui.theme.AccentCard(color = tint, modifier = Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(body, style = MaterialTheme.typography.bodyMedium)
+        if (state.settingsComplete) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onSync,
+                    enabled = !state.syncRunning,
+                    shape = RoundedCornerShape(50),
+                    color = com.myself.app.ui.theme.Ink,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                        Text(if (state.syncRunning) "Em curso" else "Sincronizar agora", color = tint, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                if (error != null) {
+                    Surface(
+                        onClick = onTest,
+                        shape = RoundedCornerShape(50),
+                        color = com.myself.app.ui.theme.Ink.copy(alpha = 0.12f),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                            Text("Testar ligação", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun quando(iso: String): String = runCatching {
+    val time = java.time.OffsetDateTime.parse(iso).atZoneSameInstant(com.myself.app.export.LisbonTime.zone)
+    val months = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+    "%d %s, %02d:%02d".format(time.dayOfMonth, months[time.monthValue - 1], time.hour, time.minute)
+}.getOrDefault(iso)
 
 private fun estado(status: SyncLogStatus) = when (status) {
     SyncLogStatus.SUCCESS -> "Feito"
@@ -251,53 +351,116 @@ private fun origem(trigger: String) = when (trigger) {
 @Composable
 private fun ProfileCard() {
     val context = LocalContext.current
-    val saved = ProfileStore(context.filesDir).read()
+    val store = androidx.compose.runtime.remember { ProfileStore(context.filesDir) }
+    val saved = androidx.compose.runtime.remember { store.read() }
+    var shownName by rememberSaveable { mutableStateOf(saved.name) }
     var name by rememberSaveable { mutableStateOf(saved.name) }
     var sex by rememberSaveable { mutableStateOf(saved.sex) }
     var birth by rememberSaveable { mutableStateOf(saved.birthDate) }
     var height by rememberSaveable { mutableStateOf(saved.heightCm) }
     var weight by rememberSaveable { mutableStateOf(saved.weightKg) }
     var goal by rememberSaveable { mutableStateOf(saved.goal) }
-    SettingsCard("Perfil") {
-        OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(sex, { sex = it }, label = { Text("Sexo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(birth, { birth = it }, label = { Text("Data de nascimento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(height, { height = it }, label = { Text("Altura (cm)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(weight, { weight = it }, label = { Text("Peso (kg)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(goal, { goal = it }, label = { Text("Objetivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    var note by rememberSaveable { mutableStateOf<String?>(null) }
+    var problem by rememberSaveable { mutableStateOf(false) }
+    SettingsCard("Perfil", detail = shownName.ifBlank { "Nome, medidas e objetivo" }, icon = R.drawable.ic_person) {
+        OutlinedTextField(name, { name = it; note = null }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        com.myself.app.ui.theme.SegmentedTabs(
+            items = listOf("Prefiro não dizer", "M", "F"),
+            selected = listOf("", "M", "F").indexOf(sex).coerceAtLeast(0),
+            onSelect = { sex = listOf("", "M", "F")[it]; note = null },
+        )
+        OutlinedTextField(
+            birth, { birth = it; note = null },
+            label = { Text("Data de nascimento") }, placeholder = { Text("1990-01-31") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(height, { height = it.filter { ch -> ch.isDigit() }.take(3); note = null }, label = { Text("Altura (cm)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(weight, { weight = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(5); note = null }, label = { Text("Peso (kg)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+        }
+        OutlinedTextField(goal, { goal = it; note = null }, label = { Text("Objetivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        note?.let { Text(it, color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         Button(
             onClick = {
-                ProfileStore(context.filesDir).write(UserProfile(name, sex, birth, height, weight, goal, onboarded = true))
+                val wrong = profileProblem(birth, height, weight)
+                problem = wrong != null
+                if (wrong != null) {
+                    note = wrong
+                } else {
+                    store.write(
+                        UserProfile(
+                            name.trim(), sex, birth.trim(),
+                            height.trim().replace(',', '.'), weight.trim().replace(',', '.'), goal.trim(),
+                            onboarded = true,
+                        ),
+                    )
+                    shownName = name.trim()
+                    note = "Perfil guardado."
+                }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Guardar perfil") }
     }
 }
 
 @Composable
-private fun BackupCard() {
+private fun BackupCard(onImported: () -> Unit) {
     val context = LocalContext.current
     var note by rememberSaveable { mutableStateOf<String?>(null) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    var confirmImport by rememberSaveable { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { it.write(exportBackup(context).toByteArray()) }
-        }.onSuccess { note = "Cópia guardada. Não inclui a palavra-passe do NAS." }
-            .onFailure { note = it.message }
+            val stream = context.contentResolver.openOutputStream(uri) ?: error("Não consegui abrir o ficheiro.")
+            stream.use { it.write(exportBackup(context).toByteArray()) }
+        }.onSuccess {
+            failed = false
+            note = "Cópia guardada. Não inclui a palavra-passe do NAS."
+        }.onFailure {
+            failed = true
+            note = "Não consegui guardar a cópia."
+        }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: return@runCatching
+            val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
+                ?: throw BackupRejected("Não consegui ler o ficheiro.")
             importBackup(context, text)
-        }.onSuccess { note = "Cópia importada. Volta a escrever a palavra-passe do NAS." }
-            .onFailure { note = it.message }
+        }.onSuccess { file ->
+            failed = false
+            val nas = com.myself.app.settings.SettingsRepository(context).get()
+            note = importSummary(file, needsPassword = nas.username.isNotBlank() && nas.password.isBlank())
+            com.myself.app.notify.ReminderScheduler.reschedule(context)
+            onImported()
+        }.onFailure {
+            failed = true
+            note = (it as? BackupRejected)?.message ?: "A cópia está danificada. Nada foi alterado."
+        }
     }
-    SettingsCard("Cópia") {
-        Text("Um ficheiro JSON neste telemóvel. Contactos, treinos, Mente e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { export.launch("myself-backup.json") }, modifier = Modifier.fillMaxWidth()) { Text("Exportar") }
-        OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Importar") }
-        note?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    SettingsCard("Cópia", detail = "Exportar ou importar um ficheiro JSON", icon = R.drawable.ic_layers) {
+        Text("Um ficheiro JSON neste telemóvel. Contactos, treinos, Mente, nutrição e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { export.launch("myself-backup.json") }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Exportar") }
+            OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Importar") }
+        }
+        note?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+    if (confirmImport) {
+        DismissDialog(
+            onDismiss = { confirmImport = false },
+            title = "Importar cópia?",
+            confirm = {
+                Button(onClick = {
+                    confirmImport = false
+                    import.launch(arrayOf("application/json", "text/*"))
+                }) { Text("Escolher ficheiro") }
+            },
+            dismiss = { TextButton(onClick = { confirmImport = false }) { Text("Cancelar") } },
+        ) {
+            Text("Os treinos, a Mente, os contactos e o perfil deste telemóvel são substituídos pelos da cópia. Um ficheiro inválido não altera nada.")
+        }
     }
 }
 

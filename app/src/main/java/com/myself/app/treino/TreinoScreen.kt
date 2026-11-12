@@ -76,6 +76,10 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Navy
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextSecondary
+import com.myself.app.ui.theme.Ink
+import com.myself.app.ui.theme.Lilac
+import com.myself.app.ui.theme.Lime
+import androidx.compose.foundation.layout.heightIn
 
 @Composable
 fun TreinoScreen(
@@ -99,6 +103,8 @@ fun TreinoScreen(
     onAddSet: (Int) -> Unit = {},
     onSkip: () -> Unit = {},
     onResume: () -> Unit = {},
+    onAddRest: (Int) -> Unit = {},
+    onNotes: (String) -> Unit = {},
 ) {
     val pageKey = if (state.showSummary) "resumo" else state.page
     AnimatedContent(
@@ -120,6 +126,7 @@ fun TreinoScreen(
             state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
             state.page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onSwap, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
+                onAddRest, onNotes,
             )
             else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onTennis, onResume)
         }
@@ -139,68 +146,130 @@ private fun Lista(
     val program = programById(state.planId)
     val planDay = program.days.first { it.id == state.day }
     var ajustes by rememberSaveable { mutableStateOf(false) }
+    val resume = canResume(state.session)
+    val done = state.session.finishedAt != null
     Column(
         Modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-            TextButton(onClick = { ajustes = true }) { Text("Ajustes") }
-        }
-        Box(
-            Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(28.dp)).background(Navy),
-        ) {
-            planDay.exercises.firstOrNull()?.gif?.let { HeroGif(it, planDay.label, Modifier.fillMaxSize()) }
-            Text(
-                planDay.label,
-                color = Color.White,
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-            )
-        }
-        planDay.exercises.forEach { exercise ->
-            val rx = prescriptionFor(program, state.week, exercise, state.light)
-            Text(exercise.pt, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.bodySmall)
-        }
-        if (state.readiness.suggestWalk) {
-            Text("Dois sinais de cansaço. Uma caminhada chega melhor.", color = Muted)
-        }
-        val resume = canResume(state.session)
-        if (resume) {
-            Surface(
-                onClick = onResume,
-                shape = RoundedCornerShape(28.dp),
-                color = Primary,
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Retomar treino" },
+            IconButton(
+                onClick = { ajustes = true },
+                modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Retomar treino", color = com.myself.app.ui.theme.Ink, style = MaterialTheme.typography.titleMedium)
+                Icon(painterResource(R.drawable.ic_tune), contentDescription = "Ajustes", tint = MaterialTheme.colorScheme.onBackground)
+            }
+        }
+        Surface(
+            onClick = onOpenPlans,
+            shape = RoundedCornerShape(50),
+            color = com.myself.app.ui.theme.Surface,
+            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Plano ${program.name}. Ver planos" },
+        ) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(18.dp))
+                Text(program.name, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Mudar", color = Lilac, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        listOf("Semana ${state.week}", state.phaseName.substringBefore(" · ")).filter { it.isNotBlank() }.joinToString(" · "),
+                        color = Ink.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "${planDay.exercises.size} exercícios · ${program.sessionMinutes} min" + if (state.light) " · leve" else "",
+                        color = Ink.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                planDay.exercises.firstOrNull()?.gif?.let { gif ->
+                    Box(Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)) {
+                        HeroGif(gif, planDay.label, Modifier.fillMaxSize())
+                    }
                 }
             }
-        } else {
-            GlowButton(
-                onClick = { if (state.readiness.suggestWalk) onFinish(true) else onStart() },
-                modifier = Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "Começar treino" },
+            val label = when {
+                resume -> "Retomar treino"
+                done -> "Ver resumo"
+                state.readiness.suggestWalk -> "Registar caminhada"
+                else -> "Começar"
+            }
+            Surface(
+                onClick = {
+                    when {
+                        resume -> onResume()
+                        state.readiness.suggestWalk && !done -> onFinish(true)
+                        else -> onStart()
+                    }
+                },
+                shape = RoundedCornerShape(28.dp),
+                color = Ink,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .semantics { contentDescription = if (resume) "Retomar treino" else "Começar treino" },
             ) {
-                Text(if (state.readiness.suggestWalk) "Registar caminhada" else "Começar", style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, color = Lime, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
+        if (state.readiness.suggestWalk) {
+            com.myself.app.ui.theme.AccentCard(color = Lilac, modifier = Modifier.fillMaxWidth()) {
+                Text("Dois sinais de cansaço", style = MaterialTheme.typography.titleSmall)
+                Text("Hoje uma caminhada rende mais. Podes treinar na mesma em Ajustes, escolhendo Leve.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        com.myself.app.ui.theme.SectionLabel("Exercícios")
+        com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
+            planDay.exercises.forEachIndexed { index, exercise ->
+                val rx = prescriptionFor(program, state.week, exercise, state.light)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(com.myself.app.ui.theme.SurfaceHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${index + 1}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Text(
+                        exercise.pt,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("${rx.sets} × ${rx.reps}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         if (ajustes) {
             com.myself.app.ui.theme.DismissDialog(
                 onDismiss = { ajustes = false },
                 title = "Ajustes",
             ) {
-                TennisCard(program, state.tennis, onTennis)
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Esforço de hoje", color = Muted, style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     EffortChoice("Normal", selected = !state.light) { onLight(false) }
                     EffortChoice("Leve", selected = state.light) { onLight(true) }
                 }
-                TextButton(onClick = { ajustes = false; onOpenPlans() }) { Text("Ver planos") }
+                TennisCard(program, state.tennis, onTennis)
+                TextButton(onClick = { ajustes = false; onOpenPlans() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver planos") }
             }
         }
     }
@@ -221,6 +290,8 @@ private fun Sessao(
     onAddSet: (Int) -> Unit,
     onSkip: () -> Unit,
     onLeave: () -> Unit,
+    onAddRest: (Int) -> Unit,
+    onNotes: (String) -> Unit,
 ) {
     val exercises = state.session.exercises
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
@@ -229,66 +300,86 @@ private fun Sessao(
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
     val finishedExercises = exercises.count { it.sets.isNotEmpty() && it.sets.all { set -> set.done } }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
+    var confirmFinish by rememberSaveable { mutableStateOf(false) }
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var maisAcoes by rememberSaveable { mutableStateOf(false) }
+    val open = openSets(state.session)
     BackHandler {
         when {
             confirmCancel -> confirmCancel = false
+            confirmFinish -> confirmFinish = false
             maisAcoes -> maisAcoes = false
             enlarged -> enlarged = false
             else -> onLeave()
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(240.dp)
-                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                .background(Navy),
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            WorkoutGif(
-                fileName = cue.gif,
-                name = header.name,
-                cues = cue.steps,
-                modifier = Modifier.fillMaxSize(),
-                onClick = { enlarged = true },
-            )
-            Surface(
-                onClick = onPauseRest,
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xCC10110E),
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
-            ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    if (state.restLeft != null) "Pausa ${formatClock(state.restLeft)}" else "Descanso",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = Color.White,
+                    "Exercício ${current + 1} de ${exercises.size}",
+                    color = Muted,
                     style = MaterialTheme.typography.labelLarge,
                 )
+                LinearProgressIndicator(
+                    progress = { finishedExercises / exercises.size.toFloat() },
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = Lime,
+                    trackColor = com.myself.app.ui.theme.SurfaceHigh,
+                    drawStopIndicator = {},
+                )
             }
-            com.myself.app.ui.theme.CloseButton(
-                onClick = { maisAcoes = true },
-                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                tint = Color.White,
-            )
+            Spacer(Modifier.width(8.dp))
+            com.myself.app.ui.theme.CloseButton(onClick = onLeave)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White),
+            ) {
+                WorkoutGif(
+                    fileName = cue.gif,
+                    name = header.name,
+                    cues = cue.steps,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { enlarged = true },
+                )
+            }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         header.name,
-                        color = if (exerciseDone) Blue else MaterialTheme.colorScheme.onBackground,
+                        color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.headlineSmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text("$finishedExercises / ${exercises.size}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "feito" else null).joinToString(" · ")
+                    if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Lime else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                TextButton(onClick = { maisAcoes = true }) { Text("Mais") }
+                Surface(
+                    onClick = { maisAcoes = true },
+                    shape = RoundedCornerShape(50),
+                    color = com.myself.app.ui.theme.Surface,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(painterResource(R.drawable.ic_more), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
+                        Text("Mais", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            state.restLeft?.let { left ->
+                RestBar(left, state.restPaused, onPauseRest, { onAddRest(15) }, onStopRest)
             }
             header.sets.forEachIndexed { setIndex, set ->
                 SetRow(
@@ -301,27 +392,56 @@ private fun Sessao(
                     onReps = { delta -> onBumpReps(current, setIndex, delta) },
                 )
             }
-        }
-        GlowButton(
-            onClick = { onFinish(false) },
-            enabled = !state.busy && state.session.finishedAt == null,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
-        ) { Text("Terminar treino", style = MaterialTheme.typography.titleMedium) }
-        if (maisAcoes) {
-            com.myself.app.ui.theme.DismissDialog(onDismiss = { maisAcoes = false }, title = header.name) {
-                cue.steps.forEach { step ->
-                    Text("· $step", color = MaterialTheme.colorScheme.onBackground)
-                }
-                if (cue.muscles.isNotBlank()) Text(cue.muscles, color = Muted)
-                TextButton(onClick = { onAddSet(current) }) { Text("Adicionar série") }
-                if (current < exercises.lastIndex) TextButton(onClick = { maisAcoes = false; onSkip() }) { Text("Saltar") }
-                TextButton(onClick = { onSwap(current) }) { Text("Trocar exercício") }
-                exercises.forEachIndexed { index, logged ->
-                    if (index != current) {
-                        TextButton(onClick = { maisAcoes = false; onFocus(index) }) { Text(logged.name) }
+            if (exercises.size > 1) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    exercises.forEachIndexed { index, logged ->
+                        val complete = logged.sets.isNotEmpty() && logged.sets.all { it.done }
+                        Surface(
+                            onClick = { onFocus(index) },
+                            shape = RoundedCornerShape(50),
+                            color = when {
+                                index == current -> Lilac
+                                complete -> Lime.copy(alpha = 0.18f)
+                                else -> com.myself.app.ui.theme.Surface
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ir para ${logged.name}" },
+                        ) {
+                            Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    "${index + 1}",
+                                    color = if (index == current) Ink else if (complete) Lime else TextSecondary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
                     }
                 }
-                TextButton(onClick = { maisAcoes = false; confirmCancel = true }) { Text("Cancelar treino") }
+            }
+        }
+        GlowButton(
+            onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
+            enabled = !state.busy && state.session.finishedAt == null,
+            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
+        ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
+        if (maisAcoes) {
+            com.myself.app.ui.theme.DismissDialog(onDismiss = { maisAcoes = false }, title = header.name) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    cue.steps.forEach { step ->
+                        Text("· $step", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    ActionRow("Adicionar série") { onAddSet(current) }
+                    if (current < exercises.lastIndex) ActionRow("Saltar") { maisAcoes = false; onSkip() }
+                    ActionRow("Trocar exercício") { onSwap(current) }
+                    var notes by rememberSaveable { mutableStateOf(state.session.notes) }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it; onNotes(it) },
+                        label = { Text("Notas do treino") },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    )
+                    ActionRow("Cancelar treino", danger = true) { maisAcoes = false; confirmCancel = true }
+                }
             }
         }
         if (enlarged) {
@@ -329,11 +449,11 @@ private fun Sessao(
                 onDismissRequest = { enlarged = false },
                 properties = DialogProperties(usePlatformDefaultWidth = false),
             ) {
-                Box(Modifier.fillMaxSize().background(com.myself.app.ui.theme.Background)) {
+                Box(Modifier.fillMaxSize().background(Color.White)) {
                     WorkoutGif(cue.gif, header.name, cue.steps, Modifier.fillMaxSize())
                     com.myself.app.ui.theme.CloseButton(
                         onClick = { enlarged = false },
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Ink.copy(alpha = 0.6f)),
                         tint = Color.White,
                     )
                 }
@@ -355,6 +475,70 @@ private fun Sessao(
                 },
             ) { Text("O progresso deste treino não será guardado.") }
         }
+        if (confirmFinish) {
+            com.myself.app.ui.theme.DismissDialog(
+                onDismiss = { confirmFinish = false },
+                title = "Terminar treino?",
+                confirm = {
+                    TextButton(onClick = {
+                        confirmFinish = false
+                        onFinish(false)
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Terminar") }
+                },
+                dismiss = {
+                    TextButton(onClick = { confirmFinish = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continuar") }
+                },
+            ) {
+                Text(
+                    if (open == 1) "Falta 1 série. Fica guardado o que já marcaste." else "Faltam $open séries. Fica guardado o que já marcaste.",
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, danger: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = com.myself.app.ui.theme.SurfaceHigh,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+    ) {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+            Text(label, color = if (danger) com.myself.app.ui.theme.HeartStart else MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
+@Composable
+private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -> Unit, onSkip: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Lilac)
+            .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+            .semantics(mergeDescendants = false) { contentDescription = "Descanso ${formatClock(left)}" + if (paused) ", em pausa" else "" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(if (paused) "Descanso em pausa" else "Descanso", color = Ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
+            Text(formatClock(left), color = Ink, style = MaterialTheme.typography.headlineSmall)
+        }
+        IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
+            Icon(
+                painterResource(if (paused) R.drawable.ic_play else R.drawable.ic_pause),
+                contentDescription = if (paused) "Retomar descanso" else "Pausar descanso",
+                tint = Ink,
+            )
+        }
+        TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Mais 15 segundos" }) {
+            Text("+15 s", color = Ink, style = MaterialTheme.typography.labelLarge)
+        }
+        IconButton(onClick = onSkip, modifier = Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_skip), contentDescription = "Saltar descanso", tint = Ink)
+        }
     }
 }
 
@@ -372,13 +556,13 @@ private fun SetRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (done) Blue.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .background(if (done) Lime.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Série ${index + 1}",
-            modifier = Modifier.width(72.dp),
+            "${index + 1}",
+            modifier = Modifier.width(24.dp),
             color = if (done) Blue else MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
@@ -412,15 +596,15 @@ private fun SetRow(
 @Composable
 private fun SetStepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        TextButton(onClick = minus, modifier = Modifier.size(40.dp).semantics { contentDescription = "Menos $label" }) {
-            Text("−", fontSize = 20.sp, color = MaterialTheme.colorScheme.onBackground)
+        IconButton(onClick = minus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Menos $label" }) {
+            Text("−", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(40.dp)) {
             Text(value, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        TextButton(onClick = plus, modifier = Modifier.size(40.dp).semantics { contentDescription = "Mais $label" }) {
-            Text("+", fontSize = 20.sp, color = MaterialTheme.colorScheme.onBackground)
+        IconButton(onClick = plus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Mais $label" }) {
+            Text("+", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
         }
     }
 }
@@ -454,41 +638,56 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
             .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Sessão fechada", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        Text(state.banner ?: "Guardada neste telemóvel.", color = Muted)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Resumo", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            com.myself.app.ui.theme.CloseButton(onClick = onBack)
+        }
+        com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Lime, modifier = Modifier.size(24.dp))
+            }
+            Text("Treino feito", style = MaterialTheme.typography.headlineSmall, color = Ink)
+            Text(
+                listOfNotNull(
+                    programById(state.planId).days.firstOrNull { it.id == state.session.day }?.label,
+                    state.session.durationMinutes?.let { "$it min" },
+                ).joinToString(" · "),
+                color = Ink.copy(alpha = 0.72f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(formatKg(summary.volumeKg), style = MaterialTheme.typography.headlineSmall)
-                    Text("volume kg", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("${summary.setsDone}/${summary.setsPlanned}", style = MaterialTheme.typography.headlineSmall)
-                    Text("séries", color = Muted, style = MaterialTheme.typography.bodySmall)
+            StatTile(formatKg(summary.volumeKg), "kg de volume", Modifier.weight(1f))
+            StatTile("${summary.setsDone}/${summary.setsPlanned}", "séries", Modifier.weight(1f))
+            StatTile("${summary.prs.size}", if (summary.prs.size == 1) "recorde" else "recordes", Modifier.weight(1f))
+        }
+        AppCard(modifier = Modifier.fillMaxWidth()) {
+            Text("Recordes", style = MaterialTheme.typography.titleMedium)
+            if (summary.prs.isEmpty()) {
+                Text("Sem recordes novos. A consistência conta mais.", color = Muted)
+            } else {
+                summary.prs.forEach { pr ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(Lilac))
+                        Text(pr, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }
-        state.session.durationMinutes?.let { Text("$it min", style = MaterialTheme.typography.titleMedium) }
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Recordes", style = MaterialTheme.typography.titleMedium)
-                if (summary.prs.isEmpty()) {
-                    Text("Sem recordes novos nesta sessão.", color = Muted)
-                } else {
-                    summary.prs.forEach { Text(it) }
-                }
-            }
+        Text(state.banner ?: "Guardado neste telemóvel.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        GlowButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Voltar ao treino") }
+    }
+}
+
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 16.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(label, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
-        Button(
-            onClick = onBack,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Blue, contentColor = com.myself.app.ui.theme.Ink),
-        ) { Text("Voltar à lista") }
     }
 }
 

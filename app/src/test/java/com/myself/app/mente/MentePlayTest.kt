@@ -144,6 +144,62 @@ class MentePlayTest {
     }
 
     @Test
+    fun goNoGoWithoutTappingCountsEveryMissedGreen() {
+        showGame("gono")
+        repeat(4) { ticks(1) }
+        val result = finished.get() ?: throw AssertionError(dump())
+        val greens = Regex("certos 0/(\\d+)").find(result.detail)!!.groupValues[1].toInt()
+        assertEquals(result.detail, greens.toDouble(), result.score, 0.01)
+    }
+
+    @Test
+    fun aPausedGameDoesNotRunOnBehindTheDialog() {
+        showGame("gono")
+        MentePace.paused.value = true
+        repeat(6) { ticks(1) }
+        assertEquals(null, finished.get())
+        MentePace.paused.value = false
+        for (step in 0 until 8) {
+            if (finished.get() != null) break
+            ticks(1)
+        }
+        assertNotNull(finished.get())
+    }
+
+    @Test
+    fun aNewRecallCardWaitsForTomorrow() {
+        val saved = AtomicReference<List<RecallCard>?>(null)
+        val live = mutableStateOf(emptyList<RecallCard>())
+        show {
+            MindGame("recordar", 0, emptyList(), live.value, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
+        }
+        val fields = rule.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("Capital")
+        fields[1].performTextInput("Lisboa")
+        click("Guardar cartão")
+        rule.onNodeWithText("Pergunto-te amanhã", substring = true).assertExists()
+        assertTrue(rule.onAllNodesWithText("Verificar").fetchSemanticsNodes().isEmpty())
+        val today = com.myself.app.export.LisbonTime.today().toString()
+        assertTrue(saved.get()!!.single().due > today)
+        click("Terminar")
+        assertTrue(finished.get()!!.skipped)
+    }
+
+    @Test
+    fun lociIgnoresBlankLines() {
+        showGame("loci", places = listOf("cozinha", "rua", "praça"))
+        val words = mutableListOf<String>()
+        repeat(3) {
+            words += tagged("Palavra").single().removePrefix("Palavra ")
+            ticks(1)
+        }
+        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "campo de resposta")
+        rule.onNode(hasSetTextAction()).performTextInput("\n" + words.joinToString("\n\n"))
+        click("Corrigir")
+        assertTrue(finished.get()!!.detail, finished.get()!!.detail.startsWith("3/3"))
+    }
+
+    @Test
     fun trocaFollowsTheRuleOnScreen() {
         showGame("troca")
         repeat(3) {
@@ -158,7 +214,7 @@ class MentePlayTest {
     @Test
     fun rotationTellsMirrorFromTurn() {
         showGame("rotacao")
-        repeat(2) { click(tagged("Resposta").single().removePrefix("Resposta ")) }
+        repeat(2) { click(answerHint()) }
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("2/2") == true)
     }
 
@@ -221,6 +277,7 @@ class MentePlayTest {
         showGame("recordar")
         click("Agora não")
         assertEquals("Sem cartões hoje", finished.get()!!.detail)
+        assertTrue(finished.get()!!.skipped)
     }
 
     @Test
@@ -365,7 +422,8 @@ class MentePlayTest {
         click("Começar 3 min")
         click("Som")
         click("Terminar")
-        assertTrue(finished.get()!!.detail.contains("1 notas"))
+        assertTrue(finished.get()!!.detail, finished.get()!!.detail.contains("1 nota ·"))
+        assertFalse(finished.get()!!.skipped)
     }
 
     @Test
@@ -384,11 +442,29 @@ class MentePlayTest {
     }
 
     @Test
+    fun blankGratitudeIsNotSaved() {
+        val notes = mutableListOf<String>()
+        show { MindGame("gratidao", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
+        click("Guardar aqui")
+        assertTrue(notes.isEmpty())
+        assertEquals(null, finished.get())
+    }
+
+    @Test
+    fun openMonitoringWithoutStartingIsSkipped() {
+        showGame("abrir")
+        click("Terminar")
+        assertTrue(finished.get()!!.skipped)
+    }
+
+    @Test
     fun sessionMovesFromBreathToRecallAndBackToTheList() {
         val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Lisbon")).dayOfWeek
-        com.myself.app.treino.TennisPrefs.save(rule.activity.applicationContext, setOf(today))
+        // AndroidViewModelFactory is a JVM-wide singleton, so under Robolectric the model can hold an earlier test's Application.
+        val model = androidx.lifecycle.ViewModelProvider(rule.activity)[MenteViewModel::class.java]
+        com.myself.app.treino.TennisPrefs.save(model.getApplication(), setOf(today))
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        frame()
+        untilNode({ exists("Mente leve") }, "Mente leve")
         click("Começar")
         click("Começar 3 min")
         untilNode({ exists("Novo cartão") }, "cartão seguinte")
@@ -399,7 +475,7 @@ class MentePlayTest {
             frame()
         }
         untilNode({ exists("Sessão do dia") || exists("Mente leve") }, "lista da Mente")
-        rule.onNodeWithText("3 min · 0 distrações notadas").assertExists()
+        rule.onNodeWithText("3 min · 0 distrações notadas", substring = true).assertExists()
     }
 
     @Test
@@ -525,6 +601,13 @@ class MentePlayTest {
         }
     }
 
+    private fun answerHint(): String {
+        rule.waitForIdle()
+        val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(MenteAnswerKey), useUnmergedTree = true).fetchSemanticsNodes()
+        if (nodes.isEmpty()) throw AssertionError("sem resposta. ${dump()}")
+        return nodes.single().config[MenteAnswerKey]
+    }
+
     private fun answerCampo(correct: Boolean) {
         val centers = tagged("Centro")
         if (centers.isEmpty()) throw AssertionError(dump())
@@ -538,7 +621,7 @@ class MentePlayTest {
 
     private fun playCorsi(correct: Boolean) {
         untilNode({ exists("Repete a sequência") && !exists("Vê a sequência") }, "repetir")
-        val seq = tagged("Sequência").single().removePrefix("Sequência ").split(",")
+        val seq = answerHint().split(",")
         if (correct) seq.forEach { clickDesc("Casa ${it.trim()}") } else repeat(seq.size) { clickDesc("Casa 1") }
     }
 

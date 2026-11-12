@@ -11,6 +11,11 @@ import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.myself.app.R
+import com.myself.app.notify.NoticeChannel
+import com.myself.app.notify.Notifier
+import com.myself.app.notify.ReminderPrefs
+import com.myself.app.settings.SettingsRepository
+import com.myself.app.store.LocalHealthStore
 
 class SyncWorker(
     context: Context,
@@ -26,13 +31,30 @@ class SyncWorker(
         }
         val kind = inputData.getString(SyncScheduler.KEY_KIND) ?: "scheduled"
         val backfill = inputData.getInt(SyncScheduler.KEY_BACKFILL_DAYS, 0).takeIf { it > 0 }
+        val before = alertNow()
         val outcome = SyncRunner(applicationContext).run(kind, backfill)
+        val after = alertNow()
+        if (shouldNotifyNas(before, after) && ReminderPrefs.nasEnabled(applicationContext)) {
+            Notifier.show(
+                applicationContext,
+                NAS_ALERT_ID,
+                "O NAS precisa de ti",
+                "$after Abre Definições para resolver.",
+                openWorkout = false,
+                channel = NoticeChannel.NAS,
+            )
+        }
         return when {
             outcome.success -> Result.success()
             outcome.retry -> Result.retry()
             else -> Result.failure()
         }
     }
+
+    private fun alertNow(): String? = runCatching {
+        val settings = SettingsRepository(applicationContext).get()
+        nasAlert(settings.isComplete, LocalHealthStore(applicationContext.filesDir).snapshot().lastError, settings.otpNeeded)
+    }.getOrNull()
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
 
@@ -71,5 +93,6 @@ class SyncWorker(
     companion object {
         private const val CHANNEL_ID = "health_sync"
         private const val NOTIFICATION_ID = 42
+        private const val NAS_ALERT_ID = 24
     }
 }
