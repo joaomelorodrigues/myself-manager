@@ -98,7 +98,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
             Citation("Allom, Mullan e Hagger (2016). Does inhibitory control training improve health behaviour? Health Psychol Rev.", "https://doi.org/10.1080/17437199.2015.1051078"),
             enge,
         ),
-        "Erros No-Go", true, group = "atencao",
+        "Erros (vermelho + verde)", true, group = "atencao",
     ),
     MindExercise(
         "troca", "Troca de tarefas", "2 min",

@@ -85,7 +85,7 @@ private const val MENTE_FOLDER = "/MyHealth/Mente"
 private data class MenteDayUpload(val date: String, val attempts: List<MenteAttempt>)
 
 fun menteDayPayload(data: MenteFile, day: LocalDate): String {
-    val today = data.attempts.filter { it.at.startsWith(day.toString()) }
+    val today = data.attempts.filter { attemptDay(it.at) == day.toString() }
     return Json.encodeToString(MenteDayUpload(day.toString(), today))
 }
 

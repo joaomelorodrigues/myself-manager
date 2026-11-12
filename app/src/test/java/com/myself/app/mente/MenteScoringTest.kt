@@ -62,4 +62,37 @@ class MenteScoringTest {
         assertEquals("1 nota", plural(1, "nota", "notas"))
         assertEquals("0 notas", plural(0, "nota", "notas"))
     }
+
+    @Test
+    fun nBackScoresTheLevelPlayedNotTheNextOne() {
+        assertEquals(2, nBackScore(2, 90))
+        assertEquals(2, nBackScore(2, 70))
+        assertEquals(1, nBackScore(2, 60))
+        assertEquals(0, nBackScore(1, 10))
+    }
+
+    @Test
+    fun blindSignalTapsCancelHits() {
+        assertEquals(4, fairHits(4, 0))
+        assertEquals(1, fairHits(4, 3))
+        assertEquals(0, fairHits(2, 9))
+        // Tapping non-stop catches every signal but must not give a zero cost.
+        val blind = multitaskCost(fairHits(6, 0), 6, fairHits(6, 30), 6)
+        assertEquals(100.0, blind, 0.001)
+    }
+
+    @Test
+    fun laneHitFollowsTheDrawnLane() {
+        assertTrue(laneHit(lane = 0.5f, ball = 0.5f))
+        assertFalse(laneHit(lane = 0.05f, ball = 0.9f))
+        assertTrue(laneHit(lane = 0.8f, ball = 0.9f))
+    }
+
+    @Test
+    fun attemptsCountOnTheLisbonDay() {
+        // 23:30 UTC in summer is 00:30 the next day in Lisbon.
+        assertEquals("2026-07-11", attemptDay("2026-07-10T23:30:00Z"))
+        assertEquals("2026-11-10", attemptDay("2026-11-10T23:30:00Z"))
+        assertEquals("2026-11-10", attemptDay("2026-11-10"))
+    }
 }

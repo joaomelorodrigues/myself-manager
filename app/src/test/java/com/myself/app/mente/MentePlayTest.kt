@@ -144,6 +144,62 @@ class MentePlayTest {
     }
 
     @Test
+    fun goNoGoWithoutTappingCountsEveryMissedGreen() {
+        showGame("gono")
+        repeat(4) { ticks(1) }
+        val result = finished.get() ?: throw AssertionError(dump())
+        val greens = Regex("certos 0/(\\d+)").find(result.detail)!!.groupValues[1].toInt()
+        assertEquals(result.detail, greens.toDouble(), result.score, 0.01)
+    }
+
+    @Test
+    fun aPausedGameDoesNotRunOnBehindTheDialog() {
+        showGame("gono")
+        MentePace.paused.value = true
+        repeat(6) { ticks(1) }
+        assertEquals(null, finished.get())
+        MentePace.paused.value = false
+        for (step in 0 until 8) {
+            if (finished.get() != null) break
+            ticks(1)
+        }
+        assertNotNull(finished.get())
+    }
+
+    @Test
+    fun aNewRecallCardWaitsForTomorrow() {
+        val saved = AtomicReference<List<RecallCard>?>(null)
+        val live = mutableStateOf(emptyList<RecallCard>())
+        show {
+            MindGame("recordar", 0, emptyList(), live.value, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
+        }
+        val fields = rule.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("Capital")
+        fields[1].performTextInput("Lisboa")
+        click("Guardar cartão")
+        rule.onNodeWithText("Pergunto-te amanhã", substring = true).assertExists()
+        assertTrue(rule.onAllNodesWithText("Verificar").fetchSemanticsNodes().isEmpty())
+        val today = com.myself.app.export.LisbonTime.today().toString()
+        assertTrue(saved.get()!!.single().due > today)
+        click("Terminar")
+        assertTrue(finished.get()!!.skipped)
+    }
+
+    @Test
+    fun lociIgnoresBlankLines() {
+        showGame("loci", places = listOf("cozinha", "rua", "praça"))
+        val words = mutableListOf<String>()
+        repeat(3) {
+            words += tagged("Palavra").single().removePrefix("Palavra ")
+            ticks(1)
+        }
+        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "campo de resposta")
+        rule.onNode(hasSetTextAction()).performTextInput("\n" + words.joinToString("\n\n"))
+        click("Corrigir")
+        assertTrue(finished.get()!!.detail, finished.get()!!.detail.startsWith("3/3"))
+    }
+
+    @Test
     fun trocaFollowsTheRuleOnScreen() {
         showGame("troca")
         repeat(3) {

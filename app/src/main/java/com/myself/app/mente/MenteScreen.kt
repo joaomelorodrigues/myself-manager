@@ -148,6 +148,17 @@ class MenteViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(file = next) }
     }
 
+    /**
+     * [playing] and [atStep] say which round the result belongs to. A second call from the same round
+     * (two taps in one frame) would otherwise be saved under the next exercise in the session.
+     */
+    fun finish(playing: String?, atStep: Int, result: PlayResult) {
+        val state = _ui.value
+        if (state.page != "play" || state.confirmLeave) return
+        if (playing != state.exerciseId || atStep != state.step) return
+        finish(result)
+    }
+
     fun finish(result: PlayResult) {
         if (_ui.value.page != "play") return
         val id = _ui.value.exerciseId ?: return
@@ -179,6 +190,20 @@ fun MenteScreen(onClose: () -> Unit) {
     val model: MenteViewModel = viewModel()
     val state by model.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.reload() }
+    // Game clocks stop behind the leave dialog and while the app is in the background.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val life by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
+    val hidden = !life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+    LaunchedEffect(state.page, state.confirmLeave, hidden) {
+        MentePace.paused.value = state.page == "play" && (state.confirmLeave || hidden)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MentePace.paused.value = false } }
+    // Breathing and open monitoring run for minutes with little touching: keep the screen awake while playing.
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(state.page) {
+        view.keepScreenOn = state.page == "play"
+        onDispose { view.keepScreenOn = false }
+    }
     BackHandler {
         val result = menteBack(MentePlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
         if (result is MenteBack.Close) onClose() else model.back()
@@ -200,6 +225,8 @@ fun MenteScreen(onClose: () -> Unit) {
                 CloseButton(onClick = model::back)
             }
             androidx.compose.runtime.key(state.exerciseId, state.step) {
+                val playing = state.exerciseId
+                val atStep = state.step
                 MindGame(
                     id = state.exerciseId ?: "respirar",
                     startLevel = state.file.attempts.lastOrNull { it.exercise == state.exerciseId }?.level ?: 0,
@@ -208,7 +235,7 @@ fun MenteScreen(onClose: () -> Unit) {
                     breathMinutes = state.breath,
                     onPlaces = model::savePlaces,
                     onCards = model::saveCards,
-                    onFinished = model::finish,
+                    onFinished = { result -> model.finish(playing, atStep, result) },
                     onNote = model::saveNote,
                     onEngage = model::engage,
                     onIntention = model::saveIntention,

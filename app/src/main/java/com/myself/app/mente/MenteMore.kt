@@ -61,6 +61,9 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
     var speed by remember { mutableFloatStateOf(0.012f) }
     var round by remember { mutableIntStateOf(0) }
     var perfect by remember { mutableIntStateOf(0) }
+    var rightRounds by remember { mutableIntStateOf(0) }
+    // Most targets followed without a slip this session; the level is where the staircase ends.
+    var best by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf("cue") }
     var positions by remember { mutableStateOf(List(count) { index -> motRing(index, count).let { Offset(it.first, it.second) } }) }
     var direction by remember { mutableStateOf(List(count) { (if (Random.nextBoolean()) 1f else -1f) to (if (Random.nextBoolean()) 1f else -1f) }) }
@@ -108,15 +111,27 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
             picked = next
             if (next.size == targetsN) {
                 val ok = motTargetsMatch(next, targets)
-                if (ok) perfect++ else perfect = 0
-                if (ok && perfect >= 3) {
-                    targetsN = (targetsN + 1).coerceAtMost(4)
+                if (ok) {
+                    perfect++
+                    rightRounds++
+                    best = maxOf(best, targetsN)
+                } else {
                     perfect = 0
                 }
+                when {
+                    ok && perfect >= 3 -> {
+                        targetsN = (targetsN + 1).coerceAtMost(4)
+                        perfect = 0
+                    }
+                    // A slip makes the next round easier, so the count can come down as well as up.
+                    !ok -> targetsN = (targetsN - 1).coerceAtLeast(2)
+                }
                 speed = if (ok) speed + 0.003f else (speed - 0.002f).coerceAtLeast(0.008f)
-                if (round + 1 >= MentePace.count(8, 1)) {
+                val rounds = MentePace.count(8, 1)
+                if (round + 1 >= rounds) {
                     done = true
-                    onFinished(PlayResult(targetsN.toDouble(), "$targetsN alvos", targetsN))
+                    val label = if (best > 0) "$best alvos" else "sem rondas certas"
+                    onFinished(PlayResult(best.toDouble(), "$label · $rightRounds/$rounds rondas certas", targetsN))
                 } else round++
             }
         }
@@ -343,6 +358,7 @@ internal fun RaciocinioGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
     var index by remember { mutableIntStateOf(0) }
     var correct by remember { mutableIntStateOf(0) }
     var rules by remember { mutableIntStateOf(if (startRules in 1..3) startRules else 1) }
+    var solved by remember { mutableIntStateOf(0) }
     var streak by remember { mutableIntStateOf(0) }
     var open by remember { mutableStateOf(true) }
     var transitive by remember { mutableStateOf(true) }
@@ -379,11 +395,15 @@ internal fun RaciocinioGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
                         if (!open) return@BigButton
                         open = false
                         val ok = option == answer
-                        if (ok) correct++
+                        if (ok) {
+                            correct++
+                            solved = maxOf(solved, rules)
+                        }
                         val pair = stair(rules, streak, ok, 1, 3)
                         streak = pair.second
                         rules = pair.first
-                        if (index + 1 >= total) onFinished(PlayResult(rules.toDouble(), "$correct/$total · $rules regras", rules))
+                        // Score: the most rules actually solved. The next level is kept apart.
+                        if (index + 1 >= total) onFinished(PlayResult(solved.toDouble(), "$correct/$total · $solved regras", rules))
                         else index++
                     }
                 }
@@ -410,7 +430,7 @@ fun RaciocinioPreview() {
 
 @Composable
 internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
-    val seconds = if (MentePace.fast) 2 else 20
+    val seconds = if (MentePace.fast) 1 else 20
     var block by remember { mutableIntStateOf(0) }
     var left by remember { mutableIntStateOf(seconds) }
     var lane by remember { mutableFloatStateOf(0.5f) }
@@ -418,31 +438,45 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
     var signal by remember { mutableStateOf(false) }
     var singleHits by remember { mutableIntStateOf(0) }
     var singleSeen by remember { mutableIntStateOf(0) }
+    var singleFalse by remember { mutableIntStateOf(0) }
     var dualHits by remember { mutableIntStateOf(0) }
     var dualSeen by remember { mutableIntStateOf(0) }
+    var dualFalse by remember { mutableIntStateOf(0) }
+    // Half-second samples with the ball inside the lane, for the tracking-only and the dual block.
+    var trackSingleIn by remember { mutableIntStateOf(0) }
+    var trackDualIn by remember { mutableIntStateOf(0) }
     var done by remember { mutableStateOf(false) }
     val track = block != 1
     val signs = block != 0
     LaunchedEffect(block) {
         if (done) return@LaunchedEffect
-        var remaining = seconds
-        left = remaining
+        // Two half-second ticks per second, so "20s" really lasts 20 seconds.
+        var ticks = seconds * 2
+        left = seconds
         signal = false
-        while (remaining > 0) {
+        while (ticks > 0) {
             MentePace.hold(500)
             ball = (ball + if (Random.nextBoolean()) 0.08f else -0.08f).coerceIn(0.1f, 0.9f)
+            if (laneHit(lane, ball)) {
+                if (block == 0) trackSingleIn++
+                if (block == 2) trackDualIn++
+            }
             val show = signs && Random.nextInt(3) == 0
             signal = show
             if (show && block == 1) singleSeen++
             if (show && block == 2) dualSeen++
-            remaining--
-            left = remaining
+            ticks--
+            left = (ticks + 1) / 2
         }
         signal = false
         if (block == 2) {
             done = true
-            val cost = multitaskCost(singleHits, singleSeen, dualHits, dualSeen)
-            onFinished(PlayResult(cost, "Custo ${cost.toInt()} %", cost.toInt()))
+            val samples = seconds * 2
+            val signalCost = multitaskCost(fairHits(singleHits, singleFalse), singleSeen, fairHits(dualHits, dualFalse), dualSeen)
+            val trackCost = multitaskCost(trackSingleIn, samples, trackDualIn, samples)
+            val cost = (signalCost + trackCost) / 2
+            val inLane = trackDualIn * 100 / samples
+            onFinished(PlayResult(cost, "Custo ${cost.toInt()} % · bola na faixa $inLane %", cost.toInt()))
         } else block++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,7 +485,7 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(20.dp)).background(SurfaceHigh),
         ) {
-            val laneWidth = maxWidth * 0.28f
+            val laneWidth = maxWidth * LANE_WIDTH
             val ballSize = 28.dp
             val laneX = (maxWidth - laneWidth) * ((lane - 0.05f) / 0.75f).coerceIn(0f, 1f)
             val ballX = (maxWidth - ballSize) * ((ball - 0.1f) / 0.8f).coerceIn(0f, 1f)
@@ -466,8 +500,13 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (track) BigButton("←", Modifier.weight(1f)) { lane = (lane - 0.08f).coerceIn(0.05f, 0.8f) }
             if (signs) BigButton("Sinal", Modifier.weight(1f), Color(0xFF22C55E)) {
-                if (signal && block == 1) singleHits++
-                if (signal && block == 2) dualHits++
+                when {
+                    signal && block == 1 -> singleHits++
+                    signal && block == 2 -> dualHits++
+                    // A tap with no signal is a false alarm, so tapping non-stop does not catch everything for free.
+                    block == 1 -> singleFalse++
+                    block == 2 -> dualFalse++
+                }
                 signal = false
             }
             if (track) BigButton("→", Modifier.weight(1f)) { lane = (lane + 0.08f).coerceIn(0.05f, 0.8f) }
@@ -529,7 +568,9 @@ internal fun RostosGame(onFinished: (PlayResult) -> Unit) {
             }
             "wait" -> Text("Pausa de $wait s. Não releias os nomes.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             else -> {
-                val face = faces[ask]
+                // Asked in a new order, so the names cannot be recited in the order they were studied.
+                val order = remember(faces) { faces.indices.shuffled() }
+                val face = faces[order[ask.coerceIn(0, order.lastIndex)]]
                 val choices = remember(ask, faces) {
                     (faces.map { it.name } + "Outro").distinct().shuffled().take(4)
                         .let { if (face.name in it) it else it.dropLast(1) + face.name }
