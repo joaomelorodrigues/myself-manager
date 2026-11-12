@@ -20,6 +20,10 @@ enum class DayKey { A, B, C, Z }
 
 enum class Role { P, S, A }
 
+/**
+ * The exercise the old "Trocar exercício" action switched to. The app no longer offers the swap;
+ * this stays so sessions saved with a swapped exercise still find their animation, rest and hints.
+ */
 data class Substitute(
     val id: String,
     val pt: String,

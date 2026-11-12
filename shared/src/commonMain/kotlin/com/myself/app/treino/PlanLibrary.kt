@@ -1,5 +1,6 @@
 package com.myself.app.treino
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,6 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,16 +40,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.export.LisbonTime
@@ -59,8 +69,11 @@ import com.myself.app.resources.ic_timer
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.GlowButton
+import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Navy
+import com.myself.app.ui.theme.TextTertiary
+import kotlinx.coroutines.flow.drop
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -178,7 +191,7 @@ private fun MiniChip(text: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlanDetail(
     program: TrainingProgram,
@@ -189,8 +202,28 @@ fun PlanDetail(
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     var pickDay by rememberSaveable { mutableStateOf(false) }
+    // Exercise open in the read-only view, as an index into the selected day. Null when closed.
+    var preview by rememberSaveable { mutableStateOf<Int?>(null) }
+    val listState = rememberLazyListState()
+    // With the chips pinned, a new day starts from its first exercise, right under the chips.
+    LaunchedEffect(listState) {
+        snapshotFlow { dayIndex }.drop(1).collect {
+            if (listState.firstVisibleItemIndex >= DAYS_HEADER_INDEX) listState.scrollToItem(DAYS_HEADER_INDEX)
+        }
+    }
     val day = program.days[dayIndex.coerceIn(0, program.days.lastIndex)]
     val hero = day.exercises.firstOrNull()?.gif ?: program.days.first().exercises.firstOrNull()?.gif
+    preview?.let { index ->
+        ExercisePreview(
+            title = "${program.name} · ${day.label}",
+            exercises = day.exercises,
+            doses = day.exercises.map { prescriptionFor(program, week = 1, exercise = it, light = false) },
+            index = index,
+            onIndex = { preview = it },
+            onClose = { preview = null },
+        )
+        return
+    }
     if (confirm) {
         com.myself.app.ui.theme.DismissDialog(
             onDismiss = { confirm = false },
@@ -241,53 +274,8 @@ fun PlanDetail(
             }
         },
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Navy),
-            ) {
-                if (hero != null) HeroGif(hero, program.name, Modifier.fillMaxSize(), darken = true)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Navy.copy(alpha = 0.3f), Navy.copy(alpha = 0.95f))),
-                    ),
-                )
-                CloseButton(
-                    onClick = onBack,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                    tint = Color.White,
-                )
-                Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                    if (program.recommended) {
-                        Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Blue)
-                    }
-                    Text(program.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetaChip(Res.drawable.ic_target, program.goal)
-                MetaChip(Res.drawable.ic_level, program.level)
-                MetaChip(Res.drawable.ic_event, program.rhythm())
-                MetaChip(Res.drawable.ic_layers, "${program.weeks} sem.")
-                MetaChip(Res.drawable.ic_timer, "${program.sessionMinutes} min")
-            }
-            Text(
-                program.summary,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        // Pinned in the sticky header below, so another day is one tap away at any scroll position.
+        val dayChips: @Composable () -> Unit = {
             Text("Semana tipo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -308,9 +296,77 @@ fun PlanDetail(
                     )
                 }
             }
-            day.exercises.forEach { exercise ->
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding).testTag("plan-detail-list"),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "hero") {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Navy),
+                ) {
+                    if (hero != null) HeroGif(hero, program.name, Modifier.fillMaxSize(), darken = true)
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Navy.copy(alpha = 0.3f), Navy.copy(alpha = 0.95f))),
+                        ),
+                    )
+                    CloseButton(
+                        onClick = onBack,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                        tint = Color.White,
+                    )
+                    Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                        if (program.recommended) {
+                            Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Blue)
+                        }
+                        Text(program.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    }
+                }
+            }
+            item(key = "factos") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetaChip(Res.drawable.ic_target, program.goal)
+                    MetaChip(Res.drawable.ic_level, program.level)
+                    MetaChip(Res.drawable.ic_event, program.rhythm())
+                    MetaChip(Res.drawable.ic_layers, "${program.weeks} sem.")
+                    MetaChip(Res.drawable.ic_timer, "${program.sessionMinutes} min")
+                }
+            }
+            item(key = "resumo") {
+                Text(
+                    program.summary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // Opaque, so the exercises scroll under the chips instead of showing through them.
+            stickyHeader(key = "dias") {
+                val pinned by remember { derivedStateOf { listState.firstVisibleItemIndex >= DAYS_HEADER_INDEX } }
+                Column(
+                    Modifier
+                        .testTag("plan-days")
+                        .fillMaxWidth()
+                        .background(Navy)
+                        .padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    dayChips()
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(if (pinned) Hairline else Color.Transparent))
+                }
+            }
+            itemsIndexed(day.exercises, key = { index, exercise -> "${day.id}-$index-${exercise.id}" }) { index, exercise ->
                 val dose = doseLine(program, exercise)
                 Surface(
+                    onClick = { preview = index },
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier.fillMaxWidth(),
@@ -329,18 +385,24 @@ fun PlanDetail(
                             Text(exercise.target, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
                         }
                         Text(dose, style = MaterialTheme.typography.titleSmall, color = Color.White)
+                        Text("›", modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge, color = TextTertiary)
                     }
                 }
             }
-            Text(
-                program.phases.joinToString("  ·  ") { it.name },
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-            )
-            Spacer(Modifier.height(8.dp))
+            item(key = "fases") {
+                Text(
+                    program.phases.joinToString("  ·  ") { it.name },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+            }
+            item(key = "fim") { Spacer(Modifier.height(8.dp)) }
         }
     }
 }
+
+/** Hero, facts and summary come first; the pinned day chips are the fourth item. */
+private const val DAYS_HEADER_INDEX = 3
 
 /** Calendar for "Outro dia". The picker works in UTC millis, so the day is read back in UTC. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -369,10 +431,14 @@ private fun StartDayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onDi
     }
 }
 
-/** A fact about the plan. Not a button: nothing happens on tap, so it is not announced as one. */
+/** A fact about the plan or an exercise. Not a button: nothing happens on tap, so it is not announced as one. */
 @Composable
-private fun MetaChip(icon: DrawableResource, label: String) {
-    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
+internal fun MetaChip(
+    icon: DrawableResource,
+    label: String,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    Surface(shape = RoundedCornerShape(50), color = color) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -134,7 +135,6 @@ class PlayerTest {
                     },
                     onBumpKg = { _, _, _ -> },
                     onBumpReps = { _, _, _ -> },
-                    onSwap = {},
                     onLight = {},
                     onStopRest = {},
                     onFinish = {},
@@ -158,6 +158,46 @@ class PlayerTest {
         assertEquals(1, state.exerciseIndex)
         rule.onNodeWithText("Supino com barra").assertExists()
     }
+
+    @Test
+    fun exercisePillsStayPutWhateverTheNumberOfSets() {
+        val program = programById("corpo-12")
+        val start = LocalDate.parse("2026-11-09")
+        var state by mutableStateOf(
+            TreinoUi(
+                week = 1,
+                day = "A",
+                planId = program.id,
+                date = start,
+                session = blankSession(start, 1, "A", false, program),
+                page = "sessao",
+            ),
+        )
+        rule.setContent {
+            HealthSyncTheme {
+                TreinoScreen(
+                    state = state,
+                    onStart = {},
+                    onFocus = { state = state.copy(exerciseIndex = it) },
+                    onToggle = { _, _ -> },
+                    onBumpKg = { _, _, _ -> },
+                    onBumpReps = { _, _, _ -> },
+                    onLight = {},
+                    onStopRest = {},
+                    onFinish = {},
+                    onBackToList = {},
+                )
+            }
+        }
+        val sets = state.session.exercises.map { it.sets.size }
+        assertTrue("squat and dead bug differ in sets: $sets", sets.first() != sets.last())
+        val before = rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot()
+        rule.onNodeWithContentDescription("Ir para Dead bug").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.onNodeWithText("Exercício 6 de 6").assertExists()
+        assertEquals(before, rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot())
+    }
 }
 
 class PlayerHostActivity : ComponentActivity() {
@@ -175,7 +215,6 @@ class PlayerHostActivity : ComponentActivity() {
                     onToggle = model::toggleSet,
                     onBumpKg = model::bumpKg,
                     onBumpReps = model::bumpReps,
-                    onSwap = model::swap,
                     onLight = model::setLight,
                     onStopRest = model::stopRest,
                     onFinish = model::finish,

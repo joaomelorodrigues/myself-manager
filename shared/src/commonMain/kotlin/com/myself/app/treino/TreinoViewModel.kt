@@ -282,35 +282,6 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    fun swap(exerciseIndex: Int) {
-        val state = _ui.value
-        val plan = programById(state.planId).days.first { it.id == state.day }.exercises.getOrNull(exerciseIndex) ?: return
-        val current = state.session.exercises.getOrNull(exerciseIndex) ?: return
-        val useSub = !current.substitute
-        val id = if (useSub) plan.substitute.id else plan.id
-        val prior = lastLoads(store.list(), id)
-        val sets = current.sets.mapIndexed { index, set ->
-            val previous = prior.getOrNull(index)
-            if (!set.done && set.kg == null && set.reps == null && previous != null) {
-                LoggedSet(kg = previous.kg, reps = previous.reps, done = false)
-            } else {
-                set
-            }
-        }
-        val updated = current.copy(
-            id = id,
-            name = if (useSub) plan.substitute.pt else plan.pt,
-            datasetName = if (useSub) plan.substitute.name else plan.name,
-            substitute = useSub,
-            sets = sets,
-        )
-        val exercises = state.session.exercises.toMutableList()
-        exercises[exerciseIndex] = updated
-        val session = state.session.copy(exercises = exercises)
-        store.save(session)
-        _ui.update { it.copy(session = session, hints = hintsFor(session)) }
-    }
-
     fun setHrv(text: String) {
         val value = text.replace(',', '.').toDoubleOrNull()
         val session = _ui.value.session.copy(hrvMs = value)
