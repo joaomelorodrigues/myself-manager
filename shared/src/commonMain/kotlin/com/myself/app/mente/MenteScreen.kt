@@ -45,6 +45,7 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
+import com.myself.app.platform.preferences
 import com.myself.app.platform.randomUuid
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_info
@@ -71,6 +72,9 @@ data class MenteUi(
     val breath: Int = 3,
     val engaged: Boolean = false,
     val confirmLeave: Boolean = false,
+    /** "exercicios" or "jogos": which half of the Mente list is open. */
+    val hubTab: String = "exercicios",
+    val sound: Boolean = true,
 )
 
 class MenteViewModel(app: PlatformContext) : ViewModel() {
@@ -81,6 +85,7 @@ class MenteViewModel(app: PlatformContext) : ViewModel() {
         MenteUi(
             file = store.read(),
             breath = breathMinutes(today),
+            sound = jogosSound(app),
         ),
     )
     val ui: StateFlow<MenteUi> = _ui.asStateFlow()
@@ -94,6 +99,35 @@ class MenteViewModel(app: PlatformContext) : ViewModel() {
     fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
     fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
     fun engage() = _ui.update { it.copy(engaged = true) }
+
+    fun tab(id: String) = _ui.update { it.copy(hubTab = id) }
+
+    fun playGame(id: String) = _ui.update {
+        it.copy(page = "jogo", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false, hubTab = "jogos")
+    }
+
+    fun setSound(on: Boolean) {
+        setJogosSound(context, on)
+        _ui.update { it.copy(sound = on) }
+    }
+
+    /**
+     * A finished game: saved as an attempt (so it goes to the NAS with the day, like any exercise)
+     * and folded into the game's best. Ignored behind the leave dialog or for another game.
+     */
+    fun recordGame(outcome: GameOutcome) {
+        val state = _ui.value
+        if (state.page != "jogo" || state.confirmLeave || state.exerciseId != outcome.game) return
+        val attempt = MenteAttempt(outcome.game, Clock.System.now().toString(), outcome.points.toDouble(), gameDetail(outcome), outcome.level)
+        val saved = state.file.copy(
+            attempts = state.file.attempts + attempt,
+            games = state.file.games + (outcome.game to state.file.games[outcome.game].updatedWith(outcome)),
+        )
+        store.write(saved)
+        viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMenteDay(context, saved) } }
+        runCatching { ReminderScheduler.reschedule(context) }
+        _ui.update { it.copy(file = saved, engaged = false, confirmLeave = false) }
+    }
     fun back() = apply(menteBack(place()))
 
     fun confirmLeave() = apply(MenteBack.Update(leaveExercise(place())))
@@ -198,7 +232,7 @@ fun MenteScreen(onClose: () -> Unit) {
     val life by lifecycle.currentStateFlow.collectAsStateWithLifecycle()
     val hidden = !life.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
     LaunchedEffect(state.page, state.confirmLeave, hidden) {
-        MentePace.paused.value = state.page == "play" && (state.confirmLeave || hidden)
+        MentePace.paused.value = (state.page == "play" || state.page == "jogo") && (state.confirmLeave || hidden)
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MentePace.paused.value = false } }
     PlatformBackHandler {
@@ -239,15 +273,30 @@ fun MenteScreen(onClose: () -> Unit) {
                 )
             }
         }
+        "jogo" -> Box(Modifier.fillMaxSize().keepScreenOn()) {
+            val id = state.exerciseId?.takeIf { isJogo(it) } ?: JOGOS.first().id
+            androidx.compose.runtime.key(id) {
+                JogoScreen(
+                    id = id,
+                    best = state.file.games[id],
+                    sound = state.sound,
+                    onSound = model::setSound,
+                    onEngage = model::engage,
+                    onRecord = model::recordGame,
+                    onClose = model::back,
+                )
+            }
+        }
         else -> Unit
     }
     if (state.confirmLeave) {
+        val game = state.page == "jogo"
         DismissDialog(
             onDismiss = model::back,
-            title = "Sair do exercício?",
+            title = if (game) "Sair do jogo?" else "Sair do exercício?",
             confirm = { TextButton(onClick = model::confirmLeave) { Text("Sair") } },
             dismiss = { TextButton(onClick = model::back) { Text("Continuar") } },
-        ) { Text("Esta ronda não fica gravada.", color = TextSecondary) }
+        ) { Text(if (game) "Esta partida não fica gravada." else "Esta ronda não fica gravada.", color = TextSecondary) }
     }
     if (state.page == "hub") {
         MenteHub(
@@ -256,6 +305,12 @@ fun MenteScreen(onClose: () -> Unit) {
             onSession = model::startSession,
             onPlay = model::play,
             onInfo = model::info,
+            tab = state.hubTab,
+            onTab = model::tab,
+            games = state.file.games,
+            sound = state.sound,
+            onSound = model::setSound,
+            onGame = model::playGame,
         )
     }
 }
@@ -268,6 +323,12 @@ fun MenteHub(
     onPlay: (String) -> Unit,
     onInfo: (String) -> Unit,
     initialFilter: String = "essenciais",
+    tab: String = "exercicios",
+    onTab: (String) -> Unit = {},
+    games: Map<String, GameBest> = emptyMap(),
+    sound: Boolean = true,
+    onSound: (Boolean) -> Unit = {},
+    onGame: (String) -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -276,6 +337,18 @@ fun MenteHub(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             CloseButton(onClick = onClose)
+        }
+        // Above the tab switch, so the chosen filter survives a look at the games.
+        var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
+        val tabs = listOf("exercicios" to "Exercícios", "jogos" to "Jogos")
+        com.myself.app.ui.theme.SegmentedTabs(
+            items = tabs.map { it.second },
+            selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
+            onSelect = { onTab(tabs[it].first) },
+        )
+        if (tab == "jogos") {
+            JogosList(games, sound, onSound, onGame)
+            return@Column
         }
         com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
             androidx.compose.material3.Icon(
@@ -304,7 +377,6 @@ fun MenteHub(
             "coordenacao" to "Coordenação",
             "bemestar" to "Bem-estar",
         )
-        var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             filters.forEach { (id, label) ->
                 androidx.compose.material3.FilterChip(
@@ -389,3 +461,13 @@ fun sampleAttempts(): List<MenteAttempt> = listOf(
     MenteAttempt("schulte", "2026-11-10T10:00:00Z", 41.0, "41 s", 1),
     MenteAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80 %", 2),
 )
+
+private const val JOGOS_PREFS = "mente_jogos"
+
+/** "Som" in Mente → Jogos: on unless switched off. */
+fun jogosSound(context: PlatformContext): Boolean =
+    runCatching { context.preferences(JOGOS_PREFS).getBoolean("som", true) }.getOrDefault(true)
+
+fun setJogosSound(context: PlatformContext, on: Boolean) {
+    runCatching { context.preferences(JOGOS_PREFS).edit().putBoolean("som", on).apply() }
+}

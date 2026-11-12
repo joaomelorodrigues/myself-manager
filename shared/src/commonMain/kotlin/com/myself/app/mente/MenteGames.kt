@@ -287,6 +287,7 @@ private fun CorsiGame(startSpan: Int, onFinished: (PlayResult) -> Unit) {
     var input by remember { mutableStateOf(listOf<Int>()) }
     var showing by remember { mutableStateOf(true) }
     var open by remember { mutableStateOf(false) }
+    var misses by remember { mutableIntStateOf(0) }
     val rounds = MentePace.count(6, 1)
     LaunchedEffect(round) {
         showing = true
@@ -314,7 +315,7 @@ private fun CorsiGame(startSpan: Int, onFinished: (PlayResult) -> Unit) {
         if (next.size < sequence.size) return
         open = false
         val ok = next == sequence
-        if (ok) best = maxOf(best, span)
+        if (ok) best = maxOf(best, span) else misses++
         val pair = stair(span, streak, ok, 2, 7)
         streak = pair.second
         if (round + 1 >= rounds) onFinished(PlayResult(best.toDouble(), "Span $best", pair.first))
@@ -328,7 +329,7 @@ private fun CorsiGame(startSpan: Int, onFinished: (PlayResult) -> Unit) {
             modifier = Modifier.semantics { menteAnswer = sequence.joinToString(",") { (it + 1).toString() } },
         )
         Text("Span $span · melhor $best · ${input.size}/${sequence.size}", color = TextSecondary)
-        Grid(3) { cell ->
+        Grid(3, Modifier.wiggle(misses)) { cell ->
             val lit = showing && play in sequence.indices && sequence[play] == cell
             val tapped = !showing && input.lastOrNull() == cell
             Box(
@@ -365,6 +366,7 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
     var color by remember { mutableIntStateOf(1) }
     var started by remember { mutableLongStateOf(uptimeMillis()) }
     var open by remember { mutableStateOf(true) }
+    var misses by remember { mutableIntStateOf(0) }
     fun deal() {
         word = Random.nextInt(4)
         color = if (Random.nextBoolean()) word else (word + Random.nextInt(1, 4)) % 4
@@ -382,6 +384,7 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
             if (pair.second == 0) limit = (limit * 0.9f).toInt().coerceAtLeast(800)
         } else {
             streak = 0
+            misses++
             limit = (limit * 1.1f).toInt().coerceAtMost(2000)
         }
         if (index + 1 >= total) {
@@ -400,12 +403,13 @@ private fun StroopGame(startLimit: Int, onFinished: (PlayResult) -> Unit) {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Stroop", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text("Toca na cor da tinta, não na palavra. ${index + 1}/$total", color = TextSecondary)
+        DrainBar(index, limit.toLong(), running = open, accent = MenteAccent)
         Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
             Text(
                 ink[word].first.uppercase(),
                 color = ink[color].second,
                 style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.semantics { contentDescription = "Tinta ${ink[color].first}" },
+                modifier = Modifier.wiggle(misses).semantics { contentDescription = "Tinta ${ink[color].first}" },
             )
         }
         ink.chunked(2).forEach { row ->
@@ -815,7 +819,7 @@ private fun SchulteGame(startLevel: Int, onFinished: (PlayResult) -> Unit, onEng
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Schulte ${size}×$size", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text("Toca por ordem, do 1 ao ${size * size}. Grelha ${grid + 1}/$grids", color = TextSecondary)
-        Grid(size) { index ->
+        Grid(size, Modifier.wiggle(errors)) { index ->
             val value = cells[index]
             BigButton("$value", Modifier.height(cellHeight), height = cellHeight) {
                 if (!schulteHit(value, next)) {
@@ -1027,8 +1031,8 @@ private fun ContasGame(level: Int, onFinished: (PlayResult) -> Unit) {
 }
 
 @Composable
-private fun Grid(size: Int, cell: @Composable (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Grid(size: Int, modifier: Modifier = Modifier, cell: @Composable (Int) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (row in 0 until size) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (col in 0 until size) {
