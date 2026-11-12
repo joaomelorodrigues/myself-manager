@@ -202,7 +202,6 @@ class JogosPlayTest {
         MenteStore(app.filesPath).write(MenteFile())
         val model = MenteViewModel(app)
         model.playGame("jogo-eco")
-        assertEquals("jogos", model.ui.value.hubTab)
         model.engage()
         model.recordGame(GameOutcome("jogo-tom", 50, 1, 1, 1, 1, 90))
         assertEquals(0, model.ui.value.file.attempts.size)
@@ -215,7 +214,6 @@ class JogosPlayTest {
         assertEquals(file, MenteStore(app.filesPath).read())
         model.back()
         assertEquals("hub", model.ui.value.page)
-        assertEquals("jogos", model.ui.value.hubTab)
     }
 
     @Test
@@ -224,8 +222,6 @@ class JogosPlayTest {
         MenteStore(app.filesPath).write(MenteFile())
         rule.mainClock.autoAdvance = true
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Jogos")[0].performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         clickTag("Eco")
         clickTag("Jogar")

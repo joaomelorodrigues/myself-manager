@@ -27,6 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_level
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_target
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,8 +79,6 @@ data class MenteUi(
     val breath: Int = 3,
     val engaged: Boolean = false,
     val confirmLeave: Boolean = false,
-    /** "exercicios" or "jogos": which half of the Mente list is open. */
-    val hubTab: String = "exercicios",
     val sound: Boolean = true,
 )
 
@@ -100,10 +105,9 @@ class MenteViewModel(app: PlatformContext) : ViewModel() {
     fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
     fun engage() = _ui.update { it.copy(engaged = true) }
 
-    fun tab(id: String) = _ui.update { it.copy(hubTab = id) }
 
     fun playGame(id: String) = _ui.update {
-        it.copy(page = "jogo", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false, hubTab = "jogos")
+        it.copy(page = "jogo", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
     }
 
     fun setSound(on: Boolean) {
@@ -305,8 +309,6 @@ fun MenteScreen(onClose: () -> Unit) {
             onSession = model::startSession,
             onPlay = model::play,
             onInfo = model::info,
-            tab = state.hubTab,
-            onTab = model::tab,
             games = state.file.games,
             sound = state.sound,
             onSound = model::setSound,
@@ -315,6 +317,29 @@ fun MenteScreen(onClose: () -> Unit) {
     }
 }
 
+/** Which list filter each arcade game belongs to. */
+private val JOGO_GROUPS = mapOf(
+    "jogo-tom" to "memoria",
+    "jogo-intruso" to "atencao",
+    "jogo-chuva" to "atencao",
+    "jogo-eco" to "memoria",
+    "jogo-ponteiro" to "memoria",
+)
+
+private val HUB_FILTERS = listOf(
+    "todos" to "Todos",
+    "essenciais" to "Essenciais",
+    "atencao" to "Atenção",
+    "memoria" to "Memória",
+    "raciocinio" to "Raciocínio",
+    "coordenacao" to "Coordenação",
+    "bemestar" to "Bem-estar",
+)
+
+/**
+ * Mente: the daily session, then one list of games — the arcade games and the
+ * research-based exercises side by side, with the same card.
+ */
 @Composable
 fun MenteHub(
     attempts: List<MenteAttempt>,
@@ -322,9 +347,7 @@ fun MenteHub(
     onSession: () -> Unit,
     onPlay: (String) -> Unit,
     onInfo: (String) -> Unit,
-    initialFilter: String = "essenciais",
-    tab: String = "exercicios",
-    onTab: (String) -> Unit = {},
+    initialFilter: String = "todos",
     games: Map<String, GameBest> = emptyMap(),
     sound: Boolean = true,
     onSound: (Boolean) -> Unit = {},
@@ -336,20 +359,10 @@ fun MenteHub(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            SoundButton(sound, onSound)
             CloseButton(onClick = onClose)
         }
-        // Above the tab switch, so the chosen filter survives a look at the games.
         var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
-        val tabs = listOf("exercicios" to "Exercícios", "jogos" to "Jogos")
-        com.myself.app.ui.theme.SegmentedTabs(
-            items = tabs.map { it.second },
-            selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
-            onSelect = { onTab(tabs[it].first) },
-        )
-        if (tab == "jogos") {
-            JogosList(games, sound, onSound, onGame)
-            return@Column
-        }
         com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
             androidx.compose.material3.Icon(
                 painterResource(Res.drawable.ic_mente),
@@ -357,7 +370,7 @@ fun MenteHub(
                 modifier = Modifier.size(28.dp),
             )
             Text("Sessão do dia", style = MaterialTheme.typography.headlineSmall)
-            Text("Cerca de 10 min, um exercício de cada vez.", style = MaterialTheme.typography.bodyMedium)
+            Text("Cerca de 10 min, um jogo de cada vez.", style = MaterialTheme.typography.bodyMedium)
             androidx.compose.material3.Surface(
                 onClick = onSession,
                 shape = RoundedCornerShape(28.dp),
@@ -369,16 +382,8 @@ fun MenteHub(
                 }
             }
         }
-        val filters = listOf(
-            "essenciais" to "Essenciais",
-            "atencao" to "Atenção",
-            "memoria" to "Memória",
-            "raciocinio" to "Raciocínio",
-            "coordenacao" to "Coordenação",
-            "bemestar" to "Bem-estar",
-        )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            filters.forEach { (id, label) ->
+            HUB_FILTERS.forEach { (id, label) ->
                 androidx.compose.material3.FilterChip(
                     selected = filter == id,
                     onClick = { filter = id },
@@ -389,31 +394,78 @@ fun MenteHub(
         if (filter == "bemestar") {
             Text("Fica só neste telemóvel.", color = TextSecondary)
         }
-        val shown = MIND_EXERCISES.filter { exercise ->
-            if (filter == "essenciais") exercise.essential else exercise.group == filter
+        JOGOS.filter { filter == "todos" || JOGO_GROUPS[it.id] == filter }.forEach { jogo ->
+            JogoCard(jogo, games[jogo.id]) { onGame(jogo.id) }
         }
-        shown.forEach { exercise ->
-            val last = attempts.lastOrNull { it.exercise == exercise.id }
-            AppCard(onClick = { onPlay(exercise.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                        Text(exercise.minutes + " · " + evidenceLabel(exercise.evidence), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        last?.let {
-                            Text("Última: ${it.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    androidx.compose.material3.IconButton(onClick = { onInfo(exercise.id) }, modifier = Modifier.size(48.dp)) {
-                        androidx.compose.material3.Icon(
-                            painterResource(Res.drawable.ic_info),
-                            contentDescription = "Sobre ${exercise.title}",
-                            tint = TextSecondary,
-                        )
-                    }
-                }
+        MIND_EXERCISES.filter { exercise ->
+            when (filter) {
+                "todos" -> true
+                "essenciais" -> exercise.essential
+                else -> exercise.group == filter
             }
+        }.forEach { exercise ->
+            MindGameCard(exercise, attempts.lastOrNull { it.exercise == exercise.id }, { onPlay(exercise.id) }, { onInfo(exercise.id) })
+        }
+        val plays = games.values.sumOf { it.plays }
+        if (plays > 0) {
+            Text(
+                "${if (plays == 1) "1 partida" else "$plays partidas"} de arcada jogadas. Os recordes ficam na cópia de segurança.",
+                color = Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Text(MENTE_FOOTER, color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun groupIcon(group: String) = when (group) {
+    "atencao" -> Res.drawable.ic_target
+    "memoria" -> Res.drawable.ic_layers
+    "raciocinio" -> Res.drawable.ic_level
+    "coordenacao" -> Res.drawable.ic_fitness
+    "bemestar" -> Res.drawable.ic_health
+    else -> Res.drawable.ic_mente
+}
+
+/** A research-based exercise, drawn like the arcade games' cards. */
+@Composable
+private fun MindGameCard(exercise: MindExercise, last: MenteAttempt?, onPlay: () -> Unit, onInfo: () -> Unit) {
+    androidx.compose.material3.Surface(
+        onClick = onPlay,
+        shape = com.myself.app.ui.theme.CardShape,
+        color = com.myself.app.ui.theme.Surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(Violet.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    exercise.minutes + " · " + evidenceLabel(exercise.evidence),
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (last != null) {
+                    Text("Última: ${last.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    Text("Ainda por jogar", color = Muted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
+                androidx.compose.material3.Icon(painterResource(Res.drawable.ic_info), contentDescription = "Sobre ${exercise.title}", tint = TextSecondary)
+            }
+        }
     }
 }
 

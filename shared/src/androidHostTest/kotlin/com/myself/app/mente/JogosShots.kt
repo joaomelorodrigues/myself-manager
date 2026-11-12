@@ -35,7 +35,6 @@ class JogosShots {
             onSession = {},
             onPlay = {},
             onInfo = {},
-            tab = "jogos",
             games = sampleBests(),
         )
     }

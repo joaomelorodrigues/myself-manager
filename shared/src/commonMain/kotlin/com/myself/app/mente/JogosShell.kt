@@ -944,7 +944,7 @@ internal fun DrawScope.drawTilt(degrees: Float, color: Color, width: Float, half
 }
 
 // ---------------------------------------------------------------------------------------------
-// Game list (the "Jogos" tab of the Mente hub)
+// Game cards (the Mente hub lists them next to the other exercises)
 // ---------------------------------------------------------------------------------------------
 
 @Composable
@@ -977,7 +977,7 @@ internal fun JogosList(
 }
 
 @Composable
-private fun JogoCard(jogo: Jogo, best: GameBest?, onClick: () -> Unit) {
+internal fun JogoCard(jogo: Jogo, best: GameBest?, onClick: () -> Unit) {
     val accent = jogoAccent(jogo.id)
     Surface(
         onClick = onClick,

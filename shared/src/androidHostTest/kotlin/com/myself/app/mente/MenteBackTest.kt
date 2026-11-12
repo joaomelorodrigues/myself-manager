@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +36,7 @@ class MenteBackTest {
     @Test
     fun backArrowLeavesAnUnstartedExerciseWithoutAScore() {
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        rule.onNodeWithText("Campo visual").performClick()
+        rule.onNodeWithText("Campo visual").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Fechar").performClick()
         rule.onNodeWithText("Começar").assertExists()
         rule.onNodeWithText("limiar").assertDoesNotExist()
@@ -44,7 +45,7 @@ class MenteBackTest {
     @Test
     fun systemBackDuringARunAsksBeforeLeaving() {
         rule.setContent { HealthSyncTheme { MenteScreen(onClose = {}) } }
-        rule.onNodeWithText("Campo visual").performClick()
+        rule.onNodeWithText("Campo visual").performScrollTo().performClick()
         rule.onNodeWithText("Começar").performClick()
         rule.waitForIdle()
         rule.activity.onBackPressedDispatcher.onBackPressed()
