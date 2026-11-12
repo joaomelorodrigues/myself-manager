@@ -3,10 +3,11 @@ package com.myself.app.nas
 /**
  * Trims the NAS address the person typed and checks it the way the Android app always
  * did with `java.net.URI`: http or https, and a host. A trailing `/` or `/webapi` is
- * dropped.
+ * dropped. The scheme may be typed in any case ("Https://", which phone keyboards
+ * produce by capitalising the first letter) and comes back in lowercase.
  */
 fun normalizeNasBaseUrl(raw: String): String {
-    val trimmed = raw.trim().removeSuffix("/")
+    val trimmed = lowercaseScheme(raw.trim()).removeSuffix("/")
     val withoutApi = if (trimmed.endsWith("/webapi")) trimmed.removeSuffix("/webapi") else trimmed
     val parts = parseNasUrl(withoutApi) ?: throw IllegalArgumentException("NAS URL is not valid.")
     if (parts.scheme != "http" && parts.scheme != "https") {
@@ -25,6 +26,19 @@ fun nasHost(baseUrl: String): String =
 /** Case-insensitive host match that ignores IPv6 brackets. */
 internal fun sameNasHost(left: String, right: String): Boolean =
     left.removePrefix("[").removeSuffix("]").equals(right.removePrefix("[").removeSuffix("]"), ignoreCase = true)
+
+/**
+ * "Https :// nas" → "https://nas": the scheme before `://` in lowercase, without the
+ * spaces a keyboard may leave around `://`. Anything else (no `://`, or text before it
+ * that is not a scheme) is returned as it was, for [parseNasUrl] to judge.
+ */
+private fun lowercaseScheme(text: String): String {
+    val separator = text.indexOf("://")
+    if (separator <= 0) return text
+    val scheme = text.substring(0, separator).trimEnd()
+    if (scheme.isEmpty() || !scheme[0].isAsciiLetter() || scheme.any { !(it.isAsciiLetterOrDigit() || it in "+-.") }) return text
+    return scheme.lowercase() + "://" + text.substring(separator + 3).trimStart()
+}
 
 private class NasUrlParts(val scheme: String?, val host: String?)
 

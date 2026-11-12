@@ -92,6 +92,62 @@ fun weightShown(kg: Float): String {
     return if (snapped == snapped.roundToInt().toFloat()) snapped.roundToInt().toString() else formatFixedPt(snapped.toDouble(), 1)
 }
 
+/**
+ * A weight typed by hand ("74,5", "74.5", " 81 "), on the ruler's 0.5 kg marks
+ * (74,3 → 74,5). Null when it is not a number or falls outside 30–200 kg.
+ */
+fun typedWeight(text: String?): Float? {
+    val value = typedNumber(text ?: return null, decimals = true) ?: return null
+    if (value < WEIGHT_MIN || value > WEIGHT_MAX) return null
+    return rulerSnap(value.toFloat(), WEIGHT_MIN, WEIGHT_MAX, WEIGHT_STEP)
+}
+
+/** A height typed by hand, in whole centimetres. Null when it is not a number or falls outside 120–220 cm. */
+fun typedHeight(text: String?): Int? {
+    val value = typedNumber(text ?: return null, decimals = false) ?: return null
+    return value.toInt().takeIf { it in HEIGHT_RANGE }
+}
+
+/** What the weight field lets through while typing: up to three digits, then "," or "." and one more. */
+fun weightInputAllowed(text: String): Boolean = WEIGHT_INPUT.matches(text)
+
+/** What the height field lets through while typing: up to three digits. */
+fun heightInputAllowed(text: String): Boolean = HEIGHT_INPUT.matches(text)
+
+const val WEIGHT_PROBLEM = "O peso vai de 30 a 200 kg."
+const val HEIGHT_PROBLEM = "A altura vai de 120 a 220 cm."
+
+/**
+ * The line under a typed weight: the range in grey, or [WEIGHT_PROBLEM] in red once it
+ * is clear the number cannot be used ([tried]: the person pressed OK or "Continuar").
+ * A number still being typed ("7" on the way to "74") is not an error yet.
+ */
+fun typedWeightProblem(text: String, tried: Boolean): String? = when {
+    typedWeight(text) != null -> null
+    tried -> WEIGHT_PROBLEM
+    (typedNumber(text, decimals = true) ?: 0.0) > WEIGHT_MAX -> WEIGHT_PROBLEM
+    else -> null
+}
+
+/** Same as [typedWeightProblem], for the height. */
+fun typedHeightProblem(text: String, tried: Boolean): String? = when {
+    typedHeight(text) != null -> null
+    tried -> HEIGHT_PROBLEM
+    (typedNumber(text, decimals = false) ?: 0.0) > HEIGHT_RANGE.last -> HEIGHT_PROBLEM
+    else -> null
+}
+
+private val WEIGHT_INPUT = Regex("\\d{0,3}([.,]\\d?)?")
+private val HEIGHT_INPUT = Regex("\\d{0,3}")
+private val TYPED_DECIMAL = Regex("\\d{1,3}([.,]\\d*)?")
+private val TYPED_WHOLE = Regex("\\d{1,3}")
+
+private fun typedNumber(text: String, decimals: Boolean): Double? {
+    val clean = text.trim()
+    if (!(if (decimals) TYPED_DECIMAL else TYPED_WHOLE).matches(clean)) return null
+    return clean.replace(',', '.').removeSuffix(".").toDoubleOrNull()
+}
+
 val HEIGHT_RANGE = 120..220
 const val DEFAULT_HEIGHT = 170
 

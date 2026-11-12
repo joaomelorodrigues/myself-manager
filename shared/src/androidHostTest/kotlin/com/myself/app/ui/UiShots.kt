@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -633,6 +634,93 @@ class UiShots {
 
     @Test
     fun onboardingNas() = shot("onboarding-nas") { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY) }
+
+    /** Weight typed by hand: the big number is a field and the ruler has moved to it. */
+    @Test
+    fun onboardingPesoEscrito() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Weight, SHOT_TODAY) } }
+        rule.onNodeWithText("70").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Peso em quilos").performTextReplacement("74,5")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-peso-escrito.png"))
+    }
+
+    @Test
+    fun onboardingPesoForaDosLimites() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Weight, SHOT_TODAY) } }
+        rule.onNodeWithText("escreve o peso").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Peso em quilos").performTextReplacement("250")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-peso-fora.png"))
+    }
+
+    /** Height typed by hand: the field sits on the wheel's centre row, the wheel turned to 183. */
+    @Test
+    fun onboardingAlturaEscrita() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Height, SHOT_TODAY) } }
+        rule.onNodeWithText("escreve a altura").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Altura em centímetros").performTextReplacement("183")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-altura-escrita.png"))
+    }
+
+    /** DSM asked for the one-time code; three digits typed so far. */
+    @Test
+    fun onboardingNasCodigo() {
+        val nas = FakeNas { com.myself.app.sync.NasSignIn.OtpRequired("Synology needs a one-time code.", revoked = false) }
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
+        fillNas()
+        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Código de 6 dígitos").performTextInput("482")
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-codigo.png"))
+    }
+
+    /** Signing in: the fields are locked and the button turns. */
+    @Test
+    fun onboardingNasALigar() {
+        val never = kotlinx.coroutines.CompletableDeferred<com.myself.app.sync.NasSignIn>()
+        val nas = FakeNas { never.await() }
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
+        fillNas()
+        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-a-ligar.png"))
+    }
+
+    @Test
+    fun onboardingNasLigado() {
+        val nas = FakeNas { com.myself.app.sync.NasSignIn.Success("Connected.") }
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
+        fillNas()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-ligado.png"))
+    }
+
+    @Test
+    fun onboardingNasErro() {
+        val nas = FakeNas {
+            com.myself.app.sync.NasSignIn.Failed("Could not reach the NAS. It is only available on home Wi-Fi or while OpenVPN is connected.", unreachable = true)
+        }
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
+        fillNas()
+        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-erro.png"))
+    }
+
+    private fun fillNas() {
+        rule.onNodeWithText("Endereço do NAS").performTextInput("https://nas.example.com:5001")
+        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
+        rule.onNodeWithText("Palavra-passe DSM").performTextInput("segredo")
+        rule.waitForIdle()
+    }
 
     @Test
     fun treinoResumo() = shot("treino-resumo") {
