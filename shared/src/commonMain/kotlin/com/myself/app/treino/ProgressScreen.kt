@@ -88,7 +88,8 @@ fun ProgressScreen(
             val volume = if (home) weeklySets(planSessions) else weeklyVolume(planSessions)
             val lastWeek = volume.indexOfLast { it.second > 0.0 }
             val cap = if (home) minOf(volume.size, maxOf(4, program.weeks)) else volume.size
-            val shown = volume.take((lastWeek + 2).coerceIn(4, cap))
+            // At most twelve bars: a plan of yours past week 12 shows its latest weeks.
+            val shown = volume.take((lastWeek + 2).coerceIn(4, cap)).takeLast(PLAN_WEEKS)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
                 Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))

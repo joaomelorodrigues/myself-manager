@@ -50,3 +50,15 @@ expect fun AnimatedGif(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
 )
+
+/**
+ * Animated GIF from a file on the phone ([filePath] is absolute, e.g. a downloaded exercise
+ * animation under the app's files folder). Same decoders as [AnimatedGif].
+ */
+@Composable
+expect fun AnimatedGifFile(
+    filePath: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit,
+)

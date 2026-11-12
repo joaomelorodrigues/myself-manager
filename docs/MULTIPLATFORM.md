@@ -9,7 +9,7 @@ are replaced, so new code stays portable.
 | Path | What lives there |
 | --- | --- |
 | `shared/src/commonMain/kotlin` | Everything that can be shared: export, NAS client, stores, plans, view models, screens. |
-| `shared/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs and the meal plan (`files/`). |
+| `shared/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs, the exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and the meal plan (`files/`). |
 | `shared/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
 | `shared/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS, `MainViewController`. |
 | `shared/src/commonTest/kotlin` | Unit tests. They run on the JVM and in the iOS simulator. |
@@ -65,7 +65,8 @@ The helpers are in `com.myself.app.platform`.
 | `"%.1f".format(x)` | `formatFixed(x, 1)` (dot) or `formatFixedPt(x, 1)` (comma) |
 | `"%02d".format(n)` | `pad2(n)` |
 | `HealthConnectGateway(context)` | `healthGateway(context)` (`HealthGateway` interface) |
-| GIF via Coil | `AnimatedGif("files/gifs/<name>.gif", …)` |
+| GIF via Coil | `AnimatedGif("files/gifs/<name>.gif", …)`; a downloaded one: `AnimatedGifFile(path.toString(), …)` |
+| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { … }` (OkHttp / URLSession, normal certificate checks) |
 
 ### Dates and times
 
@@ -100,6 +101,9 @@ These are `expect` declarations with an Android and an iOS `actual`:
 - `Notifier` and `ReminderAlarms`: notifications now and at a time (`notify/Notices.kt`).
 - `NasHttp.client(...)`: Ktor with OkHttp on Android and URLSession on iOS. Both trust a
   self-signed certificate only for the configured NAS host.
+- `plainHttpClient(...)`: the same engines with no host lock, for public files (the exercise
+  GIFs on GitHub). Never use it for the NAS.
+- `AnimatedGifFile(...)`: plays a GIF from a file on the phone (Coil on Android, Skia on iOS).
 
 ## Tests
 

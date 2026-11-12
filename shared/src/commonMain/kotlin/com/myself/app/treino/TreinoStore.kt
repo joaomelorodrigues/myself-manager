@@ -41,6 +41,8 @@ data class ActivePlan(
  */
 fun migrateActive(plan: ActivePlan, today: LocalDate): ActivePlan {
     if (PROGRAMS.any { it.id == plan.planId }) return plan
+    // A plan of yours stays active until you delete it.
+    if (CustomPlanRegistry.isLive(plan.planId)) return plan
     val next = programById(currentPlanId(plan.planId))
     val start = runCatching { LocalDate.parse(plan.start) }.getOrDefault(PLAN_START)
     val end = start.plusWeeks(next.weeks.toLong()).minusDays(1)
@@ -54,6 +56,12 @@ class TreinoStore(root: Path) {
     private val activeFile = root / "treino-active.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = SynchronizedObject()
+
+    init {
+        // The active plan may be one of yours: programById and readActive must know it, also in a
+        // reminder or a background job that runs before any screen.
+        CustomPlanRegistry.ensureLoaded(root)
+    }
 
     fun list(): List<TreinoSession> = synchronized(lock) { listLocked() }
 

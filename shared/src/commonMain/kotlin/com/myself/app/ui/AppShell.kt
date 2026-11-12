@@ -135,6 +135,8 @@ fun AppShell(
     onClearBanner: () -> Unit = {},
     onClearTreinoBanner: () -> Unit = {},
     onImported: () -> Unit = {},
+    onOpenEditor: () -> Unit = {},
+    onPlansChanged: () -> Unit = {},
 ) {
     var destino by rememberSaveable { mutableStateOf(Destino.HOJE) }
     var definicoes by rememberSaveable { mutableStateOf(false) }
@@ -162,7 +164,7 @@ fun AppShell(
     val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
     val nutri by nutriModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(treino.page) {
-        if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe") {
+        if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe" || treino.page == "editor") {
             destino = Destino.TREINO
             definicoes = false
         }
@@ -182,7 +184,7 @@ fun AppShell(
             else -> destino = Destino.HOJE
         }
     }
-    val hideNav = definicoes || mente || treino.page == "sessao" || treino.page == "detalhe"
+    val hideNav = definicoes || mente || treino.page == "sessao" || treino.page == "detalhe" || treino.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
@@ -348,6 +350,8 @@ fun AppShell(
                     onOpenPlans = onOpenPlans,
                     onOpenDetail = onOpenDetail,
                     onStartPlan = onStartPlan,
+                    onOpenEditor = onOpenEditor,
+                    onPlansChanged = onPlansChanged,
                 )
                 Destino.NUTRI -> NutriTab(nutriModel)
                 Destino.MAIS -> when (mais) {

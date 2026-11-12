@@ -5,6 +5,8 @@ data class ExerciseCue(
     val muscles: String,
     val steps: List<String>,
     val equip: String = "",
+    /** Your own note for the exercise, in a plan of yours. */
+    val note: String? = null,
 )
 
 /**
@@ -30,19 +32,32 @@ fun planFor(program: TrainingProgram, dayId: String, logged: LoggedExercise, wee
 
 /**
  * The exercise behind a logged one in any saved session, also when its plan has left the
- * library: the session's own plan and day first, then any exercise the app knows by that id.
+ * library, or is a plan of yours you since edited or deleted: the session's own plan and day
+ * first, then any exercise the app knows by that id (the catalogue included).
  */
 fun sessionExercise(session: TreinoSession, logged: LoggedExercise): PlanExercise? {
-    val program = ALL_PROGRAMS.firstOrNull { it.id == session.planId }
-    return program?.let { planFor(it, session.day, logged, session.week) } ?: exerciseById(logged.id)
+    val program = findProgram(session.planId)
+    return program?.let { planFor(it, session.day, logged, session.week) } ?: knownExercise(session, logged.id)
 }
 
 /** Animation, muscles and steps for a logged exercise of any saved session (see [sessionExercise]). */
 fun sessionCue(session: TreinoSession, logged: LoggedExercise): ExerciseCue {
-    val program = ALL_PROGRAMS.firstOrNull { it.id == session.planId }
+    val program = findProgram(session.planId)
     if (program != null && planFor(program, session.day, logged) != null) return cueFor(program, session.day, logged)
-    return exerciseById(logged.id)?.let(::cueOf) ?: ExerciseCue(null, "", emptyList())
+    return knownExercise(session, logged.id)?.let(::cueOf) ?: ExerciseCue(null, "", emptyList())
 }
+
+/**
+ * An exercise no longer in the session's plan. A session of a plan of yours looks in your plans and
+ * the catalogue first (by catalogue id), so it reads as it did in the workout; any other session
+ * keeps the library's own lookup.
+ */
+private fun knownExercise(session: TreinoSession, id: String): PlanExercise? =
+    if (session.planId.startsWith(CUSTOM_PLAN_PREFIX)) {
+        CustomPlanRegistry.exercise(id) ?: Catalog.getBlocking()?.byId(id)?.toPlanExercise() ?: exerciseById(id)
+    } else {
+        exerciseById(id)
+    }
 
 /** Animation, muscles, equipment and every step of a plan exercise, for the read-only view. */
 fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
@@ -50,6 +65,7 @@ fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
     muscles = musclesOf(exercise),
     steps = exercise.steps,
     equip = exercise.equip,
+    note = exercise.note?.takeIf { it.isNotBlank() },
 )
 
 fun cueFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): ExerciseCue {
@@ -66,6 +82,10 @@ private fun musclesOf(exercise: PlanExercise): String = listOfNotNull(
     exercise.target.takeIf { it.isNotBlank() },
     exercise.secondary.takeIf { it.isNotBlank() },
 ).joinToString(" · ")
+
+/** [effortText], or null when a plan of yours leaves the effort out. */
+fun effortTextOrNull(rpe: String): String? =
+    if (rpe.substringBefore(" (").isBlank()) null else effortText(rpe)
 
 /** "6–7" reads "Esforço 6–7/10". The light day's "6–7 (−1)" is one point lower: "Esforço 5–6/10". */
 fun effortText(rpe: String): String {

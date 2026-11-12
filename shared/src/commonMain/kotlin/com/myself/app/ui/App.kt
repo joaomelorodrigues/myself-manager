@@ -136,6 +136,8 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
                 model.refresh()
                 treino.reload()
             },
+            onOpenEditor = { treino.abrirEditor() },
+            onPlansChanged = { treino.refreshPlan() },
         )
     }
 }

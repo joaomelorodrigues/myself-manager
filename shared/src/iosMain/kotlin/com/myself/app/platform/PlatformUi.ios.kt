@@ -21,6 +21,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okio.Path.Companion.toPath
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
@@ -195,6 +196,42 @@ actual fun AnimatedGif(
             }?.also { gifCache[resourcePath] = it }
         }
     }
+    GifFramesImage(gif, contentDescription, modifier, contentScale)
+}
+
+/** Downloaded GIFs: only the last few stay decoded, since any of the catalogue's 1,324 can be opened. */
+private val fileGifCache = LinkedHashMap<String, GifFrames>()
+private const val FILE_GIFS_KEPT = 6
+
+@Composable
+actual fun AnimatedGifFile(
+    filePath: String,
+    contentDescription: String?,
+    modifier: Modifier,
+    contentScale: ContentScale,
+) {
+    var gif by remember(filePath) { mutableStateOf(fileGifCache[filePath]) }
+    LaunchedEffect(filePath) {
+        if (gif == null) {
+            gif = withContext(Dispatchers.Default) {
+                runCatching { decodeGif(filePath.toPath().readBytes()) }.getOrNull()
+            }?.also { decoded ->
+                fileGifCache.remove(filePath)
+                fileGifCache[filePath] = decoded
+                while (fileGifCache.size > FILE_GIFS_KEPT) fileGifCache.remove(fileGifCache.keys.first())
+            }
+        }
+    }
+    GifFramesImage(gif, contentDescription, modifier, contentScale)
+}
+
+@Composable
+private fun GifFramesImage(
+    gif: GifFrames?,
+    contentDescription: String?,
+    modifier: Modifier,
+    contentScale: ContentScale,
+) {
     val current = gif
     if (current == null || current.frames.isEmpty()) {
         Box(modifier)

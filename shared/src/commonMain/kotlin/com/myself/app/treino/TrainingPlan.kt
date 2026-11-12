@@ -50,6 +50,13 @@ data class PlanExercise(
     val timed: Boolean = false,
     /** The same dose in every phase, whatever the role: warm-up, cool-down and steady cardio. */
     val fixed: Prescription? = null,
+    /**
+     * The dose a plan of your own sets for this exercise ("Criar o meu plano"). Unlike [fixed], a
+     * light day drops a set and one effort point, as in the library plans.
+     */
+    val dose: Prescription? = null,
+    /** A note of your own for this exercise, shown with its dose. */
+    val note: String? = null,
 )
 
 data class Prescription(
@@ -261,13 +268,16 @@ val MAIN_LIFTS: List<Pair<String, DayKey>> = listOf(
 
 /**
  * Any exercise the app has ever planned, by dataset id: the library plans first, then the retired
- * ones. An exercise's own id wins over a plan that only listed it as the old swap, so the leg press
- * is the leg press and not the squat it once replaced.
+ * ones, then your own plans and the catalogue. An exercise's own id wins over a plan that only
+ * listed it as the old swap, so the leg press is the leg press and not the squat it once replaced.
  */
 fun exerciseById(id: String): PlanExercise? {
     val known = ALL_PROGRAMS.asSequence().flatMap { it.days.asSequence() }.flatMap { it.allExercises().asSequence() } +
         PLAN_DAYS.values.asSequence().flatMap { it.exercises.asSequence() }
     return known.firstOrNull { it.id == id } ?: known.firstOrNull { it.substitute.id == id }
+        // Your own plans, then the whole catalogue: a session of a plan you edited or deleted still has its exercises.
+        ?: CustomPlanRegistry.exercise(id)
+        ?: Catalog.getBlocking()?.byId(id)?.toPlanExercise()
 }
 
 fun planExercise(day: DayKey, id: String): PlanExercise? =

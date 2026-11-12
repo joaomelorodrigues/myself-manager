@@ -75,12 +75,15 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private var workJob: Job? = null
 
     init {
+        // Your plans, read fresh at start: the active plan may be one of them.
+        CustomPlanRegistry.reload(app.filesPath)
         val active = store.readActive()
         val program = programById(active.planId)
         val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
         val pick = pickSession(program, start, LisbonTime.today())
         open(pick.week, pick.dayId, announce = false)
         noteReplacedPlan(active, program)
+        prefetchAnimations(program)
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
                 runCatching { restoreTreinos(app) }.getOrDefault(0)
@@ -128,6 +131,39 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         val pick = pickSession(program, start, maxOf(start, LisbonTime.today()))
         open(pick.week, pick.dayId, announce = false)
         _ui.update { it.copy(page = "lista", banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
+        prefetchAnimations(program)
+    }
+
+    /** "Criar o meu plano": the editor page (its content lives in PlanBuilderViewModel). */
+    fun abrirEditor() {
+        _ui.update { it.copy(page = "editor", showSummary = false) }
+    }
+
+    /**
+     * A plan of yours was saved, deleted or imported. The active plan may have changed: today's
+     * session is rebuilt from it unless it already started, and the page stays where it is.
+     */
+    fun refreshPlan() {
+        val state = _ui.value
+        val active = store.readActive()
+        val program = programById(active.planId)
+        val start = runCatching { LocalDate.parse(active.start) }.getOrDefault(PLAN_START)
+        val sameDay = state.planId == program.id && program.days.any { it.id == state.day } && state.startDate == start
+        val (week, day) = if (sameDay) state.week to state.day else pickSession(program, start, LisbonTime.today()).let { it.week to it.dayId }
+        if (state.session.startedAt == null && state.session.finishedAt == null) {
+            _ui.update { it.copy(session = placeholderSession()) }
+        }
+        val page = state.page
+        open(week, day, announce = false)
+        _ui.update { it.copy(page = page) }
+        runCatching { ReminderScheduler.reschedule(app) }
+    }
+
+    /** A plan of yours: its animations are downloaded in the background, for workouts without internet. */
+    private fun prefetchAnimations(program: TrainingProgram) {
+        if (!program.custom) return
+        val gifs = program.days.flatMap { day -> day.exercises.map { it.gif } }
+        runCatching { ExerciseGifs.cache(app).prefetchInBackground(program.id, gifs) }
     }
 
     fun open(week: Int, day: String, announce: Boolean = true) {
@@ -273,7 +309,8 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         _ui.value.work?.let { work -> if (work.exercise == exerciseIndex && work.set == setIndex) stopWork() }
         if (!wasDone && nowDone) {
             vibrate()
-            if (plan != null && dose != null && plan.id != "3666") startRest(dose.rest)
+            // The library's treadmill walk has no rest; in a plan of yours the rest you wrote counts.
+            if (plan != null && dose != null && (program.custom || plan.id != "3666")) startRest(dose.rest)
         }
     }
 

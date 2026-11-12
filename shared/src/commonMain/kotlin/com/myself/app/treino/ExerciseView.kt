@@ -74,10 +74,13 @@ fun ExerciseInfo(
                     MetaChip(Res.drawable.ic_layers, "${dose.sets} × ${dose.reps}", chipColor)
                     MetaChip(Res.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
                     if (restSeconds(dose.rest) != null) MetaChip(Res.drawable.ic_timer, "Descanso ${dose.rest}", chipColor)
-                    MetaChip(Res.drawable.ic_level, effortText(dose.rpe), chipColor)
+                    effortTextOrNull(dose.rpe)?.let { MetaChip(Res.drawable.ic_level, it, chipColor) }
                 }
                 if (cue.equip.isNotBlank()) MetaChip(Res.drawable.ic_fitness, cue.equip, chipColor)
             }
+        }
+        cue.note?.let { note ->
+            Text(note, color = Lilac, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exercise-note"))
         }
         if (cue.steps.isNotEmpty()) {
             Text("Como fazer", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
@@ -152,7 +155,7 @@ fun GifZoom(fileName: String?, name: String, cues: List<String>, onDismiss: () -
     ) {
         Box(Modifier.fillMaxSize().background(Color.White)) {
             WorkoutGif(fileName, name, cues, Modifier.fillMaxSize())
-            if (hasGifAsset(fileName)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
+            if (hasExerciseMedia(fileName)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             CloseButton(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(Ink.copy(alpha = 0.6f)),
@@ -223,7 +226,7 @@ fun ExercisePreview(
                     modifier = Modifier.fillMaxSize(),
                     onClick = { enlarged = true },
                 )
-                if (hasGifAsset(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
+                if (hasExerciseMedia(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             }
             Column {
                 Text(

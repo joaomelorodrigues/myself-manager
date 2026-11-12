@@ -115,6 +115,37 @@ actual fun AnimatedGif(
             .setParameter(GifDecoder.REPEAT_COUNT_KEY, -1)
             .build()
     }
+    LoopingImage(request, loader, contentDescription, modifier, contentScale)
+}
+
+@Composable
+actual fun AnimatedGifFile(
+    filePath: String,
+    contentDescription: String?,
+    modifier: Modifier,
+    contentScale: ContentScale,
+) {
+    val context = LocalContext.current
+    val loader = remember(context) { gifImageLoader(context) }
+    val request = remember(filePath) {
+        ImageRequest.Builder(context)
+            .data(java.io.File(filePath))
+            .allowHardware(false)
+            .crossfade(false)
+            .setParameter(GifDecoder.REPEAT_COUNT_KEY, -1)
+            .build()
+    }
+    LoopingImage(request, loader, contentDescription, modifier, contentScale)
+}
+
+@Composable
+private fun LoopingImage(
+    request: ImageRequest,
+    loader: ImageLoader,
+    contentDescription: String?,
+    modifier: Modifier,
+    contentScale: ContentScale,
+) {
     AsyncImage(
         model = request,
         imageLoader = loader,

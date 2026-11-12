@@ -53,7 +53,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
@@ -103,6 +106,10 @@ fun TreinoScreen(
     onStartWork: (Int, Int) -> Unit = { _, _ -> },
     onPauseWork: () -> Unit = {},
     onStopWork: () -> Unit = {},
+    /** Opens "Criar o meu plano" (the editor page) for the plan the builder holds. */
+    onOpenEditor: () -> Unit = {},
+    /** A plan of yours was saved or deleted: the active plan may have changed. */
+    onPlansChanged: () -> Unit = {},
 ) {
     val pageKey = if (state.showSummary) "resumo" else state.page
     AnimatedContent(
@@ -111,14 +118,68 @@ fun TreinoScreen(
         label = "pagina",
     ) {
         when {
-            state.page == "planos" -> PlanLibrary(state.planId, onOpenDetail, onBackToList)
+            state.page == "planos" -> {
+                val builder = planBuilder()
+                PlanLibrary(
+                    activeId = state.planId,
+                    onOpen = onOpenDetail,
+                    onBack = onBackToList,
+                    onCreate = {
+                        builder.newPlan()
+                        onOpenEditor()
+                    },
+                    onDuplicate = { id ->
+                        // The active plan is copied in the phase you are in; the other one from its start.
+                        builder.duplicate(id, week = if (id == state.planId) state.week else 1)
+                        onOpenEditor()
+                    },
+                )
+            }
             state.page == "detalhe" -> {
                 val viewed = state.detailPlanId ?: state.planId
+                val program = programById(viewed)
+                val builder = planBuilder()
                 PlanDetail(
-                    program = programById(viewed),
+                    program = program,
                     active = viewed == state.planId,
                     onBack = onOpenPlans,
                     onStart = { date -> onStartPlan(viewed, date) },
+                    onEdit = if (program.custom) {
+                        {
+                            builder.edit(program.id)
+                            onOpenEditor()
+                        }
+                    } else {
+                        null
+                    },
+                    onDuplicate = if (program.custom) {
+                        null
+                    } else {
+                        { week ->
+                            builder.duplicate(program.id, week)
+                            onOpenEditor()
+                        }
+                    },
+                )
+            }
+            state.page == "editor" -> {
+                val builder = planBuilder()
+                PlanEditor(
+                    model = builder,
+                    activeId = state.planId,
+                    onClose = { savedId ->
+                        builder.close()
+                        if (savedId != null) onOpenDetail(savedId) else onOpenPlans()
+                    },
+                    onStart = { id, date ->
+                        builder.close()
+                        onStartPlan(id, date)
+                    },
+                    onSaved = onPlansChanged,
+                    onDeleted = {
+                        onPlansChanged()
+                        onOpenPlans()
+                    },
                 )
             }
             state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
@@ -129,6 +190,13 @@ fun TreinoScreen(
             else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onResume)
         }
     }
+}
+
+/** The editor's model, shared by the plan pages and kept while the app runs. */
+@Composable
+private fun planBuilder(): PlanBuilderViewModel {
+    val context = LocalPlatformContext.current
+    return viewModel { PlanBuilderViewModel(context.appContext) }
 }
 
 @Composable
@@ -388,7 +456,7 @@ private fun Sessao(
                     modifier = Modifier.fillMaxSize(),
                     onClick = { enlarged = true },
                 )
-                if (hasGifAsset(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
+                if (hasExerciseMedia(cue.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -401,8 +469,8 @@ private fun Sessao(
                     )
                     val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "feito" else null).joinToString(" · ")
                     if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Lime else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    // Without loads to read, the target is the dose itself.
-                    if (program.home && dose != null) {
+                    // Without loads to read, the target is the dose itself. A plan of yours shows the dose you wrote.
+                    if ((program.home || program.custom) && dose != null) {
                         Text(
                             listOfNotNull("${dose.sets} × ${dose.reps}", restSeconds(dose.rest)?.let { "descanso ${dose.rest}" }).joinToString(" · "),
                             color = Lilac,
@@ -410,6 +478,9 @@ private fun Sessao(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    plan?.note?.takeIf { it.isNotBlank() && program.custom }?.let { note ->
+                        Text(note, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Surface(

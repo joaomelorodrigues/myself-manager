@@ -68,6 +68,8 @@ data class TrainingProgram(
     val dosing: Dosing? = null,
     /** What the card says about the week, when "N dias" is not enough ("3 dias + cardio"). */
     val rhythmLabel: String? = null,
+    /** A plan you built ("Criar o meu plano"): each exercise carries its own dose. */
+    val custom: Boolean = false,
 )
 
 data class SessionPick(val week: Int, val dayId: String, val date: LocalDate)
@@ -81,19 +83,32 @@ val PROGRAMS: List<TrainingProgram> by lazy { listOf(GYM_PLAN, HOME_PLAN) }
 /** The library and every plan that left it, so sessions saved with an old plan still find their exercises. */
 val ALL_PROGRAMS: List<TrainingProgram> by lazy { PROGRAMS + LEGACY_PROGRAMS }
 
-/** A plan by id, retired ones included. An id the app does not know reads as the plan that replaces it. */
+/**
+ * A plan by id: the library, the retired plans, then your own (CustomPlanRegistry, deleted ones
+ * included so their sessions keep their days). An id the app does not know reads as the plan
+ * that replaces it.
+ */
 fun programById(id: String): TrainingProgram =
-    ALL_PROGRAMS.firstOrNull { it.id == id } ?: PROGRAMS.first { it.id == currentPlanId(id) }
+    findProgram(id) ?: PROGRAMS.first { it.id == currentPlanId(id) }
+
+/** A plan the app knows by this exact id, or null. Never falls back to another plan. */
+fun findProgram(id: String): TrainingProgram? =
+    ALL_PROGRAMS.firstOrNull { it.id == id } ?: CustomPlanRegistry.program(id)
 
 /**
- * The library plan for [id]: itself while it is in the library, otherwise the new plan of the same
- * kind. Every old gym plan becomes the gym plan, every old at-home plan the home plan.
+ * The library plan for [id]: itself while it is in the library or is one of your plans, otherwise
+ * the new plan of the same kind. Every old gym plan becomes the gym plan, every old at-home plan
+ * the home plan; a plan of yours that was deleted becomes the gym plan.
  */
 fun currentPlanId(id: String): String {
     if (PROGRAMS.any { it.id == id }) return id
+    if (CustomPlanRegistry.isLive(id)) return id
     val home = LEGACY_PROGRAMS.firstOrNull { it.id == id }?.home ?: id.startsWith("casa")
     return if (home) HOME_PLAN_ID else GYM_PLAN_ID
 }
+
+/** "12 sem.", or "Sem fim" for a plan of yours without an end. */
+fun TrainingProgram.weeksChip(): String = if (weeks >= ENDLESS_WEEKS) "Sem fim" else "$weeks sem."
 
 /** What the card shows about the week. */
 fun TrainingProgram.rhythm(): String = rhythmLabel ?: "$daysPerWeek dias"
@@ -117,6 +132,8 @@ fun phaseFor(program: TrainingProgram, week: Int): Phase {
 fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise, light: Boolean): Prescription {
     // Warm-up, cool-down and steady cardio keep their dose in every phase and on a light day.
     exercise.fixed?.let { return it }
+    // A plan of your own: the dose you wrote, one set and one effort point lighter on a light day.
+    exercise.dose?.let { return if (light) lighterDose(it) else it }
     if (program.linear) {
         val heavy = phaseFor(program, week).key != "DL"
         val sets = if (exercise.id == "0032") 1 else if (light) 3 else if (heavy) 5 else 3
@@ -130,6 +147,15 @@ fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise,
     }
     return phasePrescription(phaseFor(program, week).key, exercise, light, zone2 = exercise.id == "3666")
 }
+
+/**
+ * Your own dose on a light day: one set fewer (never below what a one- or two-set exercise has)
+ * and one effort point lower, when the plan gives an effort at all.
+ */
+internal fun lighterDose(dose: Prescription): Prescription = dose.copy(
+    sets = if (dose.sets > 2) dose.sets - 1 else dose.sets,
+    rpe = if (dose.rpe.isBlank()) dose.rpe else "${dose.rpe} (−1)",
+)
 
 /** Exercise list of the phase [week] falls in. */
 fun TrainingProgram.stageFor(week: Int): Int =

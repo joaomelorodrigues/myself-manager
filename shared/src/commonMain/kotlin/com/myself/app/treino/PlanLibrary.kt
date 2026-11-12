@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.localDateNow
 import com.myself.app.resources.Res
+import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_copy
+import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_event
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_layers
@@ -95,9 +101,14 @@ fun PlanLibrary(
     activeId: String,
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
+    onCreate: () -> Unit = {},
+    onDuplicate: (String) -> Unit = {},
 ) {
     val gym = PROGRAMS.filter { !it.home }
     val home = PROGRAMS.filter { it.home }
+    // Your plans follow saves, deletes and imports.
+    val stored by CustomPlanRegistry.plans.collectAsState()
+    val mine = remember(stored) { CustomPlanRegistry.livePrograms() }
     Column(
         Modifier
             .fillMaxSize()
@@ -109,7 +120,7 @@ fun PlanLibrary(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Planos", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("Dois planos de 12 semanas. Escolhe onde vais treinar.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                Text("Dois planos de 12 semanas, ou um feito por ti.", style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
             CloseButton(onClick = onBack)
         }
@@ -125,8 +136,60 @@ fun PlanLibrary(
             )
             PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
         }
+        MyPlans(mine, activeId, onOpen, onCreate, onDuplicate)
         GifCreditLine(Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** "Os meus planos": create one from the catalogue, or copy a library plan; then your plans' cards. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyPlans(
+    plans: List<TrainingProgram>,
+    activeId: String,
+    onOpen: (String) -> Unit,
+    onCreate: () -> Unit,
+    onDuplicate: (String) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("my-plans"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Os meus planos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                if (plans.isEmpty()) "Escolhe os dias e os exercícios, entre os mais de 1 300 do catálogo." else "Feitos por ti, com os exercícios do catálogo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Muted,
+            )
+        }
+    }
+    plans.forEach { program ->
+        PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
+    }
+    if (plans.isEmpty()) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ainda não tens planos teus", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+                Text(
+                    "Cria um de raiz, ou parte de um dos planos acima e muda o que quiseres: dias, exercícios, séries e descansos.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Muted,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PROGRAMS.forEach { program ->
+                        OutlinedButton(onClick = { onDuplicate(program.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (program.home) "Copiar o de casa" else "Copiar o do ginásio")
+                        }
+                    }
+                }
+            }
+        }
+    }
+    GlowButton(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("create-plan")) {
+        Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("Criar plano", style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -167,6 +230,7 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     when {
+                        program.custom -> Badge(if (program.home) "Feito por ti · sem cargas" else "Feito por ti", filled = false)
                         program.recommended -> Badge("Para ti", filled = true)
                         program.home -> Badge("Em casa", filled = false)
                         else -> Spacer(Modifier.width(1.dp))
@@ -191,7 +255,7 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MiniChip(program.rhythm())
                         MiniChip(durationLabel(programSessionSeconds(program)))
-                        MiniChip("${program.weeks} sem.")
+                        MiniChip(program.weeksChip())
                     }
                 }
             }
@@ -242,12 +306,16 @@ fun PlanDetail(
     active: Boolean,
     onBack: () -> Unit,
     onStart: (LocalDate) -> Unit,
+    /** A plan of yours: opens the editor. */
+    onEdit: (() -> Unit)? = null,
+    /** A library plan: a copy to edit, with the exercises and doses of the week given (the phase shown). */
+    onDuplicate: ((Int) -> Unit)? = null,
 ) {
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
     // Which phase to show: its weeks, exercises and doses.
     var phaseIndex by rememberSaveable { mutableIntStateOf(0) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    var pickDay by rememberSaveable { mutableStateOf(false) }
+    val context = com.myself.app.platform.LocalPlatformContext.current
     // Exercise open in the read-only view, as an index into the selected day. Null when closed.
     var preview by rememberSaveable { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
@@ -277,36 +345,7 @@ fun PlanDetail(
         )
         return
     }
-    if (confirm) {
-        com.myself.app.ui.theme.DismissDialog(
-            onDismiss = { confirm = false },
-            title = "Mudar de plano?",
-            confirm = {
-                androidx.compose.material3.Button(onClick = {
-                    confirm = false
-                    onStart(LisbonTime.today())
-                }) { Text("Começar hoje") }
-            },
-            dismiss = {
-                androidx.compose.material3.TextButton(onClick = {
-                    confirm = false
-                    pickDay = true
-                }) { Text("Outro dia") }
-            },
-        ) {
-            Text("${program.name} passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
-        }
-    }
-    if (pickDay) {
-        StartDayPicker(
-            initial = localDateNow(),
-            onPick = { date ->
-                pickDay = false
-                onStart(date)
-            },
-            onDismiss = { pickDay = false },
-        )
-    }
+    StartPlanDialogs(program.name, confirm, onDismiss = { confirm = false }, onStart = onStart)
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -415,22 +454,44 @@ fun PlanDetail(
             }
             item(key = "factos") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (program.home) MetaChip(Res.drawable.ic_fitness, HOME_SECTION_TITLE)
+                    if (program.home && !program.custom) MetaChip(Res.drawable.ic_fitness, HOME_SECTION_TITLE)
+                    if (program.home && program.custom) MetaChip(Res.drawable.ic_fitness, "Sem cargas")
                     MetaChip(Res.drawable.ic_target, program.goal)
                     MetaChip(Res.drawable.ic_level, program.level)
                     MetaChip(Res.drawable.ic_event, program.rhythm())
-                    MetaChip(Res.drawable.ic_layers, "${program.weeks} sem.")
+                    MetaChip(Res.drawable.ic_layers, program.weeksChip())
                     MetaChip(Res.drawable.ic_timer, "${durationLabel(programSessionSeconds(program))} por treino")
                 }
             }
             item(key = "resumo") {
-                Text(
-                    program.summary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        program.summary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (onEdit != null) {
+                        OutlinedButton(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-edit")) {
+                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Editar plano")
+                        }
+                    }
+                    if (onDuplicate != null) {
+                        OutlinedButton(onClick = { onDuplicate(week) }, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-duplicate")) {
+                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (phases.size > 1) "Duplicar e editar (${weeksLabel(shownPhase!!.second)})" else "Duplicar e editar")
+                        }
+                    }
+                    if (program.custom) {
+                        CustomPlanRegistry.definition(program.id)?.let { plan ->
+                            OfflineReadiness(plan, onRetry = { ExerciseGifs.cache(context).prefetchInBackground(plan.id, plan.gifs()) })
+                        }
+                    }
+                }
             }
             // Opaque, so the exercises scroll under the chips instead of showing through them.
             stickyHeader(key = "dias") {
@@ -493,6 +554,45 @@ fun PlanDetail(
 
 /** Hero, facts and summary come first; the pinned day chips are the fourth item. */
 private const val DAYS_HEADER_INDEX = 3
+
+/**
+ * "Mudar de plano?" with "Começar hoje" and "Outro dia" (a calendar): the same start for every
+ * plan, from its page or from the editor. [open] shows the first dialog.
+ */
+@Composable
+internal fun StartPlanDialogs(name: String, open: Boolean, onDismiss: () -> Unit, onStart: (LocalDate) -> Unit) {
+    var pickDay by rememberSaveable { mutableStateOf(false) }
+    if (open) {
+        com.myself.app.ui.theme.DismissDialog(
+            onDismiss = onDismiss,
+            title = "Mudar de plano?",
+            confirm = {
+                androidx.compose.material3.Button(onClick = {
+                    onDismiss()
+                    onStart(LisbonTime.today())
+                }) { Text("Começar hoje") }
+            },
+            dismiss = {
+                androidx.compose.material3.TextButton(onClick = {
+                    onDismiss()
+                    pickDay = true
+                }) { Text("Outro dia") }
+            },
+        ) {
+            Text("$name passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
+        }
+    }
+    if (pickDay) {
+        StartDayPicker(
+            initial = localDateNow(),
+            onPick = { date ->
+                pickDay = false
+                onStart(date)
+            },
+            onDismiss = { pickDay = false },
+        )
+    }
+}
 
 /** Calendar for "Outro dia". The picker works in UTC millis, so the day is read back in UTC. */
 @OptIn(ExperimentalMaterial3Api::class)
