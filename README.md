@@ -1,8 +1,10 @@
 # Myself
 
-Personal Android app that reads health data from Health Connect (where Samsung Health syncs) and uploads one JSON file per Europe/Lisbon calendar day to a Synology NAS.
+Personal app for Android and iPhone. It reads health data from the phone's health store and uploads one JSON file per Europe/Lisbon calendar day to a Synology NAS. On Android the store is Health Connect, where Samsung Health syncs. On iPhone it is Apple Health (HealthKit). It also has the training, nutrition, Mente and Rede modules.
 
-It is meant for one phone, installed by sideloading. It is not published to the Play Store.
+It is one Kotlin Multiplatform project with a Compose Multiplatform UI: the same code and screens build for both platforms. [docs/MULTIPLATFORM.md](docs/MULTIPLATFORM.md) explains where code goes.
+
+It is meant for one person's phones. Android installs by sideloading the APK; the iPhone installs from Xcode (see [iPhone](#iphone)). It is not published to either store.
 
 ## What it uploads
 
@@ -49,6 +51,24 @@ The app also requests `READ_HEALTH_DATA_IN_BACKGROUND` (scheduled sync while the
 
 If the NAS is unreachable, the JSON stays on the phone and the next run retries it. A successful upload removes the local copy. The main screen keeps the last success time, the last error, and how many days are still queued. Recent syncs shows the last 50 runs, with a Lisbon time, a Success / Failed / Partial chip, and the trigger. A backfill is one row with its summary. Repeated identical failures collapse into one row with a count. **Clear** empties that list after a confirmation and leaves last success and last error in place.
 
+## iPhone
+
+The iPhone app has the same screens and modules and writes the same `health_YYYY-MM-DD.json` files. Its data comes from Apple Health, so on an iPhone the source is the Watch, the iPhone itself, or any app writing to Health, not Samsung Health.
+
+1. Open `iosApp/iosApp.xcodeproj` in Xcode. The project is generated from `iosApp/project.yml` (`cd iosApp && xcodegen generate` after editing it).
+2. Under **Signing & Capabilities**, pick your team. A free Apple ID works for a 7-day install; a paid Apple Developer Program membership (99 €/year) gives a 1-year install, TestFlight, and is the safe choice for the HealthKit capability.
+3. Choose the iPhone and **Run**. The first build compiles the Kotlin framework through Gradle (`:shared:embedAndSignAppleFrameworkForXcode`), which takes a few minutes.
+4. In the app, **Definições → Apple Health** asks for read access to every type. Apple never tells the app which types were allowed, so a refused type just exports empty.
+5. Configure the NAS as on Android. The password is kept in the iPhone Keychain. The self-signed certificate is trusted only for the NAS host.
+
+Differences from Android, because of what iOS allows:
+
+- **Background:** iOS decides when a background refresh runs. It does not guarantee the 6-hour or 06:00 runs, does not run after the app is force-quit, and never runs in the Simulator. A sync started from the app finishes even if you leave the app.
+- **All history** advances while the app is open. If iOS stops it, it continues from its cursor the next time.
+- **Locked iPhone:** Apple Health can't be read while the phone is locked, so a background run then waits and keeps the last good file on the NAS.
+- **Reminders** are scheduled one at a time. The next one is set whenever the app opens, returns to the foreground, gets a background refresh, or shows a reminder while open.
+- **Data:** HealthKit stores HRV as SDNN, not RMSSD, so `heartRateVariabilityRmssd` stays empty. There are no raw total-calorie records; the day total is active + basal. Workouts have no route, laps or segments. Blood pressure has no position or location. Nutrition has no meal type. The summary marks HealthKit totals as `healthkit_statistics`.
+
 ## Schedule
 
 WorkManager runs two jobs, both requiring a network connection and using exponential backoff (starting at 15 minutes) when the NAS cannot be reached:
@@ -62,22 +82,39 @@ Each run re-exports today and yesterday, so a late Samsung Health sync is picked
 
 ## Build
 
-Requirements: JDK 17 or newer, Android SDK platform **37.2** (or newer 37.x), build-tools 37.
+Requirements: JDK 17 or newer, Android SDK platform **37.2** (or newer 37.x), build-tools 37. For iOS: a Mac with a recent Xcode (this branch was built with Xcode 27.2; the deployment target is iOS 17.0).
+
+| Path | Contents |
+| --- | --- |
+| `shared/` | All shared code and screens (`commonMain`), Android pieces (`androidMain`: Health Connect, WorkManager, AlarmManager), iOS pieces (`iosMain`: HealthKit, BGTaskScheduler, UserNotifications, Keychain). |
+| `app/` | The Android application (`MainActivity`, manifest, launcher icon). |
+| `iosApp/` | The Xcode project that embeds the `Shared` framework. |
 
 ```bash
-echo "sdk.dir=$HOME/android-sdk" > local.properties
-./gradlew test assembleRelease
+echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
+./gradlew :shared:testAndroidHostTest      # unit + Robolectric UI tests on the JVM
+./gradlew :shared:iosSimulatorArm64Test    # the same unit tests in the iOS simulator
+./gradlew :app:assembleRelease             # Android APK
 ```
 
-JVM screenshots of Hoje, Planos, the plan detail, the workout, Progresso, and Definições are recorded by `UiShots` into `build/outputs` or the path passed to Roborazzi (`/opt/cursor/artifacts/screenshots` in this environment). They use Robolectric native graphics, so they do not need an emulator.
+The iPhone app is built from Xcode (see [iPhone](#iphone)). To build it from the command line for the simulator:
+
+```bash
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator \
+  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGN_IDENTITY=- build
+```
+
+JVM screenshots of Hoje, Planos, the plan detail, the workout, Progresso, and Definições are recorded by `UiShots` into `shared/build/outputs/roborazzi`. They use Robolectric native graphics, so they do not need an emulator.
 
 `local.properties` is gitignored.
 
 Uploads use the File Station version `SYNO.API.Info` reports (2 or 3). `api`, `version`, `method`, and `_sid` stay on the query string only. The multipart body is exactly `path`, `create_parents=true`, `overwrite`, then the file. Version 3 sends `overwrite=overwrite`; version 2 sends `overwrite=true`. The path is the raw folder string, including the space in `Samsung Health`, and it is not placed on the query string. A bare 400 or 401, including `{"error":{"code":401},"success":false}`, is retried once with the other version and its matching overwrite value. Both DSM bodies stay in the sync log. The app creates the destination folder (`force_parent=true`) and ignores "already exists".
 
-Unit tests cover Lisbon-day JSON (grouping, units, source package, summary, sleep clipped at midnight, DST day length), the history cursor (resume after a killed run, empty days skipped, failed uploads kept), and the Synology File Station calls (API info, login, folder create, multipart upload field order with the overwrite value for the version actually used, the raw path with a space, logout, one-time-code login that stores a device id, later login with `device_id` and no code, revoked device token, rejected code, bad password, host lock for the self-signed trust client). They use MockWebServer, not a phone.
+Unit tests cover Lisbon-day JSON (grouping, units, source package, summary, sleep clipped at midnight, DST day length), the history cursor (resume after a killed run, empty days skipped, failed uploads kept), and the Synology File Station calls (API info, login, folder create, multipart upload field order with the overwrite value for the version actually used, the raw path with a space, logout, one-time-code login that stores a device id, later login with `device_id` and no code, revoked device token, rejected code, bad password, host lock for the self-signed trust client). They use Ktor's `MockEngine`, not a phone, and run both on the JVM and in the iOS simulator.
 
-Release builds run R8 and resource shrinking. The APK includes only the `arm64-v8a` native library. Keep rules cover the Health Connect rationale activity, `SyncWorker`, kotlinx.serialization, Health Connect protobuf, OkHttp, and EncryptedSharedPreferences / Tink. Gson is not a dependency; JSON uses kotlinx.serialization.
+The NAS client is Ktor: OkHttp underneath on Android, URLSession on iOS. Both only talk to the configured NAS host and, when **Trust self-signed certificate** is on, accept that host's certificate and no other.
+
+Release builds run R8 and resource shrinking. The APK includes only the `arm64-v8a` native library. Keep rules cover the Health Connect rationale activity, `SyncWorker`, kotlinx.serialization, Health Connect protobuf, OkHttp, and EncryptedSharedPreferences / Tink; Ktor only needs `-dontwarn` lines. Gson is not a dependency; JSON uses kotlinx.serialization.
 
 ### Release keystore
 
@@ -106,4 +143,4 @@ app/build/outputs/apk/release/app-release.apk
 
 ## What this project cannot verify here
 
-There is no phone, Health Connect provider, Samsung Health, or NAS in this environment. The unit tests and the Gradle build are what get checked. On a real phone you still need to confirm the permission screens, a live File Station upload, and that Samsung Health is actually writing the types you care about into Health Connect.
+The unit tests, the Gradle build, an Android emulator and the iOS Simulator are what get checked. On real phones you still need to confirm the permission screens, a live File Station upload, that Samsung Health is writing the types you care about into Health Connect, and on the iPhone that Apple Health returns data and that background refreshes run.
