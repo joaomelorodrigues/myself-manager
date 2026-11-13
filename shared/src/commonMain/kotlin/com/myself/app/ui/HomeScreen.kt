@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -136,50 +137,40 @@ fun HomeScreen(
         if (week.isNotEmpty()) WeekMarks(week)
         OTeuDia(dia)
         proxima?.let { meal ->
-            AppCard(onClick = onMeal, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            HomeItem(
+                label = "Próxima refeição",
+                title = meal.title,
+                detail = meal.meta,
+                onClick = onMeal,
+                leading = {
                     if (meal.image.isNullOrBlank()) {
-                        IconPill(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
+                        HomeIcon(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
                     } else {
                         com.myself.app.nutri.RecipePhoto(
                             meal.image,
                             meal.title,
-                            Modifier
-                                .size(64.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                                .testTag("home-meal-photo"),
+                            Modifier.fillMaxSize().testTag("home-meal-photo"),
                         )
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("Próxima refeição", color = Muted, style = MaterialTheme.typography.labelMedium)
-                        Text(meal.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(meal.meta, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    }
-                    meal.fasting?.let { com.myself.app.ui.theme.AccentChip(it.substringBefore(" · "), Lilac) }
-                }
-            }
+                },
+                trailing = meal.fasting?.let { fasting -> { com.myself.app.ui.theme.AccentChip(fasting.substringBefore(" · "), Lilac) } },
+            )
         }
-        rede?.let { RedeCard(it, onRede, onPerson, onContacted) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccentCard(color = Lilac, modifier = Modifier.weight(1f).height(132.dp), onClick = onMente) {
-                Icon(painterResource(Res.drawable.ic_mente), contentDescription = null, tint = Ink, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.weight(1f))
-                Text("Mente", color = Ink, style = MaterialTheme.typography.titleMedium)
-                Text(menteNote, color = Ink.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            AppCard(modifier = Modifier.weight(1f).height(132.dp), onClick = onHealth) {
-                Icon(painterResource(Res.drawable.ic_health), contentDescription = null, tint = com.myself.app.ui.theme.HeartStart, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.weight(1f))
-                Text("Saúde", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (hoje.sleep == "—" && hoje.steps == "—") "Sem dados de hoje" else "Sono ${hoje.sleep} · ${hoje.steps} passos",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        rede?.let { RedeItem(it, onRede, onPerson, onContacted) }
+        HomeItem(
+            label = "Mente",
+            title = menteNote.substringBefore(" · "),
+            detail = menteNote.substringAfter(" · ", "").ifBlank { null },
+            onClick = onMente,
+            leading = { HomeIcon(Res.drawable.ic_mente, Lilac) },
+        )
+        HomeItem(
+            label = "Saúde",
+            title = if (hoje.sleep == "—" && hoje.steps == "—") "Sem dados de hoje" else "Sono ${hoje.sleep} · ${hoje.steps} passos",
+            detail = if (hoje.protein == "—") "Sono, passos, coração e corpo" else "Proteína ${hoje.protein}",
+            onClick = onHealth,
+            leading = { HomeIcon(Res.drawable.ic_health, com.myself.app.ui.theme.HeartStart) },
+        )
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -242,45 +233,106 @@ private fun WorkoutCard(treino: HojeTreino, resume: Boolean, onStart: () -> Unit
     }
 }
 
+private val HOME_ITEM_LEADING = 56.dp
+
+/** Icon on a tinted rounded square, the same size and shape as a photo. */
+@Composable
+private fun HomeIcon(icon: org.jetbrains.compose.resources.DrawableResource, tint: Color) {
+    Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+    }
+}
+
+/**
+ * The one kind of row the home list uses: a picture or icon on the left, a small label,
+ * a title and one line of detail, and a chip, button or chevron on the right.
+ */
+@Composable
+private fun HomeItem(
+    label: String,
+    title: String,
+    detail: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leading: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    below: (@Composable () -> Unit)? = null,
+) {
+    AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = HOME_ITEM_LEADING),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(HOME_ITEM_LEADING).clip(RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) { leading() }
+            Column(Modifier.weight(1f)) {
+                Text(label, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (detail != null) {
+                    Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (trailing != null) {
+                trailing()
+            } else {
+                Text("›", color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        below?.invoke()
+    }
+}
+
 @Composable
 private fun OTeuDia(items: List<DiaLinha>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val done = items.count { it.done }
     val pct = if (items.isEmpty()) null else done * 100 / items.size
-    AppCard(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                val progress = if (items.isEmpty()) 0f else done.toFloat() / items.size
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, style = stroke)
-                    drawArc(Lime, -90f, 360f * progress, false, style = stroke)
-                }
-                Text(if (pct == null) "—" else "$pct%", color = TextPrimary, style = MaterialTheme.typography.labelMedium)
+    HomeItem(
+        label = "O teu dia",
+        title = if (items.isEmpty()) "Nada planeado" else "$done de ${items.size} feitos",
+        detail = if (items.isEmpty()) null else if (open) "toca para fechar" else "toca para ver",
+        onClick = { open = !open },
+        leading = {
+            val progress = if (items.isEmpty()) 0f else done.toFloat() / items.size
+            Box(Modifier.fillMaxSize().background(Lime.copy(alpha = 0.10f)))
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(7.dp)) {
+                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, style = stroke)
+                drawArc(Lime, -90f, 360f * progress, false, style = stroke)
             }
-            Column(Modifier.weight(1f)) {
-                Text("O teu dia", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (items.isEmpty()) "Nada planeado" else "$done de ${items.size} feitos · toca para ver",
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-        if (open) {
-            items.forEach { item ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Lime else Color.White.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Feito", tint = Ink, modifier = Modifier.size(14.dp))
+            Text(if (pct == null) "—" else "$pct%", color = TextPrimary, style = MaterialTheme.typography.labelSmall)
+        },
+        trailing = {
+            Text(
+                "›",
+                color = com.myself.app.ui.theme.TextTertiary,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.graphicsLayer { rotationZ = if (open) -90f else 90f },
+            )
+        },
+        below = if (open) {
+            {
+                Column(Modifier.padding(start = 4.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items.forEach { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Lime else Color.White.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Feito", tint = Ink, modifier = Modifier.size(14.dp))
+                            }
+                            Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
-                    Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 /** One line when the NAS needs the person; the tap opens Definições where it can be fixed. */
@@ -320,46 +372,33 @@ data class DiaLinha(val label: String, val done: Boolean)
 data class RedeHoje(val due: List<FollowUp>)
 
 @Composable
-private fun RedeCard(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
-    AppCard(onClick = onRede, accent = Violet, modifier = Modifier.fillMaxWidth().testTag("home-rede")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            IconPill(Res.drawable.ic_rede, Violet)
-            Column(Modifier.weight(1f)) {
-                Text("Rede", color = Muted, style = MaterialTheme.typography.labelMedium)
-                Text(
-                    when (rede.due.size) {
-                        0 -> "Em dia com toda a gente"
-                        1 -> "1 pessoa para voltar a falar"
-                        else -> "${rede.due.size} pessoas para voltar a falar"
-                    },
-                    color = TextPrimary,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        rede.due.take(3).forEach { person ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                    .clickable(onClickLabel = "Abrir ${person.name}") { onPerson(person.personId) }
-                    .padding(start = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(person.name, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Último contacto ${sinceLabel(person.daysSince)}", color = Muted, style = MaterialTheme.typography.bodySmall)
-                }
-                androidx.compose.material3.TextButton(onClick = { onContacted(person.personId) }) {
-                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Violet, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Falei hoje", color = Violet, style = MaterialTheme.typography.labelLarge)
+private fun RedeItem(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
+    val first = rede.due.firstOrNull()
+    val others = rede.due.size - 1
+    HomeItem(
+        label = if (first != null) "Rede · voltar a falar" else "Rede",
+        title = first?.name ?: "Em dia com toda a gente",
+        detail = first?.let {
+            "Último contacto ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
+        } ?: "Ninguém há mais de um mês sem notícias",
+        onClick = { if (first != null) onPerson(first.personId) else onRede() },
+        modifier = Modifier.testTag("home-rede"),
+        leading = { HomeIcon(Res.drawable.ic_rede, Violet) },
+        trailing = first?.let { person ->
+            {
+                Surface(
+                    onClick = { onContacted(person.personId) },
+                    shape = CircleShape,
+                    color = Violet.copy(alpha = 0.18f),
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Falei hoje com ${person.name}" },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Violet, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 data class ProximaRefeicao(val title: String, val meta: String, val image: String?, val fasting: String? = null)
