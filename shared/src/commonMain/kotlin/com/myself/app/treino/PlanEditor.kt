@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +116,9 @@ fun PlanEditor(
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val leave = { if (ui.dirty) confirmLeave = true else onClose(draft.id.takeIf { ui.stored }) }
     val picker = ui.picker
+    // Only one layer is drawn at a time (the plan, the catalogue or an exercise's page). The ones
+    // underneath leave the screen, so their scroll positions are kept here for when they come back.
+    val layers = rememberSaveableStateHolder()
     PlatformBackHandler {
         when {
             picker?.detailId != null -> model.closeDetail()
@@ -139,10 +143,14 @@ fun PlanEditor(
                 onClose = model::closeDetail,
             )
         } else {
-            ExercisePicker(model = model, picker = picker, catalog = catalog, day = day)
+            layers.SaveableStateProvider(PICKER_LAYER) {
+                ExercisePicker(model = model, picker = picker, catalog = catalog, day = day)
+            }
         }
         return
     }
+    // The catalogue was closed, not just covered: the next time it opens at the top.
+    LaunchedEffect(Unit) { layers.removeState(PICKER_LAYER) }
     if (confirmLeave) {
         DismissDialog(
             onDismiss = { confirmLeave = false },
@@ -167,17 +175,22 @@ fun PlanEditor(
             Text(if (ui.stored) "As mudanças a este plano perdem-se." else "Este plano ainda não foi guardado.")
         }
     }
-    EditorBody(
-        model = model,
-        ui = ui,
-        draft = draft,
-        isActivePlan = ui.stored && draft.id == activeId,
-        onLeave = leave,
-        onStart = { date -> onStart(draft.id, date) },
-        onSaved = onSaved,
-        onDeleted = onDeleted,
-    )
+    layers.SaveableStateProvider(EDITOR_LAYER) {
+        EditorBody(
+            model = model,
+            ui = ui,
+            draft = draft,
+            isActivePlan = ui.stored && draft.id == activeId,
+            onLeave = leave,
+            onStart = { date -> onStart(draft.id, date) },
+            onSaved = onSaved,
+            onDeleted = onDeleted,
+        )
+    }
 }
+
+private const val EDITOR_LAYER = "editor"
+private const val PICKER_LAYER = "catalogo"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

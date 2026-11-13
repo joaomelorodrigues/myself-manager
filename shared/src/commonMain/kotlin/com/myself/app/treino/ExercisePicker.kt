@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -35,7 +35,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,8 +82,9 @@ fun ExercisePicker(
 ) {
     val results = remember(catalog, picker.filter) { catalog?.search(picker.filter).orEmpty() }
     val inDay = remember(day) { day.items.map { it.exerciseId }.toSet() }
-    val listState = rememberLazyListState()
-    LaunchedEffect(picker.filter) { if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0) }
+    // A new search or filter starts at the top. With the same filter the place is kept, so the
+    // list is where it was after looking at an exercise's page.
+    val listState = rememberSaveable(picker.filter, saver = LazyListState.Saver) { LazyListState() }
     Column(Modifier.fillMaxSize().background(Background).testTag("exercise-picker")) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
