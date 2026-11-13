@@ -59,6 +59,8 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
+import com.myself.app.resources.ic_info
+import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_more
@@ -199,7 +201,27 @@ fun TreinoScreen(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
                 onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
             )
-            else -> Lista(state, onStart, onLight, onFinish, onOpenPlans, onResume)
+            else -> {
+                val builder = planBuilder()
+                val planId = state.planId
+                Lista(
+                    state = state,
+                    onStart = onStart,
+                    onLight = onLight,
+                    onFinish = onFinish,
+                    onOpenPlans = onOpenPlans,
+                    onResume = onResume,
+                    onViewPlan = { planId?.let(onOpenDetail) },
+                    onEditPlan = if (planId != null && programById(planId).custom) {
+                        {
+                            builder.edit(planId)
+                            onOpenEditor()
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
     }
 }
@@ -246,12 +268,13 @@ private fun Lista(
     onFinish: (Boolean) -> Unit,
     onOpenPlans: () -> Unit,
     onResume: () -> Unit,
+    onViewPlan: () -> Unit = {},
+    onEditPlan: (() -> Unit)? = null,
 ) {
     val program = programById(state.planId ?: return)
     val planDay = program.days.firstOrNull { it.id == state.day } ?: return
     // This week's exercises: later phases of some plans swap in harder versions.
     val dayExercises = planDay.exercisesAt(program.stageFor(state.week))
-    var ajustes by rememberSaveable { mutableStateOf(false) }
     // Exercise open in the read-only view, as an index into today's session. Null when closed.
     var preview by rememberSaveable { mutableStateOf<Int?>(null) }
     val scroll = rememberScrollState()
@@ -276,27 +299,16 @@ private fun Lista(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-            IconButton(
-                onClick = { ajustes = true },
-                modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
-            ) {
-                Icon(painterResource(Res.drawable.ic_tune), contentDescription = "Ajustes", tint = MaterialTheme.colorScheme.onBackground)
-            }
-        }
-        Surface(
-            onClick = onOpenPlans,
-            shape = RoundedCornerShape(50),
-            color = com.myself.app.ui.theme.Surface,
-            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Plano ${program.name}. Ver planos" },
-        ) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(18.dp))
-                Text(program.name, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Mudar", color = Lilac, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        PlanSummaryCard(
+            program = program,
+            week = state.week,
+            phaseName = state.phaseName,
+            onView = onViewPlan,
+            onChange = onOpenPlans,
+            onEdit = onEditPlan,
+        )
+        com.myself.app.ui.theme.SectionLabel("Hoje")
         com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -349,10 +361,28 @@ private fun Lista(
                 }
             }
         }
+        if (!done) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Esforço de hoje", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        if (state.light) "Menos uma série e menos esforço." else "Como o plano manda.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                com.myself.app.ui.theme.SegmentedTabs(
+                    items = listOf("Normal", "Leve"),
+                    selected = if (state.light) 1 else 0,
+                    onSelect = { onLight(it == 1) },
+                    modifier = Modifier.width(180.dp),
+                )
+            }
+        }
         if (state.readiness.suggestWalk) {
             com.myself.app.ui.theme.AccentCard(color = Lilac, modifier = Modifier.fillMaxWidth()) {
                 Text("Dois sinais de cansaço", style = MaterialTheme.typography.titleSmall)
-                Text("Hoje uma caminhada rende mais. Podes treinar na mesma em Ajustes, escolhendo Leve.", style = MaterialTheme.typography.bodySmall)
+                Text("Hoje uma caminhada rende mais. Se treinares, escolhe o esforço Leve.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Row(Modifier.fillMaxWidth()) {
@@ -396,18 +426,76 @@ private fun Lista(
             }
         }
         Spacer(Modifier.height(8.dp))
-        if (ajustes) {
-            com.myself.app.ui.theme.DismissDialog(
-                onDismiss = { ajustes = false },
-                title = "Ajustes",
+    }
+}
+
+/** The active plan: where you are in it, and what you can do with it, in one place. */
+@Composable
+private fun PlanSummaryCard(
+    program: TrainingProgram,
+    week: Int,
+    phaseName: String,
+    onView: () -> Unit,
+    onChange: () -> Unit,
+    onEdit: (() -> Unit)?,
+) {
+    val endless = program.weeks >= ENDLESS_WEEKS
+    com.myself.app.ui.theme.AppCard(onClick = onView, modifier = Modifier.fillMaxWidth().testTag("treino-plano")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Lilac.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Text("Esforço de hoje", color = Muted, style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.padding(top = 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EffortChoice("Normal", selected = !state.light) { onLight(false) }
-                    EffortChoice("Leve", selected = state.light) { onLight(true) }
-                }
-                TextButton(onClick = { ajustes = false; onOpenPlans() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver planos") }
+                Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(26.dp))
             }
+            Column(Modifier.weight(1f)) {
+                Text("O teu plano", color = Muted, style = MaterialTheme.typography.labelMedium)
+                Text(program.name, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOf(
+                        if (endless) "Semana $week" else "Semana $week de ${program.weeks}",
+                        phaseName.substringAfter(" · ", phaseName).takeIf { it.isNotBlank() && !program.custom },
+                    ).filterNotNull().joinToString(" · "),
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (!endless) {
+            LinearProgressIndicator(
+                progress = { (week.toFloat() / program.weeks).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                color = Lilac,
+                trackColor = com.myself.app.ui.theme.SurfaceHigh,
+                drawStopIndicator = {},
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlanAction("Ver plano", Res.drawable.ic_info, onView, Modifier.weight(1f))
+            PlanAction("Mudar", Res.drawable.ic_layers, onChange, Modifier.weight(1f))
+            if (onEdit != null) PlanAction("Editar", Res.drawable.ic_edit, onEdit, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun PlanAction(label: String, icon: org.jetbrains.compose.resources.DrawableResource, onClick: () -> Unit, modifier: Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = com.myself.app.ui.theme.SurfaceHigh,
+        modifier = modifier.heightIn(min = 44.dp).semantics { contentDescription = if (label == "Mudar") "Mudar de plano" else label },
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = Lilac, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
@@ -900,24 +988,6 @@ private fun SetStepper(label: String, value: String, minus: () -> Unit, plus: ()
     }
 }
 
-@Composable
-private fun RowScope.EffortChoice(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.weight(1f).height(48.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) Primary else Color.Transparent,
-        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, Hairline),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                label,
-                color = if (selected) com.myself.app.ui.theme.Ink else TextSecondary,
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-    }
-}
 
 @Composable
 private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
