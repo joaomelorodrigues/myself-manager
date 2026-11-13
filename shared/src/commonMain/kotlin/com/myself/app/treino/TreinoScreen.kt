@@ -116,11 +116,15 @@ fun TreinoScreen(
     val pageKey = if (state.showSummary) "resumo" else state.page
     AnimatedContent(
         targetState = pageKey,
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+        // Fade through: the old page leaves before the new one comes in, so the two never show
+        // through each other.
+        transitionSpec = { fadeIn(tween(200, delayMillis = 80)) togetherWith fadeOut(tween(80)) },
         label = "pagina",
-    ) {
+    ) { page ->
+        // Each side draws its own page: the leaving one keeps showing what it was, not the page
+        // the state has already moved to.
         when {
-            state.page == "planos" -> {
+            page == "planos" -> {
                 val builder = planBuilder()
                 PlanLibrary(
                     activeId = state.planId,
@@ -137,7 +141,7 @@ fun TreinoScreen(
                     },
                 )
             }
-            state.page == "detalhe" && (state.detailPlanId ?: state.planId) != null -> {
+            page == "detalhe" && (state.detailPlanId ?: state.planId) != null -> {
                 val viewed = state.detailPlanId ?: state.planId ?: return@AnimatedContent
                 val program = programById(viewed)
                 val builder = planBuilder()
@@ -165,7 +169,7 @@ fun TreinoScreen(
                     },
                 )
             }
-            state.page == "editor" -> {
+            page == "editor" -> {
                 val builder = planBuilder()
                 PlanEditor(
                     model = builder,
@@ -197,8 +201,8 @@ fun TreinoScreen(
                     onLibrary = onOpenPlans,
                 )
             }
-            state.showSummary || state.page == "resumo" -> Resumo(state, onBackToList)
-            state.page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
+            page == "resumo" -> Resumo(state, onBackToList)
+            page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
                 onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
             )

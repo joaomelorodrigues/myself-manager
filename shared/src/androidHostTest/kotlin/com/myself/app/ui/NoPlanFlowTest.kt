@@ -224,8 +224,17 @@ class NoPlanFlowTest {
         rule.setContent { Shell(model) }
         settle()
         rule.onNodeWithContentDescription("Treino").tap()
+        // Half-way through the change the leaving page is still Treino, not a second copy of the
+        // plan fading over the first (that drew the new page twice and flickered).
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Ver plano").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(48)
+        rule.onNodeWithContentDescription("Mudar de plano").assertExists()
+        rule.mainClock.autoAdvance = true
+        settle()
+        rule.onNodeWithContentDescription("Mudar de plano").assertDoesNotExist()
         // "Ver plano" on Treino: one tap on the X and Treino is back.
-        rule.onNodeWithContentDescription("Ver plano").tap()
         assertEquals("detalhe", model.ui.value.page)
         rule.onNodeWithContentDescription("Fechar").tap()
         assertEquals("lista", model.ui.value.page)
