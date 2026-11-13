@@ -144,7 +144,8 @@ fun TreinoScreen(
                 PlanDetail(
                     program = program,
                     active = viewed == state.planId,
-                    onBack = onOpenPlans,
+                    // Back to where it was opened: today's list ("Ver plano") or the library.
+                    onBack = if (state.detailFrom == "planos") onOpenPlans else onBackToList,
                     onStart = { date -> onStartPlan(viewed, date) },
                     onEdit = if (program.custom) {
                         {

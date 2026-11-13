@@ -41,6 +41,8 @@ data class TreinoUi(
     val planName: String = "",
     val startDate: LocalDate = PLAN_START,
     val detailPlanId: String? = null,
+    /** Where the plan page was opened from ("lista" or "planos"), so closing it goes back there. */
+    val detailFrom: String = "lista",
     val date: LocalDate = PLAN_START,
     val phaseName: String = "",
     val light: Boolean = false,
@@ -169,7 +171,14 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     fun abrirPlano(id: String) {
-        _ui.update { it.copy(page = "detalhe", detailPlanId = id, showSummary = false) }
+        _ui.update {
+            val from = when (it.page) {
+                "planos" -> "planos"
+                "editor", "detalhe" -> it.detailFrom
+                else -> "lista"
+            }
+            it.copy(page = "detalhe", detailPlanId = id, detailFrom = from, showSummary = false)
+        }
     }
 
     fun comecarPlano(id: String, start: LocalDate) {

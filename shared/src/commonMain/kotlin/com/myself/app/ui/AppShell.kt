@@ -181,6 +181,7 @@ fun AppShell(
         when {
             definicoes -> definicoes = false
             destino == Destino.MAIS && mais != null -> mais = null
+            destino == Destino.TREINO && treino.page == "detalhe" && treino.detailFrom == "planos" -> onOpenPlans()
             destino == Destino.TREINO && treinoSub -> onBackToList()
             else -> destino = Destino.HOJE
         }

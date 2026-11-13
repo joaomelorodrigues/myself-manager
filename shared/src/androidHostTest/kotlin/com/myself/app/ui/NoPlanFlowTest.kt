@@ -216,6 +216,30 @@ class NoPlanFlowTest {
     }
 
     @Test
+    fun closingThePlanGoesBackToWhereItWasOpened() {
+        val model = TreinoViewModel(app)
+        model.comecarPlano(GYM_PLAN_ID, LisbonTime.today())
+        model.voltarLista()
+        model.clearBanner()
+        rule.setContent { Shell(model) }
+        settle()
+        rule.onNodeWithContentDescription("Treino").tap()
+        // "Ver plano" on Treino: one tap on the X and Treino is back.
+        rule.onNodeWithContentDescription("Ver plano").tap()
+        assertEquals("detalhe", model.ui.value.page)
+        rule.onNodeWithContentDescription("Fechar").tap()
+        assertEquals("lista", model.ui.value.page)
+        rule.onNodeWithContentDescription("Mudar de plano").assertExists()
+        // Opened from the library, the X goes back to the library.
+        rule.onNodeWithContentDescription("Mudar de plano").tap()
+        assertEquals("planos", model.ui.value.page)
+        model.abrirPlano(GYM_PLAN_ID)
+        settle()
+        rule.onNodeWithContentDescription("Fechar").tap()
+        assertEquals("planos", model.ui.value.page)
+    }
+
+    @Test
     fun aWorkoutAskedForWithoutAPlanShowsTheChoice() {
         // A reminder tapped, or "Escolher um plano" in Progresso.
         val model = TreinoViewModel(app)
