@@ -29,7 +29,6 @@ import com.myself.app.treino.CustomPlanStore
 import com.myself.app.treino.ExerciseGifs
 import com.myself.app.treino.GYM_PLAN_ID
 import com.myself.app.treino.HOME_PLAN_ID
-import com.myself.app.treino.HOME_SECTION_TITLE
 import com.myself.app.treino.NO_PLAN_NOTE
 import com.myself.app.treino.PlanBuilderViewModel
 import com.myself.app.treino.TreinoSession
@@ -177,7 +176,7 @@ class NoPlanFlowTest {
         rule.onNodeWithTag("no-plan-library").tap()
         assertEquals("planos", model.ui.value.page)
         rule.onNodeWithText("No ginásio").assertExists()
-        rule.onNodeWithText(HOME_SECTION_TITLE).assertExists()
+        rule.onNodeWithText("Em casa").assertExists()
         // Nothing is marked active.
         rule.onNodeWithText("Ativo").assertDoesNotExist()
         shot("app-hoje-planos-prontos")

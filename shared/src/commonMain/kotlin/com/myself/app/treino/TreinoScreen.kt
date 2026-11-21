@@ -134,11 +134,6 @@ fun TreinoScreen(
                         builder.newPlan()
                         onOpenEditor()
                     },
-                    onDuplicate = { id ->
-                        // The active plan is copied in the phase you are in; the other one from its start.
-                        builder.duplicate(id, week = if (id == state.planId) state.week else 1)
-                        onOpenEditor()
-                    },
                 )
             }
             page == "detalhe" && (state.detailPlanId ?: state.planId) != null -> {

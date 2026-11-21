@@ -822,8 +822,9 @@ private fun EditorBottomBar(
 }
 
 /**
- * Whether every animation of the plan is on the phone: a progress line while they download,
- * "Pronto para treinar sem internet" when done, and a calm note (with "Tentar de novo") offline.
+ * Speaks up only when animations of the plan are missing from the phone and nothing is fetching
+ * them (offline, or never downloaded), with "Tentar de novo" or "Descarregar". Ready, or still
+ * downloading in the background, it shows nothing.
  */
 @Composable
 internal fun OfflineReadiness(plan: CustomPlan, onRetry: () -> Unit) {
@@ -834,41 +835,22 @@ internal fun OfflineReadiness(plan: CustomPlan, onRetry: () -> Unit) {
     val checked by produceState<GifPrefetch?>(null, gifs, running[plan.id]) {
         value = withContext(Dispatchers.IO) { cache.readiness(gifs) }
     }
-    // Only a download that is really under way shows progress; otherwise what is on the phone now.
     val live = running[plan.id]
-    val downloading = live?.running == true
-    val status = (if (downloading) live else checked) ?: return
-    if (status.total == 0) return
-    val failed = live != null && !live.running && live.failed > 0 && !status.complete
-    Column(Modifier.fillMaxWidth().testTag("offline-ready"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        when {
-            status.complete -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Lime, modifier = Modifier.size(16.dp))
-                Text("Pronto para treinar sem internet", style = MaterialTheme.typography.labelLarge, color = Lime)
-            }
-            downloading -> {
-                Text("A preparar as animações: ${status.ready} de ${status.total}", style = MaterialTheme.typography.labelLarge, color = Muted)
-                LinearProgressIndicator(
-                    progress = { status.ready / status.total.toFloat() },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = Lime,
-                    trackColor = SurfaceHigh,
-                    drawStopIndicator = {},
-                )
-            }
-            else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (failed) {
-                        "Sem ligação: faltam ${status.total - status.ready} animações. Ficam prontas quando houver internet."
-                    } else {
-                        "Faltam ${status.total - status.ready} animações para treinar sem internet."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (failed) "Tentar de novo" else "Descarregar") }
-            }
-        }
+    if (live?.running == true) return
+    val status = checked ?: return
+    if (status.total == 0 || status.complete) return
+    val failed = live != null && live.failed > 0
+    Row(Modifier.fillMaxWidth().testTag("offline-ready"), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (failed) {
+                "Sem ligação: faltam ${status.total - status.ready} animações. Ficam prontas quando houver internet."
+            } else {
+                "Faltam ${status.total - status.ready} animações para treinar sem internet."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = Muted,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (failed) "Tentar de novo" else "Descarregar") }
     }
 }

@@ -43,8 +43,8 @@ class ExercisePreviewTest {
                 PlanDetail(program = program, active = false, onBack = { leftPlan = true }, onStart = { started = true })
             }
         }
-        // The list is lazy: bring the second exercise (item 5, after hero, facts, summary and chips) on screen.
-        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(5)
+        // The list is lazy: bring the second exercise (after the hero, the facts and the day chips) on screen.
+        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(4)
         rule.onNodeWithText("Supino com barra").tap()
         rule.onNodeWithTag("exercise-preview").assertIsDisplayed()
         rule.onNodeWithText("Exercício 2 de 6").assertIsDisplayed()

@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -93,8 +94,8 @@ import kotlin.time.Instant
 const val HOME_SECTION_TITLE = "Em casa · sem máquinas"
 
 /**
- * The two plans: the gym one (recommended) and the one for home. Each has its own section with
- * what it needs and how many different exercises it uses over the twelve weeks.
+ * Every plan in one list, no sections: yours first, then the gym and the home plan. Each card
+ * says where it is done; "Criar plano" closes the list.
  */
 @Composable
 fun PlanLibrary(
@@ -102,103 +103,47 @@ fun PlanLibrary(
     onOpen: (String) -> Unit,
     onBack: () -> Unit,
     onCreate: () -> Unit = {},
-    onDuplicate: (String) -> Unit = {},
 ) {
-    val gym = PROGRAMS.filter { !it.home }
-    val home = PROGRAMS.filter { it.home }
     // Your plans follow saves, deletes and imports.
     val stored by CustomPlanRegistry.plans.collectAsState()
     val mine = remember(stored) { CustomPlanRegistry.livePrograms() }
+    val plans = mine + PROGRAMS.filter { !it.home } + PROGRAMS.filter { it.home }
     Column(
         Modifier
             .fillMaxSize()
             .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("plan-library"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Planos", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                Text("Dois planos de 12 semanas, ou um feito por ti.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-            }
+            Text(
+                "Planos",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
             CloseButton(onClick = onBack)
         }
-        gym.forEach { program ->
-            LibrarySection("No ginásio", "Máquinas, barras e halteres. ${distinctExercises(program).size} exercícios diferentes.")
+        plans.forEach { program ->
             PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
         }
-        home.forEach { program ->
-            LibrarySection(
-                HOME_SECTION_TITLE,
-                "Só o peso do corpo. No máximo uma cadeira, uma parede, um degrau ou uma toalha. ${distinctExercises(program).size} exercícios diferentes.",
-                Modifier.testTag("home-plans"),
-            )
-            PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
+        GlowButton(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("create-plan")) {
+            Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Criar plano", style = MaterialTheme.typography.titleMedium)
         }
-        MyPlans(mine, activeId, onOpen, onCreate, onDuplicate)
         GifCreditLine(Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
     }
 }
 
-/** "Os meus planos": create one from the catalogue, or copy a library plan; then your plans' cards. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MyPlans(
-    plans: List<TrainingProgram>,
-    activeId: String?,
-    onOpen: (String) -> Unit,
-    onCreate: () -> Unit,
-    onDuplicate: (String) -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("my-plans"), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Os meus planos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-            Text(
-                if (plans.isEmpty()) "Escolhe os dias e os exercícios, entre os mais de 1 300 do catálogo." else "Feitos por ti, com os exercícios do catálogo.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Muted,
-            )
-        }
-    }
-    plans.forEach { program ->
-        PlanPoster(program = program, active = program.id == activeId, onClick = { onOpen(program.id) })
-    }
-    if (plans.isEmpty()) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Ainda não tens planos teus", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
-                Text(
-                    "Cria um de raiz, ou parte de um dos planos acima e muda o que quiseres: dias, exercícios, séries e descansos.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PROGRAMS.forEach { program ->
-                        OutlinedButton(onClick = { onDuplicate(program.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (program.home) "Copiar o de casa" else "Copiar o do ginásio")
-                        }
-                    }
-                }
-            }
-        }
-    }
-    GlowButton(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("create-plan")) {
-        Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text("Criar plano", style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-@Composable
-private fun LibrarySection(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Muted)
-    }
+/** Where a plan is done, for its card: with sections gone, the card says it. */
+internal fun placeLabel(program: TrainingProgram): String = when {
+    program.custom -> if (program.home) "Feito por ti · sem cargas" else "Feito por ti"
+    program.home -> "Em casa"
+    else -> "No ginásio"
 }
 
 /** Every exercise [program] uses, in any phase, once each. */
@@ -218,7 +163,7 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
         color = Navy,
-        modifier = Modifier.fillMaxWidth().height(196.dp),
+        modifier = Modifier.fillMaxWidth().height(160.dp),
     ) {
         Box(Modifier.fillMaxSize()) {
             if (gif != null) HeroGif(gif, program.name, Modifier.fillMaxSize(), darken = true)
@@ -229,13 +174,8 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
             )
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    when {
-                        program.custom -> Badge(if (program.home) "Feito por ti · sem cargas" else "Feito por ti", filled = false)
-                        program.recommended -> Badge("Para ti", filled = true)
-                        program.home -> Badge("Em casa", filled = false)
-                        else -> Spacer(Modifier.width(1.dp))
-                    }
-                    if (active) Badge("Ativo", filled = false, check = true)
+                    Badge(placeLabel(program), filled = false)
+                    if (active) Badge("Ativo", filled = true, check = true)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -243,13 +183,6 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
                         style = MaterialTheme.typography.titleLarge,
                         color = Color.White,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        program.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.8f),
-                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -444,40 +377,61 @@ fun PlanDetail(
                         modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
                         tint = Color.White,
                     )
-                    Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                        if (program.recommended) {
-                            Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Blue)
+                    Row(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(20.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            if (program.recommended) {
+                                Text("Para ti", style = MaterialTheme.typography.labelMedium, color = Blue)
+                            }
+                            Text(
+                                program.name,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Text(program.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                        if (onEdit != null) {
+                            Spacer(Modifier.width(12.dp))
+                            HeroAction("Editar", Res.drawable.ic_edit, onEdit, Modifier.testTag("plan-edit"))
+                        }
                     }
                 }
             }
             item(key = "factos") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (program.home && !program.custom) MetaChip(Res.drawable.ic_fitness, HOME_SECTION_TITLE)
-                    if (program.home && program.custom) MetaChip(Res.drawable.ic_fitness, "Sem cargas")
-                    MetaChip(Res.drawable.ic_target, program.goal)
-                    MetaChip(Res.drawable.ic_level, program.level)
-                    MetaChip(Res.drawable.ic_event, program.rhythm())
-                    MetaChip(Res.drawable.ic_layers, program.weeksChip())
-                    MetaChip(Res.drawable.ic_timer, "${durationLabel(programSessionSeconds(program))} por treino")
-                }
-            }
-            item(key = "resumo") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        program.summary,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (onEdit != null) {
-                        OutlinedButton(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-edit")) {
-                            Icon(painterResource(Res.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Editar plano")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // One line, what matters most first (days, time, weeks); the rest is a swipe away,
+                    // with the row running to the screen's edges so a cut chip says there is more.
+                    Row(
+                        Modifier
+                            .bleed(16.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp)
+                            .testTag("plan-facts"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MetaChip(Res.drawable.ic_event, program.rhythm())
+                        MetaChip(Res.drawable.ic_timer, durationLabel(programSessionSeconds(program)))
+                        MetaChip(Res.drawable.ic_layers, program.weeksChip())
+                        if (program.home) MetaChip(Res.drawable.ic_fitness, if (program.custom) "Sem cargas" else HOME_SECTION_TITLE)
+                        // A plan of yours has no goal or level of its own ("Feito por ti", "À tua medida").
+                        if (!program.custom) {
+                            MetaChip(Res.drawable.ic_target, program.goal)
+                            MetaChip(Res.drawable.ic_level, program.level)
                         }
+                    }
+                    // A ready plan says what it is about. For a plan of yours the summary only repeats
+                    // the days, which the chips below already show.
+                    if (!program.custom) {
+                        Text(
+                            program.summary,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     if (onDuplicate != null) {
                         OutlinedButton(onClick = { onDuplicate(week) }, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-duplicate")) {
@@ -552,8 +506,36 @@ fun PlanDetail(
     }
 }
 
-/** Hero, facts and summary come first; the pinned day chips are the fourth item. */
-private const val DAYS_HEADER_INDEX = 3
+/** Hero, then facts and summary; the pinned day chips are the third item. */
+private const val DAYS_HEADER_INDEX = 2
+
+/** Widens a row by [by] on each side, past the list's side padding, to the screen's edges. */
+private fun Modifier.bleed(by: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val extra = by.roundToPx()
+    val width = constraints.maxWidth + 2 * extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) { placeable.place(-extra, 0) }
+}
+
+/** A light pill on the plan's picture, for "Editar". */
+@Composable
+private fun HeroAction(label: String, icon: DrawableResource, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = Color.White.copy(alpha = 0.16f),
+        modifier = modifier.heightIn(min = 44.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White, maxLines = 1)
+        }
+    }
+}
 
 /**
  * "Mudar de plano?" with "Começar hoje" and "Outro dia" (a calendar): the same start for every
