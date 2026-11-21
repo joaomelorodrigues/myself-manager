@@ -1046,7 +1046,7 @@ private fun Resumo(state: TreinoUi, onBack: () -> Unit) {
                 }
             }
         }
-        Text(state.banner ?: "Guardado neste telemóvel.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        state.banner?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
         GlowButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Voltar ao treino") }
     }
 }

@@ -449,17 +449,10 @@ private fun MindGameCard(exercise: MindExercise, last: MenteAttempt?, onPlay: ()
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    exercise.minutes + " · " + evidenceLabel(exercise.evidence),
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // How strong the evidence is lives behind the "i".
+                Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 if (last != null) {
                     Text("Última: ${last.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                } else {
-                    Text("Ainda por jogar", color = Muted, style = MaterialTheme.typography.labelMedium)
                 }
             }
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {

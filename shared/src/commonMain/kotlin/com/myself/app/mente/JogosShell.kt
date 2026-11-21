@@ -1005,8 +1005,6 @@ internal fun JogoCard(jogo: Jogo, best: GameBest?, onClick: () -> Unit) {
                         color = accent,
                         style = MaterialTheme.typography.labelMedium,
                     )
-                } else {
-                    Text("Ainda sem recorde", color = TextTertiary, style = MaterialTheme.typography.labelMedium)
                 }
             }
             Box(Modifier.size(40.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {

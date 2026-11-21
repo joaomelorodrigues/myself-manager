@@ -261,10 +261,8 @@ fun CatalogExerciseDetail(
     var enlarged by rememberSaveable(exercise.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Background).testTag("catalog-detail")) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(exercise.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Catálogo · ${bodyPartLabel(exercise.bodyPart)}", style = MaterialTheme.typography.labelLarge, color = Muted)
-            }
+            // The name is the big title below; the zone is its first chip.
+            Spacer(Modifier.weight(1f))
             CloseButton(onClick = onClose)
         }
         Column(

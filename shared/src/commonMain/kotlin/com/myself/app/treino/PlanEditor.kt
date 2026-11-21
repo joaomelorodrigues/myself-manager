@@ -303,7 +303,6 @@ private fun EditorBody(
                 onSave = { if (model.save()) onSaved() },
                 onStart = { startFlow = true },
                 onActiveDone = onLeave,
-                onRetry = { model.prefetch(draft) },
             )
         },
     ) { padding ->
@@ -321,15 +320,10 @@ private fun EditorBody(
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Text(
-                            when {
-                                ui.dirty && ui.stored -> "Mudanças por guardar"
-                                ui.dirty -> "Por guardar"
-                                else -> "Guardado"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (ui.dirty) Lilac else Muted,
-                        )
+                        // Only changes not yet saved are worth a word; "Guardar plano" covers a new plan.
+                        if (ui.dirty && ui.stored) {
+                            Text("Mudanças por guardar", style = MaterialTheme.typography.bodyMedium, color = Lilac)
+                        }
                     }
                     if (ui.stored) {
                         IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(48.dp)) {
@@ -361,15 +355,14 @@ private fun EditorBody(
                             if (day != null && day.items.isNotEmpty()) dropWeekday = weekday else model.toggleWeekday(weekday)
                         },
                     )
-                    Text(
-                        if (draft.days.isEmpty()) {
-                            "Toca nos dias em que vais treinar. Cada dia tem os seus exercícios."
-                        } else {
-                            planLine(program)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Muted,
-                    )
+                    // A hint until the first day is picked; then the days and their cards say it all.
+                    if (draft.days.isEmpty()) {
+                        Text(
+                            "Toca nos dias em que vais treinar. Cada dia tem os seus exercícios.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted,
+                        )
+                    }
                 }
             }
             draft.days.sortedBy { it.weekday }.forEach { day ->
@@ -392,17 +385,6 @@ private fun EditorBody(
             item(key = "fim") { Spacer(Modifier.height(8.dp)) }
         }
     }
-}
-
-/** "3 dias · ≈ 58 min por treino · 12 semanas". */
-private fun planLine(program: TrainingProgram): String {
-    val days = program.days.size
-    val parts = listOfNotNull(
-        "$days ${if (days == 1) "dia" else "dias"}",
-        programSessionSeconds(program).takeIf { it > 0 }?.let { "${durationLabel(it)} por treino" },
-        if (program.weeks >= ENDLESS_WEEKS) "sem fim" else "${program.weeks} semanas",
-    )
-    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -597,7 +579,6 @@ private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: ()
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(durationLabel(exerciseSeconds(dose)), style = MaterialTheme.typography.labelSmall, color = TextTertiary)
             if (item.note.isNotBlank()) {
                 Text(item.note, style = MaterialTheme.typography.bodySmall, color = Lilac, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -785,7 +766,6 @@ private fun EditorBottomBar(
     onSave: () -> Unit,
     onStart: () -> Unit,
     onActiveDone: () -> Unit,
-    onRetry: () -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -800,9 +780,8 @@ private fun EditorBottomBar(
                 }
             }
         }
-        if (ui.stored && !ui.dirty) {
-            OfflineReadiness(draft, onRetry)
-        } else {
+        // Saved and unchanged there is nothing to say; the plan's page tells if animations are missing.
+        if (ui.dirty || !ui.stored) {
             ui.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
         }
         when {

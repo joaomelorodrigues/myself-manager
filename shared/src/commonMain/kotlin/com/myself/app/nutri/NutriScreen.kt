@@ -234,14 +234,14 @@ private fun DayPlan(
                     color = FoodEnd,
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Text(if (showEaten) "Comido hoje" else "Planeado", color = Muted, style = MaterialTheme.typography.bodySmall)
+                // What the ring counts: today what was eaten; otherwise the plan, which needs no label.
+                if (showEaten) Text("Comido hoje", color = Muted, style = MaterialTheme.typography.bodySmall)
                 MacroBar("Proteína", totals.protein_g, target.protein_g.toDouble())
             }
         }
     }
     // One card for the eating window. The mode (Livre, 14:10, 16:8) and the times live behind "Ajustar".
     val window = fastMode?.let { windowOf(it, choice) }
-    val next = if (today) items.firstOrNull { it.time >= state.now } else null
     AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -258,17 +258,9 @@ private fun DayPlan(
             }
             Text(if (state.editingWindow) "Feito" else "Ajustar", style = MaterialTheme.typography.labelLarge, color = Ink)
         }
-        when {
-            window != null && today -> {
-                Text(fastingLabel(state.now, window.first, window.second), style = MaterialTheme.typography.bodyMedium, color = Ink)
-                Text(
-                    if (next != null) "Próxima refeição às ${fmt(next.time)}" else "Sem mais refeições hoje",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Ink.copy(alpha = 0.72f),
-                )
-            }
-            window != null -> Text("Mantém ${fastMode?.eatHours} h para comer.", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = 0.72f))
-            else -> Text("Sem janela neste dia. Escolhe 14:10 ou 16:8 em Ajustar.", style = MaterialTheme.typography.bodySmall, color = Ink.copy(alpha = 0.72f))
+        // Only today says where the window is; the meal times are in the list below.
+        if (window != null && today) {
+            Text(fastingLabel(state.now, window.first, window.second), style = MaterialTheme.typography.bodyMedium, color = Ink)
         }
         if (state.editingWindow) {
             SegmentedTabs(
@@ -425,7 +417,6 @@ private fun Shopping(plan: NutriPlan, checked: Set<String>, onShop: (String) -> 
             )
         }
     }
-    if (plan.shoppingNote.isNotBlank()) Text(plan.shoppingNote, color = Muted, style = MaterialTheme.typography.bodySmall)
     plan.shoppingList.forEach { section ->
         SectionLabel(section.section)
         AppCard(accent = FoodStart, modifier = Modifier.fillMaxWidth()) {
