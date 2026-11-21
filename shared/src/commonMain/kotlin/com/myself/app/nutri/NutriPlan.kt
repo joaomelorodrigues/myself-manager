@@ -180,14 +180,19 @@ fun gymDayCodes(program: TrainingProgram): Set<String> {
     }.toSet()
 }
 
+/** Meal times without fasting ("livre"), the same as the 14:10 window's lunch and dinner. */
+val LUNCH_TIME = LocalTime(13, 0)
+val DINNER_TIME = LocalTime(19, 30)
+val SUPPER_TIME = LocalTime(22, 0)
+
 fun timedMeals(day: NutriDay): List<TimedMeal> {
     var snacks = 0
     return day.meals.mapIndexed { index, meal ->
         val time = when (meal.slot) {
             "pequeno-almoço" -> LocalTime(8, 0)
-            "almoço" -> LocalTime(13, 30)
-            "jantar" -> LocalTime(20, 0)
-            "ceia" -> LocalTime(22, 30)
+            "almoço" -> LUNCH_TIME
+            "jantar" -> DINNER_TIME
+            "ceia" -> SUPPER_TIME
             "lanche" -> {
                 snacks += 1
                 if (meal.complement || snacks > 1) LocalTime(11, 0) else LocalTime(16, 30)

@@ -38,6 +38,18 @@ class NutriPlanTest {
     }
 
     @Test
+    fun withoutFastingLunchDinnerAndSupperAreAtOneHalfPastSevenAndTen() {
+        val monday = LocalDate.parse("2026-11-09")
+        val times = agenda(bundledPlan(), monday, DayChoice("livre")).associate { it.slot to it.time }
+        assertEquals(LocalTime(13, 0), times["almoço"])
+        assertEquals(LocalTime(19, 30), times["jantar"])
+        assertEquals(LocalTime(22, 0), times["ceia"])
+        // The 22:00 supper still fits a window that closes at 22:00, not one that closes at 21:30.
+        assertTrue(supperInsideWindow(DayChoice("16:8"), LocalTime(22, 0)))
+        assertTrue(!supperInsideWindow(DayChoice("16:8"), LocalTime(21, 30)))
+    }
+
+    @Test
     fun afterTheLastMealTheNextOneUsesTomorrowsChoice() {
         val plan = bundledPlan()
         val monday = LocalDate.parse("2026-11-09")

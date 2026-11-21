@@ -5,12 +5,14 @@ import com.myself.app.mente.attemptDay
 import com.myself.app.nutri.DayChoice
 import com.myself.app.nutri.NutriPlan
 import com.myself.app.nutri.NutriPrefs
+import com.myself.app.nutri.SUPPER_TIME
 import com.myself.app.nutri.agenda
 import com.myself.app.nutri.loadNutriPlan
 import com.myself.app.nutri.supperInsideWindow
 import com.myself.app.nutri.windowOf
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.currentTimeMillis
+import com.myself.app.platform.hhmm
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.plusDays
 import com.myself.app.treino.TreinoStore
@@ -56,7 +58,7 @@ object ReminderScheduler {
         ReminderKind(ACTION_MORNING, 19, NoticeChannel.TREINO, "Treino de hoje", "Hoje há treino.", openWorkout = true),
         ReminderKind(ACTION_BED, 12, NoticeChannel.SONO, "Hora de deitar", "Alvo 23:30."),
         ReminderKind(ACTION_REST, 13, NoticeChannel.TREINO, "Descanso acabou", "Podes continuar a série.", openWorkout = true),
-        ReminderKind(ACTION_SUPPER, 15, NoticeChannel.NUTRI, "Ceia às 22:30", "Quark, se ainda estiveres na janela."),
+        ReminderKind(ACTION_SUPPER, 15, NoticeChannel.NUTRI, "Ceia às ${SUPPER_TIME.hhmm()}", "Quark, se ainda estiveres na janela."),
         ReminderKind(ACTION_BATCH, 16, NoticeChannel.NUTRI, "Preparação de domingo", "Refeições da semana, às 10:00."),
         ReminderKind(ACTION_FAST_OPEN, 17, NoticeChannel.JEJUM, "Janela a abrir", "Faltam 5 minutos."),
         ReminderKind(ACTION_FAST_CLOSE, 18, NoticeChannel.JEJUM, "Janela a fechar", "Faltam 30 minutos."),
@@ -155,7 +157,7 @@ object ReminderScheduler {
             cancel(context, ACTION_SUPPER)
             return
         }
-        fire(context, ACTION_SUPPER, lisbonMillis(whenAt), "Ceia às 22:30", "Quark, se ainda estiveres na janela.")
+        fire(context, ACTION_SUPPER, lisbonMillis(whenAt), "Ceia às ${SUPPER_TIME.hhmm()}", "Quark, se ainda estiveres na janela.")
     }
 
     private fun scheduleFast(context: PlatformContext, closing: Boolean) {

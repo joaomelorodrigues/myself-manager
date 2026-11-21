@@ -12,6 +12,15 @@ import kotlin.test.assertNull
 /** Times are Lisbon wall-clock times, as the scheduler passes them. */
 class ReminderPlanTest {
     @Test
+    fun supperReminderIsAtTen() {
+        val mondayEvening = LocalDateTime(2026, 11, 9, 21, 0)
+        assertEquals(LocalDateTime(2026, 11, 9, 22, 0), nextSupperAt(mondayEvening) { true })
+        // Past 22:00 it is tomorrow's.
+        val late = LocalDateTime(2026, 11, 9, 22, 15)
+        assertEquals(LocalDateTime(2026, 11, 10, 22, 0), nextSupperAt(late) { true })
+    }
+
+    @Test
     fun trainingAlarmSkipsRestDays() {
         val plan = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")

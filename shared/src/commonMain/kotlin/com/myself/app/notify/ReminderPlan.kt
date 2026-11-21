@@ -1,6 +1,7 @@
 package com.myself.app.notify
 
 import com.myself.app.export.LisbonTime
+import com.myself.app.nutri.SUPPER_TIME
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.hhmm
 import com.myself.app.platform.minusDays
@@ -226,7 +227,7 @@ fun nextSupperAt(
 ): LocalDateTime? {
     var date = now.date
     repeat(8) {
-        val at = at(date, 22, 30, zone)
+        val at = at(date, SUPPER_TIME.hour, SUPPER_TIME.minute, zone)
         if (at.instantIn(zone) > oneMinuteAfter(now, zone) && allowed(date)) return at
         date = date.plusDays(1)
     }

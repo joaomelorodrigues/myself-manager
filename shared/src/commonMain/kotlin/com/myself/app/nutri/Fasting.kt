@@ -169,10 +169,10 @@ fun nextAgenda(
         ?: agenda(plan, date.plusDays(1), tomorrow).firstOrNull()
 }
 
-/** The 22:30 supper reminder only fires when that time is still inside the eating window. */
+/** The supper reminder ([SUPPER_TIME]) only fires when that time is still inside the eating window. */
 fun supperInsideWindow(choice: DayChoice, windowEnd: LocalTime?): Boolean {
     if (choice.mode == "livre" || windowEnd == null) return true
-    return LocalTime(22, 30) <= windowEnd
+    return SUPPER_TIME <= windowEnd
 }
 
 private fun parseClock(value: String?): LocalTime =

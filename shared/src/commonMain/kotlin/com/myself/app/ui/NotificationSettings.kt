@@ -32,6 +32,7 @@ import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.canScheduleExactAlarms
+import com.myself.app.platform.hhmm
 import com.myself.app.platform.hasExactAlarmSetting
 import com.myself.app.platform.isIos
 import com.myself.app.platform.notificationsEnabled
@@ -140,7 +141,7 @@ fun NotificationSettings() {
                 { meal = it; arm(it, { on -> ReminderPrefs.setMeal(context, on) }) },
                 if (meal) { { leadOpen = true } } else null,
             )
-            NoticeRow("Ceia / quark", "Às 22:30, se ainda couber na janela", supper, {
+            NoticeRow("Ceia / quark", "Às ${com.myself.app.nutri.SUPPER_TIME.hhmm()}, se ainda couber na janela", supper, {
                 supper = it
                 arm(it) { on -> ReminderPrefs.setSupper(context, on) }
             })
