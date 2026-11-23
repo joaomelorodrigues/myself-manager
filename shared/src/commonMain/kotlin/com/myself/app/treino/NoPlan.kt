@@ -33,22 +33,27 @@ import com.myself.app.resources.ic_layers
 import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lime
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import org.jetbrains.compose.resources.painterResource
 
 /**
  * Where today's workout goes while there is no plan (a fresh install, or after the active plan
- * was deleted): an invitation to make your own, and the two ready plans one tap away. The same
- * card on Hoje and on Treino, in the place and colours of the workout card it stands for.
+ * was deleted): an invitation to make your own, and your other plans one tap away when there are
+ * some. The same card on Hoje and on Treino, in the place and colours of the workout card it
+ * stands for.
  */
 @Composable
 fun NoPlanCard(onCreate: () -> Unit, onLibrary: () -> Unit, modifier: Modifier = Modifier) {
+    val plans by CustomPlanRegistry.plans.collectAsState()
+    val hasPlans = plans.any { !it.deleted }
     AccentCard(color = Lime, modifier = modifier.fillMaxWidth().testTag("no-plan")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Ainda sem plano", style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f))
                 Text("Cria o teu plano de treino", style = MaterialTheme.typography.headlineSmall, color = Ink)
                 Text(
-                    "Escolhe os dias e os exercícios, ou começa por um plano pronto.",
+                    "Junta os treinos e os exercícios. Na hora escolhes qual fazer.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink.copy(alpha = 0.72f),
                 )
@@ -76,7 +81,7 @@ fun NoPlanCard(onCreate: () -> Unit, onLibrary: () -> Unit, modifier: Modifier =
                 Text("Criar plano", color = Lime, style = MaterialTheme.typography.titleMedium)
             }
         }
-        Surface(
+        if (hasPlans) Surface(
             onClick = onLibrary,
             shape = RoundedCornerShape(28.dp),
             color = Lime,
@@ -85,12 +90,12 @@ fun NoPlanCard(onCreate: () -> Unit, onLibrary: () -> Unit, modifier: Modifier =
                 .fillMaxWidth()
                 .height(52.dp)
                 .testTag("no-plan-library")
-                .semantics { contentDescription = "Ver planos prontos"; role = Role.Button },
+                .semantics { contentDescription = "Os meus planos"; role = Role.Button },
         ) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Ver planos prontos", color = Ink, style = MaterialTheme.typography.titleMedium)
+                Text("Os meus planos", color = Ink, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

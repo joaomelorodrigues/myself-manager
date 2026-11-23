@@ -76,7 +76,7 @@ class ProgramsTest {
         sessionSeconds(program, week, exercisesFor(program, dayId, week), light = false) / 60
 
     @Test
-    fun libraryHasOneGymPlanAndOneHomePlan() {
+    fun theReadyMadePlansStillResolveForTheirWorkouts() {
         assertEquals(listOf(GYM_PLAN_ID, HOME_PLAN_ID), PROGRAMS.map { it.id })
         assertEquals(GYM_PLAN_ID, PROGRAMS.single { it.recommended }.id)
         assertFalse(gym.home)
@@ -98,12 +98,7 @@ class ProgramsTest {
     }
 
     @Test
-    fun bothPlansTrainMondayWednesdayFridayAndSaturday() {
-        val days = (0..6).map { start.plusDays(it.toLong()) }
-        assertEquals(listOf("GA", null, "GB", null, "GC", "GZ", null), days.map { slotOn(gym, start, it)?.dayId })
-        assertEquals(listOf("EA", null, "EB", null, "EC", "ED", null), days.map { slotOn(home, start, it)?.dayId })
-        assertEquals(LocalDate.parse("2026-11-11"), nextWorkout(gym, start, start).date)
-        assertEquals("GB", nextWorkout(gym, start, start).dayId)
+    fun theReadyMadePlansKeepTheirSessionsApart() {
         assertTrue(gym.days.single { it.id == "GZ" }.zone2)
         assertTrue(home.days.none { it.zone2 })
         // Day ids never clash with an older plan's, so session files of different plans stay apart.

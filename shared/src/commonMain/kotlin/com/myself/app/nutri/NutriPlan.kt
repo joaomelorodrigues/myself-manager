@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.myself.app.platform.formatFixedPt
 import com.myself.app.platform.plusDays
-import com.myself.app.treino.TrainingProgram
+import com.myself.app.treino.TreinoSession
+import com.myself.app.treino.findProgram
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
@@ -170,13 +171,21 @@ fun slotLabel(slot: String): String = when (slot) {
     else -> slot.replaceFirstChar { it.uppercase() }
 }
 
-fun gymDayCodes(program: TrainingProgram): Set<String> {
+/**
+ * The weekdays of [today]'s week with a finished gym workout ("Seg", "Qua"…). No weekday is a
+ * training day any more, so these are the days you trained. Easy zone-2 cardio and a walk in
+ * place of the workout are not gym days.
+ */
+fun gymDayCodes(sessions: List<TreinoSession>, today: LocalDate): Set<String> {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-    return program.pattern.mapIndexedNotNull { index, slot ->
-        if (slot < 0) return@mapIndexedNotNull null
-        val day = program.days.getOrNull(slot)
-        // Easy zone-2 cardio is not a gym day.
-        if (day == null || day.zone2 || day.id == "Z") null else names[index]
+    val monday = today.plusDays(1 - today.dayOfWeek.isoDayNumber)
+    val sunday = monday.plusDays(6)
+    return sessions.mapNotNull { session ->
+        if (session.finishedAt == null || session.walkInstead) return@mapNotNull null
+        val date = runCatching { LocalDate.parse(session.date) }.getOrNull() ?: return@mapNotNull null
+        if (date < monday || date > sunday) return@mapNotNull null
+        val day = findProgram(session.planId)?.days?.firstOrNull { it.id == session.day }
+        if (day?.zone2 == true || session.day == "Z") null else names[date.dayOfWeek.isoDayNumber - 1]
     }.toSet()
 }
 

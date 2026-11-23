@@ -22,10 +22,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A fresh install has no plan, and nothing picks one for you. Phones updated from before keep the
- * plan they trained (from their workouts), backups carry the plan or its absence, and deleting the
- * active plan of yours leaves no plan.
+ * A fresh install has no plan, and nothing picks one for you. Only plans of yours can be trained:
+ * phones updated from before keep the plan of yours they trained (from their workouts), backups
+ * carry the plan or its absence, and deleting the active plan of yours leaves no plan.
  */
+private const val MINE = "meu-teste01"
+
 class NoPlanTest {
     private val today = LocalDate(2026, 11, 12)
 
@@ -56,74 +58,80 @@ class NoPlanTest {
         assertNull(store.readActive(today))
     }
 
+    /** A plan of yours on the phone: the only kind that can be trained. */
+    private fun withPlan(): okio.Path {
+        val root = useFakeFileSystem()
+        CustomPlanStore(root).save(samplePlan())
+        return root
+    }
+
     @Test
     fun anUpdatedPhoneWithWorkoutsAndNoFileKeepsThePlanItTrained() {
-        // The first workouts were saved before plans had ids: the gym plan, from 9 November, as before.
+        val root = withPlan()
+        val store = TreinoStore(root)
+        store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
+        assertEquals(ActivePlan(MINE, "2026-11-09"), store.readActive(today))
+        // Saved, so it no longer depends on the workouts.
+        assertTrue((root / "treino-active.json").readText().contains(MINE))
+        store.replaceAll(emptyList())
+        assertEquals(MINE, store.readActive(today)?.planId)
+    }
+
+    @Test
+    fun workoutsOfTheReadyMadePlansBringNoPlan() {
+        // The first workouts were saved before plans had ids, with the gym plan that left the app.
         val root = useFakeFileSystem()
         val store = TreinoStore(root)
         store.save(TreinoSession(date = "2026-11-09", week = 1, day = "A", finishedAt = "x"))
-        assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09"), store.readActive(today))
-        // Saved, so it no longer depends on the workouts.
-        assertTrue((root / "treino-active.json").readText().contains(GYM_PLAN_ID))
-        store.replaceAll(emptyList())
-        assertEquals(GYM_PLAN_ID, store.readActive(today)?.planId)
+        store.save(workout("2026-11-11", "casa-forca", day = "FIA"))
+        assertNull(store.readActive(today))
     }
 
     @Test
     fun theLatestWorkoutSaysWhichPlan() {
-        val root = useFakeFileSystem()
+        val root = withPlan()
         val store = TreinoStore(root)
-        store.save(workout("2026-11-09", GYM_PLAN_ID))
-        store.save(workout("2026-11-11", "casa-forca", day = "FIA"))
-        // A retired home plan: today's home plan.
-        assertEquals(HOME_PLAN_ID, store.readActive(today)?.planId)
+        store.save(workout("2026-11-09", "casa-forca", day = "FIA"))
+        store.save(workout("2026-11-11", MINE, day = "Uaaaaa1"))
+        assertEquals(MINE, store.readActive(today)?.planId)
     }
 
     @Test
-    fun aWorkoutOfAPlanOfYoursKeepsThatPlan() {
-        val root = useFakeFileSystem()
-        CustomPlanStore(root).save(samplePlan())
-        val store = TreinoStore(root)
-        store.save(workout("2026-11-11", "meu-teste01", day = "Uaaaaa0"))
-        assertEquals("meu-teste01", store.readActive(today)?.planId)
-    }
-
-    @Test
-    fun aWorkoutOfAPlanThatIsGoneFallsToTheOldDefault() {
-        // No file, workouts of a plan of yours no longer on the phone: the gym plan, as before.
+    fun aWorkoutOfAPlanThatIsGoneLeavesNoPlan() {
+        // No file, workouts of a plan of yours no longer on the phone: no plan, never the gym plan.
         val root = useFakeFileSystem()
         val store = TreinoStore(root)
         store.save(workout("2026-11-11", "meu-perdido", day = "Ux"))
-        assertEquals(GYM_PLAN_ID, store.readActive(today)?.planId)
+        assertNull(store.readActive(today))
     }
 
     @Test
     fun anActivePlanFileIsKept() {
-        val root = useFakeFileSystem()
+        val root = withPlan()
         val store = TreinoStore(root)
-        store.writeActive(ActivePlan(HOME_PLAN_ID, "2026-11-16"))
+        store.writeActive(ActivePlan(MINE, "2026-11-16"))
         // Workouts of another plan do not move it.
         store.save(workout("2026-11-11", GYM_PLAN_ID))
-        assertEquals(ActivePlan(HOME_PLAN_ID, "2026-11-16"), store.readActive(today))
+        assertEquals(ActivePlan(MINE, "2026-11-16"), store.readActive(today))
     }
 
     @Test
     fun aDamagedFileIsReadAsNoFile() {
-        val root = useFakeFileSystem()
+        val root = withPlan()
         val store = TreinoStore(root)
         (root / "treino-active.json").writeText("{ não é json")
         assertNull(store.readActive(today))
         (root / "treino-active.json").writeText("{ não é json")
-        store.save(workout("2026-11-09", GYM_PLAN_ID))
-        assertEquals(GYM_PLAN_ID, store.readActive(today)?.planId)
+        store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
+        assertEquals(MINE, store.readActive(today)?.planId)
     }
 
     @Test
     fun noPlanIsWrittenAndRead() {
-        val root = useFakeFileSystem()
+        val root = withPlan()
         val store = TreinoStore(root)
-        store.writeActive(ActivePlan(GYM_PLAN_ID, "2026-11-09"))
-        store.save(workout("2026-11-09", GYM_PLAN_ID))
+        store.writeActive(ActivePlan(MINE, "2026-11-09"))
+        store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
         store.writeActive(null)
         // Workouts on the phone do not bring the plan back.
         assertNull(store.readActive(today))
@@ -132,9 +140,9 @@ class NoPlanTest {
     @Test
     fun aBackupWithAPlanRestoresIt() {
         val root = useFakeFileSystem()
-        val file = parseBackup(encodeBackup(BackupFile(activePlan = ActivePlan(HOME_PLAN_ID, "2026-11-16"))))
+        val file = parseBackup(encodeBackup(BackupFile(activePlan = ActivePlan(MINE, "2026-11-16"), customPlans = listOf(samplePlan()))))
         restoreTreino(root, file)
-        assertEquals(ActivePlan(HOME_PLAN_ID, "2026-11-16"), TreinoStore(root).readActive(today))
+        assertEquals(ActivePlan(MINE, "2026-11-16"), TreinoStore(root).readActive(today))
     }
 
     @Test
@@ -150,29 +158,30 @@ class NoPlanTest {
 
     @Test
     fun aVersion1BackupKeepsThePhonesPlan() {
-        val root = useFakeFileSystem()
-        TreinoStore(root).writeActive(ActivePlan(HOME_PLAN_ID, "2026-11-09"))
+        val root = withPlan()
+        TreinoStore(root).writeActive(ActivePlan(MINE, "2026-11-09"))
         restoreTreino(root, parseBackup("""{"version": 1, "treinos": []}"""))
-        assertEquals(HOME_PLAN_ID, TreinoStore(root).readActive(today)?.planId)
+        assertEquals(MINE, TreinoStore(root).readActive(today)?.planId)
     }
 
     @Test
     fun withoutAPlanThereIsNoWorkoutReminder() {
         val now = LocalDateTime(LocalDate(2026, 11, 16), LocalTime(9, 0))
         assertNull(nextTrainingReminder(null, now, 18, 0))
-        // An id the app does not know: no reminder either, not one for the gym plan.
+        // An id the app does not know, or a ready-made plan: no reminder either.
         assertNull(nextTrainingReminder(ActivePlan("plano-x", "2026-11-09"), now, 18, 0))
-        val gym = nextTrainingReminder(ActivePlan(GYM_PLAN_ID, "2026-11-09"), now, 18, 0)
-        assertNotNull(gym)
-        assertEquals(LocalDateTime(LocalDate(2026, 11, 16), LocalTime(18, 0)), gym.at)
-        assertEquals(GYM_PLAN_ID, gym.program.id)
+        withPlan()
+        val mine = nextTrainingReminder(ActivePlan(MINE, "2026-11-09"), now, 18, 0)
+        assertNotNull(mine)
+        assertEquals(LocalDateTime(LocalDate(2026, 11, 16), LocalTime(18, 0)), mine.at)
+        assertEquals(MINE, mine.program.id)
     }
 
     @Test
     fun withoutAPlanTheWeekShowsOnlyWhatWasDone() {
         val monday = LocalDate(2026, 11, 9)
-        val strip = weekStrip(null, monday, monday.plusDays(2), listOf(workout("2026-11-10", GYM_PLAN_ID)))
-        assertEquals(listOf("descanso", "feito", "descanso", "descanso", "descanso", "descanso", "descanso"), strip.map { it.state })
+        val strip = weekStrip(monday.plusDays(2), listOf(workout("2026-11-10", GYM_PLAN_ID)), hasPlan = false)
+        assertEquals(listOf("sem treino", "feito", "sem treino", "sem treino", "sem treino", "sem treino", "sem treino"), strip.map { it.state })
         val cells = trainedCalendar(listOf(workout("2026-11-10", GYM_PLAN_ID), workout("2026-11-10", GYM_PLAN_ID, day = "GB")))
         assertEquals(listOf(LocalDate(2026, 11, 10)), cells.map { it.date })
         assertTrue(cells.all { it.mark == DayMark.DONE })

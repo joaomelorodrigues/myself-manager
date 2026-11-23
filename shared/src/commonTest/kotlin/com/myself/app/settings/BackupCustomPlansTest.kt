@@ -55,11 +55,14 @@ class BackupCustomPlansTest {
     fun anOldBackupKeepsThePlansOnThePhone() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        val old = parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}""")
+        val old = parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "meu-teste01", "start": "2026-11-09"}}""")
         assertNull(old.customPlans)
         restoreTreino(root, old)
         assertEquals(listOf("meu-teste01"), CustomPlanStore(root).all().map { it.id })
-        assertEquals("ginasio-12", TreinoStore(root).readActive()?.planId)
+        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
+        // One made with the gym plan that left the app imports as no plan.
+        restoreTreino(root, parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
+        assertNull(TreinoStore(root).readActive())
         assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
     }
 

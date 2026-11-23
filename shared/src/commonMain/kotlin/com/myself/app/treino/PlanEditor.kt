@@ -2,7 +2,6 @@ package com.myself.app.treino
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,7 +93,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * "Criar o meu plano": the plan's name, length and weekdays, each day's exercises with their dose,
+ * "Criar o meu plano": the plan's name, length and workouts, each workout's exercises with their dose,
  * the catalogue picker and the exercise detail. Back closes the innermost layer first; leaving with
  * unsaved changes asks first.
  *
@@ -210,8 +208,8 @@ private fun EditorBody(
     val listState = rememberLazyListState()
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var startFlow by rememberSaveable { mutableStateOf(false) }
-    // Weekday whose day (with exercises) is about to leave the plan.
-    var dropWeekday by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Workout (with exercises) about to leave the plan.
+    var dropDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editItem by remember { mutableStateOf<Pair<String, Int>?>(null) }
     var editDay by remember { mutableStateOf<String?>(null) }
     StartPlanDialogs(program.name, startFlow, onDismiss = { startFlow = false }, onStart = onStart)
@@ -233,23 +231,23 @@ private fun EditorBody(
             )
         }
     }
-    dropWeekday?.let { weekday ->
-        val day = draft.days.firstOrNull { it.weekday == weekday }
+    dropDay?.let { dayId ->
+        val day = draft.days.firstOrNull { it.id == dayId }
         if (day == null) {
-            dropWeekday = null
+            dropDay = null
         } else {
             DismissDialog(
-                onDismiss = { dropWeekday = null },
-                title = "Tirar ${day.label}?",
+                onDismiss = { dropDay = null },
+                title = "Tirar ${day.label.ifBlank { "este treino" }}?",
                 confirm = {
                     TextButton(onClick = {
-                        dropWeekday = null
-                        model.toggleWeekday(weekday)
+                        dropDay = null
+                        model.removeDay(dayId)
                     }) { Text("Tirar", color = HeartStart) }
                 },
-                dismiss = { TextButton(onClick = { dropWeekday = null }) { Text("Cancelar") } },
+                dismiss = { TextButton(onClick = { dropDay = null }) { Text("Cancelar") } },
             ) {
-                Text("Os ${day.items.size} exercícios de ${weekdayName(weekday).lowercase()} saem do plano.")
+                Text("Os seus ${day.items.size} exercícios saem do plano.")
             }
         }
     }
@@ -284,8 +282,8 @@ private fun EditorBody(
             DaySheet(
                 day = day,
                 onDismiss = { editDay = null },
-                onSave = { label, weekday, easy ->
-                    model.updateDay(dayId, label, weekday, easy)
+                onSave = { label, easy ->
+                    model.updateDay(dayId, label, easy)
                     editDay = null
                 },
             )
@@ -345,40 +343,38 @@ private fun EditorBody(
                 )
             }
             item(key = "semanas") { WeeksRow(draft.weeks, model::setWeeks) }
-            item(key = "dias") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Dias de treino", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    WeekdayToggles(
-                        days = draft.days,
-                        onToggle = { weekday ->
-                            val day = draft.days.firstOrNull { it.weekday == weekday }
-                            if (day != null && day.items.isNotEmpty()) dropWeekday = weekday else model.toggleWeekday(weekday)
-                        },
-                    )
-                    // A hint until the first day is picked; then the days and their cards say it all.
-                    if (draft.days.isEmpty()) {
-                        Text(
-                            "Toca nos dias em que vais treinar. Cada dia tem os seus exercícios.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Muted,
-                        )
-                    }
+            item(key = "treinos") {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Treinos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Na hora escolhes qual fazer.", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
-            draft.days.sortedBy { it.weekday }.forEach { day ->
+            draft.days.forEachIndexed { position, day ->
                 item(key = "dia-${day.id}") {
                     val exercises = program.days.firstOrNull { it.id == day.id }?.exercises.orEmpty()
                     DayCard(
                         day = day,
                         seconds = sessionSeconds(program, 1, exercises, light = false),
-                        duplicateTo = nextFreeWeekday(draft, day.weekday),
+                        first = position == 0,
+                        last = position == draft.days.lastIndex,
                         onAdd = { model.openPicker(day.id) },
                         onEditItem = { index -> editItem = day.id to index },
                         onMove = { index, delta -> model.moveItem(day.id, index, delta) },
                         onEditDay = { editDay = day.id },
+                        onMoveDay = { delta -> model.moveDay(day.id, delta) },
                         onDuplicate = { model.duplicateDay(day.id) },
-                        onRemove = { if (day.items.isNotEmpty()) dropWeekday = day.weekday else model.removeDay(day.id) },
+                        onRemove = { if (day.items.isNotEmpty()) dropDay = day.id else model.removeDay(day.id) },
                     )
+                }
+            }
+            item(key = "novo-treino") {
+                OutlinedButton(
+                    onClick = { model.addDay() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("add-day"),
+                ) {
+                    Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Adicionar treino")
                 }
             }
             item(key = "credito") { GifCreditLine(Modifier.padding(top = 4.dp)) }
@@ -440,41 +436,17 @@ internal fun chipColors() = FilterChipDefaults.filterChipColors(
 )
 
 @Composable
-private fun WeekdayToggles(days: List<CustomDay>, onToggle: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        (1..7).forEach { weekday ->
-            val on = days.any { it.weekday == weekday }
-            Surface(
-                onClick = { onToggle(weekday) },
-                shape = CircleShape,
-                color = if (on) Lime else MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .semantics { contentDescription = "${weekdayName(weekday)}${if (on) ", no plano" else ""}" },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        weekdayShort(weekday),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (on) Ink else MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun DayCard(
     day: CustomDay,
     seconds: Int,
-    /** The weekday "Duplicar dia" copies the day to; null when every weekday has a day. */
-    duplicateTo: Int?,
+    /** First and last in the plan's order: the menu leaves out the move it cannot make. */
+    first: Boolean,
+    last: Boolean,
     onAdd: () -> Unit,
     onEditItem: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
     onEditDay: () -> Unit,
+    onMoveDay: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -486,13 +458,9 @@ private fun DayCard(
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(onClickLabel = "Mudar nome e dia", onClick = onEditDay).padding(vertical = 4.dp)) {
-                    Text(
-                        listOfNotNull(weekdayName(day.weekday), if (day.easy) "cardio leve" else null).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Lilac,
-                    )
+                Column(Modifier.weight(1f).clickable(onClickLabel = "Mudar nome", onClick = onEditDay).padding(vertical = 4.dp)) {
                     Text(day.label.ifBlank { "Sem nome" }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    if (day.easy) Text("Cardio leve", style = MaterialTheme.typography.labelMedium, color = Lilac)
                 }
                 if (day.items.isNotEmpty()) {
                     Text(durationLabel(seconds), style = MaterialTheme.typography.labelLarge, color = Muted, modifier = Modifier.testTag("day-duration-${day.label}"))
@@ -503,19 +471,23 @@ private fun DayCard(
                     }
                     AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("day-menu")) {
                         AppMenuItem(
-                            "Mudar nome e dia",
+                            "Mudar nome",
                             icon = Res.drawable.ic_edit,
                             onClick = { menu = false; onEditDay() },
                         )
                         AppMenuItem(
-                            "Duplicar dia",
+                            "Duplicar treino",
                             icon = Res.drawable.ic_copy,
-                            detail = if (duplicateTo != null) "Para ${weekdayName(duplicateTo).lowercase()}" else "Sem dias livres na semana",
-                            enabled = duplicateTo != null,
                             onClick = { menu = false; onDuplicate() },
                         )
+                        if (!first) {
+                            AppMenuItem("Subir", icon = Res.drawable.ic_arrow_up, onClick = { menu = false; onMoveDay(-1) })
+                        }
+                        if (!last) {
+                            AppMenuItem("Descer", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
+                        }
                         AppMenuDivider()
-                        // A day with exercises only leaves after "Tirar Treino A?"; an empty one goes at once.
+                        // A workout with exercises only leaves after "Tirar Treino A?"; an empty one goes at once.
                         AppMenuItem(
                             "Tirar do plano",
                             icon = Res.drawable.ic_delete,
@@ -715,19 +687,18 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
     }
 }
 
-/** Name, weekday and kind of one day. */
+/** Name and kind of one workout. */
 @Composable
-private fun DaySheet(day: CustomDay, onDismiss: () -> Unit, onSave: (String, Int, Boolean) -> Unit) {
+private fun DaySheet(day: CustomDay, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
     var label by rememberSaveable(day.id) { mutableStateOf(day.label) }
-    var weekday by rememberSaveable(day.id) { mutableIntStateOf(day.weekday) }
     var easy by rememberSaveable(day.id) { mutableStateOf(day.easy) }
     EditorLayer(
-        title = "Dia de treino",
+        title = "Treino",
         subtitle = "${day.items.size} ${if (day.items.size == 1) "exercício" else "exercícios"}",
         tag = "day-sheet",
         onClose = onDismiss,
         bottom = {
-            GlowButton(onClick = { onSave(label.trim(), weekday, easy) }, enabled = label.isNotBlank(), modifier = Modifier.fillMaxWidth().height(56.dp).testTag("day-ok")) {
+            GlowButton(onClick = { onSave(label.trim(), easy) }, enabled = label.isNotBlank(), modifier = Modifier.fillMaxWidth().height(56.dp).testTag("day-ok")) {
                 Text("Guardar", style = MaterialTheme.typography.titleMedium)
             }
         },
@@ -735,19 +706,12 @@ private fun DaySheet(day: CustomDay, onDismiss: () -> Unit, onSave: (String, Int
         OutlinedTextField(
             value = label,
             onValueChange = { label = it },
-            label = { Text("Nome do dia") },
+            label = { Text("Nome do treino") },
             placeholder = { Text("Ex.: Treino A, Pernas") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().testTag("day-label"),
         )
-        Text("Dia da semana", style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (1..7).forEach { option ->
-                FilterChip(selected = weekday == option, onClick = { weekday = option }, label = { Text(weekdayShort(option)) }, shape = RoundedCornerShape(20.dp), colors = chipColors())
-            }
-        }
-        Text("Se outro dia do plano já estiver nesse dia da semana, trocam.", style = MaterialTheme.typography.bodySmall, color = Muted)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Cardio leve", style = MaterialTheme.typography.titleMedium)

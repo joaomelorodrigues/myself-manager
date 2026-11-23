@@ -18,7 +18,6 @@ import com.myself.app.saude.foodFileName
 import com.myself.app.saude.parseFoodLog
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.treino.TreinoStore
-import com.myself.app.treino.program
 import kotlinx.datetime.LocalDate
 
 object NutriPrefs {
@@ -127,8 +126,6 @@ private suspend fun uploadChoices(context: PlatformContext, body: String) {
     }
 }
 
-/** The weekdays the active plan goes to the gym ("Seg", "Qua"…). None without a plan. */
-fun activeGymDays(context: PlatformContext): Set<String> {
-    val program = TreinoStore(context.filesPath).readActive()?.program() ?: return emptySet()
-    return gymDayCodes(program)
-}
+/** The weekdays of this week you trained at the gym ("Seg", "Qua"…). */
+fun activeGymDays(context: PlatformContext): Set<String> =
+    gymDayCodes(TreinoStore(context.filesPath).list(), com.myself.app.export.LisbonTime.today())

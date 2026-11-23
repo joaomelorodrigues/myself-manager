@@ -48,7 +48,6 @@ import com.myself.app.treino.TreinoScreen
 import com.myself.app.treino.TreinoSession
 import com.myself.app.treino.TreinoUi
 import com.myself.app.treino.blankSession
-import com.myself.app.treino.nextWorkout
 import com.myself.app.treino.prescriptionFor
 import com.myself.app.treino.programById
 import com.myself.app.treino.weekStrip
@@ -82,8 +81,6 @@ class UiShots {
         val day = program.days.first()
         val start = LocalDate.parse("2026-11-09")
         val today = LocalDate.parse("2026-11-09")
-        val next = nextWorkout(program, start, today)
-        val nextDay = program.days.first { it.id == next.dayId }
         HomeScreen(
             treino = HojeTreino(
                 plan = program,
@@ -91,9 +88,9 @@ class UiShots {
                 heroGif = com.myself.app.treino.heroGif(day.exercises),
                 exerciseCount = day.exercises.size,
                 sessionDuration = com.myself.app.treino.durationLabel(com.myself.app.treino.sessionSeconds(program, 1, day.exercises, light = false)),
-                nextWhen = "${nextDay.weekdayName} · ${nextDay.label}",
+                nextWhen = "Hoje · ${day.label}",
             ),
-            week = weekStrip(program, start, today, emptyList()),
+            week = weekStrip(today, emptyList(), hasPlan = true),
             greeting = "Bom dia",
             dateLabel = "segunda, 9 de novembro",
             hoje = HojeSaude(sleep = "7h12", steps = "8 420", protein = "142 g"),

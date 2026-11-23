@@ -17,22 +17,15 @@ class SessionStatsTest {
             session("2026-11-23", "A", "0043", "Agachamento com barra", 45.0, 8),
             listOf(second),
         ).isEmpty())
-        val cells = planCalendar(programById("corpo-12"), LocalDate.parse("2026-11-09"), LocalDate.parse("2026-11-09"), listOf(first.copy(finishedAt = "x")))
-        val monday = cells.first { it.week == 1 && it.dayId == "A" }
-        assertEquals(DayMark.DONE, monday.mark)
-        val wednesday = cells.first { it.week == 1 && it.dayId == "B" }
-        assertEquals(DayMark.AHEAD, wednesday.mark)
+        val cells = trainedCalendar(listOf(first.copy(finishedAt = "x")))
+        assertEquals(listOf(LocalDate.parse("2026-11-09")), cells.map { it.date })
+        assertEquals(DayMark.DONE, cells.single().mark)
         assertEquals(12, weeklyVolume(listOf(first.copy(finishedAt = "x"))).size)
         assertEquals(320.0, weeklyVolume(listOf(first.copy(finishedAt = "x")))[0].second, 0.01)
-        val beforeStart = weekStrip(
-            programById("corpo-12"),
-            LocalDate.parse("2026-11-09"),
-            LocalDate.parse("2026-11-03"),
-            emptyList(),
-        )
+        // Nothing is planned: an empty week is only today.
         assertEquals(
-            listOf("planeado", "descanso", "planeado", "descanso", "planeado", "planeado", "descanso"),
-            beforeStart.map { it.state },
+            listOf("sem treino", "hoje", "sem treino", "sem treino", "sem treino", "sem treino", "sem treino"),
+            weekStrip(LocalDate.parse("2026-11-03"), emptyList(), hasPlan = true).map { it.state },
         )
         assertEquals(2, currentStreak(listOf(first, second), LocalDate.parse("2026-11-16")))
     }

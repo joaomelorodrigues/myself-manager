@@ -27,7 +27,7 @@ import kotlinx.datetime.LocalDate
 
 /** The gym plan from this week's Monday: a fresh install has no plan, and these tests train one. */
 private fun android.app.Application.withGymPlan(): android.app.Application = also {
-    TreinoStore(filesPath).writeActive(ActivePlan(GYM_PLAN_ID, com.myself.app.export.LisbonTime.today().mondayOfWeek().toString()))
+    CustomPlanFixtures.activate(this, CustomPlanFixtures.copyOf(programById(GYM_PLAN_ID)), com.myself.app.export.LisbonTime.today().mondayOfWeek())
 }
 
 @RunWith(RobolectricTestRunner::class)

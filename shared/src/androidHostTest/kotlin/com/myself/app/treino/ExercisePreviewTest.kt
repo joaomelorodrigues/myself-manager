@@ -60,7 +60,7 @@ class ExercisePreviewTest {
 
         back()
         rule.onNodeWithTag("exercise-preview").assertDoesNotExist()
-        rule.onNodeWithText("Semana tipo").assertExists()
+        rule.onNodeWithText("Treinos").assertExists()
         assertFalse(leftPlan)
         assertFalse(started)
     }
@@ -77,7 +77,7 @@ class ExercisePreviewTest {
         rule.waitForIdle()
         rule.onNodeWithTag("plan-days").assertIsDisplayed()
         assertEquals(listTop, rule.onNodeWithTag("plan-days").getUnclippedBoundsInRoot().top)
-        rule.onNodeWithText("Sex").tap()
+        rule.onNodeWithText("Treino C").tap()
         rule.onNodeWithTag("plan-days").assertIsDisplayed()
         rule.onNodeWithText("Leg press 45°").assertIsDisplayed()
     }

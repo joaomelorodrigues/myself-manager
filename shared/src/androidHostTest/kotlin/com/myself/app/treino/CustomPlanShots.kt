@@ -9,6 +9,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,34 +87,33 @@ class CustomPlanShots {
         }
     }
 
-    /** The day's "⋯" menu open over the editor: lighter than the card, rounded, with an edge and icons. */
+    /**
+     * A workout's "⋯" menu open over the editor: lighter than the card, rounded, with an edge and
+     * icons. The middle workout moves both ways. The menu is a popup, in its own window: the whole
+     * screen is captured, not the root alone.
+     */
     @Test
-    fun editorMenu() = menuShot("meu-plano-editor-menu", fullWeek = false)
-
-    /** Every weekday taken: "Duplicar dia" is off and says why, on one short line. */
-    @Test
-    fun editorMenuSemDiasLivres() = menuShot("meu-plano-editor-menu-sem-dias", fullWeek = true)
-
-    /** The menu is a popup, in its own window: the whole screen is captured, not the root alone. */
-    private fun menuShot(name: String, fullWeek: Boolean) {
+    fun editorMenu() {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
         model.edit(plan.id)
-        if (fullWeek) listOf(2, 4, 6, 7).forEach(model::toggleWeekday)
         rule.setContent {
             HealthSyncTheme {
                 PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Opções de Treino A").performClick()
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasContentDescription("Opções de Treino B"))
+        rule.onNodeWithContentDescription("Opções de Treino B").performClick()
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNodeWithTag("day-menu").assertExists()
-        rule.onNodeWithText(if (fullWeek) "Sem dias livres na semana" else "Para terça").assertExists()
-        captureScreenRoboImage(File(dir, "$name.png"))
+        rule.onNodeWithText("Duplicar treino").assertExists()
+        rule.onNodeWithText("Subir").assertExists()
+        rule.onNodeWithText("Descer").assertExists()
+        captureScreenRoboImage(File(dir, "meu-plano-editor-menu.png"))
     }
 
     @Test
@@ -122,8 +123,7 @@ class CustomPlanShots {
         val model = PlanBuilderViewModel(app)
         model.newPlan()
         model.setName("Pernas e core")
-        model.toggleWeekday(2)
-        model.toggleWeekday(6)
+        model.addDay()
         model.save()
         shot("meu-plano-editor-novo") {
             PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})

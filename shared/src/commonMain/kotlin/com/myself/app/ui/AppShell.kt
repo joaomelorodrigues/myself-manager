@@ -77,7 +77,6 @@ import com.myself.app.saude.formatSteps
 import com.myself.app.treino.canResume
 import com.myself.app.treino.ProgressScreen
 import com.myself.app.treino.mensagemSimples
-import com.myself.app.treino.nextWorkout
 import com.myself.app.treino.findProgram
 import com.myself.app.treino.planBuilder
 import com.myself.app.treino.weekStrip
@@ -128,6 +127,7 @@ fun AppShell(
     onOpenPlans: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onStartPlan: (String, LocalDate) -> Unit,
+    onPickWorkout: (String) -> Unit = {},
     onCancelWorkout: () -> Unit = {},
     onResumeWorkout: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
@@ -257,11 +257,11 @@ fun AppShell(
                         "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(localTimeNow(), window.first, window.second).substringBefore(" · ")}"
                     }
                     // Without a plan the week shows only once something was trained this week.
-                    val week = weekStrip(program, treino.startDate, today, treino.history)
+                    val week = weekStrip(today, treino.history, hasPlan = program != null)
                         .takeIf { dots -> program != null || dots.any { it.state == "feito" } }
                         .orEmpty()
                     HomeScreen(
-                        treino = program?.let { hojeTreino(it, treino, today) },
+                        treino = program?.let { hojeTreino(it, treino) },
                         week = week,
                         greeting = greetingFor(profileName),
                         dateLabel = ptLongDate(today),
@@ -368,6 +368,7 @@ fun AppShell(
                     onOpenPlans = onOpenPlans,
                     onOpenDetail = onOpenDetail,
                     onStartPlan = onStartPlan,
+                    onPickWorkout = onPickWorkout,
                     onOpenEditor = onOpenEditor,
                     onPlansChanged = onPlansChanged,
                 )
@@ -478,27 +479,24 @@ internal fun syncNote(health: UiState): String? = when {
     else -> null
 }
 
-/** Today's (or the next) session of the active plan, for the workout card on Hoje. */
-private fun hojeTreino(program: com.myself.app.treino.TrainingProgram, treino: TreinoUi, today: LocalDate): HojeTreino {
-    val next = nextWorkout(program, treino.startDate, today)
-    val nextDay = program.days.first { it.id == next.dayId }
-    val shown = program.days.firstOrNull { it.id == treino.day } ?: nextDay
+/** The workout picked (or suggested) for today in Treino, for the workout card on Hoje. Null while the plan has none. */
+private fun hojeTreino(program: com.myself.app.treino.TrainingProgram, treino: TreinoUi): HojeTreino? {
+    val shown = program.days.firstOrNull { it.id == treino.day } ?: program.days.firstOrNull() ?: return null
     // Plans with harder versions in later phases show that week's exercises.
-    val shownWeek = if (shown.id == treino.day) treino.week else next.week
-    val shownExercises = com.myself.app.treino.exercisesFor(program, shown.id, shownWeek)
+    val shownExercises = com.myself.app.treino.exercisesFor(program, shown.id, treino.week)
     return HojeTreino(
         plan = program,
         sessionTitle = shown.label,
         heroGif = com.myself.app.treino.heroGif(shownExercises),
         exerciseCount = shownExercises.size,
         sessionDuration = com.myself.app.treino.durationLabel(
-            com.myself.app.treino.sessionSeconds(program, shownWeek, shownExercises, light = shown.id == treino.day && treino.light),
+            com.myself.app.treino.sessionSeconds(program, treino.week, shownExercises, light = shown.id == treino.day && treino.light),
         ),
-        nextWhen = if (next.date == today) "Hoje · ${nextDay.label}" else "${ptWeekday(next.date)} · ${nextDay.label}",
+        nextWhen = "Hoje · ${shown.label}",
     )
 }
 
-/** Today's to-dos: the workout (with a plan that trains today) and the meals. */
+/** Today's to-dos: the workout once one was started or done today, and the meals. */
 private fun diaDeHoje(
     program: com.myself.app.treino.TrainingProgram?,
     treino: TreinoUi,
@@ -506,12 +504,12 @@ private fun diaDeHoje(
     today: LocalDate,
 ): List<DiaLinha> {
     val lines = mutableListOf<DiaLinha>()
-    val slot = program?.let { com.myself.app.treino.slotOn(it, treino.startDate, today) }
-    if (slot != null) {
-        val done = treino.history.any { it.finishedAt != null && it.date == today.toString() && it.day == slot.dayId } ||
-            (treino.session.finishedAt != null && treino.session.date == today.toString() && treino.session.day == slot.dayId)
-        lines += DiaLinha("Treino", done)
-    }
+    // No weekday is a training day: the workout joins the day when you start one.
+    val day = today.toString()
+    val done = treino.history.any { it.finishedAt != null && it.date == day } ||
+        (treino.session.finishedAt != null && treino.session.date == day)
+    val started = treino.session.startedAt != null && treino.session.date == day
+    if (program != null && (done || started)) lines += DiaLinha("Treino", done)
     val plan = nutri.plan
     if (plan != null) {
         com.myself.app.nutri.agenda(plan, today, nutri.todayChoice).forEach { meal ->

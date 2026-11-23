@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A plan of yours: Monday and Thursday strength, Saturday easy cardio. */
+/** A plan of yours: two strength workouts and one of easy cardio, in that order. */
 internal fun samplePlan(id: String = "meu-teste01"): CustomPlan {
     val catalog = parseCatalog(SAMPLE_CATALOG)
     fun item(exerciseId: String, sets: Int, reps: String, rest: String, note: String = "") =
@@ -19,9 +19,9 @@ internal fun samplePlan(id: String = "meu-teste01"): CustomPlan {
         name = "Força 2 dias",
         weeks = 8,
         days = listOf(
-            CustomDay("Uaaaaa1", weekday = 4, label = "Treino B", items = listOf(item("0289", 3, "10–12", "90 s"), item("1368", 2, "12", "60 s"))),
-            CustomDay("Uaaaaa0", weekday = 1, label = "Treino A", items = listOf(item("0043", 4, "6–8", "2 min", note = "Pés à largura dos ombros"), item("0025", 3, "8–10", "2 min"), item("0464", 3, "30 s", "45 s"))),
-            CustomDay("Uaaaaa2", weekday = 6, label = "Cardio", easy = true, items = listOf(item("3666", 1, "30 min", "—"))),
+            CustomDay("Uaaaaa0", label = "Treino A", items = listOf(item("0043", 4, "6–8", "2 min", note = "Pés à largura dos ombros"), item("0025", 3, "8–10", "2 min"), item("0464", 3, "30 s", "45 s"))),
+            CustomDay("Uaaaaa1", label = "Treino B", items = listOf(item("0289", 3, "10–12", "90 s"), item("1368", 2, "12", "60 s"))),
+            CustomDay("Uaaaaa2", label = "Cardio", easy = true, items = listOf(item("3666", 1, "30 min", "—"))),
         ),
     )
 }
@@ -38,6 +38,7 @@ class CustomPlansTest {
         assertFalse(single.contains("copiedFrom"))
     }
 
+    /** Files from before workouts left the weekdays still read: their "weekday" is ignored. */
     @Test
     fun unknownFieldsAreIgnored() {
         val text = """{"version": 1, "plans": [{"id": "meu-x", "name": "X", "future": 3, "days": [{"id": "U1", "weekday": 2, "label": "A", "items": [{"exerciseId": "0025", "name": "Bench", "extra": true}]}]}]}"""
@@ -47,21 +48,21 @@ class CustomPlansTest {
     }
 
     @Test
-    fun becomesATrainingProgramWithItsWeekdays() {
+    fun becomesATrainingProgramWithItsWorkoutsInOrder() {
         val program = samplePlan().toProgram()
         assertTrue(program.custom)
         assertEquals(listOf("Uaaaaa0", "Uaaaaa1", "Uaaaaa2"), program.days.map { it.id })
         assertEquals(listOf("Treino A", "Treino B", "Cardio"), program.days.map { it.label })
-        assertEquals(listOf("Segunda", "Quinta", "Sábado"), program.days.map { it.weekdayName })
-        // Monday-first: Monday → day 0, Thursday → day 1, Saturday → day 2.
-        assertEquals(listOf(0, -1, -1, 1, -1, 2, -1), program.pattern)
+        // No weekdays: you pick the workout.
+        assertTrue(program.days.all { it.weekdayName.isEmpty() })
+        assertTrue(program.pattern.isEmpty())
         assertEquals(8, program.weeks)
         assertEquals(3, program.daysPerWeek)
-        assertEquals("2 dias + cardio", program.rhythm())
+        assertEquals("3 treinos", program.rhythm())
         assertEquals(1, program.phases.size)
         assertTrue(program.days[2].zone2)
-        assertEquals("Seg", sessionChipLabel(program, "Uaaaaa0"))
-        assertEquals("Segunda, quinta e sábado · 6 exercícios.", program.summary)
+        assertEquals("3 treinos · 6 exercícios.", program.summary)
+        assertEquals("1 treino", workoutCount(1))
     }
 
     @Test
@@ -70,10 +71,9 @@ class CustomPlansTest {
         assertEquals(ENDLESS_WEEKS, program.weeks)
         assertEquals("Sem fim", program.weeksChip())
         assertEquals("8 sem.", samplePlan().toProgram().weeksChip())
-        // Week 60 still has its sessions.
+        // Week 61 is still a week of the plan.
         val start = LocalDate(2026, 11, 16)
-        val later = start.plusDays(7 * 60)
-        assertEquals("Uaaaaa0", slotOn(program, start, later)?.dayId)
+        assertEquals(61, weekOf(start, start.plusDays(7 * 60), program.weeks))
     }
 
     @Test
@@ -133,15 +133,9 @@ class CustomPlansTest {
         val bodyWeight = CustomPlan(
             id = "meu-casa",
             name = "Casa",
-            days = listOf(CustomDay("U1", 2, "A", listOf(catalog.byId("0464")!!.toCustomItem(), catalog.byId("9999")!!.toCustomItem()))),
+            days = listOf(CustomDay("U1", "A", listOf(catalog.byId("0464")!!.toCustomItem(), catalog.byId("9999")!!.toCustomItem()))),
         )
         assertTrue(bodyWeight.toProgram().home)
-    }
-
-    @Test
-    fun aGymDayForNutritionIsAStrengthDay() {
-        val codes = com.myself.app.nutri.gymDayCodes(samplePlan().toProgram())
-        assertEquals(setOf("Seg", "Qui"), codes)
     }
 
     @Test
@@ -205,10 +199,13 @@ class CustomPlansTest {
     @Test
     fun problemsSayWhatIsMissing() {
         assertTrue(planProblems(samplePlan()).isEmpty())
-        val empty = blankCustomPlan()
-        assertEquals(listOf("Dá um nome ao plano.", "Escolhe pelo menos um dia da semana."), planProblems(empty))
-        val noExercises = PlanEdits.toggleWeekday(empty.copy(name = "X"), 3)
-        assertEquals(listOf("Treino A ainda não tem exercícios."), planProblems(noExercises))
+        // A new plan starts with an empty "Treino A".
+        val blank = blankCustomPlan()
+        assertEquals(listOf("Treino A"), blank.days.map { it.label })
+        assertEquals(listOf("Dá um nome ao plano.", "Treino A ainda não tem exercícios."), planProblems(blank))
+        assertEquals(listOf("Adiciona pelo menos um treino."), planProblems(blank.copy(name = "X", days = emptyList())))
+        val unnamed = samplePlan().let { plan -> plan.copy(days = plan.days.mapIndexed { i, day -> if (i == 1) day.copy(label = " ") else day }) }
+        assertEquals(listOf("Dá um nome ao 2.º treino."), planProblems(PlanEdits.cleaned(unnamed)))
         val badReps = samplePlan().let { plan ->
             plan.copy(days = plan.days.map { day -> day.copy(items = day.items.map { it.copy(reps = "?") }) })
         }
@@ -216,84 +213,43 @@ class CustomPlansTest {
     }
 
     @Test
-    fun duplicatingTheGymPlanCopiesItsDaysExercisesAndDoses() {
-        val gym = programById(GYM_PLAN_ID)
-        val copy = duplicateProgram(gym, week = 4)
-        assertEquals("${gym.name} (cópia)", copy.name)
-        assertEquals(12, copy.weeks)
-        assertEquals(GYM_PLAN_ID, copy.copiedFrom)
-        assertTrue(copy.id.startsWith(CUSTOM_PLAN_PREFIX))
-        assertEquals(listOf(1, 3, 5, 6), copy.days.map { it.weekday })
-        assertEquals(listOf("Treino A", "Treino B", "Treino C", "Zona 2"), copy.days.map { it.label })
-        assertTrue(copy.days.last().easy)
-        val program = copy.toProgram()
-        assertEquals(gym.pattern.map { it >= 0 }, program.pattern.map { it >= 0 })
-        // Same exercises and doses as the gym plan in week 4 (phase 2).
-        gym.days.forEachIndexed { index, day ->
-            val original = exercisesFor(gym, day.id, 4)
-            val copied = program.days[index].exercises
-            assertEquals(original.map { it.id }, copied.map { it.id })
-            original.zip(copied).forEach { (a, b) ->
-                assertEquals(prescriptionFor(gym, 4, a, false), prescriptionFor(program, 1, b, false), a.id)
-                assertEquals(a.pt, b.pt)
-                assertEquals(a.gif, b.gif)
-            }
-            assertEquals(sessionSeconds(gym, 4, original, false), sessionSeconds(program, 1, copied, false))
-        }
-        assertEquals(com.myself.app.nutri.gymDayCodes(gym), com.myself.app.nutri.gymDayCodes(program))
-        assertTrue(planProblems(copy).isEmpty())
-    }
-
-    @Test
-    fun duplicatingTheHomePlanKeepsItWithoutLoads() {
-        val home = programById(HOME_PLAN_ID)
-        val program = duplicateProgram(home, week = 1).toProgram()
-        assertTrue(program.home)
-        assertEquals(home.days.map { it.label }, program.days.map { it.label })
-    }
-
-    @Test
-    fun editsToDaysAndExercises() {
+    fun editsToWorkoutsAndExercises() {
         val catalog = parseCatalog(SAMPLE_CATALOG)
-        var plan = blankCustomPlan().copy(name = "X")
-        plan = PlanEdits.toggleWeekday(plan, 5)
-        plan = PlanEdits.toggleWeekday(plan, 1)
-        assertEquals(listOf(1, 5), plan.days.map { it.weekday })
-        assertEquals(listOf("Treino B", "Treino A"), plan.days.map { it.label })
-        val friday = plan.days.first { it.weekday == 5 }
-        plan = PlanEdits.addExercises(plan, friday.id, listOf(catalog.byId("0025")!!, catalog.byId("0043")!!, catalog.byId("0025")!!))
-        // Each exercise once per day.
-        assertEquals(listOf("0025", "0043"), plan.days.first { it.id == friday.id }.items.map { it.exerciseId })
-        plan = PlanEdits.addExercises(plan, friday.id, listOf(catalog.byId("0043")!!, catalog.byId("0464")!!))
-        assertEquals(listOf("0025", "0043", "0464"), plan.days.first { it.id == friday.id }.items.map { it.exerciseId })
-        plan = PlanEdits.moveItem(plan, friday.id, 2, -1)
-        assertEquals(listOf("0025", "0464", "0043"), plan.days.first { it.id == friday.id }.items.map { it.exerciseId })
-        assertEquals(plan, PlanEdits.moveItem(plan, friday.id, 0, -1))
-        plan = PlanEdits.removeItem(plan, friday.id, 0)
-        assertEquals(listOf("0464", "0043"), plan.days.first { it.id == friday.id }.items.map { it.exerciseId })
-        // Moving Friday's day to Monday swaps it with Monday's.
-        val monday = plan.days.first { it.weekday == 1 }
-        plan = PlanEdits.updateDay(plan, friday.id, "Pernas", 1, easy = false)
-        assertEquals(1, plan.days.first { it.id == friday.id }.weekday)
-        assertEquals(5, plan.days.first { it.id == monday.id }.weekday)
-        assertEquals("Pernas", plan.days.first { it.id == friday.id }.label)
-        // Duplicating takes the next free weekday and a new label.
-        val copied = duplicateDay(plan, plan.days.first { it.id == friday.id }, nextFreeWeekday(plan, 1)!!)
-        val copy = copied.days.first { it.id != friday.id && it.id != monday.id }
-        assertEquals(2, copy.weekday)
-        // "Treino A" is free again: Friday's day is called "Pernas" now.
-        assertEquals("Treino A", copy.label)
-        assertEquals(plan.days.first { it.id == friday.id }.items, copy.items)
-        // Untoggling a weekday removes its day.
-        assertEquals(2, PlanEdits.toggleWeekday(copied, 2).days.size)
+        var plan = PlanEdits.addDay(blankCustomPlan().copy(name = "X"))
+        assertEquals(listOf("Treino A", "Treino B"), plan.days.map { it.label })
+        val b = plan.days[1]
+        plan = PlanEdits.addExercises(plan, b.id, listOf(catalog.byId("0025")!!, catalog.byId("0043")!!, catalog.byId("0025")!!))
+        // Each exercise once per workout.
+        assertEquals(listOf("0025", "0043"), plan.days.first { it.id == b.id }.items.map { it.exerciseId })
+        plan = PlanEdits.addExercises(plan, b.id, listOf(catalog.byId("0043")!!, catalog.byId("0464")!!))
+        assertEquals(listOf("0025", "0043", "0464"), plan.days.first { it.id == b.id }.items.map { it.exerciseId })
+        plan = PlanEdits.moveItem(plan, b.id, 2, -1)
+        assertEquals(listOf("0025", "0464", "0043"), plan.days.first { it.id == b.id }.items.map { it.exerciseId })
+        assertEquals(plan, PlanEdits.moveItem(plan, b.id, 0, -1))
+        plan = PlanEdits.removeItem(plan, b.id, 0)
+        assertEquals(listOf("0464", "0043"), plan.days.first { it.id == b.id }.items.map { it.exerciseId })
+        // A new name changes nothing else: no other workout moves or appears.
+        plan = PlanEdits.updateDay(plan, b.id, "Pernas", easy = false)
+        assertEquals(listOf("Treino A", "Pernas"), plan.days.map { it.label })
+        // Moving changes the order, which the suggestion follows.
+        plan = PlanEdits.moveDay(plan, b.id, -1)
+        assertEquals(listOf("Pernas", "Treino A"), plan.days.map { it.label })
+        assertEquals(plan, PlanEdits.moveDay(plan, b.id, -1))
+        // A copy comes right after its workout, with the next free name ("Treino B").
+        val copied = duplicateDay(plan, plan.days.first { it.id == b.id })
+        assertEquals(listOf("Pernas", "Treino B", "Treino A"), copied.days.map { it.label })
+        assertEquals(copied.days[0].items, copied.days[1].items)
+        assertTrue(copied.days[1].id != b.id)
+        // Cleaning keeps the order you chose.
+        assertEquals(copied.days.map { it.id }, PlanEdits.cleaned(copied).days.map { it.id })
     }
 
     @Test
-    fun noFreeWeekdayLeftMeansNoDuplicate() {
+    fun newWorkoutsTakeTheNextFreeName() {
         var plan = blankCustomPlan()
-        (1..7).forEach { plan = PlanEdits.toggleWeekday(plan, it) }
-        assertNull(nextFreeWeekday(plan, 3))
+        repeat(6) { plan = PlanEdits.addDay(plan) }
         assertEquals("Treino G", plan.days.last().label)
+        assertEquals(7, plan.days.map { it.id }.distinct().size)
     }
 
     @Test

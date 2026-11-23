@@ -243,10 +243,10 @@ class PlayerRotationTest {
 
     @Test
     fun kgSurvivesRotation() {
-        // The gym plan from a Monday two weeks ahead: the session is always Treino A, whatever today is.
+        // A copy of the gym plan, nothing done yet: the suggested workout is Treino A, whatever today is.
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         val monday = com.myself.app.export.LisbonTime.today().mondayOfWeek().plusDays(14)
-        TreinoStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, monday.toString()))
+        CustomPlanFixtures.activate(app, CustomPlanFixtures.copyOf(programById(GYM_PLAN_ID)), monday)
         var controller = Robolectric.buildActivity(PlayerHostActivity::class.java).setup()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Começar treino").performSemanticsAction(SemanticsActions.OnClick)

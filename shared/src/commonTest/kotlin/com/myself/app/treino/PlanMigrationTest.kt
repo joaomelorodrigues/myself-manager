@@ -2,6 +2,7 @@ package com.myself.app.treino
 
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
+import com.myself.app.platform.delete
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
 import kotlinx.datetime.LocalDate
@@ -14,8 +15,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The library went from nine plans to two. An active plan that left moves to the new plan of the
- * same kind, and everything saved with the old plans still reads.
+ * The ready-made plans left the app: only plans of yours can be trained. A phone that had a
+ * ready-made (or an older retired) plan active is left without a plan, and everything saved with
+ * those plans still reads.
  */
 class PlanMigrationTest {
     private val today = LocalDate.parse("2026-11-12")
@@ -26,66 +28,33 @@ class PlanMigrationTest {
     }
 
     @Test
-    fun everyOldGymPlanBecomesTheGymPlanAndKeepsItsStart() {
-        listOf("corpo-12", "upper-lower", "ppl-6", "forca-5x5", "semana-ocupada").forEach { old ->
-            val moved = migrateActive(ActivePlan(old, "2026-11-09"), today)
-            assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09", replaced = old), moved, old)
-        }
-    }
-
-    @Test
-    fun everyOldHomePlanBecomesTheHomePlan() {
-        listOf("casa-corpo", "casa-forca", "casa-hiit", "casa-core").forEach { old ->
-            val moved = migrateActive(ActivePlan(old, "2026-11-02"), today)
-            assertEquals(ActivePlan(HOME_PLAN_ID, "2026-11-02", replaced = old), moved, old)
-        }
-    }
-
-    @Test
-    fun aPlanThatWouldAlreadyBeOverStartsAgainThisMonday() {
-        // Started in June: twelve weeks of the new plan ended in September.
-        val moved = migrateActive(ActivePlan("ppl-6", "2026-06-01"), today)!!
-        assertEquals(GYM_PLAN_ID, moved.planId)
-        assertEquals("2026-11-09", moved.start)
-        // A start in the future stays.
-        assertEquals("2026-12-07", migrateActive(ActivePlan("casa-hiit", "2026-12-07"), today)?.start)
-    }
-
-    @Test
-    fun libraryPlansAndUnknownIdsAreHandled() {
-        val gym = ActivePlan(GYM_PLAN_ID, "2026-11-09")
-        assertEquals(gym, migrateActive(gym, today))
-        val home = ActivePlan(HOME_PLAN_ID, "2026-11-09")
-        assertEquals(home, migrateActive(home, today))
-        // An id the app never had (a newer backup, a typo) is no plan: never the gym plan in its place.
+    fun readyMadeAndRetiredPlansLeaveNoActivePlan() {
+        val ids = listOf(GYM_PLAN_ID, HOME_PLAN_ID) + LEGACY_PROGRAMS.map { it.id }
+        ids.forEach { id -> assertNull(migrateActive(ActivePlan(id, "2026-11-09"), today), id) }
+        // An id the app never had (a newer backup, a typo) and a plan of yours that is gone: no plan either.
         assertNull(migrateActive(ActivePlan("plano-x", "2026-11-09"), today))
-        assertNull(migrateActive(ActivePlan("casa-nova", "2026-11-09"), today))
         assertNull(migrateActive(ActivePlan("meu-apagado", "2026-11-09"), today))
-        // A retired plan with an unreadable start moves and starts from the library's first Monday.
-        assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09", replaced = "corpo-12"), migrateActive(ActivePlan("corpo-12", "não é data"), today))
-        // Saved sessions still find a plan for an unknown id (their exercises, their day names).
+        // Saved sessions still find a plan for any id (their exercises, their day names).
         assertEquals(GYM_PLAN_ID, programById("plano-x").id)
+        assertEquals(HOME_PLAN_ID, programById(HOME_PLAN_ID).id)
     }
 
     @Test
-    fun theStoreMovesTheActivePlanOnceAndSavesIt() {
+    fun theStoreReadsAReadyMadePlanAsNoPlan() {
         val root = useFakeFileSystem()
         val store = TreinoStore(root)
-        // As the old app wrote it.
-        (root / "treino-active.json").writeText("""{"planId":"upper-lower","start":"2026-11-09"}""")
-        val first = store.readActive(today)!!
-        assertEquals(GYM_PLAN_ID, first.planId)
-        assertEquals("2026-11-09", first.start)
-        assertEquals("upper-lower", first.replaced)
-        assertTrue((root / "treino-active.json").readText().contains(GYM_PLAN_ID))
-        // Once the note is shown the flag goes, and the file reads like any other.
-        store.writeActive(first.copy(replaced = null))
-        assertFalse((root / "treino-active.json").readText().contains("replaced"))
-        assertEquals(ActivePlan(GYM_PLAN_ID, "2026-11-09"), store.readActive(today))
-        // A backup made with an old plan id imports and moves the same way.
+        // As an earlier version wrote it, with the gym plan active after a retired one.
+        (root / "treino-active.json").writeText("""{"planId":"ginasio-12","start":"2026-11-09","replaced":"upper-lower"}""")
+        assertNull(store.readActive(today))
+        // A backup made with a retired plan id imports as no plan too.
         store.writeActive(ActivePlan("casa-forca", "2026-11-09"))
-        assertEquals(HOME_PLAN_ID, store.readActive(today)?.planId)
-        assertTrue(replacedPlanNote(programById(HOME_PLAN_ID)).contains("histórico"))
+        assertNull(store.readActive(today))
+        // Workouts saved with the gym plan, and no file at all: still no plan.
+        (root / "treino-active.json").delete()
+        store.save(TreinoSession(date = "2026-11-10", week = 1, day = "GA", planId = GYM_PLAN_ID, finishedAt = "x"))
+        assertNull(store.readActive(today))
+        assertFalse((root / "treino-active.json").readText().contains(GYM_PLAN_ID))
+        assertEquals(1, store.list().size)
     }
 
     @Test
@@ -147,7 +116,7 @@ class PlanMigrationTest {
     }
 
     @Test
-    fun progressAndCalendarCarryOverToTheNewPlan() {
+    fun progressAndCalendarKeepTheOldWorkouts() {
         val gym = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val sets = listOf(LoggedSet(60.0, 8, true))
@@ -160,10 +129,7 @@ class PlanMigrationTest {
         // Old gym sessions from the start date count for the gym plan; the home one and the earlier block do not.
         assertEquals(listOf("2026-11-09", "2026-11-11"), sessionsOfPlan(history, gym, start).map { it.date }.sorted())
         assertEquals(960.0, weeklyVolume(sessionsOfPlan(history, gym, start))[0].second, 0.01)
-        // The calendar marks the days already trained, whatever plan the workout was saved with.
-        val cells = planCalendar(gym, start, today, history)
-        assertEquals(DayMark.DONE, cells.first { it.week == 1 && it.dayId == "GA" }.mark)
-        assertEquals(DayMark.DONE, cells.first { it.week == 1 && it.dayId == "GB" }.mark)
-        assertEquals(DayMark.AHEAD, cells.first { it.week == 1 && it.dayId == "GC" }.mark)
+        // The calendar marks the days trained, whatever plan the workout was saved with.
+        assertEquals(listOf("2026-11-02", "2026-11-09", "2026-11-10", "2026-11-11"), trainedCalendar(history).map { it.date.toString() }.sorted())
     }
 }

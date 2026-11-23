@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.ui.theme.HealthSyncTheme
 import java.io.File
+import com.myself.app.platform.plusDays
 import kotlinx.datetime.LocalDate
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -35,35 +36,6 @@ class HomePlanShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = android.app.Application::class)
     fun planosTodos() = shot("planos-todos") {
         PlanLibrary(activeId = GYM_PLAN_ID, onOpen = {}, onBack = {})
-    }
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1700dp-xhdpi", application = android.app.Application::class)
-    fun ginasioFases() = phases(GYM_PLAN_ID, "plano-ginasio", dayLabel = "Seg")
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1700dp-xhdpi", application = android.app.Application::class)
-    fun ginasioSabado() = phases(GYM_PLAN_ID, "plano-ginasio-sabado", dayLabel = "Sáb", only = listOf(0))
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1700dp-xhdpi", application = android.app.Application::class)
-    fun casaFases() = phases(HOME_PLAN_ID, "plano-casa", dayLabel = "Seg")
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1900dp-xhdpi", application = android.app.Application::class)
-    fun casaSabado() = phases(HOME_PLAN_ID, "plano-casa-sabado", dayLabel = "Sáb", only = listOf(0, 3))
-
-    /** One image per phase: tap the day, then each phase chip. */
-    private fun phases(id: String, name: String, dayLabel: String, only: List<Int>? = null) {
-        val program = programById(id)
-        rule.setContent { HealthSyncTheme { PlanDetail(program = program, active = id == GYM_PLAN_ID, onBack = {}, onStart = {}) } }
-        rule.onNodeWithText(dayLabel).performClick()
-        phaseWeeks(program).forEachIndexed { index, (band, weeks) ->
-            if (only != null && index !in only) return@forEachIndexed
-            rule.onNodeWithText(phaseChipLabel(band, weeks)).performScrollTo().performClick()
-            rule.waitForIdle()
-            rule.onRoot().captureRoboImage(File(dir, "$name-fase${index + 1}.png"))
-        }
     }
 
     @Test
@@ -187,7 +159,7 @@ class HomePlanShots {
     fun progressoCasa() = shot("progresso-casa") {
         val program = programById(HOME_PLAN_ID)
         val history = listOf(1 to "EA", 1 to "EB", 1 to "EC", 2 to "EA", 2 to "EB").mapIndexed { index, (week, day) ->
-            val date = dateOf(program, start, week, day)
+            val date = start.plusDays((week - 1) * 7 + listOf("EA", "EB", "EC").indexOf(day) * 2)
             blankSession(date, week, day, false, program).let { s ->
                 s.copy(
                     finishedAt = "${date}T19:00:00+00:00",

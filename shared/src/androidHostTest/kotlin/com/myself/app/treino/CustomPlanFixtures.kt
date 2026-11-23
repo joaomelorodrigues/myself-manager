@@ -38,6 +38,48 @@ object CustomPlanFixtures {
 
     fun catalog(): ExerciseCatalog = runBlocking { Catalog.get() }
 
+    /**
+     * A plan of yours with the workouts, exercises and week-1 doses of [program] (the gym or home
+     * plan that left the app), in the same order, keeping their day ids.
+     */
+    fun copyOf(program: TrainingProgram, id: String = "meu-copia"): CustomPlan = CustomPlan(
+        id = id,
+        name = program.name,
+        weeks = program.weeks,
+        days = program.days.map { day ->
+            CustomDay(
+                id = day.id,
+                label = day.label,
+                easy = day.zone2,
+                items = exercisesFor(program, day.id, 1).distinctBy { it.id }.map { exercise ->
+                    val rx = prescriptionFor(program, 1, exercise, light = false)
+                    CustomItem(
+                        exerciseId = exercise.id,
+                        name = exercise.pt,
+                        datasetName = exercise.name,
+                        target = exercise.target,
+                        secondary = exercise.secondary,
+                        equip = exercise.equip,
+                        steps = exercise.steps,
+                        gif = exercise.gif,
+                        legs = exercise.legs,
+                        sets = rx.sets,
+                        reps = rx.reps,
+                        rest = rx.rest,
+                        rpe = rx.rpe,
+                        note = exercise.note.orEmpty(),
+                    )
+                },
+            )
+        },
+    )
+
+    /** Saves [plan] on the phone and makes it the active plan from [start]. */
+    fun activate(context: PlatformContext, plan: CustomPlan, start: kotlinx.datetime.LocalDate) {
+        CustomPlanStore(context.filesPath).save(plan)
+        TreinoStore(context.filesPath).writeActive(ActivePlan(plan.id, start.toString()))
+    }
+
     /** Downloads succeed at once ([online]) or fail as without a connection. */
     fun installGifs(context: PlatformContext, online: Boolean): GifCache {
         val engine = MockEngine { request ->
@@ -56,14 +98,14 @@ object CustomPlanFixtures {
     private fun item(catalog: ExerciseCatalog, id: String, sets: Int, reps: String, rest: String, note: String = "") =
         catalog.byId(id)!!.toCustomItem().copy(sets = sets, reps = reps, rest = rest, note = note)
 
-    /** Three days from the catalogue, some animations bundled and some not (goblet squats, swing). */
+    /** Three workouts from the catalogue, some animations bundled and some not (goblet squats, swing). */
     fun plan(catalog: ExerciseCatalog = catalog()): CustomPlan = CustomPlan(
         id = "meu-forca3d",
         name = "Força 3 dias",
         weeks = 8,
         days = listOf(
             CustomDay(
-                "Uforca1", 1, "Treino A",
+                "Uforca1", "Treino A",
                 listOf(
                     item(catalog, "0534", 4, "8–10", "90 s", note = "Desce até a anca passar os joelhos."),
                     item(catalog, "0025", 3, "8–10", "2 min"),
@@ -72,7 +114,7 @@ object CustomPlanFixtures {
                 ),
             ),
             CustomDay(
-                "Uforca2", 3, "Treino B",
+                "Uforca2", "Treino B",
                 listOf(
                     item(catalog, "1459", 3, "8–10", "2 min"),
                     item(catalog, "0198", 3, "10–12", "90 s"),
@@ -80,7 +122,7 @@ object CustomPlanFixtures {
                 ),
             ),
             CustomDay(
-                "Uforca3", 5, "Treino C",
+                "Uforca3", "Treino C",
                 listOf(
                     item(catalog, "0314", 3, "8–10", "90 s"),
                     item(catalog, "1760", 3, "10–12", "90 s"),

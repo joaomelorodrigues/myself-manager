@@ -62,12 +62,6 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         open(plan, stored = true)
     }
 
-    /** A copy of a library plan with the exercises and doses of [week]'s phase, not saved yet. */
-    fun duplicate(programId: String, week: Int) {
-        val program = findProgram(programId) ?: return
-        open(duplicateProgram(program, week), stored = false)
-    }
-
     private fun open(plan: CustomPlan, stored: Boolean) {
         _ui.value = BuilderUi(draft = plan, stored = stored, dirty = !stored)
     }
@@ -93,17 +87,26 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
 
     fun setWeeks(weeks: Int?) = change { it.copy(weeks = weeks?.coerceIn(1, MAX_PLAN_WEEKS)) }
 
-    fun toggleWeekday(weekday: Int) = change { PlanEdits.toggleWeekday(it, weekday) }
+    /** A new, empty workout at the end ("Treino C"). Returns its id. */
+    fun addDay(): String? {
+        var added: String? = null
+        change { plan ->
+            val next = PlanEdits.addDay(plan)
+            added = next.days.lastOrNull()?.id
+            next
+        }
+        return added
+    }
 
-    fun updateDay(dayId: String, label: String, weekday: Int, easy: Boolean) =
-        change { PlanEdits.updateDay(it, dayId, label, weekday, easy) }
+    fun updateDay(dayId: String, label: String, easy: Boolean) = change { PlanEdits.updateDay(it, dayId, label, easy) }
+
+    fun moveDay(dayId: String, delta: Int) = change { PlanEdits.moveDay(it, dayId, delta) }
 
     fun removeDay(dayId: String) = change { plan -> plan.copy(days = plan.days.filter { it.id != dayId }) }
 
     fun duplicateDay(dayId: String) = change { plan ->
         val day = plan.days.firstOrNull { it.id == dayId } ?: return@change plan
-        val weekday = nextFreeWeekday(plan, day.weekday) ?: return@change plan
-        duplicateDay(plan, day, weekday)
+        duplicateDay(plan, day)
     }
 
     fun updateItem(dayId: String, index: Int, item: CustomItem) = change { PlanEdits.updateItem(it, dayId, index, item) }
@@ -213,30 +216,20 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
 
 /** The editor's changes to a plan, as plain functions. */
 object PlanEdits {
-    /** A weekday without a day gets a new one ("Treino B"); a weekday with one loses it. */
-    fun toggleWeekday(plan: CustomPlan, weekday: Int): CustomPlan {
-        if (weekday !in 1..7) return plan
-        val existing = plan.days.firstOrNull { it.weekday == weekday }
-        val days = if (existing != null) {
-            plan.days - existing
-        } else {
-            plan.days + CustomDay(id = newCustomDayId(), weekday = weekday, label = nextDayLabel(plan.days))
-        }
-        return plan.copy(days = days.sortedBy { it.weekday })
-    }
+    /** A new, empty workout at the end, with the next free name ("Treino C"). */
+    fun addDay(plan: CustomPlan): CustomPlan =
+        plan.copy(days = plan.days + CustomDay(id = newCustomDayId(), label = nextDayLabel(plan.days)))
 
-    /** New name and weekday for a day. A weekday another day already has swaps with it. */
-    fun updateDay(plan: CustomPlan, dayId: String, label: String, weekday: Int, easy: Boolean): CustomPlan {
-        val day = plan.days.firstOrNull { it.id == dayId } ?: return plan
-        val other = plan.days.firstOrNull { it.weekday == weekday && it.id != dayId }
-        val days = plan.days.map {
-            when {
-                it.id == dayId -> it.copy(label = label, weekday = weekday.coerceIn(1, 7), easy = easy)
-                other != null && it.id == other.id -> it.copy(weekday = day.weekday)
-                else -> it
-            }
-        }
-        return plan.copy(days = days.sortedBy { it.weekday })
+    /** New name for a workout, and whether it is easy cardio. Its place in the plan stays. */
+    fun updateDay(plan: CustomPlan, dayId: String, label: String, easy: Boolean): CustomPlan =
+        plan.copy(days = plan.days.map { if (it.id == dayId) it.copy(label = label, easy = easy) else it })
+
+    /** Moves a workout up ([delta] −1) or down (+1) in the plan's order. */
+    fun moveDay(plan: CustomPlan, dayId: String, delta: Int): CustomPlan {
+        val index = plan.days.indexOfFirst { it.id == dayId }
+        val target = index + delta
+        if (index < 0 || target !in plan.days.indices) return plan
+        return plan.copy(days = plan.days.toMutableList().also { it.add(target, it.removeAt(index)) })
     }
 
     /** Adds the exercises the day does not have yet, at its end, each with a dose that suits it. */
@@ -269,7 +262,7 @@ object PlanEdits {
     /** Trims names and writes reps and rest the way the player reads them. */
     fun cleaned(plan: CustomPlan): CustomPlan = plan.copy(
         name = plan.name.trim(),
-        days = plan.days.sortedBy { it.weekday }.map { day ->
+        days = plan.days.map { day ->
             day.copy(
                 label = day.label.trim(),
                 items = day.items.map { item ->

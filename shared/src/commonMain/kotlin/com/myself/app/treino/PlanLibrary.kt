@@ -27,20 +27,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,11 +58,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.export.LisbonTime
-import com.myself.app.platform.localDateNow
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_copy
 import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_event
 import com.myself.app.resources.ic_fitness
@@ -84,19 +78,12 @@ import com.myself.app.ui.theme.Navy
 import com.myself.app.ui.theme.TextTertiary
 import kotlinx.coroutines.flow.drop
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import kotlin.time.Instant
 
 const val HOME_SECTION_TITLE = "Em casa · sem máquinas"
 
-/**
- * Every plan in one list, no sections: yours first, then the gym and the home plan. Each card
- * says where it is done; "Criar plano" closes the list.
- */
+/** Your plans in one list, and "Criar plano" at the end. There are no ready-made plans. */
 @Composable
 fun PlanLibrary(
     activeId: String?,
@@ -107,7 +94,7 @@ fun PlanLibrary(
     // Your plans follow saves, deletes and imports.
     val stored by CustomPlanRegistry.plans.collectAsState()
     val mine = remember(stored) { CustomPlanRegistry.livePrograms() }
-    val plans = mine + PROGRAMS.filter { !it.home } + PROGRAMS.filter { it.home }
+    val plans = mine
     Column(
         Modifier
             .fillMaxSize()
@@ -139,9 +126,9 @@ fun PlanLibrary(
     }
 }
 
-/** Where a plan is done, for its card: with sections gone, the card says it. */
-internal fun placeLabel(program: TrainingProgram): String = when {
-    program.custom -> if (program.home) "Feito por ti · sem cargas" else "Feito por ti"
+/** What a plan's card says it is: every plan is yours, so only one without loads says so. */
+internal fun placeLabel(program: TrainingProgram): String? = when {
+    program.custom -> if (program.home) "Sem cargas" else null
     program.home -> "Em casa"
     else -> "No ginásio"
 }
@@ -173,8 +160,9 @@ private fun PlanPoster(program: TrainingProgram, active: Boolean, onClick: () ->
                 ),
             )
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Badge(placeLabel(program), filled = false)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    placeLabel(program)?.let { Badge(it, filled = false) }
+                    Spacer(Modifier.weight(1f))
                     if (active) Badge("Ativo", filled = true, check = true)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,8 +229,6 @@ fun PlanDetail(
     onStart: (LocalDate) -> Unit,
     /** A plan of yours: opens the editor. */
     onEdit: (() -> Unit)? = null,
-    /** A library plan: a copy to edit, with the exercises and doses of the week given (the phase shown). */
-    onDuplicate: ((Int) -> Unit)? = null,
 ) {
     var dayIndex by rememberSaveable { mutableIntStateOf(0) }
     // Which phase to show: its weeks, exercises and doses.
@@ -299,12 +285,12 @@ fun PlanDetail(
             }
         },
     ) { padding ->
-        // Pinned in the sticky header below, so another day is one tap away at any scroll position.
+        // Pinned in the sticky header below, so another workout is one tap away at any scroll position.
         val dayChips: @Composable () -> Unit = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Semana tipo", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+                Text("Treinos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
                 Text(
-                    "${day.label} · ${durationLabel(sessionSeconds(program, week, exercises, light = false))}",
+                    durationLabel(sessionSeconds(program, week, exercises, light = false)),
                     style = MaterialTheme.typography.labelLarge,
                     color = Muted,
                     maxLines = 1,
@@ -319,7 +305,7 @@ fun PlanDetail(
                     FilterChip(
                         selected = index == dayIndex,
                         onClick = { dayIndex = index },
-                        label = { Text(sessionChipLabel(program, item.id)) },
+                        label = { Text(item.label) },
                         shape = RoundedCornerShape(20.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Blue,
@@ -422,8 +408,8 @@ fun PlanDetail(
                             MetaChip(Res.drawable.ic_level, program.level)
                         }
                     }
-                    // A ready plan says what it is about. For a plan of yours the summary only repeats
-                    // the days, which the chips below already show.
+                    // A retired ready plan says what it is about. For a plan of yours the summary only
+                    // repeats the workouts, which the chips below already show.
                     if (!program.custom) {
                         Text(
                             program.summary,
@@ -432,13 +418,6 @@ fun PlanDetail(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                    }
-                    if (onDuplicate != null) {
-                        OutlinedButton(onClick = { onDuplicate(week) }, modifier = Modifier.heightIn(min = 48.dp).testTag("plan-duplicate")) {
-                            Icon(painterResource(Res.drawable.ic_copy), contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (phases.size > 1) "Duplicar e editar (${weeksLabel(shownPhase!!.second)})" else "Duplicar e editar")
-                        }
                     }
                     if (program.custom) {
                         CustomPlanRegistry.definition(program.id)?.let { plan ->
@@ -538,68 +517,26 @@ private fun HeroAction(label: String, icon: DrawableResource, onClick: () -> Uni
 }
 
 /**
- * "Mudar de plano?" with "Começar hoje" and "Outro dia" (a calendar): the same start for every
- * plan, from its page or from the editor. [open] shows the first dialog.
+ * "Mudar de plano?": the plan starts today (its weeks count from here), from its page or from the
+ * editor. [open] shows the dialog.
  */
 @Composable
 internal fun StartPlanDialogs(name: String, open: Boolean, onDismiss: () -> Unit, onStart: (LocalDate) -> Unit) {
-    var pickDay by rememberSaveable { mutableStateOf(false) }
-    if (open) {
-        com.myself.app.ui.theme.DismissDialog(
-            onDismiss = onDismiss,
-            title = "Mudar de plano?",
-            confirm = {
-                androidx.compose.material3.Button(onClick = {
-                    onDismiss()
-                    onStart(LisbonTime.today())
-                }) { Text("Começar hoje") }
-            },
-            dismiss = {
-                androidx.compose.material3.TextButton(onClick = {
-                    onDismiss()
-                    pickDay = true
-                }) { Text("Outro dia") }
-            },
-        ) {
-            Text("$name passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
-        }
-    }
-    if (pickDay) {
-        StartDayPicker(
-            initial = localDateNow(),
-            onPick = { date ->
-                pickDay = false
-                onStart(date)
-            },
-            onDismiss = { pickDay = false },
-        )
-    }
-}
-
-/** Calendar for "Outro dia". The picker works in UTC millis, so the day is read back in UTC. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StartDayPicker(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                val millis = state.selectedDateMillis
-                if (millis == null) {
-                    onDismiss()
-                } else {
-                    onPick(Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date)
-                }
-            }) { Text("OK") }
+    if (!open) return
+    com.myself.app.ui.theme.DismissDialog(
+        onDismiss = onDismiss,
+        title = "Mudar de plano?",
+        confirm = {
+            androidx.compose.material3.Button(onClick = {
+                onDismiss()
+                onStart(LisbonTime.today())
+            }) { Text("Começar") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+        dismiss = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancelar") }
         },
     ) {
-        DatePicker(state = state)
+        Text("$name passa a ser o plano ativo. Os treinos já feitos ficam no histórico.")
     }
 }
 

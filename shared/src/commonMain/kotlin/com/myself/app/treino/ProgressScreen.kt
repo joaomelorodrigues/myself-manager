@@ -124,7 +124,7 @@ fun ProgressScreen(
                 VolumeChart(shown)
             }
             BestLifts(finished)
-            MonthCard(planCalendar(program, start, today, finished), today)
+            MonthCard(trainedCalendar(finished), today, planned = false)
             Spacer(Modifier.height(8.dp))
         }
     }

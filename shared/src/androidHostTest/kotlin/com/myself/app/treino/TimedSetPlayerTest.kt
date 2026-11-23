@@ -166,14 +166,30 @@ class TimedSetPlayerTest {
     @Test
     fun countdownTicksTheSetAndStartsTheRest() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        // An old interval plan moves to the home plan; Saturday is its intervals day.
-        TreinoStore(app.filesPath).writeActive(ActivePlan("casa-hiit", LisbonTime.today().toString()))
+        // A plan of yours with intervals: the third exercise is done against the clock.
+        val plan = CustomPlan(
+            id = "meu-intervalos",
+            name = "Intervalos",
+            days = listOf(
+                CustomDay("UF", "Força", listOf(CustomItem("0043", "Agachamento"))),
+                CustomDay(
+                    "UI", "Cardio e core",
+                    listOf(
+                        CustomItem("1001", "Aquecimento", sets = 1, reps = "5 min", rest = "—"),
+                        CustomItem("1002", "Walk out", sets = 2, reps = "8", rest = "30 s"),
+                        CustomItem("3220", "Jumping jacks", sets = 3, reps = "30 s", rest = "30 s"),
+                    ),
+                ),
+            ),
+        )
+        CustomPlanStore(app.filesPath).save(plan)
+        TreinoStore(app.filesPath).writeActive(ActivePlan(plan.id, LisbonTime.today().toString()))
         val model = TreinoViewModel(app)
-        assertEquals(HOME_PLAN_ID, model.ui.value.planId)
-        assertEquals(replacedPlanNote(programById(HOME_PLAN_ID)), model.ui.value.banner)
-        model.open(1, "ED")
+        assertEquals(plan.id, model.ui.value.planId)
+        model.escolherTreino("UI")
+        assertEquals("UI", model.ui.value.day)
         assertEquals(1, model.ui.value.week)
-        // Exercise 2: jumping jacks, 30 s on and 30 s rest.
+        // Exercise 3: jumping jacks, 30 s on and 30 s rest.
         model.startWork(2, 0)
         val work = model.ui.value.work
         assertNotNull(work)

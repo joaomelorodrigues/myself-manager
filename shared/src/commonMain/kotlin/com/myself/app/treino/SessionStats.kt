@@ -96,43 +96,22 @@ fun bestReps(history: List<TreinoSession>, limit: Int = 4): List<Pair<String, In
 data class WeekDot(val label: String, val state: String, val today: Boolean = false)
 
 /**
- * This week, Monday to Sunday. Without a plan ([program] null) nothing is planned: only the days
- * already trained show, as done.
+ * This week, Monday to Sunday: the days with a finished workout are done (whatever plan it was
+ * saved with), and with a plan today is marked. Nothing is planned: you pick when to train.
  */
-fun weekStrip(
-    program: TrainingProgram?,
-    start: LocalDate,
-    today: LocalDate,
-    finished: List<TreinoSession>,
-): List<WeekDot> {
+fun weekStrip(today: LocalDate, finished: List<TreinoSession>, hasPlan: Boolean): List<WeekDot> {
     val labels = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
     val monday = today.mondayOfWeek()
-    // A day with a finished workout is done, whatever plan it was saved with (the plan may have changed since).
     val done = trainedDates(finished)
     return labels.mapIndexed { index, label ->
         val date = monday.plusDays(index.toLong())
-        val slot = program?.let { slotOn(it, start, date) ?: previewSlot(it, start, date) }
         val state = when {
-            program == null -> if (date.toString() in done) "feito" else "descanso"
-            slot == null -> "descanso"
             date.toString() in done -> "feito"
-            date == today -> "hoje"
-            else -> "planeado"
+            hasPlan && date == today -> "hoje"
+            else -> "sem treino"
         }
         WeekDot(label, state, today = date == today)
     }
-}
-
-/** Training weekdays stay visible before the plan's start date. */
-private fun previewSlot(
-    program: TrainingProgram,
-    start: LocalDate,
-    date: LocalDate,
-): SessionPick? {
-    if (!date.isBefore(start)) return null
-    val index = program.pattern[date.dayOfWeek.isoDayNumber - 1]
-    if (index < 0) return null
-    return SessionPick(1, program.days[index].id, date)
 }
 
 fun currentStreak(finished: List<TreinoSession>, today: LocalDate): Int {
@@ -154,32 +133,7 @@ fun currentStreak(finished: List<TreinoSession>, today: LocalDate): Int {
 private fun trainedDates(sessions: List<TreinoSession>): Set<String> =
     sessions.filter { it.finishedAt != null }.map { it.date }.toSet()
 
-/**
- * The plan's sessions, week by week. A planned day with a finished workout is done, whatever plan
- * the workout was saved with: after a plan is replaced, the days already trained stay done.
- */
-fun planCalendar(
-    program: TrainingProgram,
-    start: LocalDate,
-    today: LocalDate,
-    finished: List<TreinoSession>,
-): List<CalendarCell> {
-    val done = trainedDates(finished)
-    return (1..program.weeks).flatMap { week ->
-        program.days.map { day ->
-            val date = dateOf(program, start, week, day.id)
-            val mark = when {
-                date.toString() in done -> DayMark.DONE
-                date.isAfter(today) -> DayMark.AHEAD
-                date == today -> DayMark.TODAY
-                else -> DayMark.MISSED
-            }
-            CalendarCell(week, day.id, date, mark)
-        }
-    }
-}
-
-/** Without a plan nothing is planned or missed: the calendar marks the days trained, and nothing else. */
+/** Nothing is planned or missed: the calendar marks the days trained, and nothing else. */
 fun trainedCalendar(finished: List<TreinoSession>): List<CalendarCell> =
     finished.filter { it.finishedAt != null }.mapNotNull { session ->
         val date = runCatching { LocalDate.parse(session.date) }.getOrNull() ?: return@mapNotNull null

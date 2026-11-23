@@ -1,10 +1,7 @@
 package com.myself.app.treino
 
-import com.myself.app.platform.isAfter
 import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
-import com.myself.app.platform.plusDays
-import com.myself.app.platform.plusWeeks
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
@@ -12,7 +9,8 @@ import kotlinx.datetime.isoDayNumber
 data class ProgramDay(
     val id: String,
     val label: String,
-    val weekdayName: String,
+    /** The weekday the retired library plans trained this session on. Plans of yours have none. */
+    val weekdayName: String = "",
     /** The session in the first phase (stage 0). */
     val exercises: List<PlanExercise>,
     /**
@@ -57,8 +55,11 @@ data class TrainingProgram(
     val recommended: Boolean = false,
     val reason: String? = null,
     val days: List<ProgramDay>,
-    /** Monday-first. -1 is rest. Index points at [days]. */
-    val pattern: List<Int>,
+    /**
+     * The retired library plans' usual week, Monday-first (-1 rest, otherwise an index into [days]).
+     * Kept with their data only: no plan is tied to weekdays any more, you pick each workout.
+     */
+    val pattern: List<Int> = emptyList(),
     val altPattern: List<Int>? = null,
     val phases: List<PhaseBand>,
     val linear: Boolean = false,
@@ -72,12 +73,13 @@ data class TrainingProgram(
     val custom: Boolean = false,
 )
 
-data class SessionPick(val week: Int, val dayId: String, val date: LocalDate)
-
 const val GYM_PLAN_ID = "ginasio-12"
 const val HOME_PLAN_ID = "casa-12"
 
-/** The library: one plan for the gym (recommended) and one for home (`GymPlan.kt`, `HomePrograms.kt`). */
+/**
+ * The ready-made gym and home plans (`GymPlan.kt`, `HomePrograms.kt`). They left the app: only plans
+ * of yours can be trained. They stay here so workouts saved with them keep their exercises and doses.
+ */
 val PROGRAMS: List<TrainingProgram> by lazy { listOf(GYM_PLAN, HOME_PLAN) }
 
 /** The library and every plan that left it, so sessions saved with an old plan still find their exercises. */
@@ -212,86 +214,19 @@ fun weekOf(start: LocalDate, date: LocalDate, weeks: Int): Int {
     return count.coerceIn(1, weeks)
 }
 
-fun slotOn(
-    program: TrainingProgram,
-    start: LocalDate,
-    date: LocalDate,
-): SessionPick? {
-    if (date.isBefore(start)) return null
-    val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
-    if (date.isAfter(end)) return null
-    val week = weekOf(start, date, program.weeks)
-    val pattern = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
-    val index = pattern[date.dayOfWeek.isoDayNumber - 1]
-    if (index < 0) return null
-    return SessionPick(week, program.days[index].id, date)
-}
-
 /**
- * The session after [today]. When today is itself a training day, this is the
- * following one, so Hoje does not repeat the hero in "Próximo treino".
+ * The workout to suggest: the one after the last you finished with this plan, in the plan's order
+ * (A, B, C, A…), or the first while there is none. Only a suggestion: you pick the workout.
  */
-fun nextWorkout(
-    program: TrainingProgram,
-    start: LocalDate,
-    today: LocalDate,
-): SessionPick {
-    val upcoming = pickSession(program, start, today)
-    if (upcoming.date != today) return upcoming
-    val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
-    var date = today.plusDays(1)
-    while (!date.isAfter(end)) {
-        slotOn(program, start, date)?.let { return it }
-        date = date.plusDays(1)
-    }
-    return upcoming
-}
-
-fun pickSession(
-    program: TrainingProgram,
-    start: LocalDate,
-    today: LocalDate,
-): SessionPick {
-    val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
-    if (today.isBefore(start)) {
-        var date = start
-        repeat(7) {
-            slotOn(program, start, date)?.let { return it }
-            date = date.plusDays(1)
-        }
-    }
-    val cursor = if (today.isAfter(end)) end else today
-    val forward = !today.isAfter(end)
-    var date = cursor
-    repeat(8) {
-        slotOn(program, start, date)?.let { return it }
-        date = if (forward) date.plusDays(1) else date.minusDays(1)
-    }
-    return SessionPick(program.weeks, program.days.last().id, end)
-}
-
-fun dateOf(
-    program: TrainingProgram,
-    start: LocalDate,
-    week: Int,
-    dayId: String,
-): LocalDate {
-    val monday = start.plusWeeks((week - 1).toLong()).mondayOfWeek()
-    val pattern = if (program.altPattern != null && week % 2 == 0) program.altPattern else program.pattern
-    val dayIndex = program.days.indexOfFirst { it.id == dayId }
-    val offset = pattern.indexOf(dayIndex).coerceAtLeast(0)
-    return monday.plusDays(offset.toLong())
+fun suggestedDay(program: TrainingProgram, finished: List<TreinoSession>): String? {
+    val ids = program.days.map { it.id }
+    if (ids.isEmpty()) return null
+    val last = finished
+        .filter { it.finishedAt != null && it.planId == program.id && it.day in ids }
+        .maxWithOrNull(compareBy<TreinoSession>({ it.date }, { it.finishedAt }))
+        ?: return ids.first()
+    return ids[(ids.indexOf(last.day) + 1) % ids.size]
 }
 
 /** Monday of the ISO week holding this date (java `with(DayOfWeek.MONDAY)`). */
 internal fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)
-
-private val SHORT_DAYS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-
-/** Weekdays this session falls on in the plan's usual week, e.g. "Seg · Qui". */
-fun sessionChipLabel(program: TrainingProgram, dayId: String): String {
-    val hits = program.pattern.mapIndexedNotNull { index, slot ->
-        if (program.days.getOrNull(slot)?.id == dayId) SHORT_DAYS[index] else null
-    }
-    return if (hits.isEmpty()) "—" else hits.joinToString(" · ")
-}

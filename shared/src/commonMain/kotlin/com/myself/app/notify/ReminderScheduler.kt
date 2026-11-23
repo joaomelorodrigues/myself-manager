@@ -99,12 +99,14 @@ object ReminderScheduler {
 
     /** Without a plan nothing is scheduled (and an earlier reminder is cancelled). */
     private fun scheduleTraining(context: PlatformContext, afternoon: Boolean) {
-        val active = TreinoStore(context.filesPath).readActive()
+        val store = TreinoStore(context.filesPath)
+        val active = store.readActive()
         val now = lisbonNow()
         val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
         val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
         val action = if (afternoon) ACTION_TRAIN else ACTION_MORNING
-        val next = nextTrainingReminder(active, now, hour, minute, trainedDays(context))
+        val finished = store.list().filter { it.finishedAt != null }
+        val next = nextTrainingReminder(active, now, hour, minute, trainedDays(context), finished = finished)
         if (next == null) {
             cancel(context, action)
             return

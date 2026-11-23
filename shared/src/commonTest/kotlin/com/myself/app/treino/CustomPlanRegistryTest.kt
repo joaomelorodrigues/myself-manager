@@ -1,11 +1,8 @@
 package com.myself.app.treino
 
-import com.myself.app.platform.plusWeeks
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -132,24 +129,5 @@ class CustomPlanRegistryTest {
         assertEquals(1, store.all().size)
         assertEquals("Novo nome", programById("meu-teste01").name)
         assertEquals(4, programById("meu-teste01").weeks)
-    }
-
-    @Test
-    fun theScheduleUsesYourWeekdays() {
-        val root = useFakeFileSystem()
-        CustomPlanStore(root).save(samplePlan())
-        val program = programById("meu-teste01")
-        val start = LocalDate(2026, 11, 16) // a Monday
-        assertEquals("Uaaaaa0", slotOn(program, start, start)?.dayId)
-        assertNull(slotOn(program, start, LocalDate(2026, 11, 17)))
-        assertEquals("Uaaaaa1", slotOn(program, start, LocalDate(2026, 11, 19))?.dayId)
-        assertEquals("Uaaaaa2", slotOn(program, start, LocalDate(2026, 11, 21))?.dayId)
-        // Eight weeks, then the plan is over.
-        assertNull(slotOn(program, start, start.plusWeeks(8)))
-        assertEquals(SessionPick(1, "Uaaaaa1", LocalDate(2026, 11, 19)), nextWorkout(program, start, start))
-        assertEquals(LocalDate(2026, 11, 26), dateOf(program, start, 2, "Uaaaaa1"))
-        // The reminder fires on the next training day.
-        val alarm = com.myself.app.notify.nextTrainingAlarm(program, start, LocalDateTime(LocalDate(2026, 11, 17), LocalTime(9, 0)), 18, 0, emptySet())
-        assertEquals(LocalDate(2026, 11, 19), alarm?.date)
     }
 }

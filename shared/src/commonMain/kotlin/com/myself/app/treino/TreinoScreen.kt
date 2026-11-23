@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,8 @@ fun TreinoScreen(
     onOpenPlans: () -> Unit = {},
     onOpenDetail: (String) -> Unit = {},
     onStartPlan: (String, LocalDate) -> Unit = { _, _ -> },
+    /** Picks which of the plan's workouts to do now. */
+    onPickWorkout: (String) -> Unit = {},
     onCancel: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
     onSkip: () -> Unit = {},
@@ -154,14 +157,6 @@ fun TreinoScreen(
                     } else {
                         null
                     },
-                    onDuplicate = if (program.custom) {
-                        null
-                    } else {
-                        { week ->
-                            builder.duplicate(program.id, week)
-                            onOpenEditor()
-                        }
-                    },
                 )
             }
             page == "editor" -> {
@@ -211,6 +206,7 @@ fun TreinoScreen(
                     onFinish = onFinish,
                     onOpenPlans = onOpenPlans,
                     onResume = onResume,
+                    onPickWorkout = onPickWorkout,
                     onViewPlan = { planId?.let(onOpenDetail) },
                     onEditPlan = if (planId != null && programById(planId).custom) {
                         {
@@ -247,16 +243,14 @@ private fun NoPlan(history: Int, onCreate: () -> Unit, onLibrary: () -> Unit) {
     ) {
         Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         NoPlanCard(onCreate = onCreate, onLibrary = onLibrary)
-        Text(
-            if (history > 0) {
-                "Os treinos já feitos continuam em Progresso. Com um plano, aqui aparece o treino de cada dia, com os exercícios e o tempo."
-            } else {
-                "Com um plano, aqui aparece o treino de cada dia, com os exercícios e o tempo. Podes mudar de plano quando quiseres."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        if (history > 0) {
+            Text(
+                "Os treinos já feitos continuam em Progresso.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Muted,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
     }
 }
 
@@ -268,6 +262,7 @@ private fun Lista(
     onFinish: (Boolean) -> Unit,
     onOpenPlans: () -> Unit,
     onResume: () -> Unit,
+    onPickWorkout: (String) -> Unit = {},
     onViewPlan: () -> Unit = {},
     onEditPlan: (() -> Unit)? = null,
 ) {
@@ -309,6 +304,10 @@ private fun Lista(
             onEdit = onEditPlan,
         )
         com.myself.app.ui.theme.SectionLabel("Hoje")
+        // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
+        if (program.days.size > 1) {
+            WorkoutChips(program.days, selected = state.day, onPick = onPickWorkout)
+        }
         com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -426,6 +425,26 @@ private fun Lista(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** One chip per workout of the plan; the one picked for now is filled. */
+@Composable
+private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (String) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("treino-escolha"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        days.forEach { day ->
+            androidx.compose.material3.FilterChip(
+                selected = day.id == selected,
+                onClick = { onPick(day.id) },
+                label = { Text(day.label, maxLines = 1) },
+                shape = RoundedCornerShape(20.dp),
+                colors = chipColors(),
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
     }
 }
 

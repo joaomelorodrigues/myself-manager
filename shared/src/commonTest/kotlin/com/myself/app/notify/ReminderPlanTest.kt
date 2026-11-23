@@ -21,12 +21,13 @@ class ReminderPlanTest {
     }
 
     @Test
-    fun trainingAlarmSkipsRestDays() {
+    fun trainingAlarmComesEveryDayUntilTrained() {
+        // No weekday is a rest day: you pick when to train.
         val plan = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val tuesdayMorning = LocalDateTime(2026, 11, 10, 9, 0)
         val next = nextTrainingAlarm(plan, start, tuesdayMorning, 18, 0)!!
-        assertEquals(11, next.day)
+        assertEquals(10, next.day)
         assertEquals(18, next.hour)
     }
 
@@ -37,7 +38,7 @@ class ReminderPlanTest {
         val mondayMorning = LocalDateTime(2026, 11, 9, 9, 0)
         assertEquals(9, nextTrainingAlarm(plan, start, mondayMorning, 18, 0)!!.day)
         val trained = setOf(LocalDate.parse("2026-11-09"))
-        assertEquals(11, nextTrainingAlarm(plan, start, mondayMorning, 18, 0, trained = trained)!!.day)
+        assertEquals(10, nextTrainingAlarm(plan, start, mondayMorning, 18, 0, trained = trained)!!.day)
     }
 
     @Test

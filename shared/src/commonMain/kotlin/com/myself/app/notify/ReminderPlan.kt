@@ -6,11 +6,13 @@ import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.hhmm
 import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
+import com.myself.app.platform.plusWeeks
 import com.myself.app.treino.ActivePlan
 import com.myself.app.treino.TrainingProgram
+import com.myself.app.treino.TreinoSession
 import com.myself.app.treino.program
 import com.myself.app.treino.startDate
-import com.myself.app.treino.slotOn
+import com.myself.app.treino.suggestedDay
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -63,8 +65,9 @@ private fun LocalTime.minusMinutesWrapped(minutes: Long): LocalTime {
 }
 
 /**
- * Next time at [hour]:[minute] on a day this plan actually trains and that has not been trained yet.
- * Null when the plan has no training day in the next three weeks (finished plan), so nothing fires.
+ * Next time at [hour]:[minute] on a day not trained yet, from the plan's start until its last week.
+ * No weekday is a training day (you pick when to train), so it comes each day until you train.
+ * Null once the plan is over, so nothing fires.
  */
 fun nextTrainingAlarm(
     program: TrainingProgram,
@@ -75,22 +78,24 @@ fun nextTrainingAlarm(
     trained: Set<LocalDate> = emptySet(),
     zone: TimeZone = LisbonTime.zone,
 ): LocalDateTime? {
-    var date = now.date
-    repeat(21) {
+    val end = start.plusWeeks(program.weeks.toLong()).minusDays(1)
+    var date = maxOf(now.date, start)
+    repeat(8) {
+        if (date > end) return null
         val at = at(date, hour, minute, zone)
-        if (date !in trained && slotOn(program, start, date) != null && after(at, now, zone)) return at
+        if (date !in trained && after(at, now, zone)) return at
         date = date.plusDays(1)
     }
     return null
 }
 
-/** A workout reminder: when, for which plan, and the session of that day ("Treino A"). */
+/** A workout reminder: when, for which plan, and the workout it suggests ("Treino A"). */
 data class TrainingReminder(val program: TrainingProgram, val at: LocalDateTime, val session: String)
 
 /**
- * The next workout reminder for the active plan. Null without a plan (there is nothing to remind
- * of, and no plan is chosen for you), with a plan the app does not know, or when the plan has no
- * training day ahead.
+ * The next workout reminder for the active plan, naming the workout after the last one in
+ * [finished]. Null without a plan (there is nothing to remind of, and no plan is chosen for you),
+ * with a plan the app does not know, or once the plan is over.
  */
 fun nextTrainingReminder(
     active: ActivePlan?,
@@ -99,12 +104,12 @@ fun nextTrainingReminder(
     minute: Int,
     trained: Set<LocalDate> = emptySet(),
     zone: TimeZone = LisbonTime.zone,
+    finished: List<TreinoSession> = emptyList(),
 ): TrainingReminder? {
     val program = active?.program() ?: return null
-    val start = active.startDate()
-    val at = nextTrainingAlarm(program, start, now, hour, minute, trained, zone) ?: return null
-    val pick = slotOn(program, start, at.date)
-    val session = program.days.firstOrNull { it.id == pick?.dayId }?.label ?: "Treino"
+    val at = nextTrainingAlarm(program, active.startDate(), now, hour, minute, trained, zone) ?: return null
+    val next = suggestedDay(program, finished)
+    val session = program.days.firstOrNull { it.id == next }?.label ?: "Treino"
     return TrainingReminder(program, at, session)
 }
 

@@ -22,10 +22,10 @@ import okio.FileSystem
 import okio.Path
 
 /*
- * "Criar o meu plano": plans you build from the exercise catalogue, or copy from the gym or home
- * plan and change. They live in one JSON file on the phone (and in the backup), and become an
- * ordinary TrainingProgram at runtime, so the home card, the player, durations, reminders,
- * nutrition, history and the NAS upload treat them like the library plans.
+ * "Criar o meu plano": plans you build from the exercise catalogue. A plan is a list of workouts
+ * (Treino A, B, C…) with no weekdays: you pick the workout each time. They live in one JSON file
+ * on the phone (and in the backup), and become an ordinary TrainingProgram at runtime, so the
+ * home card, the player, durations, reminders, history and the NAS upload read them as before.
  *
  * Each exercise keeps a copy of what it shows (name, muscles, steps, GIF) next to its catalogue
  * id. A plan therefore reads without the catalogue, and a session saved with it still finds its
@@ -65,12 +65,14 @@ data class CustomItem(
     val note: String = "",
 )
 
+/**
+ * One workout of the plan. The list order is the plan's order, which the suggestion follows (after
+ * A comes B). Files from before workouts left the weekdays carry a "weekday" too, which is ignored.
+ */
 @Serializable
 data class CustomDay(
     /** Stable id, also in the session file name (treino_<date>_<id>.json). */
     val id: String,
-    /** ISO weekday, 1 = Monday … 7 = Sunday. One day per weekday. */
-    val weekday: Int,
     val label: String,
     val items: List<CustomItem> = emptyList(),
     /** Easy cardio: not a gym day for nutrition and left out of the card's session length (like zone 2). */
@@ -111,13 +113,6 @@ private val customJson = Json {
 fun encodeCustomPlans(plans: List<CustomPlan>): String = customJson.encodeToString(CustomPlansFile(plans = plans))
 
 fun decodeCustomPlans(text: String): List<CustomPlan> = customJson.decodeFromString<CustomPlansFile>(text).plans
-
-private val WEEKDAY_NAMES = listOf("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
-private val WEEKDAY_SHORT = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
-
-fun weekdayName(weekday: Int): String = WEEKDAY_NAMES.getOrElse(weekday - 1) { "" }
-
-fun weekdayShort(weekday: Int): String = WEEKDAY_SHORT.getOrElse(weekday - 1) { "" }
 
 /** Equipment with nothing to load: a plan made only of these counts its sets in reps, like the home plan. */
 private val NO_LOAD_EQUIPMENT = setOf(
@@ -172,24 +167,19 @@ fun CatalogExercise.toCustomItem(): CustomItem {
     )
 }
 
-/** The plan at runtime: one ProgramDay per weekday, one phase, each exercise with its own dose. */
+/** The plan at runtime: one ProgramDay per workout, in order, one phase, each exercise with its own dose. */
 fun CustomPlan.toProgram(): TrainingProgram {
-    val sorted = days.sortedBy { it.weekday }
-    val programDays = sorted.map { day ->
+    val programDays = days.map { day ->
         ProgramDay(
             id = day.id,
             label = day.label.ifBlank { "Treino" },
-            weekdayName = weekdayName(day.weekday),
             // One entry per exercise: the player and the history find a logged exercise by its id.
             exercises = day.items.distinctBy { it.exerciseId }.map { it.toPlanExercise() },
             zone2 = day.easy,
         )
     }
-    val pattern = (1..7).map { weekday -> sorted.indexOfFirst { it.weekday == weekday } }
     val total = weeks?.coerceIn(1, MAX_PLAN_WEEKS) ?: ENDLESS_WEEKS
     val items = days.flatMap { it.items }
-    val strength = programDays.count { !it.zone2 }
-    val easy = programDays.size - strength
     val program = TrainingProgram(
         id = id,
         name = name.ifBlank { "O meu plano" },
@@ -198,24 +188,24 @@ fun CustomPlan.toProgram(): TrainingProgram {
         daysPerWeek = programDays.size,
         weeks = total,
         sessionMinutes = 0,
-        summary = summaryOf(sorted),
+        summary = summaryOf(days),
         days = programDays,
-        pattern = pattern,
         phases = listOf(PhaseBand(total, "C", "")),
         home = items.isNotEmpty() && items.all { it.equip in NO_LOAD_EQUIPMENT },
-        rhythmLabel = if (easy > 0 && strength > 0) "$strength dias + cardio" else null,
+        rhythmLabel = workoutCount(programDays.size),
         custom = true,
     )
     return program.copy(sessionMinutes = programSessionSeconds(program) / 60)
 }
 
-/** "Segunda, quarta e sexta · 21 exercícios". */
+/** "1 treino", "3 treinos". */
+fun workoutCount(count: Int): String = if (count == 1) "1 treino" else "$count treinos"
+
+/** "3 treinos · 21 exercícios". */
 private fun summaryOf(days: List<CustomDay>): String {
-    if (days.isEmpty()) return "Ainda sem dias."
-    val names = days.map { weekdayName(it.weekday).lowercase() }
-    val when_ = if (names.size == 1) names.first() else names.dropLast(1).joinToString(", ") + " e " + names.last()
+    if (days.isEmpty()) return "Ainda sem treinos."
     val count = days.flatMap { it.items }.distinctBy { it.exerciseId }.size
-    return "${when_.replaceFirstChar { it.uppercaseChar() }} · $count ${if (count == 1) "exercício" else "exercícios"}."
+    return "${workoutCount(days.size)} · $count ${if (count == 1) "exercício" else "exercícios"}."
 }
 
 fun newCustomPlanId(): String = CUSTOM_PLAN_PREFIX + randomUuid().replace("-", "").take(8)
@@ -223,65 +213,23 @@ fun newCustomPlanId(): String = CUSTOM_PLAN_PREFIX + randomUuid().replace("-", "
 /** Short, file-name safe and unique enough: also part of every session file name. */
 fun newCustomDayId(): String = "U" + randomUuid().replace("-", "").take(6)
 
-/** "Treino A", "Treino B", …: the first letter no other day uses. */
+/** "Treino A", "Treino B", …: the first letter no other workout uses. */
 fun nextDayLabel(days: List<CustomDay>): String {
     val used = days.map { it.label.trim() }.toSet()
     return ('A'..'Z').map { "Treino $it" }.firstOrNull { it !in used } ?: "Treino ${days.size + 1}"
 }
 
-fun blankCustomPlan(): CustomPlan = CustomPlan(id = newCustomPlanId(), name = "", weeks = 12)
+/** A new plan starts with one empty workout, "Treino A", ready for its exercises. */
+fun blankCustomPlan(): CustomPlan =
+    CustomPlan(id = newCustomPlanId(), name = "", weeks = 12, days = listOf(CustomDay(id = newCustomDayId(), label = "Treino A")))
 
-/**
- * A library plan as a plan of yours: each weekday it trains, with the exercises and doses of
- * [week]'s phase. Warm-ups and stretches come along with their minutes.
- */
-fun duplicateProgram(program: TrainingProgram, week: Int): CustomPlan {
-    val days = program.pattern.mapIndexedNotNull { index, slot ->
-        val day = program.days.getOrNull(slot) ?: return@mapIndexedNotNull null
-        CustomDay(
-            id = newCustomDayId(),
-            weekday = index + 1,
-            label = day.label,
-            easy = day.zone2,
-            items = exercisesFor(program, day.id, week).distinctBy { it.id }.map { exercise ->
-                val rx = prescriptionFor(program, week, exercise, light = false)
-                CustomItem(
-                    exerciseId = exercise.id,
-                    name = exercise.pt,
-                    datasetName = exercise.name,
-                    target = exercise.target,
-                    secondary = exercise.secondary,
-                    equip = exercise.equip,
-                    steps = exercise.steps,
-                    gif = exercise.gif,
-                    legs = exercise.legs,
-                    sets = rx.sets,
-                    reps = rx.reps,
-                    rest = rx.rest,
-                    rpe = rx.rpe,
-                    note = exercise.note.orEmpty(),
-                )
-            },
-        )
-    }
-    return CustomPlan(
-        id = newCustomPlanId(),
-        name = "${program.name} (cópia)",
-        weeks = if (program.weeks >= ENDLESS_WEEKS) null else program.weeks.coerceAtMost(MAX_PLAN_WEEKS),
-        days = days,
-        copiedFrom = program.id,
-    )
+/** A copy of [day] right after it, with its own id and the next free label. */
+fun duplicateDay(plan: CustomPlan, day: CustomDay): CustomPlan {
+    val index = plan.days.indexOfFirst { it.id == day.id }
+    if (index < 0) return plan
+    val copy = day.copy(id = newCustomDayId(), label = nextDayLabel(plan.days))
+    return plan.copy(days = plan.days.toMutableList().also { it.add(index + 1, copy) })
 }
-
-/** A copy of [day] on [weekday], with its own id and the next free label. */
-fun duplicateDay(plan: CustomPlan, day: CustomDay, weekday: Int): CustomPlan {
-    val copy = day.copy(id = newCustomDayId(), weekday = weekday, label = nextDayLabel(plan.days))
-    return plan.copy(days = (plan.days + copy).sortedBy { it.weekday })
-}
-
-/** The first weekday after [from] (wrapping round) that has no day yet, or null when all seven are taken. */
-fun nextFreeWeekday(plan: CustomPlan, from: Int): Int? =
-    (1..7).map { ((from - 1 + it) % 7) + 1 }.firstOrNull { weekday -> plan.days.none { it.weekday == weekday } }
 
 /**
  * Reps or time as the player reads them: "8-10" → "8–10", "30s" → "30 s", "30 seg" → "30 s",
@@ -309,10 +257,10 @@ fun validReps(reps: String): Boolean = Regex("\\d").containsMatchIn(reps)
 /** What still stops the plan from being saved, in plain words. Empty when it can be saved. */
 fun planProblems(plan: CustomPlan): List<String> = buildList {
     if (plan.name.isBlank()) add("Dá um nome ao plano.")
-    if (plan.days.isEmpty()) add("Escolhe pelo menos um dia da semana.")
-    plan.days.sortedBy { it.weekday }.forEach { day ->
-        val label = day.label.ifBlank { weekdayName(day.weekday) }
-        if (day.label.isBlank()) add("Dá um nome ao dia de ${weekdayName(day.weekday).lowercase()}.")
+    if (plan.days.isEmpty()) add("Adiciona pelo menos um treino.")
+    plan.days.forEachIndexed { index, day ->
+        val label = day.label.ifBlank { "O ${index + 1}.º treino" }
+        if (day.label.isBlank()) add("Dá um nome ao ${index + 1}.º treino.")
         if (day.items.isEmpty()) add("$label ainda não tem exercícios.")
         day.items.forEach { item ->
             if (!validReps(item.reps)) add("$label: escreve as repetições ou o tempo de ${item.name}.")

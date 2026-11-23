@@ -121,6 +121,7 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             onOpenPlans = { treino.mostrarPlanos() },
             onOpenDetail = { treino.abrirPlano(it) },
             onStartPlan = { id, date -> treino.comecarPlano(id, date) },
+            onPickWorkout = treino::escolherTreino,
             onCancelWorkout = { treino.cancelar() },
             onResumeWorkout = { treino.retomar() },
             onAddSet = treino::adicionarSerie,

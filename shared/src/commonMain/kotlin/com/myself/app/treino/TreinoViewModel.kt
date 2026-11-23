@@ -77,10 +77,6 @@ private val TODAY_PAGES = setOf("hoje", "lista", "sessao", "resumo")
 /** Said once when the active plan went away (deleted): calm, the history is all there. */
 internal const val NO_PLAN_NOTE = "Ficaste sem plano ativo. Os treinos feitos ficam no histórico; cria ou escolhe outro quando quiseres."
 
-/** Said once after a plan that left the library was replaced by the new one. Nothing is lost, so nothing alarming. */
-internal fun replacedPlanNote(program: TrainingProgram): String =
-    "O teu plano passou a ser ${program.name}. Os treinos feitos ficam no histórico."
-
 class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private val store = TreinoStore(app.filesPath)
     private val gateway = healthGateway(app)
@@ -96,10 +92,8 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         if (current == null) {
             showNoPlan()
         } else {
-            val (active, program) = current
-            val pick = pickSession(program, active.startDate(), LisbonTime.today())
-            open(pick.week, pick.dayId, announce = false)
-            noteReplacedPlan(active, program)
+            val program = current.second
+            open(todaysDay(program), announce = false)
             prefetchAnimations(program)
         }
         viewModelScope.launch {
@@ -107,7 +101,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
                 runCatching { restoreTreinos(app) }.getOrDefault(0)
             }
             if (restored > 0) {
-                open(_ui.value.week, _ui.value.day, announce = false)
+                open(_ui.value.day, announce = false)
                 _ui.update { it.copy(banner = "Recuperados $restored treinos que já estavam no NAS.") }
             }
             refreshSleep()
@@ -118,15 +112,13 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     fun reload() {
         stopRest()
         stopWork()
-        val (active, program) = current() ?: run {
+        val program = current()?.second ?: run {
             showNoPlan(page = "lista")
             return
         }
-        val pick = pickSession(program, active.startDate(), LisbonTime.today())
         _ui.update { it.copy(session = placeholderSession()) }
-        open(pick.week, pick.dayId, announce = false)
-        _ui.update { it.copy(page = "lista", showSummary = false, exerciseIndex = 0) }
-        noteReplacedPlan(active, program)
+        open(todaysDay(program), announce = false, page = "lista")
+        _ui.update { it.copy(showSummary = false, exerciseIndex = 0) }
     }
 
     /** The active plan and its program, or null without a plan. Never the gym plan in its place. */
@@ -159,11 +151,24 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    /** After an old plan moved to the new one (TreinoStore.readActive), tell the person once. */
-    private fun noteReplacedPlan(active: ActivePlan, program: TrainingProgram) {
-        if (active.replaced == null) return
-        store.writeActive(active.copy(replaced = null))
-        _ui.update { it.copy(banner = replacedPlanNote(program)) }
+    /**
+     * The workout Treino shows first: one started or done today with this plan, otherwise the one
+     * after the last you did (A, B, C, A…). Only a suggestion: you pick any of the plan's workouts.
+     */
+    private fun todaysDay(program: TrainingProgram): String {
+        val today = LisbonTime.today().toString()
+        val sessions = store.list()
+        val todays = sessions.filter { session -> session.date == today && session.planId == program.id && program.days.any { it.id == session.day } }
+        todays.firstOrNull { it.finishedAt == null && it.startedAt != null }?.let { return it.day }
+        todays.firstOrNull { it.finishedAt != null }?.let { return it.day }
+        return suggestedDay(program, sessions).orEmpty()
+    }
+
+    /** Picks the workout to do now, any of the plan's. The page stays where it is. */
+    fun escolherTreino(dayId: String) {
+        val state = _ui.value
+        if (state.planId == null || dayId == state.day) return
+        open(dayId, announce = false, page = state.page)
     }
 
     fun mostrarPlanos() {
@@ -182,11 +187,12 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     fun comecarPlano(id: String, start: LocalDate) {
+        // Only plans of yours can be trained.
+        if (!CustomPlanRegistry.isLive(id)) return
         val program = findProgram(id) ?: return
         store.writeActive(ActivePlan(id, start.toString()))
-        val pick = pickSession(program, start, maxOf(start, LisbonTime.today()))
-        open(pick.week, pick.dayId, announce = false)
-        _ui.update { it.copy(page = "lista", banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
+        open(todaysDay(program), announce = false, page = "lista")
+        _ui.update { it.copy(banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
         prefetchAnimations(program)
     }
 
@@ -208,15 +214,12 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
             runCatching { ReminderScheduler.reschedule(app) }
             return
         }
-        val start = active.startDate()
-        val sameDay = state.planId == program.id && program.days.any { it.id == state.day } && state.startDate == start
-        val (week, day) = if (sameDay) state.week to state.day else pickSession(program, start, LisbonTime.today()).let { it.week to it.dayId }
+        val sameDay = state.planId == program.id && program.days.any { it.id == state.day } && state.startDate == active.startDate()
+        val day = if (sameDay) state.day else todaysDay(program)
         if (state.session.startedAt == null && state.session.finishedAt == null) {
             _ui.update { it.copy(session = placeholderSession()) }
         }
-        val page = state.page
-        open(week, day, announce = false)
-        _ui.update { it.copy(page = page) }
+        open(day, announce = false, page = state.page)
         runCatching { ReminderScheduler.reschedule(app) }
     }
 
@@ -227,8 +230,12 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         runCatching { ExerciseGifs.cache(app).prefetchInBackground(program.id, gifs) }
     }
 
-    fun open(week: Int, day: String, announce: Boolean = true) {
-        if (week != _ui.value.week || day != _ui.value.day) stopWork()
+    /**
+     * Today's session of the workout [day]: the one already started or done today, or a new one
+     * filled with your last loads. The week counts from the plan's start.
+     */
+    fun open(day: String, announce: Boolean = true, page: String = "hoje") {
+        if (day != _ui.value.day) stopWork()
         val shown = _ui.value.session
         if (shown.finishedAt == null && shown.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } }) {
             store.save(shown)
@@ -238,9 +245,9 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
             return
         }
         val start = active.startDate()
-        val date = dateOf(program, start, week, day)
+        val date = LisbonTime.today()
+        val week = weekOf(start, date, program.weeks)
         val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
-            ?: replacedSessionOn(date, program)
         val session = existing ?: prefilled(date, week, day, light = false, program)
         _ui.update {
             it.copy(
@@ -255,7 +262,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
                 session = session,
                 hints = hintsFor(session),
                 history = store.list().filter { item -> item.finishedAt != null },
-                page = "hoje",
+                page = page,
                 banner = if (announce) null else it.banner,
                 hrvText = session.hrvMs?.let { value -> formatKg(value) }.orEmpty(),
                 hrText = session.restingHr?.toString().orEmpty(),
@@ -263,15 +270,6 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
         viewModelScope.launch { refreshSleep() }
     }
-
-    /**
-     * A workout already finished on [date] with a plan the active one replaced: on the day the plan
-     * changed, that day shows as done (its summary) instead of offering the session again.
-     */
-    private fun replacedSessionOn(date: LocalDate, program: TrainingProgram): TreinoSession? =
-        store.list().firstOrNull {
-            it.date == date.toString() && it.finishedAt != null && it.planId != program.id && currentPlanId(it.planId) == program.id
-        }
 
     fun show(page: String) {
         _ui.update { it.copy(page = page, history = store.list().filter { item -> item.finishedAt != null }) }
@@ -324,14 +322,17 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    /** Today's session. Without a plan (a reminder tapped, Progresso) Treino shows the "no plan" card. */
+    /**
+     * Starts the workout picked (or suggested) for today. Without a plan (a reminder tapped,
+     * Progresso) Treino shows the "no plan" card.
+     */
     fun comecar() {
-        val (active, program) = current() ?: run {
+        val program = current()?.second ?: run {
             showNoPlan(page = "lista")
             return
         }
-        val pick = pickSession(program, active.startDate(), LisbonTime.today())
-        open(pick.week, pick.dayId, announce = false)
+        val picked = _ui.value.day.takeIf { id -> _ui.value.planId == program.id && program.days.any { it.id == id } }
+        open(picked ?: todaysDay(program), announce = false)
         val current = _ui.value.session
         if (current.finishedAt != null) {
             _ui.update { it.copy(page = "resumo", exerciseIndex = 0, showSummary = true) }

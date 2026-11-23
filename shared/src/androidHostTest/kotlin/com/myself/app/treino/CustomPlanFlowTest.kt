@@ -82,6 +82,7 @@ class CustomPlanFlowTest {
                 onOpenPlans = model::mostrarPlanos,
                 onOpenDetail = model::abrirPlano,
                 onStartPlan = model::comecarPlano,
+                onPickWorkout = model::escolherTreino,
                 onOpenEditor = model::abrirEditor,
                 onPlansChanged = model::refreshPlan,
             )
@@ -110,11 +111,13 @@ class CustomPlanFlowTest {
         assertEquals("editor", model.ui.value.page)
         rule.onNodeWithText("Novo plano").assertExists()
 
-        // Name and two weekdays.
+        // A name, and a second workout next to the "Treino A" a new plan starts with.
         rule.onNodeWithTag("plan-name").performTextInput("Força 2 dias")
-        rule.onNodeWithContentDescription("Segunda").tap()
-        rule.onNodeWithContentDescription("Quinta").tap()
         rule.onNodeWithText("Treino A").assertExists()
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-day"))
+        rule.onNodeWithTag("add-day").tap()
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasText("Treino B"))
+        rule.onNodeWithText("Treino B").assertExists()
 
         // Treino A: chest exercises with a barbell, two ticked and added together.
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-to-Treino A"))
@@ -134,7 +137,7 @@ class CustomPlanFlowTest {
         rule.onNodeWithText("Adicionar 2 ao Treino A").assertExists()
         rule.onNodeWithTag("add-selected").tap()
         val draft = { builder!!.ui.value.draft!! }
-        assertEquals(listOf("0025", "0047"), draft().days.first { it.weekday == 1 }.items.map { it.exerciseId })
+        assertEquals(listOf("0025", "0047"), draft().days[0].items.map { it.exerciseId })
 
         // Sets, reps and rest of the bench press.
         rule.onNodeWithTag("item-0025").tap()
@@ -148,7 +151,7 @@ class CustomPlanFlowTest {
         rule.onNodeWithTag("item-preview").assertExists()
         rule.onNodeWithText("4 × 6–8 · descanso 2 min").assertExists()
         rule.onNodeWithTag("item-ok").tap()
-        val bench = draft().days.first { it.weekday == 1 }.items.first()
+        val bench = draft().days[0].items.first()
         assertEquals(4, bench.sets)
         assertEquals("6–8", bench.reps)
         assertEquals("2 min", bench.rest)
@@ -169,7 +172,7 @@ class CustomPlanFlowTest {
         rule.onNodeWithTag("item-2135").tap()
         rule.onNodeWithTag("item-reps").performTextReplacement("30s por lado")
         rule.onNodeWithTag("item-ok").tap()
-        val plank = draft().days.first { it.weekday == 4 }.items.single()
+        val plank = draft().days[1].items.single()
         assertEquals("30 s por lado", plank.reps)
         assertTrue(plank.toPlanExercise().timed)
 
@@ -177,19 +180,25 @@ class CustomPlanFlowTest {
         rule.onNodeWithTag("plan-save").tap()
         val saved = CustomPlanStore(app.filesPath).live().single()
         assertEquals("Força 2 dias", saved.name)
-        assertEquals(listOf(1, 4), saved.days.map { it.weekday })
+        assertEquals(listOf("Treino A", "Treino B"), saved.days.map { it.label })
         rule.onNodeWithTag("plan-start").tap()
-        rule.onNodeWithText("Começar hoje").tap()
+        rule.onNodeWithText("Começar").tap()
         val ui = model.ui.value
         assertEquals(saved.id, ui.planId)
         assertEquals("Força 2 dias", ui.planName)
         assertEquals("lista", ui.page)
         assertEquals(saved.id, TreinoStore(app.filesPath).readActive()?.planId)
         assertTrue(ui.session.exercises.isNotEmpty())
-        assertTrue(ui.day in saved.days.map { it.id })
+        // Nothing done yet: the first workout is suggested, and any other is one tap away.
+        assertEquals(saved.days[0].id, ui.day)
 
-        // The workout: the week strip and the Treino list read the plan of yours.
+        // The workout: the Treino list reads the plan of yours.
         rule.onNodeWithText("Força 2 dias").assertExists()
+        rule.onNodeWithTag("treino-escolha").assertExists()
+        rule.onNodeWithText("Treino B").tap()
+        assertEquals(saved.days[1].id, model.ui.value.day)
+        assertEquals("lista", model.ui.value.page)
+        assertEquals(listOf("2135"), model.ui.value.session.exercises.map { it.id })
         model.comecar()
         settle()
         assertEquals("sessao", model.ui.value.page)
@@ -205,7 +214,8 @@ class CustomPlanFlowTest {
         assertEquals(saved.id, stored.planId)
         assertEquals("Força 2 dias", stored.planName)
         // A timed set saves its seconds, both sides together.
-        if (day.weekday == 4) assertEquals(60, stored.exercises.single().sets.first().seconds)
+        assertEquals(saved.days[1].id, day.id)
+        assertEquals(60, stored.exercises.single().sets.first().seconds)
         assertNotNull(stored.finishedAt)
 
         // The animations of the plan were fetched for training without internet.
