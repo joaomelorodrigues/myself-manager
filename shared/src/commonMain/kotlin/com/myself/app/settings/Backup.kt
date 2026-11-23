@@ -8,6 +8,8 @@ import com.myself.app.nutri.DayChoice
 import com.myself.app.nutri.NutriPrefs
 import com.myself.app.rede.Person
 import com.myself.app.rede.RedeStore
+import com.myself.app.tarefas.TarefasFile
+import com.myself.app.tarefas.TarefasStore
 import com.myself.app.treino.ActivePlan
 import com.myself.app.treino.CustomPlan
 import com.myself.app.treino.CustomPlanStore
@@ -36,6 +38,7 @@ data class NutriBackup(
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Criar o meu plano" have no `customPlans`; importing one keeps the plans on the phone.
+ * Files from before Tarefas have no `tarefas`; importing one keeps the projects and tasks on the phone.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
 @Serializable
@@ -55,6 +58,8 @@ data class BackupFile(
     val nutri: NutriBackup? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in older files. */
     val customPlans: List<CustomPlan>? = null,
+    /** Projects and tasks. Null in older files. */
+    val tarefas: TarefasFile? = null,
 )
 
 private const val BACKUP_APP = "myself"
@@ -77,6 +82,7 @@ fun exportBackup(context: PlatformContext): String {
         rede = RedeStore(context.filesPath).list(),
         activePlan = TreinoStore(context.filesPath).readActive(),
         customPlans = CustomPlanStore(context.filesPath).all(),
+        tarefas = TarefasStore(context.filesPath).read(),
         nutri = NutriBackup(
             choices = NutriPrefs.choices(context),
             eaten = NutriPrefs.eaten(context).sorted(),
@@ -99,7 +105,7 @@ fun parseBackup(text: String): BackupFile {
         ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version < 1) throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version > BACKUP_VERSION) throw BackupRejected("Cópia de uma versão mais recente da app. Atualiza a app primeiro.")
-    val known = setOf("profile", "treinos", "mente", "rede", "activePlan", "nutri", "customPlans")
+    val known = setOf("profile", "treinos", "mente", "rede", "activePlan", "nutri", "customPlans", "tarefas")
     if (root.keys.none { it in known }) throw BackupRejected("A cópia está vazia. Nada foi alterado.")
     return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root) }
         .getOrElse { throw BackupRejected("A cópia está danificada. Nada foi alterado.") }
@@ -114,6 +120,7 @@ fun importBackup(context: PlatformContext, text: String): BackupFile {
     restoreTreino(context.filesPath, file)
     MenteStore(context.filesPath).write(file.mente)
     RedeStore(context.filesPath).replaceAll(file.rede)
+    file.tarefas?.let { TarefasStore(context.filesPath).write(it) }
     file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
     return file
 }
@@ -164,11 +171,13 @@ private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String
 /** [needsPassword]: the NAS from the backup has no password on this phone yet. */
 fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val plans = file.customPlans.orEmpty().count { !it.deleted }
+    val tasks = file.tarefas?.tasks.orEmpty().size
     val parts = listOfNotNull(
         "${file.treinos.size} treinos",
         "${file.mente.attempts.size} registos da Mente",
         "${file.rede.size} contactos",
         if (plans > 0) "$plans ${if (plans == 1) "plano teu" else "planos teus"}" else null,
+        if (tasks > 0) "$tasks ${if (tasks == 1) "tarefa" else "tarefas"}" else null,
     )
     val tail = if (needsPassword) " Volta a escrever a palavra-passe do NAS em Definições." else ""
     return "Cópia importada: ${parts.joinToString(", ")}.$tail"

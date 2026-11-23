@@ -57,11 +57,15 @@ import com.myself.app.resources.ic_nav_home
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_rede
 import com.myself.app.resources.ic_settings
+import com.myself.app.resources.ic_tasks
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import com.myself.app.mente.MenteScreen
 import com.myself.app.nutri.NutriTab
 import com.myself.app.rede.RedeTab
+import com.myself.app.tarefas.TarefasTab
+import com.myself.app.tarefas.tarefasModel
+import com.myself.app.tarefas.tarefasParaHoje
 import com.myself.app.nutri.NutriViewModel
 import com.myself.app.nutri.nextMeal
 import com.myself.app.nutri.scaled
@@ -164,6 +168,9 @@ fun AppShell(
     val saude by saudeModel.ui.collectAsStateWithLifecycle()
     val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
     val nutri by nutriModel.ui.collectAsStateWithLifecycle()
+    // The same model as the Tarefas screens, so the home card always shows what they show.
+    val tarefasModel = tarefasModel()
+    val tarefas by tarefasModel.ui.collectAsStateWithLifecycle()
     LaunchedEffect(treino.page) {
         if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe" || treino.page == "editor") {
             destino = Destino.TREINO
@@ -186,7 +193,9 @@ fun AppShell(
             else -> destino = Destino.HOJE
         }
     }
-    val hideNav = definicoes || mente || treino.page == "sessao" || treino.page == "detalhe" || treino.page == "editor"
+    // Tarefas is typed into all the time: without the bar, the page ends at the keyboard.
+    val inTarefas = destino == Destino.MAIS && mais == "tarefas"
+    val hideNav = definicoes || mente || inTarefas || treino.page == "sessao" || treino.page == "detalhe" || treino.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
@@ -227,6 +236,7 @@ fun AppShell(
                         onImported()
                         nutriModel.refresh()
                         saudeModel.refresh()
+                        tarefasModel.reload()
                     },
                 )
             } else when (destino) {
@@ -318,6 +328,20 @@ fun AppShell(
                                 }
                             }
                         },
+                        tarefas = tarefas.tasks.count { !it.done }.takeIf { it > 0 }?.let { open ->
+                            TarefasCard(tarefasParaHoje(tarefas.tasks, com.myself.app.platform.localDateNow()), open)
+                        },
+                        onTarefas = {
+                            tarefasModel.openStart()
+                            destino = Destino.MAIS
+                            mais = "tarefas"
+                        },
+                        onTarefa = { id ->
+                            tarefasModel.openFromHome(id)
+                            destino = Destino.MAIS
+                            mais = "tarefas"
+                        },
+                        onTarefaDone = { id -> tarefasModel.toggle(id) },
                     )
                 }
                 Destino.TREINO -> TreinoScreen(
@@ -350,6 +374,14 @@ fun AppShell(
                 Destino.NUTRI -> NutriTab(nutriModel)
                 Destino.MAIS -> when (mais) {
                     "saude" -> SaudeTab(onClose = { mais = null })
+                    "tarefas" -> TarefasTab(
+                        onClose = { mais = null },
+                        // A task opened from the home card closes back to it.
+                        onReturnHome = {
+                            mais = null
+                            destino = Destino.HOJE
+                        },
+                    )
                     "rede" -> {
                         val open = redePerson
                         RedeTab(onClose = { mais = null }, openPersonId = open)
@@ -357,6 +389,11 @@ fun AppShell(
                         LaunchedEffect(open) { redePerson = null }
                     }
                     else -> MaisScreen(
+                        onTarefas = {
+                            tarefasModel.openStart()
+                            mais = "tarefas"
+                        },
+                        tarefasNote = tarefas.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 tarefa por fazer" else "$it tarefas por fazer" },
                         onSaude = { mais = "saude" },
                         onRede = { mais = "rede" },
                         onMente = { mente = true },
@@ -407,6 +444,9 @@ internal fun MaisScreen(
     onDefinicoes: () -> Unit,
     syncNote: String? = null,
     syncError: Boolean = false,
+    onTarefas: () -> Unit = {},
+    /** How many tasks are open, once there are some. */
+    tarefasNote: String? = null,
 ) {
     Column(
         Modifier
@@ -415,6 +455,7 @@ internal fun MaisScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        ListRow("Tarefas", detail = tarefasNote ?: "Projetos, prazos e o que há para fazer", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTarefas)
         ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onSaude)
         ListRow("Mente", detail = "Sessão do dia e exercícios", icon = Res.drawable.ic_mente, tint = com.myself.app.ui.theme.Lilac, onClick = onMente)
         ListRow("Rede", detail = "Pessoas e contactos", icon = Res.drawable.ic_rede, tint = com.myself.app.ui.theme.BodyStart, onClick = onRede)

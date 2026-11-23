@@ -457,7 +457,7 @@ private fun BackupCard(onImported: () -> Unit) {
         }
     }
     SettingsCard("Cópia", detail = "Exportar ou importar um ficheiro JSON", icon = Res.drawable.ic_layers) {
-        Text("Um ficheiro JSON neste telemóvel. Contactos, treinos, Mente, nutrição e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Um ficheiro JSON neste telemóvel. Contactos, tarefas, treinos, Mente, nutrição e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { export.save("myself-backup.json") { exportBackup(context).encodeToByteArray() } },

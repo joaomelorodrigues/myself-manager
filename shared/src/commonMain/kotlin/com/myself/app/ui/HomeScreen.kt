@@ -50,6 +50,9 @@ import com.myself.app.resources.ic_mente
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_play
 import com.myself.app.resources.ic_settings
+import com.myself.app.resources.ic_tasks
+import com.myself.app.tarefas.TarefaHoje
+import com.myself.app.ui.theme.TaskStart
 import com.myself.app.treino.NoPlanCard
 import com.myself.app.treino.TrainingProgram
 import com.myself.app.treino.WeekDot
@@ -107,6 +110,10 @@ fun HomeScreen(
     onRede: () -> Unit = {},
     onPerson: (String) -> Unit = {},
     onContacted: (String) -> Unit = {},
+    tarefas: TarefasCard? = null,
+    onTarefas: () -> Unit = {},
+    onTarefa: (String) -> Unit = {},
+    onTarefaDone: (String) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -156,6 +163,7 @@ fun HomeScreen(
                 trailing = meal.fasting?.let { fasting -> { com.myself.app.ui.theme.AccentChip(fasting.substringBefore(" · "), Lilac) } },
             )
         }
+        tarefas?.let { TarefasItem(it, onTarefas, onTarefa, onTarefaDone) }
         rede?.let { RedeItem(it, onRede, onPerson, onContacted) }
         HomeItem(
             label = "Mente",
@@ -402,3 +410,46 @@ private fun RedeItem(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> U
 }
 
 data class ProximaRefeicao(val title: String, val meta: String, val image: String?, val fasting: String? = null)
+
+/**
+ * Tarefas on the home screen: what is [due] today or late (the oldest first) and how many tasks are
+ * [open] in all. Null hides the card (nothing to do yet).
+ */
+data class TarefasCard(val due: List<TarefaHoje>, val open: Int)
+
+/** The first task due, with a tick to complete it there; a tap opens it, or Tarefas when nothing is due. */
+@Composable
+private fun TarefasItem(card: TarefasCard, onTarefas: () -> Unit, onTarefa: (String) -> Unit, onDone: (String) -> Unit) {
+    val first = card.due.firstOrNull()
+    val others = card.due.size - 1
+    HomeItem(
+        label = when {
+            first == null -> "Tarefas"
+            first.late -> "Tarefas · em atraso"
+            else -> "Tarefas · para hoje"
+        },
+        title = first?.let { it.name.ifBlank { "Sem nome" } } ?: "Nada para hoje",
+        detail = when {
+            first != null && others > 0 -> "Mais $others para hoje"
+            card.open == 1 -> "1 tarefa por fazer"
+            else -> "${card.open} tarefas por fazer"
+        },
+        onClick = { if (first != null) onTarefa(first.id) else onTarefas() },
+        modifier = Modifier.testTag("home-tarefas"),
+        leading = { HomeIcon(Res.drawable.ic_tasks, TaskStart) },
+        trailing = first?.let { task ->
+            {
+                Surface(
+                    onClick = { onDone(task.id) },
+                    shape = CircleShape,
+                    color = TaskStart.copy(alpha = 0.18f),
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Concluir ${task.name}" },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = TaskStart, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        },
+    )
+}

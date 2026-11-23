@@ -51,6 +51,8 @@ val FoodStart = Color(0xFFF6C445)
 val FoodEnd = Color(0xFFFFE08A)
 val BodyStart = Color(0xFF7EE0C6)
 val BodyEnd = Color(0xFFB8F3E4)
+val TaskStart = Color(0xFF8CC8FF)
+val TaskEnd = Color(0xFFC2E2FF)
 
 val Navy = Background
 val NavyCard = Surface
