@@ -15,6 +15,8 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.plusWeeks
 import com.myself.app.platform.vibrate
+import com.myself.app.relogio.WATCH_SAVED
+import com.myself.app.relogio.WatchLink
 import com.myself.app.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -96,6 +98,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
             open(todaysDay(program), announce = false)
             prefetchAnimations(program)
         }
+        WatchLink.planChanged(app)
         viewModelScope.launch {
             val restored = withContext(Dispatchers.IO) {
                 runCatching { restoreTreinos(app) }.getOrDefault(0)
@@ -171,6 +174,28 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         open(dayId, announce = false, page = state.page)
     }
 
+    /**
+     * A workout done on the watch was saved ([date], [day]). Treino shows it as done, as if it was
+     * finished here, unless another workout is open on the phone: then only the history moves.
+     */
+    fun fromWatch(date: String, day: String) {
+        val state = _ui.value
+        val program = current()?.second
+        val sameOne = state.session.date == date && state.session.day == day
+        val openHere = state.session.startedAt != null && state.session.finishedAt == null && !sameOne
+        if (program == null || openHere) {
+            _ui.update { it.copy(history = store.list().filter { item -> item.finishedAt != null }, banner = WATCH_SAVED) }
+            return
+        }
+        if (sameOne) {
+            stopRest()
+            stopWork()
+        }
+        val page = if (sameOne && state.page == "sessao") "lista" else state.page
+        open(todaysDay(program), announce = false, page = page)
+        _ui.update { it.copy(banner = WATCH_SAVED) }
+    }
+
     fun mostrarPlanos() {
         _ui.update { it.copy(page = "planos", showSummary = false) }
     }
@@ -194,6 +219,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         open(todaysDay(program), announce = false, page = "lista")
         _ui.update { it.copy(banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
         prefetchAnimations(program)
+        WatchLink.planChanged(app)
     }
 
     /** "Criar o meu plano": the editor page (its content lives in PlanBuilderViewModel). */
@@ -212,6 +238,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
             // The active plan was deleted: say so once, calmly.
             if (state.planId != null) _ui.update { it.copy(banner = NO_PLAN_NOTE) }
             runCatching { ReminderScheduler.reschedule(app) }
+            WatchLink.planChanged(app)
             return
         }
         val sameDay = state.planId == program.id && program.days.any { it.id == state.day } && state.startDate == active.startDate()
@@ -221,6 +248,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         }
         open(day, announce = false, page = state.page)
         runCatching { ReminderScheduler.reschedule(app) }
+        WatchLink.planChanged(app)
     }
 
     /** A plan of yours: its animations are downloaded in the background, for workouts without internet. */
@@ -237,7 +265,10 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     fun open(day: String, announce: Boolean = true, page: String = "hoje") {
         if (day != _ui.value.day) stopWork()
         val shown = _ui.value.session
-        if (shown.finishedAt == null && shown.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } }) {
+        // Never over a workout finished meanwhile (on the watch): the screen's copy is the older one.
+        if (shown.finishedAt == null && shown.exercises.any { ex -> ex.sets.any { it.done || it.kg != null } } &&
+            store.find(shown.date, shown.day)?.finishedAt == null
+        ) {
             store.save(shown)
         }
         val (active, program) = current() ?: run {
@@ -575,6 +606,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         store.save(session)
         _ui.update { it.copy(session = session, busy = true, showSummary = true, page = "resumo", banner = "A guardar no telemóvel…") }
         runCatching { ReminderScheduler.reschedule(app) }
+        WatchLink.planChanged(app)
         viewModelScope.launch {
             val nasReady = withContext(Dispatchers.IO) {
                 runCatching { SettingsRepository(app).get().isComplete }.getOrDefault(false)
@@ -642,36 +674,10 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
 
     private fun readiness(sleep: Double?, hrv: Double?, hr: Int?) = Readiness(sleep, hrv, hr)
 
-    private fun hintsFor(session: TreinoSession): Map<String, String> {
-        val history = store.list().filter { it.finishedAt != null && !(it.date == session.date && it.day == session.day) }
-        val program = programById(session.planId)
-        if (program.days.none { it.id == session.day }) return emptyMap()
-        return session.exercises.mapNotNull { logged ->
-            val exercise = planFor(program, session.day, logged, session.week) ?: return@mapNotNull null
-            val rx = prescriptionFor(program, session.week, exercise, session.light)
-            val previous = lastLoads(history, logged.id)
-            val hint = progressionHint(exercise, rx.reps, previous) ?: return@mapNotNull null
-            logged.id to hint.message
-        }.toMap()
-    }
+    private fun hintsFor(session: TreinoSession): Map<String, String> = progressionHints(session, store.list())
 
-    private fun prefilled(date: LocalDate, week: Int, day: String, light: Boolean, program: TrainingProgram): TreinoSession {
-        val blank = blankSession(date, week, day, light, program)
-        val history = store.list()
-        return blank.copy(
-            exercises = blank.exercises.map { logged ->
-                val prior = lastLoads(history, logged.id)
-                // Timed sets carry no reps; a set with no earlier value keeps the plan's starting reps.
-                val timed = planFor(program, day, logged, week)?.timed == true
-                if (prior.isEmpty()) logged else logged.copy(
-                    sets = logged.sets.mapIndexed { index, set ->
-                        val previous = prior.getOrNull(index)
-                        set.copy(kg = previous?.kg, reps = if (timed) null else previous?.reps ?: set.reps)
-                    },
-                )
-            },
-        )
-    }
+    private fun prefilled(date: LocalDate, week: Int, day: String, light: Boolean, program: TrainingProgram): TreinoSession =
+        prefilledSession(date, week, day, light, program, store.list())
 
     private fun resize(session: TreinoSession, week: Int, day: String, light: Boolean): TreinoSession {
         val program = programById(session.planId)

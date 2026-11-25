@@ -39,6 +39,9 @@ object AppEvents {
 
     /** Something outside the app changed (health permissions answered): reload the status. */
     val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** A workout done on the watch was saved on the phone: its Lisbon date and workout id. */
+    val treinoFromWatch = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 4)
 }
 
 /**
@@ -72,6 +75,9 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     }
     LaunchedEffect(model) {
         AppEvents.refresh.collect { model.refresh() }
+    }
+    LaunchedEffect(treino) {
+        AppEvents.treinoFromWatch.collect { (date, day) -> treino.fromWatch(date, day) }
     }
     LaunchedEffect(treino) {
         AppEvents.openWorkout.collect {

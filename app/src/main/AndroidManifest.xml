@@ -99,6 +99,20 @@
             </intent-filter>
         </receiver>
 
+        <!-- The Galaxy Watch app (module :wear) sends finished workouts and asks for the plan. -->
+        <service
+            android:name="com.myself.app.relogio.PhoneWearService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/myself/treino"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:exported="false"

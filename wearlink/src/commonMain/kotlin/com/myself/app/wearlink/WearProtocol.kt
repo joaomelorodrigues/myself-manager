@@ -1,0 +1,153 @@
+package com.myself.app.wearlink
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/*
+ * Phone ↔ watch over the Wearable Data Layer.
+ *
+ * The phone stays the source of truth: it holds the plan, the history, the NAS login and Health
+ * Connect. It publishes [WearPlan] (the active plan, ready to train) as one data item. The watch
+ * answers with one data item per finished workout ([WearSession]); the phone saves it like a
+ * workout done on the phone, sends it to the NAS and deletes the item, which tells the watch it
+ * arrived. Data items wait while the two are apart and are delivered when they meet again.
+ */
+object WearPaths {
+    /** The plan, published by the phone. */
+    const val PLAN = "/myself/treino/plano"
+
+    /** One finished workout per item, published by the watch: `/myself/treino/sessao/<date>_<day>`. */
+    const val SESSION_PREFIX = "/myself/treino/sessao/"
+
+    /**
+     * The exercise animations of the plan, published by the phone: one item whose assets are the
+     * GIFs, keyed by file name (`0025-EIeI8Vf.gif`). Unchanged GIFs are not sent again.
+     */
+    const val GIFS = "/myself/treino/gifs"
+
+    /** Message from the watch: "send me the plan again". */
+    const val REQUEST = "/myself/treino/pedir"
+
+    /** Declared by the phone app (`android_wear_capabilities`), so the watch finds it. */
+    const val PHONE_CAPABILITY = "myself_phone"
+
+    /** Declared by the watch app. */
+    const val WATCH_CAPABILITY = "myself_watch"
+
+    fun session(date: String, day: String): String = "$SESSION_PREFIX${date}_$day"
+}
+
+/** One set as the watch shows and logs it. */
+@Serializable
+data class WearSet(
+    val kg: Double? = null,
+    val reps: Int? = null,
+    val done: Boolean = false,
+    /** Seconds of work in a timed set, both sides together. */
+    val seconds: Int? = null,
+)
+
+/** One exercise of a workout, with today's dose and the sets filled from last time. */
+@Serializable
+data class WearExercise(
+    val id: String,
+    /** The name the phone shows (Portuguese for the library exercises). */
+    val name: String,
+    val datasetName: String = "",
+    /** The dose as the plan writes it: "8–10", "8/lado", "30 s", "5 min". */
+    val reps: String = "",
+    /** "60 s", "2 min", "—". */
+    val rest: String = "",
+    /** Rest after each set, in seconds; null for none. */
+    val restSeconds: Int? = null,
+    /** A set against the clock: its seconds, both sides together. Null for sets of reps. */
+    val timedSeconds: Int? = null,
+    /** 2 for "por lado" / "por perna" timed sets: the watch buzzes halfway to switch. */
+    val sides: Int = 1,
+    /** "Esforço 7/10", when the plan gives one. */
+    val effort: String? = null,
+    /** Your own note for the exercise. */
+    val note: String? = null,
+    /** Whether a load is logged (kg). Off for body weight, timed work and plans with nothing to load. */
+    val load: Boolean = true,
+    /** One per prescribed set, with the kg and reps of last time. */
+    val sets: List<WearSet> = emptyList(),
+    /** The progression hint: "Sobe para 62,5 kg (+2,5)." */
+    val hint: String? = null,
+    /** The animation's file name, sent as an asset of [WearPaths.GIFS]. */
+    val gif: String? = null,
+    /** "Peitorais · tríceps, ombros". */
+    val muscles: String? = null,
+    /** How to do it, as the phone shows it. */
+    val steps: List<String> = emptyList(),
+)
+
+/** One workout of the plan (Treino A, Treino B…). */
+@Serializable
+data class WearDay(
+    val id: String,
+    val label: String,
+    /** Easy cardio (zone 2). */
+    val easy: Boolean = false,
+    /** About how long it takes, in minutes. */
+    val minutes: Int? = null,
+    val exercises: List<WearExercise> = emptyList(),
+)
+
+/** The active plan, as the phone publishes it. No [planId] means there is no plan to train. */
+@Serializable
+data class WearPlan(
+    val version: Int = 1,
+    /** When the phone built it, ISO-8601 with the Lisbon offset. */
+    val generatedAt: String = "",
+    /** The Lisbon day it was built for: the week, the suggestion and [doneToday] belong to it. */
+    val date: String = "",
+    val planId: String? = null,
+    val planName: String = "",
+    val week: Int = 1,
+    val phaseName: String = "",
+    /** The workout after the last one done (A, B, C, A…). Only a suggestion. */
+    val suggestedDay: String? = null,
+    /** Workouts finished on [date]. */
+    val doneToday: List<String> = emptyList(),
+    val days: List<WearDay> = emptyList(),
+)
+
+/** One exercise as done on the watch. */
+@Serializable
+data class WearLogged(
+    val id: String,
+    val name: String,
+    val datasetName: String = "",
+    val sets: List<WearSet> = emptyList(),
+)
+
+/** A workout done on the watch. The phone turns it into a `treino_<date>_<day>.json` session. */
+@Serializable
+data class WearSession(
+    /** The Lisbon day it was done. */
+    val date: String,
+    val day: String,
+    val planId: String,
+    val planName: String = "",
+    val week: Int = 1,
+    val startedAt: String,
+    val finishedAt: String,
+    val exercises: List<WearLogged> = emptyList(),
+)
+
+object WearJson {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        explicitNulls = false
+    }
+
+    fun encodePlan(plan: WearPlan): String = json.encodeToString(WearPlan.serializer(), plan)
+
+    fun decodePlan(text: String): WearPlan = json.decodeFromString(WearPlan.serializer(), text)
+
+    fun encodeSession(session: WearSession): String = json.encodeToString(WearSession.serializer(), session)
+
+    fun decodeSession(text: String): WearSession = json.decodeFromString(WearSession.serializer(), text)
+}

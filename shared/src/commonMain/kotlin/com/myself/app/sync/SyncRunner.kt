@@ -33,6 +33,7 @@ import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
 import com.myself.app.treino.uploadPendingTreinos
+import com.myself.app.relogio.WatchLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -66,6 +67,8 @@ class SyncRunner(
         } catch (_: Exception) {
             0
         }
+        // The watch's copy of the plan follows the calendar (week, suggestion), even with the app closed.
+        WatchLink.planChanged(appContext)
         if (sent == 0) outcome else outcome.copy(message = outcome.message.trim() + " Treinos enviados: $sent.")
     }
 }

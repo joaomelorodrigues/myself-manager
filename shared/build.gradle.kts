@@ -66,6 +66,7 @@ kotlin {
             implementation(libs.atomicfu)
             api(libs.okio)
             implementation(libs.ktor.client.core)
+            implementation(project(":wearlink"))
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -84,6 +85,8 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.coil2.compose)
             implementation(libs.coil2.gif)
+            implementation(libs.play.services.wearable)
+            implementation(libs.coroutines.play.services)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.junit)

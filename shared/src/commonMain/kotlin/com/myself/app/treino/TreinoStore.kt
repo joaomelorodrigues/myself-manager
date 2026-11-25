@@ -107,15 +107,24 @@ class TreinoStore(root: Path) {
      * the phone (an update from before "no plan" existed), or none.
      */
     fun readActive(today: LocalDate = LisbonTime.today()): ActivePlan? = synchronized(lock) {
-        val stored = if (activeFile.isFile) {
-            runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrNull()
-        } else {
-            null
-        }
-        val chosen = stored ?: (planFromSessions(listLocked()) ?: NO_PLAN).also { runCatching { writeActiveLocked(it) } }
+        val chosen = storedActiveLocked() ?: (planFromSessions(listLocked()) ?: NO_PLAN).also { runCatching { writeActiveLocked(it) } }
         if (chosen.planId.isEmpty()) return@synchronized null
         migrateActive(chosen, today)
     }
+
+    /**
+     * [readActive] without ever writing the file. For readers that run beside the screens (the
+     * watch link): a first-time choice written from there could land after the plan you just
+     * started and undo it.
+     */
+    fun peekActive(today: LocalDate = LisbonTime.today()): ActivePlan? = synchronized(lock) {
+        val chosen = storedActiveLocked() ?: planFromSessions(listLocked()) ?: return@synchronized null
+        if (chosen.planId.isEmpty()) return@synchronized null
+        migrateActive(chosen, today)
+    }
+
+    private fun storedActiveLocked(): ActivePlan? =
+        if (activeFile.isFile) runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrNull() else null
 
     /** Saves the plan to train; null saves "no plan". */
     fun writeActive(plan: ActivePlan?) {

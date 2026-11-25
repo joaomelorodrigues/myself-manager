@@ -95,6 +95,51 @@ fun blankSession(
     )
 }
 
+/**
+ * A new session of [dayId] filled with your last loads: the kg of last time and, where the plan
+ * counts reps, the reps too. The phone's Treino and the watch both start from it.
+ */
+fun prefilledSession(
+    date: LocalDate,
+    week: Int,
+    dayId: String,
+    light: Boolean,
+    program: TrainingProgram,
+    history: List<TreinoSession>,
+): TreinoSession {
+    val blank = blankSession(date, week, dayId, light, program)
+    return blank.copy(
+        exercises = blank.exercises.map { logged ->
+            val prior = lastLoads(history, logged.id)
+            // Timed sets carry no reps; a set with no earlier value keeps the plan's starting reps.
+            val timed = planFor(program, dayId, logged, week)?.timed == true
+            if (prior.isEmpty()) logged else logged.copy(
+                sets = logged.sets.mapIndexed { index, set ->
+                    val previous = prior.getOrNull(index)
+                    set.copy(kg = previous?.kg, reps = if (timed) null else previous?.reps ?: set.reps)
+                },
+            )
+        },
+    )
+}
+
+/**
+ * The progression hint per exercise id ("Sobe para 62,5 kg (+2,5)."), from the finished sessions in
+ * [sessions] other than [session] itself.
+ */
+fun progressionHints(session: TreinoSession, sessions: List<TreinoSession>): Map<String, String> {
+    val history = sessions.filter { it.finishedAt != null && !(it.date == session.date && it.day == session.day) }
+    val program = programById(session.planId)
+    if (program.days.none { it.id == session.day }) return emptyMap()
+    return session.exercises.mapNotNull { logged ->
+        val exercise = planFor(program, session.day, logged, session.week) ?: return@mapNotNull null
+        val rx = prescriptionFor(program, session.week, exercise, session.light)
+        val previous = lastLoads(history, logged.id)
+        val hint = progressionHint(exercise, rx.reps, previous) ?: return@mapNotNull null
+        logged.id to hint.message
+    }.toMap()
+}
+
 /** Bottom of a rep range: "8–12" → 8, "10/lado" → 10, "8–12 por perna" → 8. Null for timed work. */
 fun lowReps(reps: String): Int? {
     if (reps.contains("min") || timedWork(reps) != null) return null

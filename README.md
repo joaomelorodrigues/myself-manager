@@ -63,6 +63,21 @@ If the NAS is unreachable, the JSON stays on the phone and the next run retries 
 
 Animations and thumbnails are © Gym visual — https://gymvisual.com/, used at 180×180 with that credit: "Animações © Gym visual — gymvisual.com" under the catalogue, the plan pages and the editor, and "© Gym visual" on each animation. The exercise data is MIT.
 
+## Galaxy Watch (Wear OS)
+
+Treino also runs on a Wear OS watch (built for the Galaxy Watch6 Classic). The phone stays the source of truth: it keeps the plan, the history and the NAS upload; the watch trains from a copy.
+
+- **From the phone.** Whenever the plan or the history changes (start or change a plan, finish a workout, a sync), the phone puts the active plan at `/myself/treino/plano` in the Wearable Data Layer: every workout of the plan in this week's phase, each exercise with its dose, its sets filled from last time and the progression hint, as Treino would open it. The exercise animations follow as assets of `/myself/treino/gifs` (bundled ones from the app, the others from the GIF cache, downloaded first if needed). The watch keeps them in `gifs/`, so a workout at the gym needs neither the phone nor the internet.
+- **On the watch.** Início lists the plan's workouts with the suggested one first. A workout shows **Começar** first, then its exercises with their animations. The set screen is built around the exercise's animation, large, with kg and reps from last time beside it (moved with the bezel or a swipe) and **Feito**. The rest counts down around the edge beside the next exercise's animation; timed sets count down beside theirs and say which side on two-sided ones. Tapping the name or the animation shows the exercise's muscles and steps. The ✕ beside the animation cancels the exercise. Swiping right shows the whole workout as on the phone: **Terminar treino** on top, then every exercise (done ✓, cancelled ✕, the current one in lime), then one more set, undo and **Descartar**. Tapping any exercise opens it, done or not, without finishing the one before; a done one offers one more set or **Seguinte**. The app never vibrates (the bezel's scroll ticks are off too) and has no ambient screen: when the watch dims it shows the watch face, the workout keeps going in a foreground service, and its icon on the watch face brings it back.
+- **Back to the phone.** A finished workout goes to `/myself/treino/sessao/<date>_<day>`. The phone saves it as `treino_<date>_<day>.json` (unless it already has that workout finished later), deletes the item so the watch knows it arrived, sends a fresh plan and uploads to the NAS. With the phone away the workout waits on the watch ("1 treino à espera do telemóvel").
+- **Install.** The watch app has the phone app's `applicationId` and must be signed with the same key, or the Data Layer keeps them apart. On the watch: **Definições → Sobre o relógio → Informações do software**, tap **Versão do software** five times; then **Opções de programador → Depuração ADB** and **Depurar por Wi-Fi** (watch and Mac on the same Wi-Fi), **Emparelhar novo dispositivo**, and:
+
+```bash
+adb pair <ip>:<pairing port>        # the code the watch shows
+adb connect <ip>:<port>
+adb -s <ip>:<port> install -r wear/build/outputs/apk/debug/wear-debug.apk
+```
+
 ## iPhone
 
 The iPhone app has the same screens and modules and writes the same `health_YYYY-MM-DD.json` files. Its data comes from Apple Health, so on an iPhone the source is the Watch, the iPhone itself, or any app writing to Health, not Samsung Health.
@@ -103,12 +118,16 @@ Requirements: JDK 17 or newer, Android SDK platform **37.2** (or newer 37.x), bu
 | `shared/` | All shared code and screens (`commonMain`), Android pieces (`androidMain`: Health Connect, WorkManager, AlarmManager), iOS pieces (`iosMain`: HealthKit, BGTaskScheduler, UserNotifications, Keychain). |
 | `app/` | The Android application (`MainActivity`, manifest, launcher icon). |
 | `iosApp/` | The Xcode project that embeds the `Shared` framework. |
+| `wear/` | The Wear OS app (Compose for Wear OS): the workout on the watch, its foreground service, the Data Layer link. |
+| `wearlink/` | What the phone and the watch exchange (`WearPlan`, `WearSession`, the paths), shared by `shared/` and `wear/`. |
 
 ```bash
 echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 ./gradlew :shared:testAndroidHostTest      # unit + Robolectric UI tests on the JVM
 ./gradlew :shared:iosSimulatorArm64Test    # the same unit tests in the iOS simulator
 ./gradlew :app:assembleRelease             # Android APK
+./gradlew :wear:testDebugUnitTest          # watch logic + screenshots (wear/build/outputs/roborazzi)
+./gradlew :wear:assembleRelease            # Wear OS APK (same keystore as the phone)
 ```
 
 The iPhone app is built from Xcode (see [iPhone](#iphone)). To build it from the command line for the simulator:
