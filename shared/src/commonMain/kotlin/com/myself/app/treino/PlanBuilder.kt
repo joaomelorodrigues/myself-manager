@@ -190,7 +190,7 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
     /**
      * Deletes the plan open in the editor. Sessions already done with it keep it (hidden) for their
      * history. When it was the active plan, there is no plan afterwards (no other plan takes its
-     * place): Hoje and Treino suggest making or picking one. Returns true when the active plan changed.
+     * place): Treino suggests making or picking one. Returns true when the active plan changed.
      */
     fun delete(): Boolean {
         val draft = _ui.value.draft ?: return false

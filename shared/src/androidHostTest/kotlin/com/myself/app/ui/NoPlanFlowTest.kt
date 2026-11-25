@@ -147,7 +147,7 @@ class NoPlanFlowTest {
     }
 
     @Test
-    fun aFreshInstallStartsWithNoPlanAndHojeSuggestsMakingOne() {
+    fun aFreshInstallStartsWithNoPlanAndTreinoSuggestsMakingOne() {
         val model = TreinoViewModel(app)
         assertFalse(model.ui.value.hasPlan)
         assertNull(TreinoStore(app.filesPath).readActive())
@@ -155,10 +155,18 @@ class NoPlanFlowTest {
         assertTrue((app.filesPath / "treino-active.json").readText().contains("\"planId\":\"\""))
         rule.setContent { Shell(model) }
         settle()
-        rule.onNodeWithTag("no-plan").assertExists()
-        rule.onNodeWithText("Cria o teu plano de treino").assertExists()
+        // Hoje has no workout card: the workout lives in Treino.
+        rule.onNodeWithTag("no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
         shot("app-hoje-sem-plano")
+
+        rule.onNodeWithContentDescription("Treino").tap()
+        rule.onNodeWithTag("treino-no-plan").assertExists()
+        rule.onNodeWithText("Cria o teu plano de treino").assertExists()
+        rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
+        // No plans yet: only "Criar plano". There are no ready-made plans to offer.
+        rule.onNodeWithTag("no-plan-library").assertDoesNotExist()
+        shot("app-treino-sem-plano")
 
         // "Criar plano": the editor, on a new plan.
         rule.onNodeWithTag("no-plan-create").tap()
@@ -167,15 +175,15 @@ class NoPlanFlowTest {
         assertNotNull(draft)
         assertFalse(builder!!.ui.value.stored)
         rule.onNodeWithText("Novo plano").assertExists()
-        shot("app-hoje-criar-plano")
+        shot("app-treino-criar-plano")
     }
 
     @Test
-    fun hojeOpensYourPlansOnceThereAreSome() {
+    fun treinoOpensYourPlansOnceThereAreSome() {
         val model = TreinoViewModel(app)
         rule.setContent { Shell(model) }
         settle()
-        // No plans yet: only "Criar plano". There are no ready-made plans to offer.
+        rule.onNodeWithContentDescription("Treino").tap()
         rule.onNodeWithTag("no-plan-create").assertExists()
         rule.onNodeWithTag("no-plan-library").assertDoesNotExist()
         val plan = CustomPlanFixtures.plan().also { CustomPlanStore(app.filesPath).save(it) }
@@ -187,21 +195,7 @@ class NoPlanFlowTest {
         rule.onNodeWithText("Em casa").assertDoesNotExist()
         // Nothing is marked active.
         rule.onNodeWithText("Ativo").assertDoesNotExist()
-        shot("app-hoje-os-meus-planos")
-    }
-
-    @Test
-    fun treinoOffersTheSameChoice() {
-        val model = TreinoViewModel(app)
-        rule.setContent { Shell(model) }
-        settle()
-        rule.onNodeWithContentDescription("Treino").tap()
-        rule.onNodeWithTag("treino-no-plan").assertExists()
-        rule.onNodeWithTag("no-plan-library").assertDoesNotExist()
-        shot("app-treino-sem-plano")
-        rule.onNodeWithTag("no-plan-create").tap()
-        assertEquals("editor", model.ui.value.page)
-        rule.onNodeWithText("Novo plano").assertExists()
+        shot("app-treino-os-meus-planos")
     }
 
     @Test
@@ -217,10 +211,11 @@ class NoPlanFlowTest {
         model.voltarLista()
         settle()
         assertEquals(plan.id, model.ui.value.planId)
-        rule.onNodeWithTag("no-plan").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Treino").tap()
+        rule.onNodeWithTag("treino-no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Começar treino").assertExists()
-        // Hoje's card shows the suggested workout: the first, as nothing was done yet.
-        rule.onNodeWithText("Treino A").assertExists()
+        // The suggested workout is the first, as nothing was done yet.
+        assertEquals(plan.days.first().id, model.ui.value.day)
         // Nothing trained this week: no gym days for nutrition yet.
         assertTrue(activeGymDays(app).isEmpty())
     }

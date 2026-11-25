@@ -35,7 +35,7 @@ data class TreinoUi(
     val day: String = "",
     /**
      * The active plan, or null when there is none (a fresh install starts so, and deleting the
-     * active plan of yours comes back to it): Hoje and Treino then suggest making a plan.
+     * active plan of yours comes back to it): Treino then suggests making a plan.
      */
     val planId: String? = null,
     val planName: String = "",
@@ -64,7 +64,7 @@ data class TreinoUi(
     val busy: Boolean = false,
 )
 
-/** There is a plan to train. Without one, Hoje and Treino suggest making one or picking a ready one. */
+/** There is a plan to train. Without one, Treino suggests making one or picking one of yours. */
 val TreinoUi.hasPlan: Boolean get() = planId != null
 
 /** What the screen holds before the plan's session is opened, and while there is no plan. */
@@ -129,7 +129,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     /**
-     * No plan to train: Hoje and Treino suggest making one or picking a ready one. The history
+     * No plan to train: Treino suggests making one or picking one of yours. The history
      * stays, and a page other than today's (the library, a plan's page, the editor) stays open.
      */
     private fun showNoPlan(page: String? = null) {

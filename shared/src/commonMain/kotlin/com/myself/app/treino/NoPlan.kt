@@ -40,8 +40,7 @@ import org.jetbrains.compose.resources.painterResource
 /**
  * Where today's workout goes while there is no plan (a fresh install, or after the active plan
  * was deleted): an invitation to make your own, and your other plans one tap away when there are
- * some. The same card on Hoje and on Treino, in the place and colours of the workout card it
- * stands for.
+ * some. Shown on Treino, in the place and colours of the workout it stands for.
  */
 @Composable
 fun NoPlanCard(onCreate: () -> Unit, onLibrary: () -> Unit, modifier: Modifier = Modifier) {

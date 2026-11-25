@@ -222,14 +222,14 @@ fun TreinoScreen(
     }
 }
 
-/** The editor's model, shared by the plan pages (and Hoje's "Criar plano") and kept while the app runs. */
+/** The editor's model, shared by the plan pages and kept while the app runs. */
 @Composable
 internal fun planBuilder(): PlanBuilderViewModel {
     val context = LocalPlatformContext.current
     return viewModel { PlanBuilderViewModel(context.appContext) }
 }
 
-/** Treino without a plan: the same card as on Hoje, under the tab's title. */
+/** Treino without a plan: a card to make one (or pick one of yours), under the tab's title. */
 @Composable
 private fun NoPlan(history: Int, onCreate: () -> Unit, onLibrary: () -> Unit) {
     Column(

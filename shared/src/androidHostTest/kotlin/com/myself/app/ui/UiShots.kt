@@ -77,20 +77,10 @@ class UiShots {
 
     @Test
     fun hoje() = shot("hoje") {
-        val program = programById(com.myself.app.treino.GYM_PLAN_ID)
-        val day = program.days.first()
-        val start = LocalDate.parse("2026-11-09")
-        val today = LocalDate.parse("2026-11-09")
+        val today = LocalDate.parse("2026-11-11")
+        val monday = TreinoSession(date = "2026-11-09", week = 1, day = "UA", finishedAt = "2026-11-09T19:00:00Z")
         HomeScreen(
-            treino = HojeTreino(
-                plan = program,
-                sessionTitle = day.label,
-                heroGif = com.myself.app.treino.heroGif(day.exercises),
-                exerciseCount = day.exercises.size,
-                sessionDuration = com.myself.app.treino.durationLabel(com.myself.app.treino.sessionSeconds(program, 1, day.exercises, light = false)),
-                nextWhen = "Hoje · ${day.label}",
-            ),
-            week = weekStrip(today, emptyList(), hasPlan = true),
+            week = weekStrip(today, listOf(monday), hasPlan = true),
             greeting = "Bom dia",
             dateLabel = "segunda, 9 de novembro",
             hoje = HojeSaude(sleep = "7h12", steps = "8 420", protein = "142 g"),
@@ -106,8 +96,6 @@ class UiShots {
                     com.myself.app.rede.FollowUp("2", "Pedro Alves", 41),
                 ),
             ),
-            onPlans = {},
-            onStart = {},
             onSettings = {},
             onHealth = {},
             dia = listOf(
@@ -118,17 +106,14 @@ class UiShots {
         )
     }
 
-    /** A fresh install: no plan, so the workout card suggests making one; nothing trained, so no week. */
+    /** A fresh install: nothing trained, so no week. The workout lives in Treino. */
     @Test
     fun hojeSemPlano() = shot("hoje-sem-plano") {
         HomeScreen(
-            treino = null,
             week = emptyList(),
             greeting = "Boa tarde, Ana",
             dateLabel = "quinta, 12 de novembro",
             proxima = ProximaRefeicao("Frango com arroz e brócolos", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg"),
-            onPlans = {},
-            onStart = {},
             onSettings = {},
             dia = listOf(DiaLinha("Almoço", true), DiaLinha("Lanche", false), DiaLinha("Jantar", false)),
         )

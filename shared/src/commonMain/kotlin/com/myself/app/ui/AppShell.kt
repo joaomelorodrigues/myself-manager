@@ -74,11 +74,9 @@ import com.myself.app.saude.SaudeViewModel
 import com.myself.app.saude.formatGrams
 import com.myself.app.saude.formatHours
 import com.myself.app.saude.formatSteps
-import com.myself.app.treino.canResume
 import com.myself.app.treino.ProgressScreen
 import com.myself.app.treino.mensagemSimples
 import com.myself.app.treino.findProgram
-import com.myself.app.treino.planBuilder
 import com.myself.app.treino.weekStrip
 import com.myself.app.treino.TreinoScreen
 import com.myself.app.treino.TreinoUi
@@ -241,10 +239,8 @@ fun AppShell(
                 )
             } else when (destino) {
                 Destino.HOJE -> {
-                    // No plan (a fresh install): the workout card suggests making one.
                     val program = treino.planId?.let { findProgram(it) }
                     val today = LisbonTime.today()
-                    val builder = if (program == null) planBuilder() else null
                     val todayHealth = saude.days.find { it.date == today }
                     val yesterday = saude.days.find { it.date == today.minusDays(1) }
                     val nutriPlan = nutri.plan
@@ -261,7 +257,6 @@ fun AppShell(
                         .takeIf { dots -> program != null || dots.any { it.state == "feito" } }
                         .orEmpty()
                     HomeScreen(
-                        treino = program?.let { hojeTreino(it, treino) },
                         week = week,
                         greeting = greetingFor(profileName),
                         dateLabel = ptLongDate(today),
@@ -270,24 +265,6 @@ fun AppShell(
                             steps = formatSteps(todayHealth?.activity?.steps),
                             protein = formatGrams(todayHealth?.food?.proteinG),
                         ),
-                        onPlans = {
-                            onOpenPlans()
-                            destino = Destino.TREINO
-                        },
-                        onCreatePlan = {
-                            builder?.newPlan()
-                            onOpenEditor()
-                            destino = Destino.TREINO
-                        },
-                        onStart = {
-                            onStartWorkout()
-                            destino = Destino.TREINO
-                        },
-                        resume = canResume(treino.session) && treino.page != "sessao",
-                        onResume = {
-                            destino = Destino.TREINO
-                            onResumeWorkout()
-                        },
                         onSettings = { definicoes = true },
                         nasAlert = health.nasAlert,
                         onHealth = {
@@ -477,23 +454,6 @@ internal fun syncNote(health: UiState): String? = when {
     health.pendingCount > 0 -> "NAS: ${health.pendingCount} dias por enviar"
     health.lastSuccess != null -> "NAS em dia"
     else -> null
-}
-
-/** The workout picked (or suggested) for today in Treino, for the workout card on Hoje. Null while the plan has none. */
-private fun hojeTreino(program: com.myself.app.treino.TrainingProgram, treino: TreinoUi): HojeTreino? {
-    val shown = program.days.firstOrNull { it.id == treino.day } ?: program.days.firstOrNull() ?: return null
-    // Plans with harder versions in later phases show that week's exercises.
-    val shownExercises = com.myself.app.treino.exercisesFor(program, shown.id, treino.week)
-    return HojeTreino(
-        plan = program,
-        sessionTitle = shown.label,
-        heroGif = com.myself.app.treino.heroGif(shownExercises),
-        exerciseCount = shownExercises.size,
-        sessionDuration = com.myself.app.treino.durationLabel(
-            com.myself.app.treino.sessionSeconds(program, treino.week, shownExercises, light = shown.id == treino.day && treino.light),
-        ),
-        nextWhen = "Hoje · ${shown.label}",
-    )
 }
 
 /** Today's to-dos: the workout once one was started or done today, and the meals. */

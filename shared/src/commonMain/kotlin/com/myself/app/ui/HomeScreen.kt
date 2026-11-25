@@ -48,63 +48,39 @@ import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_mente
 import com.myself.app.resources.ic_nutri
-import com.myself.app.resources.ic_play
 import com.myself.app.resources.ic_settings
 import com.myself.app.resources.ic_tasks
 import com.myself.app.tarefas.TarefaHoje
 import com.myself.app.ui.theme.TaskStart
-import com.myself.app.treino.NoPlanCard
-import com.myself.app.treino.TrainingProgram
 import com.myself.app.treino.WeekDot
 import com.myself.app.ui.theme.AppCard
-import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.IconPill
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
-import androidx.compose.foundation.clickable
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Navy
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextPrimary
 
-/** The workout card on Hoje: today's (or the next) session of the active plan. */
-data class HojeTreino(
-    val plan: TrainingProgram,
-    val sessionTitle: String,
-    val heroGif: String?,
-    val exerciseCount: Int,
-    /** Estimated length of the shown session, e.g. "≈ 36 min". */
-    val sessionDuration: String? = null,
-    /** "Hoje · Treino A" or "Quarta · Treino B": the part before " · " is shown. */
-    val nextWhen: String,
-)
-
 /**
- * Hoje. [treino] is the workout card, null without a plan: the card then suggests making one
- * ([onCreatePlan], the editor) or picking a ready one ([onPlans], the library). [week] is left
- * out when empty.
+ * Hoje. The workout lives in Treino; here only the week's trained days show ([week], left out
+ * when empty) and the workout joins "O teu dia" once started.
  */
 @Composable
 fun HomeScreen(
-    treino: HojeTreino?,
     week: List<WeekDot>,
     greeting: String,
     dateLabel: String,
     hoje: HojeSaude = HojeSaude("—", "—", "—"),
-    onPlans: () -> Unit,
-    onStart: () -> Unit,
     onSettings: () -> Unit,
-    onCreatePlan: () -> Unit = {},
     onHealth: () -> Unit = {},
     proxima: ProximaRefeicao? = null,
     onMeal: () -> Unit = {},
     menteNote: String = "Sessão do dia",
     onMente: () -> Unit = {},
     dia: List<DiaLinha> = emptyList(),
-    resume: Boolean = false,
-    onResume: () -> Unit = {},
     nasAlert: String? = null,
     rede: RedeHoje? = null,
     onRede: () -> Unit = {},
@@ -136,11 +112,6 @@ fun HomeScreen(
             }
         }
         nasAlert?.let { NasAlertPill(it, onSettings) }
-        if (treino == null) {
-            NoPlanCard(onCreate = onCreatePlan, onLibrary = onPlans)
-        } else {
-            WorkoutCard(treino, resume, onStart, onResume, onPlans)
-        }
         if (week.isNotEmpty()) WeekMarks(week)
         OTeuDia(dia)
         proxima?.let { meal ->
@@ -180,64 +151,6 @@ fun HomeScreen(
             leading = { HomeIcon(Res.drawable.ic_health, com.myself.app.ui.theme.HeartStart) },
         )
         Spacer(Modifier.height(8.dp))
-    }
-}
-
-/** Today's (or the next) session, "Começar" (or "Retomar treino") and the plan's name with "Planos ›". */
-@Composable
-private fun WorkoutCard(treino: HojeTreino, resume: Boolean, onStart: () -> Unit, onResume: () -> Unit, onPlans: () -> Unit) {
-    AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(treino.nextWhen.substringBefore(" · "), style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(treino.sessionTitle, style = MaterialTheme.typography.headlineSmall, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${treino.exerciseCount} exercícios · ${treino.sessionDuration ?: "${minuteRange(treino.plan)} min"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Ink.copy(alpha = 0.72f),
-                )
-            }
-            treino.heroGif?.let { heroGif ->
-                Box(
-                    Modifier.size(104.dp).clip(RoundedCornerShape(22.dp)).background(Color.White),
-                ) {
-                    com.myself.app.treino.HeroGif(heroGif, treino.sessionTitle, Modifier.fillMaxSize(), darken = false)
-                }
-            }
-        }
-        Surface(
-            onClick = if (resume) onResume else onStart,
-            shape = RoundedCornerShape(28.dp),
-            color = Ink,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .semantics { contentDescription = if (resume) "Retomar treino" else "Começar treino" },
-        ) {
-            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(if (resume) "Retomar treino" else "Começar", color = Lime, style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .clickable(onClickLabel = "Ver planos", role = androidx.compose.ui.semantics.Role.Button, onClick = onPlans),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                treino.plan.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = Ink.copy(alpha = 0.72f),
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text("Planos ›", style = MaterialTheme.typography.labelLarge, color = Ink)
-        }
     }
 }
 
@@ -370,7 +283,6 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
     }
 }
 
-private fun minuteRange(plan: TrainingProgram): String = "${plan.sessionMinutes}–${plan.sessionMinutes + 5}"
 
 data class HojeSaude(val sleep: String, val steps: String, val protein: String)
 

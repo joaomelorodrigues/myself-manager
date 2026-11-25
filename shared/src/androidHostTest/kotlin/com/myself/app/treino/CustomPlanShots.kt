@@ -10,6 +10,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +21,8 @@ import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -114,6 +118,33 @@ class CustomPlanShots {
         rule.onNodeWithText("Subir").assertExists()
         rule.onNodeWithText("Descer").assertExists()
         captureScreenRoboImage(File(dir, "meu-plano-editor-menu.png"))
+    }
+
+    /** The workout's name is a field on its card: typed there, it is the new name. */
+    @Test
+    fun renameWorkoutOnItsCard() {
+        CustomPlanFixtures.installGifs(app, online = false)
+        val plan = saved()
+        val model = PlanBuilderViewModel(app)
+        model.edit(plan.id)
+        rule.setContent {
+            HealthSyncTheme {
+                PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            }
+        }
+        rule.waitForIdle()
+        val day = plan.days[1]
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("day-name-${day.id}"))
+        rule.onNodeWithTag("day-name-${day.id}").performTextReplacement("Pernas")
+        rule.waitForIdle()
+        val draft = model.ui.value.draft!!
+        assertEquals("Pernas", draft.days[1].label)
+        assertEquals(day.id, draft.days[1].id)
+        assertEquals(plan.days.size, draft.days.size)
+        assertTrue(model.ui.value.dirty)
+        rule.onNodeWithContentDescription("Opções de Pernas").assertExists()
+        assertTrue(model.save())
+        assertEquals("Pernas", CustomPlanStore(app.filesPath).find(plan.id)!!.days[1].label)
     }
 
     @Test

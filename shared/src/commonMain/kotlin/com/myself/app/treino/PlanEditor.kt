@@ -36,7 +36,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,7 +69,6 @@ import com.myself.app.resources.ic_arrow_up
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_copy
 import com.myself.app.resources.ic_delete
-import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
@@ -211,7 +209,6 @@ private fun EditorBody(
     // Workout (with exercises) about to leave the plan.
     var dropDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editItem by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    var editDay by remember { mutableStateOf<String?>(null) }
     StartPlanDialogs(program.name, startFlow, onDismiss = { startFlow = false }, onStart = onStart)
     if (confirmDelete) {
         DismissDialog(
@@ -269,22 +266,6 @@ private fun EditorBody(
                 onRemove = {
                     model.removeItem(dayId, index)
                     editItem = null
-                },
-            )
-            return
-        }
-    }
-    editDay?.let { dayId ->
-        val day = draft.days.firstOrNull { it.id == dayId }
-        if (day == null) {
-            editDay = null
-        } else {
-            DaySheet(
-                day = day,
-                onDismiss = { editDay = null },
-                onSave = { label, easy ->
-                    model.updateDay(dayId, label, easy)
-                    editDay = null
                 },
             )
             return
@@ -360,7 +341,8 @@ private fun EditorBody(
                         onAdd = { model.openPicker(day.id) },
                         onEditItem = { index -> editItem = day.id to index },
                         onMove = { index, delta -> model.moveItem(day.id, index, delta) },
-                        onEditDay = { editDay = day.id },
+                        onRename = { label -> model.updateDay(day.id, label, day.easy) },
+                        onEasy = { model.updateDay(day.id, day.label, !day.easy) },
                         onMoveDay = { delta -> model.moveDay(day.id, delta) },
                         onDuplicate = { model.duplicateDay(day.id) },
                         onRemove = { if (day.items.isNotEmpty()) dropDay = day.id else model.removeDay(day.id) },
@@ -445,7 +427,9 @@ private fun DayCard(
     onAdd: () -> Unit,
     onEditItem: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
-    onEditDay: () -> Unit,
+    /** The name as it is typed, in place on the card. */
+    onRename: (String) -> Unit,
+    onEasy: () -> Unit,
     onMoveDay: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onRemove: () -> Unit,
@@ -458,23 +442,22 @@ private fun DayCard(
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(onClickLabel = "Mudar nome", onClick = onEditDay).padding(vertical = 4.dp)) {
-                    Text(day.label.ifBlank { "Sem nome" }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    if (day.easy) Text("Cardio leve", style = MaterialTheme.typography.labelMedium, color = Lilac)
-                }
-                if (day.items.isNotEmpty()) {
-                    Text(durationLabel(seconds), style = MaterialTheme.typography.labelLarge, color = Muted, modifier = Modifier.testTag("day-duration-${day.label}"))
-                }
+                // The name is written right here, like the plan's.
+                OutlinedTextField(
+                    value = day.label,
+                    onValueChange = onRename,
+                    label = { Text("Nome do treino") },
+                    placeholder = { Text("Ex.: Pernas, Treino A") },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.weight(1f).padding(top = 4.dp).testTag("day-name-${day.id}"),
+                )
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções de ${day.label}", tint = MaterialTheme.colorScheme.onBackground)
                     }
                     AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("day-menu")) {
-                        AppMenuItem(
-                            "Mudar nome",
-                            icon = Res.drawable.ic_edit,
-                            onClick = { menu = false; onEditDay() },
-                        )
                         AppMenuItem(
                             "Duplicar treino",
                             icon = Res.drawable.ic_copy,
@@ -486,6 +469,12 @@ private fun DayCard(
                         if (!last) {
                             AppMenuItem("Descer", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
                         }
+                        // Easy cardio is not a gym day for nutrition, nor part of the average session length.
+                        AppMenuItem(
+                            if (day.easy) "Deixar de ser cardio leve" else "Marcar como cardio leve",
+                            icon = Res.drawable.ic_check,
+                            onClick = { menu = false; onEasy() },
+                        )
                         AppMenuDivider()
                         // A workout with exercises only leaves after "Tirar Treino A?"; an empty one goes at once.
                         AppMenuItem(
@@ -496,6 +485,15 @@ private fun DayCard(
                         )
                     }
                 }
+            }
+            val facts = listOfNotNull(durationLabel(seconds).takeIf { day.items.isNotEmpty() }, "Cardio leve".takeIf { day.easy })
+            if (facts.isNotEmpty()) {
+                Text(
+                    facts.joinToString(" · "),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (day.easy) Lilac else Muted,
+                    modifier = Modifier.testTag("day-duration-${day.label}"),
+                )
             }
             if (day.items.isEmpty()) {
                 Text(
@@ -683,41 +681,6 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
                 )
                 Text(durationLabel(exerciseSeconds(preview)), style = MaterialTheme.typography.titleSmall, color = Lime, modifier = Modifier.testTag("item-preview"))
             }
-        }
-    }
-}
-
-/** Name and kind of one workout. */
-@Composable
-private fun DaySheet(day: CustomDay, onDismiss: () -> Unit, onSave: (String, Boolean) -> Unit) {
-    var label by rememberSaveable(day.id) { mutableStateOf(day.label) }
-    var easy by rememberSaveable(day.id) { mutableStateOf(day.easy) }
-    EditorLayer(
-        title = "Treino",
-        subtitle = "${day.items.size} ${if (day.items.size == 1) "exercício" else "exercícios"}",
-        tag = "day-sheet",
-        onClose = onDismiss,
-        bottom = {
-            GlowButton(onClick = { onSave(label.trim(), easy) }, enabled = label.isNotBlank(), modifier = Modifier.fillMaxWidth().height(56.dp).testTag("day-ok")) {
-                Text("Guardar", style = MaterialTheme.typography.titleMedium)
-            }
-        },
-    ) {
-        OutlinedTextField(
-            value = label,
-            onValueChange = { label = it },
-            label = { Text("Nome do treino") },
-            placeholder = { Text("Ex.: Treino A, Pernas") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth().testTag("day-label"),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Cardio leve", style = MaterialTheme.typography.titleMedium)
-                Text("Não conta como dia de ginásio na nutrição nem na duração média dos treinos.", style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-            Switch(easy, { easy = it }, modifier = Modifier.semantics { contentDescription = "Cardio leve" })
         }
     }
 }
