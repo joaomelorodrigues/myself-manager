@@ -35,8 +35,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * "Criar o meu plano" from the plan library to the first workout: create, pick exercises with the
- * filters and the search, set sets, reps, time and rest, save, start it, train and finish.
+ * Your plan from a fresh install to the first workout: create it, pick exercises with the filters
+ * and the search, set sets, reps, time and rest, save (it is the plan at once), train and finish.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -79,9 +79,6 @@ class CustomPlanFlowTest {
                 onStopRest = model::stopRest,
                 onFinish = model::finish,
                 onBackToList = model::voltarLista,
-                onOpenPlans = model::mostrarPlanos,
-                onOpenDetail = model::abrirPlano,
-                onStartPlan = model::comecarPlano,
                 onPickWorkout = model::escolherTreino,
                 onOpenEditor = model::abrirEditor,
                 onPlansChanged = model::refreshPlan,
@@ -103,16 +100,15 @@ class CustomPlanFlowTest {
     fun createPickSaveStartAndTrain() {
         val model = TreinoViewModel(app)
         rule.setContent { Host(model) }
-        model.mostrarPlanos()
         settle()
 
-        // Library → "Criar plano".
-        rule.onNodeWithTag("create-plan").tap()
+        // No plan yet → "Criar plano", straight into the editor.
+        rule.onNodeWithTag("no-plan-create").tap()
         assertEquals("editor", model.ui.value.page)
-        rule.onNodeWithText("Novo plano").assertExists()
+        rule.onNodeWithText("O teu plano").assertExists()
+        rule.onNodeWithTag("plan-name").assertDoesNotExist()
 
-        // A name, and a second workout next to the "Treino A" a new plan starts with.
-        rule.onNodeWithTag("plan-name").performTextInput("Força 2 dias")
+        // A second workout next to the "Treino A" a new plan starts with.
         rule.onNodeWithText("Treino A").assertExists()
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-day"))
         rule.onNodeWithTag("add-day").tap()
@@ -176,24 +172,21 @@ class CustomPlanFlowTest {
         assertEquals("30 s por lado", plank.reps)
         assertTrue(plank.toPlanExercise().timed)
 
-        // Save, then start it today.
+        // Save: back on Treino, with the plan to train from today. Nothing to start or name.
         rule.onNodeWithTag("plan-save").tap()
         val saved = CustomPlanStore(app.filesPath).live().single()
-        assertEquals("Força 2 dias", saved.name)
+        assertEquals(PLAN_NAME, saved.name)
         assertEquals(listOf("Treino A", "Treino B"), saved.days.map { it.label })
-        rule.onNodeWithTag("plan-start").tap()
-        rule.onNodeWithText("Começar").tap()
         val ui = model.ui.value
         assertEquals(saved.id, ui.planId)
-        assertEquals("Força 2 dias", ui.planName)
         assertEquals("lista", ui.page)
         assertEquals(saved.id, TreinoStore(app.filesPath).readActive()?.planId)
         assertTrue(ui.session.exercises.isNotEmpty())
         // Nothing done yet: the first workout is suggested, and any other is one tap away.
         assertEquals(saved.days[0].id, ui.day)
 
-        // The workout: the Treino list reads the plan of yours.
-        rule.onNodeWithText("Força 2 dias").assertExists()
+        // The workout: the Treino list reads your plan, and edits it from the top.
+        rule.onNodeWithTag("treino-editar").assertExists()
         rule.onNodeWithTag("treino-escolha").assertExists()
         rule.onNodeWithText("Treino B").tap()
         assertEquals(saved.days[1].id, model.ui.value.day)
@@ -212,7 +205,7 @@ class CustomPlanFlowTest {
         settle()
         val stored = TreinoStore(app.filesPath).list().single { it.finishedAt != null }
         assertEquals(saved.id, stored.planId)
-        assertEquals("Força 2 dias", stored.planName)
+        assertEquals(PLAN_NAME, stored.planName)
         // A timed set saves its seconds, both sides together.
         assertEquals(saved.days[1].id, day.id)
         assertEquals(60, stored.exercises.single().sets.first().seconds)

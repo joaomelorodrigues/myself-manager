@@ -12,7 +12,6 @@ import kotlinx.datetime.LocalDateTime
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 /**
  * No weekday is a training day: you pick the workout, the app suggests the one after the last you
@@ -111,10 +110,9 @@ class FreeChoiceTest {
         assertEquals(LocalDateTime(2026, 11, 12, 18, 0), nextTrainingAlarm(program, start, LocalDateTime(2026, 11, 11, 19, 0), 18, 0))
         // Before the plan starts: its first day.
         assertEquals(LocalDateTime(2026, 11, 9, 18, 0), nextTrainingAlarm(program, start, LocalDateTime(2026, 11, 2, 9, 0), 18, 0))
-        // Four weeks, then the plan is over.
-        val last = start.plusWeeks(4).plusDays(-1)
-        assertEquals(LocalDateTime(last.year, last.month, last.day, 18, 0), nextTrainingAlarm(program, start, LocalDateTime(last.year, last.month, last.day, 9, 0), 18, 0))
-        assertNull(nextTrainingAlarm(program, start, LocalDateTime(last.year, last.month, last.day, 19, 0), 18, 0))
+        // The plan never ends (an older file's four weeks are ignored): a year later it still comes.
+        val later = start.plusWeeks(52)
+        assertEquals(LocalDateTime(later.year, later.month, later.day, 18, 0), nextTrainingAlarm(program, start, LocalDateTime(later.year, later.month, later.day, 9, 0), 18, 0))
     }
 
     @Test

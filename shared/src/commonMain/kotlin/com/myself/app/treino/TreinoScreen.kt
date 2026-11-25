@@ -60,10 +60,8 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
-import com.myself.app.resources.ic_info
 import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_pause
 import com.myself.app.resources.ic_play
@@ -81,7 +79,6 @@ import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import androidx.compose.foundation.layout.heightIn
-import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -97,9 +94,6 @@ fun TreinoScreen(
     onPauseRest: () -> Unit = {},
     onFinish: (Boolean) -> Unit,
     onBackToList: () -> Unit,
-    onOpenPlans: () -> Unit = {},
-    onOpenDetail: (String) -> Unit = {},
-    onStartPlan: (String, LocalDate) -> Unit = { _, _ -> },
     /** Picks which of the plan's workouts to do now. */
     onPickWorkout: (String) -> Unit = {},
     onCancel: () -> Unit = {},
@@ -111,9 +105,9 @@ fun TreinoScreen(
     onStartWork: (Int, Int) -> Unit = { _, _ -> },
     onPauseWork: () -> Unit = {},
     onStopWork: () -> Unit = {},
-    /** Opens "Criar o meu plano" (the editor page) for the plan the builder holds. */
+    /** Opens the editor page for the plan the builder holds. */
     onOpenEditor: () -> Unit = {},
-    /** A plan of yours was saved or deleted: the active plan may have changed. */
+    /** The plan was saved: Treino trains it from now on. */
     onPlansChanged: () -> Unit = {},
 ) {
     val pageKey = if (state.showSummary) "resumo" else state.page
@@ -126,98 +120,40 @@ fun TreinoScreen(
     ) { page ->
         // Each side draws its own page: the leaving one keeps showing what it was, not the page
         // the state has already moved to.
+        val builder = planBuilder()
+        val editPlan = {
+            builder.editPlan()
+            onOpenEditor()
+        }
         when {
-            page == "planos" -> {
-                val builder = planBuilder()
-                PlanLibrary(
-                    activeId = state.planId,
-                    onOpen = onOpenDetail,
-                    onBack = onBackToList,
-                    onCreate = {
-                        builder.newPlan()
-                        onOpenEditor()
-                    },
-                )
-            }
-            page == "detalhe" && (state.detailPlanId ?: state.planId) != null -> {
-                val viewed = state.detailPlanId ?: state.planId ?: return@AnimatedContent
-                val program = programById(viewed)
-                val builder = planBuilder()
-                PlanDetail(
-                    program = program,
-                    active = viewed == state.planId,
-                    // Back to where it was opened: today's list ("Ver plano") or the library.
-                    onBack = if (state.detailFrom == "planos") onOpenPlans else onBackToList,
-                    onStart = { date -> onStartPlan(viewed, date) },
-                    onEdit = if (program.custom) {
-                        {
-                            builder.edit(program.id)
-                            onOpenEditor()
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
-            page == "editor" -> {
-                val builder = planBuilder()
-                PlanEditor(
-                    model = builder,
-                    activeId = state.planId,
-                    onClose = { savedId ->
-                        builder.close()
-                        if (savedId != null) onOpenDetail(savedId) else onOpenPlans()
-                    },
-                    onStart = { id, date ->
-                        builder.close()
-                        onStartPlan(id, date)
-                    },
-                    onSaved = onPlansChanged,
-                    onDeleted = {
-                        onPlansChanged()
-                        onOpenPlans()
-                    },
-                )
-            }
-            // No plan: in place of today's session, make one or pick a ready one.
-            !state.hasPlan -> {
-                val builder = planBuilder()
-                NoPlan(
-                    history = state.history.size,
-                    onCreate = {
-                        builder.newPlan()
-                        onOpenEditor()
-                    },
-                    onLibrary = onOpenPlans,
-                )
-            }
+            page == "editor" -> PlanEditor(
+                model = builder,
+                onClose = {
+                    builder.close()
+                    onBackToList()
+                },
+                onSaved = {
+                    builder.close()
+                    onPlansChanged()
+                    onBackToList()
+                },
+            )
+            // No plan yet: in place of today's session, make it.
+            !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan)
             page == "resumo" -> Resumo(state, onBackToList)
             page == "sessao" && state.session.exercises.isNotEmpty() -> Sessao(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
                 onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
             )
-            else -> {
-                val builder = planBuilder()
-                val planId = state.planId
-                Lista(
-                    state = state,
-                    onStart = onStart,
-                    onLight = onLight,
-                    onFinish = onFinish,
-                    onOpenPlans = onOpenPlans,
-                    onResume = onResume,
-                    onPickWorkout = onPickWorkout,
-                    onViewPlan = { planId?.let(onOpenDetail) },
-                    onEditPlan = if (planId != null && programById(planId).custom) {
-                        {
-                            builder.edit(planId)
-                            onOpenEditor()
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
+            else -> Lista(
+                state = state,
+                onStart = onStart,
+                onLight = onLight,
+                onFinish = onFinish,
+                onResume = onResume,
+                onPickWorkout = onPickWorkout,
+                onEditPlan = editPlan,
+            )
         }
     }
 }
@@ -229,9 +165,9 @@ internal fun planBuilder(): PlanBuilderViewModel {
     return viewModel { PlanBuilderViewModel(context.appContext) }
 }
 
-/** Treino without a plan: a card to make one (or pick one of yours), under the tab's title. */
+/** Treino before there is a plan: a card to make it, under the tab's title. */
 @Composable
-private fun NoPlan(history: Int, onCreate: () -> Unit, onLibrary: () -> Unit) {
+private fun NoPlan(history: Int, onCreate: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -242,7 +178,7 @@ private fun NoPlan(history: Int, onCreate: () -> Unit, onLibrary: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        NoPlanCard(onCreate = onCreate, onLibrary = onLibrary)
+        NoPlanCard(onCreate = onCreate)
         if (history > 0) {
             Text(
                 "Os treinos já feitos continuam em Progresso.",
@@ -260,11 +196,9 @@ private fun Lista(
     onStart: () -> Unit,
     onLight: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
-    onOpenPlans: () -> Unit,
     onResume: () -> Unit,
     onPickWorkout: (String) -> Unit = {},
-    onViewPlan: () -> Unit = {},
-    onEditPlan: (() -> Unit)? = null,
+    onEditPlan: () -> Unit = {},
 ) {
     val program = programById(state.planId ?: return)
     val planDay = program.days.firstOrNull { it.id == state.day } ?: return
@@ -277,7 +211,7 @@ private fun Lista(
     val done = state.session.finishedAt != null
     preview?.let { index ->
         ExercisePreview(
-            title = "${planDay.label} · Semana ${state.week}",
+            title = planDay.label,
             exercises = dayExercises,
             doses = dayExercises.map { prescriptionFor(program, state.week, it, state.light) },
             index = index,
@@ -294,16 +228,15 @@ private fun Lista(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        PlanSummaryCard(
-            program = program,
-            week = state.week,
-            phaseName = state.phaseName,
-            onView = onViewPlan,
-            onChange = onOpenPlans,
-            onEdit = onEditPlan,
-        )
-        com.myself.app.ui.theme.SectionLabel("Hoje")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Treino",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            PlanAction("Editar plano", Res.drawable.ic_edit, onEditPlan, Modifier.testTag("treino-editar"))
+        }
         // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
         if (program.days.size > 1) {
             WorkoutChips(program.days, selected = state.day, onPick = onPickWorkout)
@@ -311,16 +244,9 @@ private fun Lista(
         com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        listOf("Semana ${state.week}", state.phaseName.substringBefore(" · ")).filter { it.isNotBlank() }.joinToString(" · "),
-                        color = Ink.copy(alpha = 0.72f),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${dayExercises.size} exercícios · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
+                        "${dayExercises.size} ${if (dayExercises.size == 1) "exercício" else "exercícios"} · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
                             if (state.light) " · leve" else "",
                         color = Ink.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium,
@@ -384,12 +310,7 @@ private fun Lista(
                 Text("Hoje uma caminhada rende mais. Se treinares, escolhe o esforço Leve.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            com.myself.app.ui.theme.SectionLabel("Exercícios", Modifier.weight(1f).alignByBaseline())
-            TextButton(onClick = { preview = 0 }, modifier = Modifier.heightIn(min = 48.dp).alignByBaseline()) {
-                Text("Ver exercícios", color = Lilac, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+        com.myself.app.ui.theme.SectionLabel("Exercícios")
         com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
             dayExercises.forEachIndexed { index, exercise ->
                 val rx = prescriptionFor(program, state.week, exercise, state.light)
@@ -424,6 +345,11 @@ private fun Lista(
                 }
             }
         }
+        // Says so only when animations are missing for a workout without internet.
+        CustomPlanRegistry.definition(program.id)?.let { plan ->
+            val context = LocalPlatformContext.current
+            OfflineReadiness(plan, onRetry = { ExerciseGifs.cache(context).prefetchInBackground(plan.id, plan.gifs()) })
+        }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -448,64 +374,13 @@ private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (Stri
     }
 }
 
-/** The active plan: where you are in it, and what you can do with it, in one place. */
-@Composable
-private fun PlanSummaryCard(
-    program: TrainingProgram,
-    week: Int,
-    phaseName: String,
-    onView: () -> Unit,
-    onChange: () -> Unit,
-    onEdit: (() -> Unit)?,
-) {
-    val endless = program.weeks >= ENDLESS_WEEKS
-    com.myself.app.ui.theme.AppCard(onClick = onView, modifier = Modifier.fillMaxWidth().testTag("treino-plano")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Lilac.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Lilac, modifier = Modifier.size(26.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text("O teu plano", color = Muted, style = MaterialTheme.typography.labelMedium)
-                Text(program.name, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOf(
-                        if (endless) "Semana $week" else "Semana $week de ${program.weeks}",
-                        phaseName.substringAfter(" · ", phaseName).takeIf { it.isNotBlank() && !program.custom },
-                    ).filterNotNull().joinToString(" · "),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (!endless) {
-            LinearProgressIndicator(
-                progress = { (week.toFloat() / program.weeks).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                color = Lilac,
-                trackColor = com.myself.app.ui.theme.SurfaceHigh,
-                drawStopIndicator = {},
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PlanAction("Ver plano", Res.drawable.ic_info, onView, Modifier.weight(1f))
-            PlanAction("Mudar", Res.drawable.ic_layers, onChange, Modifier.weight(1f))
-            if (onEdit != null) PlanAction("Editar", Res.drawable.ic_edit, onEdit, Modifier.weight(1f))
-        }
-    }
-}
-
 @Composable
 private fun PlanAction(label: String, icon: org.jetbrains.compose.resources.DrawableResource, onClick: () -> Unit, modifier: Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(50),
         color = com.myself.app.ui.theme.SurfaceHigh,
-        modifier = modifier.heightIn(min = 44.dp).semantics { contentDescription = if (label == "Mudar") "Mudar de plano" else label },
+        modifier = modifier.heightIn(min = 44.dp).semantics { contentDescription = label },
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

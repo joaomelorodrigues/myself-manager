@@ -161,7 +161,7 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
             if (hasPlan) {
                 "Quando terminares uma sessão, o volume e o calendário aparecem aqui."
             } else {
-                "Cria ou escolhe um plano de treino. Quando terminares uma sessão, o volume e o calendário aparecem aqui."
+                "Cria o teu plano de treino. Quando terminares uma sessão, o volume e o calendário aparecem aqui."
             },
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
@@ -170,7 +170,7 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
         GlowButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp)) {
             Icon(painterResource(if (hasPlan) Res.drawable.ic_play else Res.drawable.ic_layers), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text(if (hasPlan) "Começar treino" else "Escolher um plano", style = MaterialTheme.typography.titleMedium)
+            Text(if (hasPlan) "Começar treino" else "Criar plano", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

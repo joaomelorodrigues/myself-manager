@@ -2,6 +2,7 @@ package com.myself.app.treino
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,20 +25,20 @@ data class PickerUi(
 data class BuilderUi(
     /** The plan being edited. Null when the editor is closed. */
     val draft: CustomPlan? = null,
-    /** The draft is already in "Os meus planos" (it was saved at least once). */
+    /** The draft was saved at least once. */
     val stored: Boolean = false,
     /** Changed since it was opened or last saved. */
     val dirty: Boolean = false,
     /** Shown after "Guardar" while something is missing. */
     val problems: List<String> = emptyList(),
     val picker: PickerUi? = null,
-    /** A short line after an action ("Plano guardado."). */
+    /** A short line after an action ("2 exercícios juntados ao Treino A."). */
     val message: String? = null,
 )
 
 /**
- * The editor of "Criar o meu plano". Pure state changes live in [PlanEdits] (tested on their own);
- * this keeps the draft, loads the catalogue, saves through [CustomPlanStore] and starts the GIF
+ * The editor of your plan. Pure state changes live in [PlanEdits] (tested on their own); this
+ * keeps the draft, loads the catalogue, saves through [CustomPlanStore] and starts the GIF
  * downloads of a saved plan.
  */
 class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
@@ -55,11 +56,11 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    fun newPlan() = open(blankCustomPlan(), stored = false)
-
-    fun edit(id: String) {
-        val plan = store.find(id)?.takeIf { !it.deleted } ?: return
-        open(plan, stored = true)
+    /** Opens your plan, or a new one (one empty workout) before there is any. */
+    fun editPlan() {
+        val id = TreinoStore(root).peekActive()?.planId
+        val plan = id?.let { store.find(it) }?.takeIf { !it.deleted }
+        if (plan != null) open(plan, stored = true) else open(blankCustomPlan(), stored = false)
     }
 
     private fun open(plan: CustomPlan, stored: Boolean) {
@@ -82,10 +83,6 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
             )
         }
     }
-
-    fun setName(name: String) = change { it.copy(name = name) }
-
-    fun setWeeks(weeks: Int?) = change { it.copy(weeks = weeks?.coerceIn(1, MAX_PLAN_WEEKS)) }
 
     /** A new, empty workout at the end ("Treino C"). Returns its id. */
     fun addDay(): String? {
@@ -170,9 +167,12 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         picker { it.copy(detailId = null, selected = it.selected - id) }
     }
 
-    // ------------------------------------------------------------------ Save, delete
+    // ------------------------------------------------------------------ Save
 
-    /** Saves the draft when nothing is missing; otherwise shows what is. True when saved. */
+    /**
+     * Saves the draft when nothing is missing; otherwise shows what is. Saved, it is the plan
+     * Treino trains from now on (a new plan from today). True when saved.
+     */
     fun save(): Boolean {
         val draft = _ui.value.draft ?: return false
         val cleaned = PlanEdits.cleaned(draft)
@@ -182,26 +182,13 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
             return false
         }
         store.save(cleaned)
-        _ui.update { it.copy(draft = cleaned, stored = true, dirty = false, problems = emptyList(), message = "Plano guardado.") }
+        val treinos = TreinoStore(root)
+        if (treinos.readActive()?.planId != cleaned.id) {
+            treinos.writeActive(ActivePlan(cleaned.id, LisbonTime.today().toString()))
+        }
+        _ui.update { it.copy(draft = cleaned, stored = true, dirty = false, problems = emptyList(), message = null) }
         prefetch(cleaned)
         return true
-    }
-
-    /**
-     * Deletes the plan open in the editor. Sessions already done with it keep it (hidden) for their
-     * history. When it was the active plan, there is no plan afterwards (no other plan takes its
-     * place): Treino suggests making or picking one. Returns true when the active plan changed.
-     */
-    fun delete(): Boolean {
-        val draft = _ui.value.draft ?: return false
-        val treinos = TreinoStore(root)
-        val active = treinos.readActive()
-        val used = treinos.list().any { it.planId == draft.id }
-        if (_ui.value.stored) store.delete(draft.id, keepForHistory = used)
-        val wasActive = active?.planId == draft.id
-        if (wasActive) treinos.writeActive(null)
-        close()
-        return wasActive
     }
 
     /** Downloads, in the background, every animation the plan needs for a workout without internet. */

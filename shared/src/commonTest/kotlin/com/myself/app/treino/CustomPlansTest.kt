@@ -56,7 +56,8 @@ class CustomPlansTest {
         // No weekdays: you pick the workout.
         assertTrue(program.days.all { it.weekdayName.isEmpty() })
         assertTrue(program.pattern.isEmpty())
-        assertEquals(8, program.weeks)
+        // Always the current plan: it never ends, whatever an older file says.
+        assertEquals(ENDLESS_WEEKS, program.weeks)
         assertEquals(3, program.daysPerWeek)
         assertEquals("3 treinos", program.rhythm())
         assertEquals(1, program.phases.size)
@@ -70,7 +71,7 @@ class CustomPlansTest {
         val program = samplePlan().copy(weeks = null).toProgram()
         assertEquals(ENDLESS_WEEKS, program.weeks)
         assertEquals("Sem fim", program.weeksChip())
-        assertEquals("8 sem.", samplePlan().toProgram().weeksChip())
+        assertEquals(ENDLESS_WEEKS, samplePlan().toProgram().weeks)
         // Week 61 is still a week of the plan.
         val start = LocalDate(2026, 11, 16)
         assertEquals(61, weekOf(start, start.plusDays(7 * 60), program.weeks))
@@ -202,7 +203,9 @@ class CustomPlansTest {
         // A new plan starts with an empty "Treino A".
         val blank = blankCustomPlan()
         assertEquals(listOf("Treino A"), blank.days.map { it.label })
-        assertEquals(listOf("Dá um nome ao plano.", "Treino A ainda não tem exercícios."), planProblems(blank))
+        // Nothing to name: the plan is the plan.
+        assertEquals(PLAN_NAME, blank.name)
+        assertEquals(listOf("Treino A ainda não tem exercícios."), planProblems(blank))
         assertEquals(listOf("Adiciona pelo menos um treino."), planProblems(blank.copy(name = "X", days = emptyList())))
         val unnamed = samplePlan().let { plan -> plan.copy(days = plan.days.mapIndexed { i, day -> if (i == 1) day.copy(label = " ") else day }) }
         assertEquals(listOf("Dá um nome ao 2.º treino."), planProblems(PlanEdits.cleaned(unnamed)))

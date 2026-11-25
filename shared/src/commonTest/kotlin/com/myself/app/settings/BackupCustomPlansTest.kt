@@ -60,9 +60,9 @@ class BackupCustomPlansTest {
         restoreTreino(root, old)
         assertEquals(listOf("meu-teste01"), CustomPlanStore(root).all().map { it.id })
         assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
-        // One made with the gym plan that left the app imports as no plan.
+        // One made with the gym plan that left the app: your plan stays the plan.
         restoreTreino(root, parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
-        assertNull(TreinoStore(root).readActive())
+        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
         assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
     }
 

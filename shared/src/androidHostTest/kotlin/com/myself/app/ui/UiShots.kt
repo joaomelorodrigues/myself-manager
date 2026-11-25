@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -41,8 +40,6 @@ import com.myself.app.saude.sampleSaude
 import com.myself.app.treino.LoggedExercise
 import com.myself.app.treino.LoggedSet
 import com.myself.app.treino.ExercisePreview
-import com.myself.app.treino.PlanDetail
-import com.myself.app.treino.PlanLibrary
 import com.myself.app.treino.ProgressScreen
 import com.myself.app.treino.TreinoScreen
 import com.myself.app.treino.TreinoSession
@@ -150,29 +147,6 @@ class UiShots {
     private fun detail(topic: SaudeTopic, name: String) = shot(name) {
         val days = sampleSaude()
         SaudeDetail(topic, days, days.last().date, range = 7, onRange = {}, onBack = {})
-    }
-
-    @Test
-    fun planos() = shot("planos") {
-        PlanLibrary(activeId = com.myself.app.treino.GYM_PLAN_ID, onOpen = {}, onBack = {})
-    }
-
-    @Test
-    fun planoDetalhe() = shot("plano-detalhe") {
-        PlanDetail(program = programById(com.myself.app.treino.GYM_PLAN_ID), active = false, onBack = {}, onStart = {})
-    }
-
-    /** Scrolled to the last exercise: the day chips stay pinned under the top edge. */
-    @Test
-    fun planoDetalheFixo() {
-        rule.setContent {
-            HealthSyncTheme {
-                PlanDetail(program = programById(com.myself.app.treino.GYM_PLAN_ID), active = false, onBack = {}, onStart = {})
-            }
-        }
-        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(9)
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "plano-detalhe-fixo.png"))
     }
 
     @Test

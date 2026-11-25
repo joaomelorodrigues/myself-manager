@@ -117,11 +117,10 @@ fun HomeScreen(
                     item { FilledTonalButton(onClick = onRefresh, label = { Text("Tentar de novo") }) }
                 }
                 plan.planId == null -> {
-                    note("Sem plano ativo. Cria um em Treino, no telemóvel.")
+                    note("Ainda sem plano. Cria-o em Treino, no telemóvel.")
                     item { FilledTonalButton(onClick = onRefresh, label = { Text("Atualizar") }) }
                 }
                 else -> {
-                    note(listOf(plan.planName, "semana ${plan.week}").filter { it.isNotBlank() }.joinToString(" · "))
                     rows.sortedByDescending { it.suggested }.forEach { row ->
                         item(key = row.day.id) { DayButton(row, enabled = workout == null || workout.dayId == row.day.id, onClick = { onDay(row.day.id) }) }
                     }

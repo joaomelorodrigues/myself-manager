@@ -22,10 +22,12 @@ import okio.FileSystem
 import okio.Path
 
 /*
- * "Criar o meu plano": plans you build from the exercise catalogue. A plan is a list of workouts
- * (Treino A, B, C…) with no weekdays: you pick the workout each time. They live in one JSON file
- * on the phone (and in the backup), and become an ordinary TrainingProgram at runtime, so the
- * home card, the player, durations, reminders, history and the NAS upload read them as before.
+ * Your plan, built from the exercise catalogue: a list of workouts (Treino A, B, C…) with no
+ * weekdays, you pick the workout each time. There is one plan, always the current one, with no
+ * name or length to set. It lives in one JSON file on the phone (and in the backup), and becomes
+ * an ordinary TrainingProgram at runtime, so the home card, the player, durations, reminders,
+ * history and the NAS upload read it as before. The file can hold older plans (from when there
+ * were several, or deleted ones kept for their workouts); only the current one is shown.
  *
  * Each exercise keeps a copy of what it shows (name, muscles, steps, GIF) next to its catalogue
  * id. A plan therefore reads without the catalogue, and a session saved with it still finds its
@@ -38,9 +40,6 @@ const val CUSTOM_PLAN_PREFIX = "meu-"
 
 /** "Sem fim": the plan runs for this many weeks, about ten years. */
 const val ENDLESS_WEEKS = 520
-
-/** The most weeks the editor offers before "Sem fim". */
-const val MAX_PLAN_WEEKS = 52
 
 @Serializable
 data class CustomItem(
@@ -88,8 +87,8 @@ data class CustomPlan(
     val weeks: Int? = 12,
     val days: List<CustomDay> = emptyList(),
     /**
-     * Deleted by you while sessions still use it: it leaves "Os meus planos" but stays here so those
-     * sessions keep their day names and doses. Left out of the JSON while false.
+     * Deleted while sessions still use it (from when there were several plans): it stays here so
+     * those sessions keep their day names and doses. Left out of the JSON while false.
      */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val deleted: Boolean = false,
@@ -178,11 +177,12 @@ fun CustomPlan.toProgram(): TrainingProgram {
             zone2 = day.easy,
         )
     }
-    val total = weeks?.coerceIn(1, MAX_PLAN_WEEKS) ?: ENDLESS_WEEKS
+    // The plan never ends: it is always the current one. [CustomPlan.weeks] of older files is ignored.
+    val total = ENDLESS_WEEKS
     val items = days.flatMap { it.items }
     val program = TrainingProgram(
         id = id,
-        name = name.ifBlank { "O meu plano" },
+        name = name.ifBlank { PLAN_NAME },
         goal = "Feito por ti",
         level = "À tua medida",
         daysPerWeek = programDays.size,
@@ -219,9 +219,12 @@ fun nextDayLabel(days: List<CustomDay>): String {
     return ('A'..'Z').map { "Treino $it" }.firstOrNull { it !in used } ?: "Treino ${days.size + 1}"
 }
 
+/** The name a plan gets: there is only one, and it is not shown. */
+const val PLAN_NAME = "O meu plano"
+
 /** A new plan starts with one empty workout, "Treino A", ready for its exercises. */
 fun blankCustomPlan(): CustomPlan =
-    CustomPlan(id = newCustomPlanId(), name = "", weeks = 12, days = listOf(CustomDay(id = newCustomDayId(), label = "Treino A")))
+    CustomPlan(id = newCustomPlanId(), name = PLAN_NAME, weeks = null, days = listOf(CustomDay(id = newCustomDayId(), label = "Treino A")))
 
 /** A copy of [day] right after it, with its own id and the next free label. */
 fun duplicateDay(plan: CustomPlan, day: CustomDay): CustomPlan {
@@ -256,7 +259,6 @@ fun validReps(reps: String): Boolean = Regex("\\d").containsMatchIn(reps)
 
 /** What still stops the plan from being saved, in plain words. Empty when it can be saved. */
 fun planProblems(plan: CustomPlan): List<String> = buildList {
-    if (plan.name.isBlank()) add("Dá um nome ao plano.")
     if (plan.days.isEmpty()) add("Adiciona pelo menos um treino.")
     plan.days.forEachIndexed { index, day ->
         val label = day.label.ifBlank { "O ${index + 1}.º treino" }
@@ -281,7 +283,7 @@ class CustomPlanStore(private val root: Path) {
     /** Every plan in the file, deleted ones included. */
     fun all(): List<CustomPlan> = synchronized(storeLock) { readLocked() }
 
-    /** The plans "Os meus planos" lists. */
+    /** The plans not deleted. */
     fun live(): List<CustomPlan> = all().filter { !it.deleted }
 
     fun find(id: String): CustomPlan? = all().firstOrNull { it.id == id }
@@ -387,10 +389,13 @@ object CustomPlanRegistry {
 
     fun definition(id: String): CustomPlan? = synchronized(lock) { definitions[id] }
 
-    /** A plan of yours that is still in "Os meus planos". */
+    /** A plan of yours that is not deleted. */
     fun isLive(id: String): Boolean = synchronized(lock) { definitions[id]?.deleted == false }
 
-    /** The plans "Os meus planos" lists, as programs. */
+    /** Your plan when treino-active.json does not name it: the first one not deleted, or null. */
+    fun firstLive(): CustomPlan? = synchronized(lock) { _plans.value.firstOrNull { !it.deleted } }
+
+    /** The plans not deleted, as programs. */
     fun livePrograms(): List<TrainingProgram> = synchronized(lock) {
         definitions.values.filter { !it.deleted }.mapNotNull { programs[it.id] }
     }

@@ -122,9 +122,6 @@ fun AppShell(
     onPauseRest: () -> Unit,
     onFinish: (Boolean) -> Unit,
     onBackToList: () -> Unit,
-    onOpenPlans: () -> Unit,
-    onOpenDetail: (String) -> Unit,
-    onStartPlan: (String, LocalDate) -> Unit,
     onPickWorkout: (String) -> Unit = {},
     onCancelWorkout: () -> Unit = {},
     onResumeWorkout: () -> Unit = {},
@@ -179,21 +176,20 @@ fun AppShell(
         nutriModel.refresh()
         onPauseOrDispose { }
     }
-    val treinoSub = treino.page == "planos" || treino.page == "detalhe" || treino.page == "resumo"
+    val treinoSub = treino.page == "resumo"
     PlatformBackHandler(
         enabled = definicoes || (destino == Destino.MAIS && mais != null) || (destino == Destino.TREINO && treinoSub) || destino != Destino.HOJE,
     ) {
         when {
             definicoes -> definicoes = false
             destino == Destino.MAIS && mais != null -> mais = null
-            destino == Destino.TREINO && treino.page == "detalhe" && treino.detailFrom == "planos" -> onOpenPlans()
             destino == Destino.TREINO && treinoSub -> onBackToList()
             else -> destino = Destino.HOJE
         }
     }
     // Tarefas is typed into all the time: without the bar, the page ends at the keyboard.
     val inTarefas = destino == Destino.MAIS && mais == "tarefas"
-    val hideNav = definicoes || mente || inTarefas || treino.page == "sessao" || treino.page == "detalhe" || treino.page == "editor"
+    val hideNav = definicoes || mente || inTarefas || treino.page == "sessao" || treino.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
@@ -342,9 +338,6 @@ fun AppShell(
                     onPauseWork = onPauseWork,
                     onStopWork = onStopWork,
                     onBackToList = onBackToList,
-                    onOpenPlans = onOpenPlans,
-                    onOpenDetail = onOpenDetail,
-                    onStartPlan = onStartPlan,
                     onPickWorkout = onPickWorkout,
                     onOpenEditor = onOpenEditor,
                     onPlansChanged = onPlansChanged,

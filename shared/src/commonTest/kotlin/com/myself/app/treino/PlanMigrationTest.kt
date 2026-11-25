@@ -3,13 +3,11 @@ package com.myself.app.treino
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import com.myself.app.platform.delete
-import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -53,7 +51,6 @@ class PlanMigrationTest {
         (root / "treino-active.json").delete()
         store.save(TreinoSession(date = "2026-11-10", week = 1, day = "GA", planId = GYM_PLAN_ID, finishedAt = "x"))
         assertNull(store.readActive(today))
-        assertFalse((root / "treino-active.json").readText().contains(GYM_PLAN_ID))
         assertEquals(1, store.list().size)
     }
 

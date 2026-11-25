@@ -16,37 +16,23 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
 
-/** The plan being trained and the day it started (its weeks count from there). */
+/** The plan being trained and the day it started. */
 @Serializable
 data class ActivePlan(
     val planId: String,
     val start: String = "2026-11-09",
 )
 
-/**
- * How "no plan" is written in treino-active.json: an empty id. It is a choice, kept as such, so
- * workouts already on the phone do not bring a plan back (see [TreinoStore.readActive]).
- */
+/** How "no plan" is written in treino-active.json (an empty id): your plan, if any, takes its place. */
 private val NO_PLAN = ActivePlan(planId = "", start = "")
 
 /**
- * The active plan, or null when there is none to train. Only plans of yours can be trained: one
- * stays active until you delete it. The ready-made gym and home plans left the app, so a phone that
- * still had one active (or an older retired plan, or an id the app never had) is left without a
- * plan; its workouts stay in the history.
+ * The plan in treino-active.json while it is a plan of yours, otherwise null. The ready-made gym
+ * and home plans left the app, so a phone that still had one active (or an older retired plan, or
+ * an id the app never had) falls back to your plan; its workouts stay in the history.
  */
 fun migrateActive(plan: ActivePlan, @Suppress("UNUSED_PARAMETER") today: LocalDate): ActivePlan? =
     plan.takeIf { CustomPlanRegistry.isLive(it.planId) }
-
-/**
- * The plan of a phone that has workouts but no treino-active.json (an update from before "no
- * plan" existed): the plan of the latest workout while it is a plan of yours, otherwise none.
- */
-internal fun planFromSessions(sessions: List<TreinoSession>): ActivePlan? {
-    val latest = sessions.maxByOrNull { it.date + it.day } ?: return null
-    if (!CustomPlanRegistry.isLive(latest.planId)) return null
-    return ActivePlan(latest.planId, PLAN_START.toString())
-}
 
 /** The plan to train for [this], or null when the app does not know it. Never another plan in its place. */
 fun ActivePlan.program(): TrainingProgram? = findProgram(planId)
@@ -99,34 +85,32 @@ class TreinoStore(root: Path) {
     }
 
     /**
-     * The plan being trained, or null when there is none: a fresh install, after the active plan
-     * of yours was deleted, or a backup made without a plan. A ready-made plan that was active
-     * leaves no plan.
-     *
-     * With no file yet, the choice is made once and saved: the plan of the workouts already on
-     * the phone (an update from before "no plan" existed), or none.
+     * Your plan, always the current one, or null before you make it. treino-active.json names it
+     * (and the day it started); when it names none, or a plan that is gone, your plan takes its
+     * place from [today] and the file says so from then on.
      */
     fun readActive(today: LocalDate = LisbonTime.today()): ActivePlan? = synchronized(lock) {
-        val chosen = storedActiveLocked() ?: (planFromSessions(listLocked()) ?: NO_PLAN).also { runCatching { writeActiveLocked(it) } }
-        if (chosen.planId.isEmpty()) return@synchronized null
-        migrateActive(chosen, today)
+        storedPlanLocked(today) ?: fallbackLocked(today)?.also { runCatching { writeActiveLocked(it) } }
     }
 
     /**
      * [readActive] without ever writing the file. For readers that run beside the screens (the
-     * watch link): a first-time choice written from there could land after the plan you just
-     * started and undo it.
+     * watch link), so a write from there never lands over the editor's.
      */
     fun peekActive(today: LocalDate = LisbonTime.today()): ActivePlan? = synchronized(lock) {
-        val chosen = storedActiveLocked() ?: planFromSessions(listLocked()) ?: return@synchronized null
-        if (chosen.planId.isEmpty()) return@synchronized null
-        migrateActive(chosen, today)
+        storedPlanLocked(today) ?: fallbackLocked(today)
     }
+
+    private fun storedPlanLocked(today: LocalDate): ActivePlan? =
+        storedActiveLocked()?.takeIf { it.planId.isNotEmpty() }?.let { migrateActive(it, today) }
+
+    private fun fallbackLocked(today: LocalDate): ActivePlan? =
+        CustomPlanRegistry.firstLive()?.let { ActivePlan(it.id, today.toString()) }
 
     private fun storedActiveLocked(): ActivePlan? =
         if (activeFile.isFile) runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrNull() else null
 
-    /** Saves the plan to train; null saves "no plan". */
+    /** Saves the plan to train; null clears it (your plan, if any, takes its place). */
     fun writeActive(plan: ActivePlan?) {
         synchronized(lock) { writeActiveLocked(plan ?: NO_PLAN) }
     }

@@ -35,16 +35,10 @@ import kotlin.time.Instant
 data class TreinoUi(
     val week: Int = 1,
     val day: String = "",
-    /**
-     * The active plan, or null when there is none (a fresh install starts so, and deleting the
-     * active plan of yours comes back to it): Treino then suggests making a plan.
-     */
+    /** Your plan, or null before you make it (a fresh install): Treino then suggests making it. */
     val planId: String? = null,
     val planName: String = "",
     val startDate: LocalDate = PLAN_START,
-    val detailPlanId: String? = null,
-    /** Where the plan page was opened from ("lista" or "planos"), so closing it goes back there. */
-    val detailFrom: String = "lista",
     val date: LocalDate = PLAN_START,
     val phaseName: String = "",
     val light: Boolean = false,
@@ -66,7 +60,7 @@ data class TreinoUi(
     val busy: Boolean = false,
 )
 
-/** There is a plan to train. Without one, Treino suggests making one or picking one of yours. */
+/** There is a plan to train. Without one, Treino suggests making it. */
 val TreinoUi.hasPlan: Boolean get() = planId != null
 
 /** What the screen holds before the plan's session is opened, and while there is no plan. */
@@ -75,9 +69,6 @@ private fun placeholderSession() =
 
 /** Pages about today's session; without a plan they give way to the list (the "no plan" card). */
 private val TODAY_PAGES = setOf("hoje", "lista", "sessao", "resumo")
-
-/** Said once when the active plan went away (deleted): calm, the history is all there. */
-internal const val NO_PLAN_NOTE = "Ficaste sem plano ativo. Os treinos feitos ficam no histórico; cria ou escolhe outro quando quiseres."
 
 class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private val store = TreinoStore(app.filesPath)
@@ -88,7 +79,7 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
     private var workJob: Job? = null
 
     init {
-        // Your plans, read fresh at start: the active plan may be one of them.
+        // Your plan, read fresh at start.
         CustomPlanRegistry.reload(app.filesPath)
         val current = current()
         if (current == null) {
@@ -124,17 +115,14 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         _ui.update { it.copy(showSummary = false, exerciseIndex = 0) }
     }
 
-    /** The active plan and its program, or null without a plan. Never the gym plan in its place. */
+    /** Your plan and its program, or null before there is one. Never the gym plan in its place. */
     private fun current(): Pair<ActivePlan, TrainingProgram>? {
         val active = store.readActive() ?: return null
         val program = active.program() ?: return null
         return active to program
     }
 
-    /**
-     * No plan to train: Treino suggests making one or picking one of yours. The history
-     * stays, and a page other than today's (the library, a plan's page, the editor) stays open.
-     */
+    /** No plan to train yet: Treino suggests making it. The history stays, and the editor stays open. */
     private fun showNoPlan(page: String? = null) {
         _ui.update {
             it.copy(
@@ -196,47 +184,19 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
         _ui.update { it.copy(banner = WATCH_SAVED) }
     }
 
-    fun mostrarPlanos() {
-        _ui.update { it.copy(page = "planos", showSummary = false) }
-    }
-
-    fun abrirPlano(id: String) {
-        _ui.update {
-            val from = when (it.page) {
-                "planos" -> "planos"
-                "editor", "detalhe" -> it.detailFrom
-                else -> "lista"
-            }
-            it.copy(page = "detalhe", detailPlanId = id, detailFrom = from, showSummary = false)
-        }
-    }
-
-    fun comecarPlano(id: String, start: LocalDate) {
-        // Only plans of yours can be trained.
-        if (!CustomPlanRegistry.isLive(id)) return
-        val program = findProgram(id) ?: return
-        store.writeActive(ActivePlan(id, start.toString()))
-        open(todaysDay(program), announce = false, page = "lista")
-        _ui.update { it.copy(banner = "Plano ativo: ${program.name}. O histórico anterior mantém-se.") }
-        prefetchAnimations(program)
-        WatchLink.planChanged(app)
-    }
-
-    /** "Criar o meu plano": the editor page (its content lives in PlanBuilderViewModel). */
+    /** The plan's editor page (its content lives in PlanBuilderViewModel). */
     fun abrirEditor() {
         _ui.update { it.copy(page = "editor", showSummary = false) }
     }
 
     /**
-     * A plan of yours was saved, deleted or imported. The active plan may have changed: today's
-     * session is rebuilt from it unless it already started, and the page stays where it is.
+     * The plan was saved or imported: today's session is rebuilt from it unless it already
+     * started, and the page stays where it is.
      */
     fun refreshPlan() {
         val state = _ui.value
         val (active, program) = current() ?: run {
             showNoPlan()
-            // The active plan was deleted: say so once, calmly.
-            if (state.planId != null) _ui.update { it.copy(banner = NO_PLAN_NOTE) }
             runCatching { ReminderScheduler.reschedule(app) }
             WatchLink.planChanged(app)
             return
@@ -247,11 +207,12 @@ class TreinoViewModel(private val app: PlatformContext) : ViewModel() {
             _ui.update { it.copy(session = placeholderSession()) }
         }
         open(day, announce = false, page = state.page)
+        prefetchAnimations(program)
         runCatching { ReminderScheduler.reschedule(app) }
         WatchLink.planChanged(app)
     }
 
-    /** A plan of yours: its animations are downloaded in the background, for workouts without internet. */
+    /** Your plan's animations are downloaded in the background, for workouts without internet. */
     private fun prefetchAnimations(program: TrainingProgram) {
         if (!program.custom) return
         val gifs = program.days.flatMap { day -> day.exercises.map { it.gif } }

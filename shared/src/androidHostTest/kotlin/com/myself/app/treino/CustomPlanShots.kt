@@ -34,8 +34,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Screenshots of "Criar o meu plano": the library section, the editor, the catalogue picker with
- * its thumbnails, an exercise's detail (animation, and offline), a plan of yours and its player.
+ * Screenshots of your plan: the editor, the catalogue picker with its thumbnails, an exercise's
+ * detail (animation, and offline), the Treino list and the player.
  * Images land in shared/build/outputs/roborazzi.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -64,30 +64,14 @@ class CustomPlanShots {
     private fun saved(): CustomPlan = CustomPlanFixtures.plan(catalog).also { CustomPlanStore(app.filesPath).save(it) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = android.app.Application::class)
-    fun planosVazio() {
-        CustomPlanFixtures.installGifs(app, online = true)
-        shot("meus-planos-vazio") { PlanLibrary(activeId = GYM_PLAN_ID, onOpen = {}, onBack = {}) }
-    }
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = android.app.Application::class)
-    fun planosComOMeu() {
-        CustomPlanFixtures.installGifs(app, online = true)
-        val plan = saved()
-        shot("meus-planos", thumbs = 1) { PlanLibrary(activeId = plan.id, onOpen = {}, onBack = {}) }
-    }
-
-    @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1600dp-xhdpi", application = android.app.Application::class)
     fun editor() {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
-        model.setName("Força 3 dias")
+        model.editPlan()
         shot("meu-plano-editor", thumbs = 3) {
-            PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            PlanEditor(model, onClose = {}, onSaved = {})
         }
     }
 
@@ -101,10 +85,10 @@ class CustomPlanShots {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
+        model.editPlan()
         rule.setContent {
             HealthSyncTheme {
-                PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+                PlanEditor(model, onClose = {}, onSaved = {})
             }
         }
         rule.waitForIdle()
@@ -126,10 +110,10 @@ class CustomPlanShots {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
+        model.editPlan()
         rule.setContent {
             HealthSyncTheme {
-                PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+                PlanEditor(model, onClose = {}, onSaved = {})
             }
         }
         rule.waitForIdle()
@@ -152,12 +136,11 @@ class CustomPlanShots {
     fun editorNovo() {
         CustomPlanFixtures.installGifs(app, online = false)
         val model = PlanBuilderViewModel(app)
-        model.newPlan()
-        model.setName("Pernas e core")
+        model.editPlan()
         model.addDay()
         model.save()
         shot("meu-plano-editor-novo") {
-            PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            PlanEditor(model, onClose = {}, onSaved = {})
         }
     }
 
@@ -167,7 +150,7 @@ class CustomPlanShots {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
+        model.editPlan()
         model.openPicker(plan.days[0].id)
         model.setBodyPart("Peito")
         model.setEquipment("Halteres")
@@ -175,7 +158,7 @@ class CustomPlanShots {
         model.toggleSelected(results[1].id)
         model.toggleSelected(results[3].id)
         shot("catalogo-filtros", thumbs = 8) {
-            PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            PlanEditor(model, onClose = {}, onSaved = {})
         }
     }
 
@@ -185,11 +168,11 @@ class CustomPlanShots {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
+        model.editPlan()
         model.openPicker(plan.days[1].id)
         model.setQuery("agachamento")
         shot("catalogo-pesquisa", thumbs = 6) {
-            PlanEditor(model, activeId = GYM_PLAN_ID, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+            PlanEditor(model, onClose = {}, onSaved = {})
         }
     }
 
@@ -209,17 +192,6 @@ class CustomPlanShots {
         val exercise = catalog.byId("0534")!!
         shot("catalogo-exercicio-sem-rede", thumbs = 1, waitFor = "gif-offline") {
             CatalogExerciseDetail(exercise, dayLabel = "Treino B", inDay = false, onAdd = {}, onClose = {})
-        }
-    }
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = android.app.Application::class)
-    fun planoMeu() {
-        val cache = CustomPlanFixtures.installGifs(app, online = true)
-        val plan = saved()
-        runBlocking { cache.prefetch(plan.id, plan.gifs()) }
-        shot("meu-plano-detalhe", thumbs = 0) {
-            PlanDetail(program = programById(plan.id), active = false, onBack = {}, onStart = {}, onEdit = {})
         }
     }
 

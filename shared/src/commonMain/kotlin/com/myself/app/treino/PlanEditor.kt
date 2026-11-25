@@ -87,30 +87,24 @@ import com.myself.app.ui.theme.TextTertiary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * "Criar o meu plano": the plan's name, length and workouts, each workout's exercises with their dose,
- * the catalogue picker and the exercise detail. Back closes the innermost layer first; leaving with
- * unsaved changes asks first.
- *
- * [onClose] gets the saved plan's id (to show its page), or null for a plan never saved.
+ * Your plan: its workouts, each workout's exercises with their dose, the catalogue picker and the
+ * exercise detail. Back closes the innermost layer first; leaving with unsaved changes asks first.
+ * "Guardar" saves it as the plan Treino trains and calls [onSaved]; [onClose] leaves without saving.
  */
 @Composable
 fun PlanEditor(
     model: PlanBuilderViewModel,
-    activeId: String?,
-    onClose: (String?) -> Unit,
-    onStart: (String, LocalDate) -> Unit,
+    onClose: () -> Unit,
     onSaved: () -> Unit,
-    onDeleted: (Boolean) -> Unit,
 ) {
     val ui by model.ui.collectAsState()
     val catalog by model.catalog.collectAsState()
     val draft = ui.draft ?: return
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (ui.dirty) confirmLeave = true else onClose(draft.id.takeIf { ui.stored }) }
+    val leave = { if (ui.dirty) confirmLeave = true else onClose() }
     val picker = ui.picker
     // Only one layer is drawn at a time (the plan, the catalogue or an exercise's page). The ones
     // underneath leave the screen, so their scroll positions are kept here for when they come back.
@@ -154,21 +148,18 @@ fun PlanEditor(
             confirm = {
                 TextButton(onClick = {
                     confirmLeave = false
-                    onClose(draft.id.takeIf { ui.stored })
+                    onClose()
                 }) { Text("Sair") }
             },
             dismiss = {
                 TextButton(onClick = {
                     confirmLeave = false
-                    // Saved: leave to the plan's page. Something missing: stay, with the list of what.
-                    if (model.save()) {
-                        onSaved()
-                        onClose(draft.id)
-                    }
+                    // Saved: back to Treino. Something missing: stay, with the list of what.
+                    if (model.save()) onSaved()
                 }) { Text("Guardar") }
             },
         ) {
-            Text(if (ui.stored) "As mudanças a este plano perdem-se." else "Este plano ainda não foi guardado.")
+            Text(if (ui.stored) "As mudanças ao plano perdem-se." else "O plano ainda não foi guardado.")
         }
     }
     layers.SaveableStateProvider(EDITOR_LAYER) {
@@ -176,11 +167,8 @@ fun PlanEditor(
             model = model,
             ui = ui,
             draft = draft,
-            isActivePlan = ui.stored && draft.id == activeId,
             onLeave = leave,
-            onStart = { date -> onStart(draft.id, date) },
             onSaved = onSaved,
-            onDeleted = onDeleted,
         )
     }
 }
@@ -194,40 +182,15 @@ private fun EditorBody(
     model: PlanBuilderViewModel,
     ui: BuilderUi,
     draft: CustomPlan,
-    isActivePlan: Boolean,
     onLeave: () -> Unit,
-    onStart: (LocalDate) -> Unit,
     onSaved: () -> Unit,
-    onDeleted: (Boolean) -> Unit,
 ) {
-    val active = isActivePlan && !ui.dirty
     val program = remember(draft) { draft.toProgram() }
     // Kept above the layers, so closing an exercise brings you back to where it was in the list.
     val listState = rememberLazyListState()
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    var startFlow by rememberSaveable { mutableStateOf(false) }
     // Workout (with exercises) about to leave the plan.
     var dropDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editItem by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    StartPlanDialogs(program.name, startFlow, onDismiss = { startFlow = false }, onStart = onStart)
-    if (confirmDelete) {
-        DismissDialog(
-            onDismiss = { confirmDelete = false },
-            title = "Apagar este plano?",
-            confirm = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDeleted(model.delete())
-                }) { Text("Apagar", color = HeartStart) }
-            },
-            dismiss = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
-        ) {
-            Text(
-                "${draft.name.ifBlank { "O plano" }} sai de Os meus planos. Os treinos já feitos ficam no histórico." +
-                    if (isActivePlan) " Como é o plano ativo, ficas sem plano até criares ou escolheres outro." else "",
-            )
-        }
-    }
     dropDay?.let { dayId ->
         val day = draft.days.firstOrNull { it.id == dayId }
         if (day == null) {
@@ -275,14 +238,7 @@ private fun EditorBody(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            EditorBottomBar(
-                ui = ui,
-                draft = draft,
-                active = active,
-                onSave = { if (model.save()) onSaved() },
-                onStart = { startFlow = true },
-                onActiveDone = onLeave,
-            )
+            EditorBottomBar(ui = ui, onSave = { if (model.save()) onSaved() })
         },
     ) { padding ->
         LazyColumn(
@@ -295,39 +251,17 @@ private fun EditorBody(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (ui.stored) "Editar plano" else "Novo plano",
+                            "O teu plano",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        // Only changes not yet saved are worth a word; "Guardar plano" covers a new plan.
-                        if (ui.dirty && ui.stored) {
-                            Text("Mudanças por guardar", style = MaterialTheme.typography.bodyMedium, color = Lilac)
-                        }
-                    }
-                    if (ui.stored) {
-                        IconButton(onClick = { confirmDelete = true }, modifier = Modifier.size(48.dp)) {
-                            Icon(painterResource(Res.drawable.ic_delete), contentDescription = "Apagar plano", tint = MaterialTheme.colorScheme.onBackground)
-                        }
+                        Text(
+                            if (ui.dirty && ui.stored) "Mudanças por guardar" else "Os teus treinos. Na hora escolhes qual fazer.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (ui.dirty && ui.stored) Lilac else Muted,
+                        )
                     }
                     CloseButton(onClick = onLeave)
-                }
-            }
-            item(key = "nome") {
-                OutlinedTextField(
-                    value = draft.name,
-                    onValueChange = model::setName,
-                    label = { Text("Nome do plano") },
-                    placeholder = { Text("Ex.: Força em 3 dias") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().testTag("plan-name"),
-                )
-            }
-            item(key = "semanas") { WeeksRow(draft.weeks, model::setWeeks) }
-            item(key = "treinos") {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Treinos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Text("Na hora escolhes qual fazer.", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
             draft.days.forEachIndexed { position, day ->
@@ -362,31 +296,6 @@ private fun EditorBody(
             item(key = "credito") { GifCreditLine(Modifier.padding(top = 4.dp)) }
             item(key = "fim") { Spacer(Modifier.height(8.dp)) }
         }
-    }
-}
-
-@Composable
-private fun WeeksRow(weeks: Int?, onWeeks: (Int?) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text("Duração", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-            Text(
-                if (weeks == null) "Sem fim" else "$weeks ${if (weeks == 1) "semana" else "semanas"}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
-                modifier = Modifier.testTag("plan-weeks"),
-            )
-        }
-        StepButton("−", "Menos uma semana", enabled = weeks != null && weeks > 1) { onWeeks((weeks ?: 12) - 1) }
-        StepButton("+", "Mais uma semana", enabled = weeks != null && weeks < MAX_PLAN_WEEKS) { onWeeks((weeks ?: 12) + 1) }
-        FilterChip(
-            selected = weeks == null,
-            onClick = { onWeeks(if (weeks == null) 12 else null) },
-            label = { Text("Sem fim") },
-            shape = RoundedCornerShape(20.dp),
-            colors = chipColors(),
-            modifier = Modifier.heightIn(min = 48.dp),
-        )
     }
 }
 
@@ -685,15 +594,10 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
     }
 }
 
+/** What is missing, and "Guardar" while there is something to save. Saved and unchanged, nothing. */
 @Composable
-private fun EditorBottomBar(
-    ui: BuilderUi,
-    draft: CustomPlan,
-    active: Boolean,
-    onSave: () -> Unit,
-    onStart: () -> Unit,
-    onActiveDone: () -> Unit,
-) {
+private fun EditorBottomBar(ui: BuilderUi, onSave: () -> Unit) {
+    if (!ui.dirty && ui.stored && ui.problems.isEmpty()) return
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -707,22 +611,11 @@ private fun EditorBottomBar(
                 }
             }
         }
-        // Saved and unchanged there is nothing to say; the plan's page tells if animations are missing.
-        if (ui.dirty || !ui.stored) {
-            ui.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
-        }
-        when {
-            ui.dirty || !ui.stored -> GlowButton(onClick = onSave, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("plan-save")) {
-                Text("Guardar plano", style = MaterialTheme.typography.titleMedium)
-            }
-            active -> GlowButton(onClick = onActiveDone, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Plano ativo", style = MaterialTheme.typography.titleMedium)
-            }
-            else -> GlowButton(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("plan-start")) {
-                Text("Começar este plano", style = MaterialTheme.typography.titleMedium)
-            }
+        ui.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+        GlowButton(onClick = onSave, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("plan-save")) {
+            Icon(painterResource(Res.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Guardar", style = MaterialTheme.typography.titleMedium)
         }
     }
 }

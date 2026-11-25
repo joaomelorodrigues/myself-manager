@@ -128,6 +128,6 @@ class CustomPlanRegistryTest {
         store.save(samplePlan().copy(name = "Novo nome", weeks = 4))
         assertEquals(1, store.all().size)
         assertEquals("Novo nome", programById("meu-teste01").name)
-        assertEquals(4, programById("meu-teste01").weeks)
+        assertEquals(ENDLESS_WEEKS, programById("meu-teste01").weeks)
     }
 }

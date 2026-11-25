@@ -33,12 +33,6 @@ class HomePlanShots {
     private val start = LocalDate.parse("2026-11-09")
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = android.app.Application::class)
-    fun planosTodos() = shot("planos-todos") {
-        PlanLibrary(activeId = GYM_PLAN_ID, onOpen = {}, onBack = {})
-    }
-
-    @Test
     fun exercicioCasa() = shot("treino-exercicio-casa") {
         val program = programById(HOME_PLAN_ID)
         val exercises = exercisesFor(program, "EB", 1)

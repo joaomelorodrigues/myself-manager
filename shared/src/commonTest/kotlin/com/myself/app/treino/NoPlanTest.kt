@@ -22,9 +22,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A fresh install has no plan, and nothing picks one for you. Only plans of yours can be trained:
- * phones updated from before keep the plan of yours they trained (from their workouts), backups
- * carry the plan or its absence, and deleting the active plan of yours leaves no plan.
+ * A fresh install has no plan until you make it. Then there is one plan, always the one trained:
+ * when treino-active.json names none (or a plan that is gone, or a ready-made one), your plan takes
+ * its place. Workouts of the ready-made plans never bring a plan.
  */
 private const val MINE = "meu-teste01"
 
@@ -52,8 +52,7 @@ class NoPlanTest {
         val root = useFakeFileSystem()
         val store = TreinoStore(root)
         assertNull(store.readActive(today))
-        // The choice is written down: workouts saved later (or pulled from the NAS) do not bring a plan.
-        assertTrue((root / "treino-active.json").readText().contains("\"planId\":\"\""))
+        // Workouts saved later (or pulled from the NAS) with the gym plan do not bring it back.
         store.save(workout("2026-11-12", GYM_PLAN_ID))
         assertNull(store.readActive(today))
     }
@@ -66,11 +65,11 @@ class NoPlanTest {
     }
 
     @Test
-    fun anUpdatedPhoneWithWorkoutsAndNoFileKeepsThePlanItTrained() {
+    fun withoutAFileYourPlanIsThePlan() {
         val root = withPlan()
         val store = TreinoStore(root)
         store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
-        assertEquals(ActivePlan(MINE, "2026-11-09"), store.readActive(today))
+        assertEquals(ActivePlan(MINE, today.toString()), store.readActive(today))
         // Saved, so it no longer depends on the workouts.
         assertTrue((root / "treino-active.json").readText().contains(MINE))
         store.replaceAll(emptyList())
@@ -120,21 +119,25 @@ class NoPlanTest {
         val root = withPlan()
         val store = TreinoStore(root)
         (root / "treino-active.json").writeText("{ não é json")
-        assertNull(store.readActive(today))
-        (root / "treino-active.json").writeText("{ não é json")
-        store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
         assertEquals(MINE, store.readActive(today)?.planId)
+        // Without a plan of yours, a damaged file is no plan.
+        val bare = useFakeFileSystem()
+        CustomPlanRegistry.clear()
+        (bare / "treino-active.json").writeText("{ não é json")
+        assertNull(TreinoStore(bare).readActive(today))
     }
 
     @Test
-    fun noPlanIsWrittenAndRead() {
+    fun clearedYourPlanStaysThePlan() {
         val root = withPlan()
         val store = TreinoStore(root)
         store.writeActive(ActivePlan(MINE, "2026-11-09"))
-        store.save(workout("2026-11-09", MINE, day = "Uaaaaa0"))
         store.writeActive(null)
-        // Workouts on the phone do not bring the plan back.
-        assertNull(store.readActive(today))
+        // "No plan" is not a choice any more: there is one plan, and it is yours.
+        assertEquals(MINE, store.readActive(today)?.planId)
+        // Nor does a ready-made plan in the file take its place.
+        store.writeActive(ActivePlan(GYM_PLAN_ID, "2026-11-09"))
+        assertEquals(MINE, store.readActive(today)?.planId)
     }
 
     @Test

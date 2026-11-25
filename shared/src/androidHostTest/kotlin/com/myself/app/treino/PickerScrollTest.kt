@@ -57,10 +57,10 @@ class PickerScrollTest {
     private fun openEditor(): PlanBuilderViewModel {
         val plan = CustomPlanFixtures.plan(catalog).also { CustomPlanStore(app.filesPath).save(it) }
         val model = PlanBuilderViewModel(app)
-        model.edit(plan.id)
+        model.editPlan()
         rule.setContent {
             HealthSyncTheme {
-                PlanEditor(model, activeId = null, onClose = {}, onStart = { _, _ -> }, onSaved = {}, onDeleted = {})
+                PlanEditor(model, onClose = {}, onSaved = {})
             }
         }
         settle()

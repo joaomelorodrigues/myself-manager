@@ -1,20 +1,18 @@
 package com.myself.app.treino
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.datetime.LocalDate
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
@@ -34,17 +32,35 @@ class ExercisePreviewTest {
     private val program = programById("corpo-12")
     private val start = LocalDate.parse("2026-11-09")
 
+    @Composable
+    private fun Lista(onStart: () -> Unit = {}) {
+        HealthSyncTheme {
+            TreinoScreen(
+                state = TreinoUi(
+                    week = 1,
+                    day = "A",
+                    planId = program.id,
+                    date = start,
+                    session = blankSession(start, 1, "A", false, program),
+                    page = "lista",
+                ),
+                onStart = onStart,
+                onFocus = {},
+                onToggle = { _, _ -> },
+                onBumpKg = { _, _, _ -> },
+                onBumpReps = { _, _, _ -> },
+                onLight = {},
+                onStopRest = {},
+                onFinish = {},
+                onBackToList = {},
+            )
+        }
+    }
+
     @Test
     fun planExerciseOpensReadOnlyAndBackClosesItFirst() {
-        var leftPlan = false
         var started = false
-        rule.setContent {
-            HealthSyncTheme {
-                PlanDetail(program = program, active = false, onBack = { leftPlan = true }, onStart = { started = true })
-            }
-        }
-        // The list is lazy: bring the second exercise (after the hero, the facts and the day chips) on screen.
-        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(4)
+        rule.setContent { Lista(onStart = { started = true }) }
         rule.onNodeWithText("Supino com barra").tap()
         rule.onNodeWithTag("exercise-preview").assertIsDisplayed()
         rule.onNodeWithText("Exercício 2 de 6").assertIsDisplayed()
@@ -60,55 +76,15 @@ class ExercisePreviewTest {
 
         back()
         rule.onNodeWithTag("exercise-preview").assertDoesNotExist()
-        rule.onNodeWithText("Treinos").assertExists()
-        assertFalse(leftPlan)
+        rule.onNodeWithText("Exercícios").assertExists()
         assertFalse(started)
-    }
-
-    @Test
-    fun dayChipsStayPinnedWhileTheListScrolls() {
-        rule.setContent {
-            HealthSyncTheme {
-                PlanDetail(program = program, active = false, onBack = {}, onStart = {})
-            }
-        }
-        val listTop = rule.onNodeWithTag("plan-detail-list").getUnclippedBoundsInRoot().top
-        rule.onNodeWithTag("plan-detail-list").performScrollToIndex(9)
-        rule.waitForIdle()
-        rule.onNodeWithTag("plan-days").assertIsDisplayed()
-        assertEquals(listTop, rule.onNodeWithTag("plan-days").getUnclippedBoundsInRoot().top)
-        rule.onNodeWithText("Treino C").tap()
-        rule.onNodeWithTag("plan-days").assertIsDisplayed()
-        rule.onNodeWithText("Leg press 45°").assertIsDisplayed()
     }
 
     @Test
     fun todaysSessionCanBeBrowsedWithoutStartingIt() {
         var started = false
-        rule.setContent {
-            HealthSyncTheme {
-                TreinoScreen(
-                    state = TreinoUi(
-                        week = 1,
-                        day = "A",
-                        planId = program.id,
-                        date = start,
-                        session = blankSession(start, 1, "A", false, program),
-                        page = "lista",
-                    ),
-                    onStart = { started = true },
-                    onFocus = {},
-                    onToggle = { _, _ -> },
-                    onBumpKg = { _, _, _ -> },
-                    onBumpReps = { _, _, _ -> },
-                    onLight = {},
-                    onStopRest = {},
-                    onFinish = {},
-                    onBackToList = {},
-                )
-            }
-        }
-        rule.onNodeWithText("Ver exercícios").tap()
+        rule.setContent { Lista(onStart = { started = true }) }
+        rule.onNodeWithText(planExercise(DayKey.A, "0043")!!.pt).tap()
         rule.onNodeWithText("Exercício 1 de 6").assertExists()
         planExercise(DayKey.A, "0043")!!.steps.forEach { step -> rule.onNodeWithText(step).assertExists() }
         back()
