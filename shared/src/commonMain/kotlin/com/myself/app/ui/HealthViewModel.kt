@@ -64,8 +64,6 @@ data class UiState(
     val banner: String? = null,
     /** The banner reports a failure, so the toast is drawn as an error. */
     val bannerError: Boolean = false,
-    /** A NAS problem that needs the person (see [com.myself.app.sync.nasAlert]). */
-    val nasAlert: String? = null,
     val deviceTrusted: Boolean = false,
     val otpNeeded: Boolean = false,
     val otpPrompt: OtpPrompt? = null,
@@ -444,7 +442,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             otpNeeded = saved.otpNeeded,
             lastSuccess = snapshot.lastSuccessAt,
             lastError = snapshot.lastError,
-            nasAlert = com.myself.app.sync.nasAlert(saved.isComplete, snapshot.lastError, saved.otpNeeded),
             pendingCount = store.pendingDates().size,
             log = store.log(),
             batteryUnrestricted = app.batteryUnrestricted(),

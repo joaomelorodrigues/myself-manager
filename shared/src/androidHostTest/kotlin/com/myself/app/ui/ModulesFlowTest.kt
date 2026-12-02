@@ -64,7 +64,10 @@ class ModulesFlowTest {
 
     @Composable
     private fun Shell() {
-        HealthSyncTheme {
+        // No password store here: the modules' NAS groups show a NAS that is not set up.
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
+        ) { HealthSyncTheme {
             AppShell(
                 health = UiState(),
                 onSync = {},
@@ -76,7 +79,7 @@ class ModulesFlowTest {
                 onClearLog = {},
                 onSave = { _, _, _, _, _, _ -> null },
             )
-        }
+        } }
     }
 
     private fun settle() {
@@ -117,6 +120,18 @@ class ModulesFlowTest {
         app.nasProblems().set(WorkoutModule.id, null)
         settle()
         rule.onNodeWithText("1 workout isn't on the NAS yet", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aConnectionProblemAModuleMetShowsOnItsCardAndNotInSettings() {
+        app.nasProblems().setConnection(com.myself.app.vitals.VitalsModule.id, "The NAS can't be reached. Your data stays on the phone.")
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithText("The NAS can't be reached. Your data stays on the phone.").assertExists()
+        rule.onNodeWithContentDescription("Settings").tap()
+        rule.onNodeWithText("The NAS failed").assertDoesNotExist()
+        rule.onNodeWithText("The NAS can't be reached. Your data stays on the phone.").assertDoesNotExist()
+        app.nasProblems().clear(com.myself.app.vitals.VitalsModule.id)
     }
 
     @Test
@@ -230,6 +245,8 @@ class ModulesFlowTest {
         rule.onNodeWithText("End of rest").assertExists()
         rule.onNodeWithText("Next meal").assertDoesNotExist()
         rule.onNodeWithText("Bedtime").assertDoesNotExist()
+        // Its NAS group: without a NAS, it says Workout stays on the phone.
+        rule.onNodeWithText("No NAS set up: Workout stays only on this phone. Set up the NAS in Settings → NAS.").assertExists()
         shot("settings-workout-from-its-page")
         // Its X (and back) go to Workout's page, Workout's X Home.
         rule.onNodeWithContentDescription("Close").tap()

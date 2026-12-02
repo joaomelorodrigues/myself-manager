@@ -173,7 +173,6 @@ fun AppShell(
                         greeting = greetingFor(profileName),
                         dateLabel = longDate(LisbonTime.today()),
                         onSettings = { settings = true },
-                        nasAlert = health.nasAlert,
                         dayRows = parts.filterNotNull().takeIf { it.isNotEmpty() }?.flatten(),
                         cards = {
                             modules.forEach { module ->

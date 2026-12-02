@@ -34,13 +34,13 @@ and the backup only go through the interface:
 | `id`, `title`, `summary`, `icon`, `tint` | Its switch in Settings → Modules, and its card when it has nothing else to say. Never change `id`: it keys the switch. |
 | `HomeCard(open)` | Its card on Home, always there while the module is on: the way into it. `open` shows its page; a card that opens somewhere inside (a task, a person, a recipe) tells its own model first. |
 | `Screen(onClose, onSettings)` | Its page, with its own X calling `onClose` to go back Home and, for a module with settings, a ⚙ beside the X calling `onSettings`. |
-| `hasSettings`, `Settings()` | Its own settings page: the shell draws the title and X and puts `Settings()` below them (its reminders, Health's store access and past days). Opened from the ⚙ on its page or beside its switch in Settings → Modules; the X and back return to the page underneath, which keeps its state. Tasks, Lists and Network have none. |
+| `hasSettings`, `Settings()` | Its own settings page: the shell draws the title and X and puts `Settings()` below them (its reminders, Health's store access, and the NAS group of a module with `nas`). Opened from the ⚙ on its page or beside its switch in Settings → Modules; the X and back return to the page underneath, which keeps its state. Tasks, Lists and Network have none. |
 | `todayRows()` | Its lines in **Your day** (the workout, the meals): null for a module with no part in the day. Home leaves **Your day** out when no module that is on has a part in it. |
 | `note()` | A short note for the toast (the workout's "plan changed"), shown on Home and on its own page; `ModuleController.dismissNote` when dismissed. |
 | `controller()` | Its live side (usually its view model, implementing `ModuleController`): `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import, `dismissNote`. Asked for whether the module is on or off, so an import reaches it either way. |
 | `reminders` | The `ReminderScheduler` actions it owns (Health owns bedtime): shown only on its settings page, and not scheduled while it is off. Settings → Notifications keeps what is the skeleton's: the NAS alerts and the system's notices. |
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
-| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
+| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off or keeps no copy), its "Send now" (`sendNow`, by default a manual `sync`), its folder (`folder`, shown in its NAS group) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
@@ -55,17 +55,26 @@ version.
 
 The NAS is split the same way. The skeleton keeps the connection (`SettingsRepository`, `signInToNas`
 and the one-time code), the client (`nas/`), `SyncScheduler` and `SyncRunner`, and the log, status
-and alert (`LocalHealthStore`, `nasAlert`). `SyncRunner` runs `ModuleNas.sync` of each module that is
-on and tells the parts as one (`mergeSyncOutcomes`); Health writes its own line in the log with the
+and the background notification (`LocalHealthStore`, `nasAlert`). `SyncRunner` runs `ModuleNas.sync` of each module that is
+on and keeps a copy (`keepsNasCopy`: its switch in `nasCopies()`, the same `ModuleSwitches` as the
+modules' own, in the prefs file `module_nas`) and tells the parts as one (`mergeSyncOutcomes`); Health writes its own line in the log with the
 days it sent, and a run nobody logged gets one from the runner. A module names its folder below the
 base folder in its own package (`HEALTH_FOLDER`, `WORKOUT_FOLDER`, `NUTRI_FOLDER`, `MIND_FOLDER`) and
 reads and writes it with `withModuleNas(context, module, folder) { session -> … }`, which opens and
 closes the session, keeps the trusted phone, runs the folder renames first, and does nothing when
-the NAS is not set up or the module is off. It also puts each failure where it is shown: a failed
-connection (`isConnectionProblem`: sign-in, one-time code, out of reach) in the sync status, for
-the top of Settings and Today; anything else as the module's problem (`NasProblems`, one line per
-module, in plain words via `nasProblemLine`). A block that returns clears the module's problem. Each
-module shows its own on its card on Home: `HomeItem(problem = nasProblem(this))`. Health, which has
+the NAS is not set up or the module is off or keeps no copy. It also records each failure on the
+module (`NasProblems`, in plain words): a failed connection (`isConnectionProblem`: sign-in,
+one-time code, out of reach) as its connection problem (`setConnection`, via
+`connectionProblemLine`, which says to fix it in Settings → NAS), also in the sync status for the
+background notification; anything else as its own (`set`, via `nasProblemLine`). Its own comes
+first (`of`). A block that returns clears both and keeps when it synced (`worked`, `syncedAt`); any
+sign-in that works (a module's, `signInToNas`) clears every module's connection problem
+(`connectionWorks`). Each module shows its problem on its card on Home
+(`HomeItem(problem = nasProblem(this))`) and in its settings' NAS group, `ModuleNasSettings(module)`:
+its copy's switch and folder, when it last synced or the problem, and "Send now", which runs
+`SyncRunner(context, only = module.id)` in `ModuleSends` (so leaving the page does not stop it);
+with nothing new it says so (`NOTHING_NEW`). The group reads the NAS with `rememberNasSettings()`,
+which a test or a preview, without a password store, replaces with `LocalNasSettings`. Health, which has
 its own session, does the same split in `HealthSync` and `HistoryBackfillRunner`. Every line of the
 sync log names its module (`SyncLogEntry.module`). Each module's NAS code is in its `*Nas.kt` (Workout's in
 `WorkoutSync.kt`); Health's is `HealthNas.kt` (the sync), `HistoryBackfillRunner.kt` (all history)

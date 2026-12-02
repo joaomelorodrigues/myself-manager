@@ -9,26 +9,64 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
 import com.myself.app.platform.preferences
 import com.myself.app.nas.sanitizeNasMessage
+import com.myself.app.workout.simpleMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Each module's last problem with the NAS, which the module shows on its card on Home: what failed
- * for the module's own reasons (Health Connect, its folder, its files). The module's next NAS
- * action that works clears it. A problem with the connection itself (sign-in, one-time code,
- * address, out of reach) is not kept here: it is the skeleton's, at the top of Settings and on
- * Today ([com.myself.app.sync.nasAlert]).
+ * Each module's state with the NAS, which the module shows on its card on Home and in its
+ * settings: when it last synced with the NAS, and its last problem. A problem is either its own (Health
+ * Connect, its folder, its files) or the connection's when the module tried to send and could not
+ * (sign-in, one-time code, the NAS out of reach): the connection is one for every module, but each
+ * module that tried says so. The module's next NAS action that works clears both; a connection
+ * that works again (any sign-in) clears every module's connection problem.
  */
 class NasProblems(private val prefs: Prefs) {
-    fun of(id: String): String? = prefs.getString(KEY + id, null)?.takeIf { it.isNotBlank() }
+    /** What the module shows: its own problem, else the connection's. Null when there is none. */
+    fun of(id: String): String? = own(id) ?: connection(id)
 
-    fun set(id: String, problem: String?) {
-        val clean = problem?.trim()?.takeIf { it.isNotEmpty() }
-        if (of(id) == clean) return
+    /** Its own problem (not the connection's). */
+    fun own(id: String): String? = read(KEY + id)
+
+    /** The connection's problem, when this module last tried to send. */
+    fun connection(id: String): String? = read(LINK + id)
+
+    /** When the module last sent to or read from the NAS (an ISO time), or null when it never has. */
+    fun syncedAt(id: String): String? = read(SYNCED + id)
+
+    /** Its own problem; null clears it. */
+    fun set(id: String, problem: String?) = write(KEY + id, problem)
+
+    /** The connection failed when the module tried to send; null clears it. */
+    fun setConnection(id: String, problem: String?) = write(LINK + id, problem)
+
+    /** Its NAS action worked at [at]: no problem of its own or of the connection any more. */
+    fun worked(id: String, at: String) {
+        write(KEY + id, null)
+        write(LINK + id, null)
+        write(SYNCED + id, at)
+    }
+
+    /** Nothing to show (the NAS is not set up, or it keeps no copy there). */
+    fun clear(id: String) {
+        write(KEY + id, null)
+        write(LINK + id, null)
+    }
+
+    /** The connection works again (a sign-in did): no module shows its failure any more. */
+    fun connectionWorks() {
+        Modules.all.forEach { write(LINK + it.id, null) }
+    }
+
+    private fun read(key: String): String? = prefs.getString(key, null)?.takeIf { it.isNotBlank() }
+
+    private fun write(key: String, value: String?) {
+        val clean = value?.trim()?.takeIf { it.isNotEmpty() }
+        if (read(key) == clean) return
         val editor = prefs.edit()
-        if (clean == null) editor.remove(KEY + id) else editor.putString(KEY + id, clean)
+        if (clean == null) editor.remove(key) else editor.putString(key, clean)
         editor.commit()
         _changes.update { it + 1 }
     }
@@ -36,6 +74,8 @@ class NasProblems(private val prefs: Prefs) {
     companion object {
         const val FILE = "nas_problems"
         private const val KEY = "problem_"
+        private const val LINK = "connection_"
+        private const val SYNCED = "synced_"
         private val _changes = MutableStateFlow(0)
 
         /** Ticks on every change, so a card on Home shows what a sync in the background found. */
@@ -45,7 +85,7 @@ class NasProblems(private val prefs: Prefs) {
 
 fun PlatformContext.nasProblems(): NasProblems = NasProblems(preferences(NasProblems.FILE))
 
-/** [module]'s problem with the NAS, as the module wrote it, for its card on Home; null when there is none. */
+/** [module]'s problem with the NAS (its own, else the connection's), for its card on Home; null when there is none. */
 @Composable
 fun nasProblem(module: AppModule): String? {
     val context = LocalPlatformContext.current
@@ -70,4 +110,13 @@ fun nasProblemLine(raw: String?): String {
             "Its folder on the NAS isn't valid. Check the base folder in Settings."
         else -> head.substringBefore(". ").trimEnd('.').take(120).ifBlank { "The NAS refused it" } + "."
     }
+}
+
+/**
+ * A failed connection, in plain words for a module that tried to send: out of reach says its data
+ * waits on the phone; anything the person fixes (password, one-time code, address) says where.
+ */
+fun connectionProblemLine(raw: String?): String {
+    val plain = simpleMessage(raw)
+    return if (plain.contains("can't be reached")) plain else "$plain Fix it in Settings → NAS."
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
@@ -15,7 +16,7 @@ import com.myself.app.ui.TimeDialog
 import com.myself.app.ui.clock
 import com.myself.app.ui.rememberReminderAccess
 
-/** Workout's settings: its reminders (training day, next workout, end of rest). */
+/** Workout's settings: its reminders (training day, next workout, end of rest) and its copy on the NAS. */
 @Composable
 fun WorkoutSettings() {
     val context = LocalPlatformContext.current
@@ -52,6 +53,7 @@ fun WorkoutSettings() {
             if (!it) ReminderScheduler.cancelRest(context)
         })
     }
+    ModuleNasSettings(WorkoutModule)
     when (picking) {
         "train" -> TimeDialog("Training day reminder", trainHour, trainMinute, onDismiss = { picking = null }) { h, m ->
             trainHour = h

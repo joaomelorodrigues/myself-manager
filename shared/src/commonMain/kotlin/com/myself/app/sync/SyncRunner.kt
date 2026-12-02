@@ -4,6 +4,8 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.modules.ModuleNas
 import com.myself.app.modules.modulesOn
 import com.myself.app.modules.NasProblems
+import com.myself.app.modules.nasCopies
+import com.myself.app.modules.nasProblems
 import com.myself.app.nas.SynologyAuthFailed
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
@@ -35,29 +37,35 @@ data class SyncOutcome(
     val logged: Boolean = false,
 )
 
-/** A module's part in a sync: its name for the log, and what it does. */
-class SyncPart(val module: String, val nas: ModuleNas)
+/** A module's part in a sync: its name for the log, what it does, and its id. */
+class SyncPart(val module: String, val nas: ModuleNas, val id: String = module)
 
 /**
- * One sync with the NAS, for the platform schedulers: each module that is on does its part
- * ([ModuleNas.sync]) and the parts are told as one to the scheduler. Each part has its line in the
- * log, named after its module: Health writes its own (with the days it sent), the runner writes
- * the others'. What failed for a module's own reasons is on its card on Home ([NasProblems]); a
- * failed connection is in the sync status, at the top of Settings and on Today.
+ * One sync with the NAS, for the platform schedulers: each module that is on and keeps a copy on
+ * the NAS does its part ([ModuleNas.sync]) and the parts are told as one to the scheduler. With
+ * [only] (a module's id) it is that module's "Send now" ([ModuleNas.sendNow]) and nothing else.
+ * Each part has its line in the log, named after its module: Health writes its own (with the days
+ * it sent), the runner writes the others'. What failed, for the module's own reasons or the
+ * connection's, is on its card on Home and in its settings ([NasProblems]).
  */
 class SyncRunner(
     context: PlatformContext,
+    private val only: String? = null,
     private val parts: () -> List<SyncPart> = {
-        context.modulesOn().mapNotNull { module -> module.nas?.let { SyncPart(module.title, it) } }
+        val copies = context.nasCopies()
+        context.modulesOn()
+            .filter { copies.isOn(it.id) && (only == null || it.id == only) }
+            .mapNotNull { module -> module.nas?.let { SyncPart(module.title, it, module.id) } }
     },
     private val store: LocalHealthStore = LocalHealthStore(context.filesPath),
 ) {
     private val appContext = context.appContext
 
     suspend fun run(kind: String, backfillDays: Int?): SyncOutcome = withContext(Dispatchers.IO) {
-        val outcomes = parts().mapNotNull { part ->
+        val ran = parts()
+        val outcomes = ran.mapNotNull { part ->
             val outcome = try {
-                part.nas.sync(appContext, kind, backfillDays)
+                if (only != null) part.nas.sendNow(appContext) else part.nas.sync(appContext, kind, backfillDays)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -70,7 +78,12 @@ class SyncRunner(
         for ((module, outcome) in unlogged) {
             store.appendLog(SyncLogEntry(at, kind, outcome.success, outcome.message.trim(), module = module))
         }
-        if (outcomes.isEmpty()) store.appendLog(SyncLogEntry(at, kind, true, NOTHING_TO_SYNC))
+        if (outcomes.isEmpty()) {
+            // A module's "Send now" with nothing new is still its line.
+            val module = ran.singleOrNull()?.module.takeIf { only != null }
+            store.appendLog(SyncLogEntry(at, kind, true, if (module != null) NOTHING_NEW else NOTHING_TO_SYNC, module = module))
+            if (module != null) return@withContext SyncOutcome(success = true, retry = false, message = NOTHING_NEW)
+        }
         val outcome = mergeSyncOutcomes(outcomes.map { it.second })
         // With no part that keeps the status (Health off), a run that worked is the last success.
         if (unlogged.isNotEmpty() && !outcome.logged && outcome.success) store.recordSuccess(at)
@@ -97,14 +110,15 @@ internal fun mergeSyncOutcomes(outcomes: List<SyncOutcome>): SyncOutcome {
 
 /**
  * A failure of the connection itself (sign-in, one-time code, out of reach), the same for every
- * module: the skeleton shows it. Anything else the NAS refuses (a folder, a file) is the module's.
+ * module: each module that met it shows it as the connection's. Anything else the NAS refuses (a
+ * folder, a file) is the module's own.
  */
 fun SynologyException.isConnectionProblem(): Boolean =
     this is SynologyTwoFactorRequired || this is SynologyOtpRejected || this is SynologyAuthFailed || this is SynologyUnreachable
 
 /**
- * Keeps a failed connection where the skeleton shows it (top of Settings, Today), and asks for a
- * one-time code when DSM wants one, as a sync does.
+ * Keeps a failed connection in the sync status (for the "The NAS needs you" notice), and asks for
+ * a one-time code when DSM wants one, as a sync does.
  */
 internal fun recordConnectionFailure(profile: NasProfile, store: LocalHealthStore, deviceId: String?, e: SynologyException) {
     when (e) {
@@ -116,6 +130,9 @@ internal fun recordConnectionFailure(profile: NasProfile, store: LocalHealthStor
 }
 
 internal const val NOTHING_TO_SYNC = "Nothing to sync."
+
+/** A module's "Send now" that found nothing to send. */
+internal const val NOTHING_NEW = "Nothing new to send."
 
 sealed class NasSignIn {
     data class Success(val message: String) : NasSignIn()
@@ -146,15 +163,15 @@ internal fun defaultNasClient(baseUrl: String, trustSelfSigned: Boolean): Synolo
  * (`enable_device_token=yes`, device name from settings) and the returned `did`
  * is stored encrypted. Later calls omit the code and send `device_id`.
  *
- * A successful sign-in clears the one-time-code flag and the last sync error, so
- * Settings and the home alert stop showing a NAS failure that is now fixed.
+ * A successful sign-in clears the one-time-code flag, the last sync error and every module's
+ * connection problem, so the modules stop showing a NAS failure that is now fixed.
  */
 suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn =
     signInToNas(
         profile = SettingsRepository(context).asProfile(),
         store = LocalHealthStore(context.filesPath),
         otpCode = otpCode,
-    )
+    ).also { if (it is NasSignIn.Success) context.nasProblems().connectionWorks() }
 
 internal suspend fun signInToNas(
     profile: NasProfile,

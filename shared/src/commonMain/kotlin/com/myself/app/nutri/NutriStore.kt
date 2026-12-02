@@ -42,10 +42,10 @@ object NutriPrefs {
         prefs(context).edit().putString("choices", choicesJson.encodeToString(next)).commit()
     }
 
-    /** Network call: never on the main thread. */
-    suspend fun syncChoices(context: PlatformContext) {
+    /** Network call: never on the main thread. False when Nutrition keeps no copy on the NAS. */
+    suspend fun syncChoices(context: PlatformContext): Boolean {
         val body = choicesJson.encodeToString(choices(context))
-        uploadChoices(context, """{"choices":$body}""")
+        return uploadChoices(context, """{"choices":$body}""")
     }
 
     fun restore(context: PlatformContext, eaten: Set<String>, shop: Set<String>, choices: Map<String, DayChoice>) {

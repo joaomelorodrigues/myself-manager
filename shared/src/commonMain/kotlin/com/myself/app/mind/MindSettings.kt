@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
@@ -15,7 +16,7 @@ import com.myself.app.ui.TimeDialog
 import com.myself.app.ui.clock
 import com.myself.app.ui.rememberReminderAccess
 
-/** Mind's settings: its two reminders (the session and the evening wellbeing), each with its time. */
+/** Mind's settings: its two reminders (the session and the evening wellbeing), each with its time, and its copy on the NAS. */
 @Composable
 fun MindSettings() {
     val context = LocalPlatformContext.current
@@ -46,6 +47,7 @@ fun MindSettings() {
             if (wellbeing) { { picking = "wellbeing" } } else null,
         )
     }
+    ModuleNasSettings(MindModule)
     when (picking) {
         "mind" -> TimeDialog("Mind session", mindHour, mindMinute, onDismiss = { picking = null }) { h, m ->
             mindHour = h

@@ -10,6 +10,7 @@ import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.modules.ModuleNas
+import com.myself.app.modules.connectionProblemLine
 import com.myself.app.modules.nasProblemLine
 import com.myself.app.modules.nasProblems
 import com.myself.app.workout.simpleMessage
@@ -58,29 +59,38 @@ const val FOOD_FOLDER = "Food Log"
  * longer has. Its runs write their own lines in the sync log, with the days they sent.
  */
 object HealthNas : ModuleNas {
+    override val folder = HEALTH_FOLDER
+
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome {
         val problems = context.nasProblems()
         return HealthSync(
             healthGateway(context),
             SettingsRepository(context).asProfile(),
             LocalHealthStore(context.filesPath),
-            problem = { problems.set(VitalsModule.id, it) },
+            problem = { problem ->
+                if (problem == null) problems.worked(VitalsModule.id, LisbonTime.format(Clock.System.now())) else problems.set(VitalsModule.id, problem)
+            },
+            connection = { problem ->
+                if (problem == null) problems.connectionWorks() else problems.setConnection(VitalsModule.id, problem)
+            },
         ).run(kind, backfillDays, Clock.System.now())
     }
 }
 
 /**
  * One health sync: read the Lisbon days for this run, write them to the queue, upload
- * them, and keep the ledger and the log up to date. A failed connection goes in the sync
- * status (top of Settings, Today); anything else that failed (Health Connect, a day the NAS
- * refused) is Health's [problem], for its card on Home, cleared by a run that works.
- * [HealthNas] runs it as Health's part of a sync; tests drive it directly.
+ * them, and keep the ledger and the log up to date. What failed (Health Connect, a day the NAS
+ * refused) is Health's [problem], for its card on Home and its settings, cleared (null) by a run
+ * that works. A failed connection is the [connection]'s problem as Health met it (also kept in
+ * the sync status); null when a sign-in worked. [HealthNas] runs it as Health's part of a sync;
+ * tests drive it directly.
  */
 internal class HealthSync(
     private val gateway: HealthGateway,
     private val profile: NasProfile,
     private val store: LocalHealthStore,
     private val problem: (String?) -> Unit = {},
+    private val connection: (String?) -> Unit = {},
     private val client: (baseUrl: String, trustSelfSigned: Boolean) -> SynologyClient = ::defaultNasClient,
 ) {
     suspend fun run(kind: String, backfillDays: Int?, now: Instant): SyncOutcome {
@@ -108,13 +118,13 @@ internal class HealthSync(
             return finish(
                 kind, at, success = false, retry = false,
                 message = "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.",
-                connection = true,
+                failedToConnect = true,
             )
         }
         val baseUrl = try {
             normalizeNasBaseUrl(settings.baseUrl)
         } catch (e: IllegalArgumentException) {
-            return finish(kind, at, false, false, e.message ?: "NAS URL is not valid.", connection = true)
+            return finish(kind, at, false, false, e.message ?: "NAS URL is not valid.", failedToConnect = true)
         }
         if (!gateway.isAvailable()) {
             return finish(kind, at, false, false, storeUnavailableMessage(gateway))
@@ -291,7 +301,7 @@ internal class HealthSync(
             message,
             uploaded,
             queued,
-            connection = batch.stopped?.isConnectionProblem() == true,
+            failedToConnect = batch.stopped?.isConnectionProblem() == true,
         )
         if (success && readFailures.isNotEmpty()) {
             problem("Some ${gateway.storeName} types couldn't be read. The rest is on the NAS.")
@@ -332,6 +342,7 @@ internal class HealthSync(
     private fun signedIn(deviceId: String?) {
         profile.updateSession(deviceId = deviceId, otpNeeded = false)
         store.clearError()
+        connection(null)
     }
 
     /** The login or upload failed before any file was sent: keep every file and say why. */
@@ -367,7 +378,7 @@ internal class HealthSync(
             retry = e is SynologyUnreachable,
             message = message,
             queued = files.map { it.first.toString() },
-            connection = e.isConnectionProblem(),
+            failedToConnect = e.isConnectionProblem(),
         )
     }
 
@@ -388,8 +399,8 @@ internal class HealthSync(
         message: String,
         uploaded: List<String> = emptyList(),
         queued: List<String> = emptyList(),
-        /** It failed because of the connection itself: the skeleton's to show, not Health's. */
-        connection: Boolean = false,
+        /** It failed because of the connection itself (sign-in, code, out of reach), not Health's own. */
+        failedToConnect: Boolean = false,
     ): SyncOutcome {
         val clean = sanitizeNasMessage(message)
         when {
@@ -397,7 +408,11 @@ internal class HealthSync(
                 store.recordSuccess(at)
                 problem(null)
             }
-            connection -> store.recordError(at, clean)
+            failedToConnect -> {
+                store.recordError(at, clean)
+                // Without a NAS set up there is nothing to fix: Health is only on this phone.
+                if (profile.get().isComplete) connection(connectionProblemLine(clean))
+            }
             else -> problem(healthProblem(clean, queued.size))
         }
         store.appendLog(

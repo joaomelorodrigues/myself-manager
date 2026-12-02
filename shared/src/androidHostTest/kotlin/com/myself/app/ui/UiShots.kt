@@ -55,6 +55,7 @@ import com.myself.app.workout.blankSession
 import com.myself.app.workout.prescriptionFor
 import com.myself.app.workout.programById
 import com.myself.app.workout.weekStrip
+import com.myself.app.modules.nasProblems
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.ui.theme.TextPrimary
 import java.io.File
@@ -426,9 +427,33 @@ class UiShots {
                 onRequestAccess = {},
                 onPastDays = {},
                 onAllHistory = {},
+                nas = shotNas,
             )
         }
     }
+
+    /** Workout's NAS group with the NAS set up, after it met the NAS out of reach. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h700dp-xhdpi", application = android.app.Application::class)
+    fun settingsWorkoutNas() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        app.nasProblems().worked(com.myself.app.workout.WorkoutModule.id, "2026-12-01T15:26:55+00:00")
+        app.nasProblems().setConnection(com.myself.app.workout.WorkoutModule.id, "The NAS can't be reached. Your data stays on the phone.")
+        shot("settings-workout-nas") {
+            Column(Modifier.padding(16.dp)) {
+                com.myself.app.modules.ModuleNasSettings(com.myself.app.workout.WorkoutModule, settings = shotNas)
+            }
+        }
+        app.nasProblems().clear(com.myself.app.workout.WorkoutModule.id)
+    }
+
+    private val shotNas = com.myself.app.settings.NasSettings(
+        baseUrl = "https://nas.example:5001",
+        username = "alex",
+        password = "secret",
+        destinationFolder = "/MyHealth/Samsung Health",
+        trustSelfSigned = true,
+    )
 
     @Test
     fun settings() = shot("settings") {
@@ -791,7 +816,12 @@ class UiShots {
 
     /** Sample data only (Alex, Sam, example.com). Images land in shared/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-        rule.setContent { HealthSyncTheme(content) }
+        rule.setContent {
+            // No password store here: the modules' NAS groups show a NAS that is not set up.
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
+            ) { HealthSyncTheme(content) }
+        }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))
     }

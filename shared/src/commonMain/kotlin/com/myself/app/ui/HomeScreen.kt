@@ -60,7 +60,8 @@ import com.myself.app.ui.theme.TextPrimary
 /**
  * Today: the greeting, then "Your day" ([dayRows], the lines the modules that are on put in it;
  * null leaves it out), then [cards]: each module that is on draws its own (the week's workouts,
- * the next meal, Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules].
+ * the next meal, Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules],
+ * with what is wrong with its copy on the NAS (the connection's too, when it met it).
  */
 @Composable
 fun HomeScreen(
@@ -68,7 +69,6 @@ fun HomeScreen(
     dateLabel: String,
     onSettings: () -> Unit,
     dayRows: List<DayRow>? = emptyList(),
-    nasAlert: String? = null,
     cards: @Composable () -> Unit = {},
 ) {
     Column(
@@ -91,7 +91,6 @@ fun HomeScreen(
                 Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = TextPrimary)
             }
         }
-        nasAlert?.let { NasAlertPill(it, onSettings) }
         dayRows?.let { YourDay(it) }
         cards()
         Spacer(Modifier.height(8.dp))
@@ -147,35 +146,6 @@ private fun YourDay(items: List<DayRow>) {
         },
     )
 }
-
-/** One line when the NAS needs the person; the tap opens Settings where it can be fixed. */
-@Composable
-private fun NasAlertPill(message: String, onOpen: () -> Unit) {
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFF3A2420),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .semantics { contentDescription = "The NAS needs you. $message Open Settings" },
-    ) {
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(com.myself.app.ui.theme.HeartStart))
-            Column(Modifier.weight(1f)) {
-                Text("The NAS needs you", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleSmall)
-                Text(message, color = Color(0xFFFFD2C8).copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Text("›", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleLarge)
-        }
-    }
-}
-
-
 
 /** A line in "Your day", ticked once [done]. */
 data class DayRow(val label: String, val done: Boolean)

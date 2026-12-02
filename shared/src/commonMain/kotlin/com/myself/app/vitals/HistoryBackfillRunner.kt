@@ -8,7 +8,9 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
+import com.myself.app.modules.connectionProblemLine
 import com.myself.app.modules.moduleSwitches
+import com.myself.app.modules.nasCopies
 import com.myself.app.modules.nasProblems
 import com.myself.app.workout.simpleMessage
 import com.myself.app.nas.NamedBytes
@@ -64,6 +66,7 @@ data class HistoryProgress(
  */
 class HistoryBackfillRunner(context: PlatformContext) {
     private val switches = context.moduleSwitches()
+    private val copies = context.nasCopies()
     private val problems = context.nasProblems()
     private val gateway: HealthGateway = healthGateway(context)
     private val settingsRepository = SettingsRepository(context)
@@ -88,6 +91,12 @@ class HistoryBackfillRunner(context: PlatformContext) {
         // Turned off since it was asked for: Health does not touch the NAS. The cursor waits.
         if (!switches.isOn(VitalsModule.id)) {
             return done(at, false, false, "Health is off. Turn it on in Settings → Modules to send its history.")
+        }
+        // Its copy on the NAS turned off since: nothing to show on its card, the cursor waits.
+        if (!copies.isOn(VitalsModule.id)) {
+            val message = "Health keeps no copy on the NAS. Turn it on in Health's settings to send its history."
+            store.appendLog(SyncLogEntry(at, KIND, false, message, module = VitalsModule.title))
+            return SyncOutcome(success = false, retry = false, message = message)
         }
         val settings = settingsRepository.get()
         if (!settings.isComplete) {
@@ -160,6 +169,7 @@ class HistoryBackfillRunner(context: PlatformContext) {
             // Signed in: the phone is trusted again and the last error no longer applies.
             settingsRepository.updateSession(deviceId = session.deviceId, otpNeeded = false)
             store.clearError()
+            problems.connectionWorks()
             val scan = try {
                 gateway.findEarliest()
             } catch (e: HealthPermissionException) {
@@ -207,7 +217,7 @@ class HistoryBackfillRunner(context: PlatformContext) {
             when {
                 finishedClean -> {
                     store.recordSuccess(at)
-                    problems.set(VitalsModule.id, null)
+                    problems.worked(VitalsModule.id, at)
                 }
                 // Paused (out of reach, or Health Connect's limit): it carries on by itself.
                 result.retry -> Unit
@@ -236,17 +246,20 @@ class HistoryBackfillRunner(context: PlatformContext) {
     }
 
     /**
-     * Ends the run. A failed [connection] goes in the sync status (top of Settings, Today); any
-     * other failure is Health's problem, on its card on Home.
+     * Ends the run. A failed [connection] is the connection's problem as Health met it (and in the
+     * sync status); any other failure is Health's own. Both are on its card on Home and in its settings.
      */
     private fun done(at: String, success: Boolean, retry: Boolean, message: String, connection: Boolean = false): SyncOutcome {
         val clean = sanitizeNasMessage(message)
         when {
             success -> {
                 store.recordSuccess(at)
-                problems.set(VitalsModule.id, null)
+                problems.worked(VitalsModule.id, at)
             }
-            connection -> store.recordError(at, clean)
+            connection -> {
+                store.recordError(at, clean)
+                if (settingsRepository.get().isComplete) problems.setConnection(VitalsModule.id, connectionProblemLine(clean))
+            }
             else -> problems.set(VitalsModule.id, simpleMessage(clean))
         }
         store.appendLog(SyncLogEntry(at, KIND, success, clean, module = VitalsModule.title))

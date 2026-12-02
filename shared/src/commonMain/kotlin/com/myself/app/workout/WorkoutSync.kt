@@ -23,6 +23,7 @@ const val WORKOUT_FOLDER = "Workouts"
  * phone that has none. A sync also refreshes the watch's copy of the plan.
  */
 object WorkoutNas : ModuleNas {
+    override val folder = WORKOUT_FOLDER
     override val renames = listOf(WORKOUT_NAS_RENAME)
 
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? = try {

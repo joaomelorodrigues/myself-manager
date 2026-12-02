@@ -2,6 +2,9 @@ package com.myself.app.sync
 
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.modules.ModuleNas
+import com.myself.app.modules.keepsNasCopy
+import com.myself.app.modules.nasCopies
+import com.myself.app.modules.withModuleNas
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.modulesOn
 import com.myself.app.platform.PlatformContext
@@ -32,6 +35,7 @@ class ModuleSyncTest {
     @After
     fun tearDown() {
         app.moduleSwitches().set(VitalsModule.id, on = true)
+        app.nasCopies().set(VitalsModule.id, on = true)
     }
 
     private fun part(module: String = "Workout", outcome: () -> SyncOutcome?) = SyncPart(
@@ -40,6 +44,40 @@ class ModuleSyncTest {
             override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
         },
     )
+
+    @Test
+    fun aModuleWhoseCopyIsOffHasNoPartAndDoesNotTouchTheNas() = runBlocking {
+        assertTrue(app.keepsNasCopy(VitalsModule))
+        app.nasCopies().set(VitalsModule.id, on = false)
+        assertFalse(app.keepsNasCopy(VitalsModule))
+        assertTrue(app.keepsNasCopy(com.myself.app.workout.WorkoutModule))
+        assertEquals(null, withModuleNas(app, VitalsModule, folder = null) { error("no session while its copy is off") })
+    }
+
+    @Test
+    fun aModulesSendNowIsItsPartAloneAndSaysWhenItHadNothingNew() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        var synced = 0
+        var sent = 0
+        val nas = object : ModuleNas {
+            override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? {
+                synced += 1
+                return null
+            }
+
+            override suspend fun sendNow(context: PlatformContext): SyncOutcome? {
+                sent += 1
+                return null
+            }
+        }
+        val outcome = SyncRunner(app, only = "mind", parts = { listOf(SyncPart("Mind", nas, "mind")) }).run("manual", null)
+        assertEquals(0, synced)
+        assertEquals(1, sent)
+        assertTrue(outcome.success)
+        assertEquals(NOTHING_NEW, outcome.message)
+        assertEquals("Mind", store.log().first().module)
+        assertEquals(NOTHING_NEW, store.log().first().message)
+    }
 
     @Test
     fun healthTurnedOffHasNoPartInASync() {

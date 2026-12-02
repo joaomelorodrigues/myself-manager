@@ -9,6 +9,7 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.writeText
+import com.myself.app.sync.SyncOutcome
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Nutrition's folder on the NAS, below the base folder: the meal plan and the day choices. */
@@ -16,10 +17,18 @@ const val NUTRI_FOLDER = "Nutrition"
 
 /**
  * Nutrition on the NAS: a newer meal plan put there is taken when Nutrition opens, and the day
- * choices (fasting mode and window) go up when they change. Nothing for a sync to do.
+ * choices (fasting mode and window) go up when they change. Nothing for a sync to do; "Send now"
+ * sends the choices again and takes a newer plan.
  */
 object NutriNas : ModuleNas {
+    override val folder = NUTRI_FOLDER
     override val renames = listOf(NUTRI_NAS_RENAME)
+
+    override suspend fun sendNow(context: PlatformContext): SyncOutcome? {
+        if (!NutriPrefs.syncChoices(context)) return null
+        refreshNutriPlan(context)
+        return SyncOutcome(success = true, retry = false, message = "Day choices sent.")
+    }
 }
 
 /** The plan on the phone, or the NAS's when it is newer; kept for next time. The phone's while Nutrition is off. */
@@ -53,9 +62,8 @@ suspend fun refreshNutriPlan(context: PlatformContext): NutriPlan {
     }
 }
 
-/** Sends the day choices as `fasting_choices.json`. Nothing while Nutrition is off. */
-internal suspend fun uploadChoices(context: PlatformContext, body: String) {
+/** Sends the day choices as `fasting_choices.json`; false, without sending, while Nutrition keeps no copy on the NAS. */
+internal suspend fun uploadChoices(context: PlatformContext, body: String): Boolean =
     withModuleNas(context, NutriModule, NUTRI_FOLDER) { session ->
         session.upload(NamedBytes("fasting_choices.json", body.encodeToByteArray()))
-    }
-}
+    } != null

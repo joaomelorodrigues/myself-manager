@@ -22,12 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.modules.ModuleNasSettings
+import com.myself.app.modules.rememberNasSettings
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.isIos
 import com.myself.app.platform.openHealthInstall
 import com.myself.app.platform.openHealthSettings
+import com.myself.app.settings.NasSettings
 import com.myself.app.ui.HealthViewModel
 import com.myself.app.ui.HistoryUi
 import com.myself.app.ui.NoticeGroup
@@ -48,7 +51,7 @@ val LocalRequestHealthAccess = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
  * Health's settings: the phone's health store (Health Connect or Apple Health) and its
- * permissions, sending past days to the NAS, and the bedtime reminder.
+ * permissions, its copy on the NAS (with past days and all history), and the bedtime reminder.
  */
 @Composable
 fun HealthSettings() {
@@ -64,7 +67,10 @@ fun HealthSettings() {
     )
 }
 
-/** [HealthSettings] for a given [state]: [onPastDays] sends that many days, [onAllHistory] everything. */
+/**
+ * [HealthSettings] for a given [state] and NAS ([nas]): [onPastDays] sends that many days,
+ * [onAllHistory] everything.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HealthSettingsContent(
@@ -72,6 +78,7 @@ fun HealthSettingsContent(
     onRequestAccess: () -> Unit,
     onPastDays: (Int) -> Unit,
     onAllHistory: () -> Unit,
+    nas: NasSettings = rememberNasSettings(),
 ) {
     val context = LocalPlatformContext.current
     val access = rememberReminderAccess()
@@ -102,20 +109,16 @@ fun HealthSettingsContent(
             }
         }
     }
-    // Past days go to the NAS, so they wait for it to be set up in Settings.
-    if (state.settingsComplete) {
-        NoticeGroup("Past days") {
-            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Send past days to the NAS. Days without data aren't sent.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(7, 30, 90, 365).forEach { days ->
-                        FilterChip(selected = false, onClick = { onPastDays(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
-                    }
-                    FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
-                }
-                historyProgress(state.history)?.let { Text(it, color = TextPrimary) }
+    // Past days go to the NAS, so they are in its group, while Health keeps a copy there.
+    ModuleNasSettings(VitalsModule, nas) {
+        Text("Send past days. Days without data aren't sent.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(7, 30, 90, 365).forEach { days ->
+                FilterChip(selected = false, onClick = { onPastDays(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
             }
+            FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
         }
+        historyProgress(state.history)?.let { Text(it, color = TextPrimary) }
     }
     ReminderNotices(access)
     NoticeGroup("Reminders") {

@@ -116,7 +116,7 @@ fun SettingsScreen(
             Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onBack != null) CloseButton(onClick = onBack)
         }
-        SyncStatusCard(state, onSync, onTest)
+        SyncStatusCard(state, onSync)
         ProfileCard()
         ModulesCard(modulesOff, onModule, onModuleSettings)
         // Each module's reminders are on its own settings page; here, what is the skeleton's.
@@ -278,41 +278,30 @@ private fun SettingsCard(
  * the main action. A module's own problems are on its card on Home.
  */
 @Composable
-private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Unit) {
-    val error = state.lastError
+private fun SyncStatusCard(state: UiState, onSync: () -> Unit) {
+    // What went wrong is each module's, in its settings and on its card: here, only the last sync.
     val (title, body, tint) = when {
         !state.settingsComplete -> Triple("Only on this phone", "No NAS set up. Everything is saved here.", com.myself.app.ui.theme.Lilac)
-        error != null -> Triple("The NAS failed", simpleMessage(error), com.myself.app.ui.theme.HeartStart)
         state.syncRunning -> Triple("Syncing", "Your data is going to the NAS.", com.myself.app.ui.theme.Lilac)
-        else -> Triple("All up to date", state.lastSuccess?.let { "Last time: ${formatWhen(it)}" } ?: "Nothing sent yet.", com.myself.app.ui.theme.Lime)
+        else -> Triple(
+            "The NAS",
+            (state.lastSuccess?.let { "Last sync: ${formatWhen(it)}." } ?: "Nothing sent yet.") + " Each module shows how its copy is doing in its settings.",
+            com.myself.app.ui.theme.Lime,
+        )
     }
     com.myself.app.ui.theme.AccentCard(color = tint, modifier = Modifier.fillMaxWidth()) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(body, style = MaterialTheme.typography.bodyMedium)
         if (state.settingsComplete) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    onClick = onSync,
-                    enabled = !state.syncRunning,
-                    shape = RoundedCornerShape(50),
-                    color = com.myself.app.ui.theme.Ink,
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(if (state.syncRunning) "In progress" else "Sync now", color = tint, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                if (error != null) {
-                    Surface(
-                        onClick = onTest,
-                        shape = RoundedCornerShape(50),
-                        color = com.myself.app.ui.theme.Ink.copy(alpha = 0.12f),
-                        modifier = Modifier.weight(1f).height(48.dp),
-                    ) {
-                        androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("Test connection", style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
+            Surface(
+                onClick = onSync,
+                enabled = !state.syncRunning,
+                shape = RoundedCornerShape(50),
+                color = com.myself.app.ui.theme.Ink,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Text(if (state.syncRunning) "In progress" else "Sync now", color = tint, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

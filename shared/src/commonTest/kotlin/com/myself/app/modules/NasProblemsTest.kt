@@ -24,6 +24,42 @@ class NasProblemsTest {
     }
 
     @Test
+    fun theConnectionsProblemShowsWhereTheModuleHasNoneOfItsOwn() {
+        val problems = NasProblems(MemoryPrefs())
+        problems.setConnection("workout", "The NAS can't be reached. Your data stays on the phone.")
+        problems.setConnection("vitals", "The NAS can't be reached. Your data stays on the phone.")
+        assertEquals("The NAS can't be reached. Your data stays on the phone.", problems.of("workout"))
+        assertNull(problems.of("mind"))
+        // Its own problem says more, so it comes first.
+        problems.set("workout", "1 workout isn't on the NAS yet. The NAS is out of space.")
+        assertEquals("1 workout isn't on the NAS yet. The NAS is out of space.", problems.of("workout"))
+        // A sign-in that works clears every module's connection problem, and only that.
+        problems.connectionWorks()
+        assertNull(problems.of("vitals"))
+        assertEquals("1 workout isn't on the NAS yet. The NAS is out of space.", problems.of("workout"))
+        // Its next NAS action that works clears the rest and says when.
+        problems.worked("workout", "2026-12-02T18:00:00+00:00")
+        assertNull(problems.of("workout"))
+        assertEquals("2026-12-02T18:00:00+00:00", problems.syncedAt("workout"))
+        problems.setConnection("mind", "x")
+        problems.set("mind", "y")
+        problems.clear("mind")
+        assertNull(problems.of("mind"))
+    }
+
+    @Test
+    fun aFailedConnectionSaysWhereToFixItUnlessItIsOnlyOutOfReach() {
+        assertEquals(
+            "The NAS can't be reached. Your data stays on the phone.",
+            connectionProblemLine("Could not reach the NAS at https://nas.example.com:5001. It is only available on home Wi-Fi or while OpenVPN is connected."),
+        )
+        assertEquals(
+            "The NAS asked for the authenticator code. Fix it in Settings → NAS.",
+            connectionProblemLine("Synology needs a one-time code for this account (error 403)."),
+        )
+    }
+
+    @Test
     fun whatTheNasRefusedIsOnePlainSentence() {
         assertEquals("The NAS is out of space.", nasProblemLine("The NAS is out of disk space or quota (error 415)."))
         assertEquals("The NAS account can't write to this folder.", nasProblemLine("This Synology session does not have permission to upload (error 105)."))

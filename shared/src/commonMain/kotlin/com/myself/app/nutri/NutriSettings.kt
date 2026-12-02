@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
@@ -19,7 +20,7 @@ import com.myself.app.ui.rememberReminderAccess
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.TextPrimary
 
-/** Nutrition's settings: its meal reminders and the fasting window's. */
+/** Nutrition's settings: its meal reminders, the fasting window's and its copy on the NAS. */
 @Composable
 fun NutriSettings() {
     val context = LocalPlatformContext.current
@@ -65,6 +66,7 @@ fun NutriSettings() {
             access.arm(it) { on -> ReminderPrefs.setFastSummary(context, on) }
         })
     }
+    ModuleNasSettings(NutriModule)
     if (leadOpen) {
         DismissDialog(onDismiss = { leadOpen = false }, title = "How early") {
             Column {

@@ -1,5 +1,6 @@
 package com.myself.app.modules
 
+import com.myself.app.export.LisbonTime
 import com.myself.app.migration.NasFolderMigration
 import com.myself.app.migration.NasFolderRename
 import com.myself.app.nas.NasHttp
@@ -9,6 +10,7 @@ import com.myself.app.nas.SynologyException
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
+import com.myself.app.platform.preferences
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.sync.SyncOutcome
@@ -16,14 +18,20 @@ import com.myself.app.sync.asProfile
 import com.myself.app.sync.isConnectionProblem
 import com.myself.app.sync.recordConnectionFailure
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 
 /**
  * What a module keeps on the NAS. The skeleton holds the connection (address, sign-in, the trusted
- * phone), schedules the syncs and keeps their log and alert; each module owns its folders below the
- * base folder and what it reads and writes there, through [withModuleNas]. A module that is off
- * does not touch the NAS: its sync is skipped and [withModuleNas] does nothing for it.
+ * phone), schedules the syncs and keeps their log; each module owns its folders below the base
+ * folder, what it reads and writes there (through [withModuleNas]) and its part of its settings
+ * page ([ModuleNasSettings]: its copy on or off, its folder, its state, "Send now"). A module that
+ * is off, or whose copy is off ([nasCopies]), does not touch the NAS: its sync is skipped and
+ * [withModuleNas] does nothing for it.
  */
 interface ModuleNas {
+    /** Its folder below the base folder, shown in its settings; null when it keeps none of its own. */
+    val folder: String? get() = null
+
     /** Its folders' older names (and its files'), renamed once per phone by [NasFolderMigration]. */
     val renames: List<NasFolderRename> get() = emptyList()
 
@@ -32,19 +40,38 @@ interface ModuleNas {
      * run only while the module is on. Null when it had nothing to say.
      */
     suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? = null
+
+    /**
+     * Its "Send now", from its settings: what it has for the NAS, now. What a sync does for it,
+     * unless what it keeps goes up as it changes (Mind, Nutrition) and has nothing for a sync to do.
+     * Null when it had nothing to send.
+     */
+    suspend fun sendNow(context: PlatformContext): SyncOutcome? = sync(context, "manual", null)
 }
+
+/**
+ * Which modules keep no copy on the NAS: the switch in the NAS group of their settings. Each keeps
+ * one until it is turned off; turning it off deletes nothing, on the phone or on the NAS.
+ */
+fun PlatformContext.nasCopies(): ModuleSwitches = ModuleSwitches(preferences(NAS_COPIES_FILE))
+
+private const val NAS_COPIES_FILE = "module_nas"
+
+/** [module] keeps a copy on the NAS now: it has a side there, it is on and its copy is on. */
+fun PlatformContext.keepsNasCopy(module: AppModule): Boolean =
+    module.nas != null && moduleSwitches().isOn(module.id) && nasCopies().isOn(module.id)
 
 /**
  * Opens a NAS session for [module] at [folder] (a path below the base folder; the base folder
  * itself when null), runs [block] and closes the session, keeping the phone's device id. Null,
- * without touching the NAS, when the NAS is not set up or the module is off. The folders'
- * one-time renames run first.
+ * without touching the NAS, when the NAS is not set up, the module is off or keeps no copy there.
+ * The folders' one-time renames run first.
  *
- * It keeps each failure where it is shown, then throws it: a failed connection (sign-in, code,
- * out of reach) in the sync status, for the top of Settings and Today; anything else the NAS
- * refused as the module's problem, for its card on Home ([NasProblems]). A [block] that returns
- * clears the module's problem; one that finds a problem without throwing (a file the NAS refused)
- * sets it after.
+ * It keeps each failure where the module shows it ([NasProblems]), then throws it: a failed
+ * connection (sign-in, code, out of reach) as the connection's problem for this module (and in
+ * the sync status, which asks for a one-time code); anything else the NAS refused as the module's
+ * own. A [block] that returns clears both and marks when the module last synced; one that finds a
+ * problem without throwing (a file the NAS refused) sets it after.
  */
 suspend fun <T> withModuleNas(
     context: PlatformContext,
@@ -52,12 +79,12 @@ suspend fun <T> withModuleNas(
     folder: String?,
     block: suspend (NasUploadSession) -> T,
 ): T? {
-    if (!context.moduleSwitches().isOn(module.id)) return null
+    if (!context.keepsNasCopy(module)) return null
     val repository = SettingsRepository(context)
     val settings = repository.get()
     val problems = context.nasProblems()
     if (!settings.isComplete) {
-        problems.set(module.id, null)
+        problems.clear(module.id)
         return null
     }
     val status = LocalHealthStore(context.filesPath)
@@ -73,20 +100,27 @@ suspend fun <T> withModuleNas(
             deviceName = settings.deviceName,
         )
     } catch (e: SynologyException) {
-        if (e.isConnectionProblem()) recordConnectionFailure(profile, status, settings.deviceId, e) else problems.set(module.id, nasProblemLine(e.message))
+        if (e.isConnectionProblem()) {
+            recordConnectionFailure(profile, status, settings.deviceId, e)
+            problems.setConnection(module.id, connectionProblemLine(e.message))
+        } else {
+            problems.set(module.id, nasProblemLine(e.message))
+        }
         throw e
     }
-    // Signed in: whatever was wrong with the connection no longer is.
+    // Signed in: whatever was wrong with the connection no longer is, for every module.
     status.clearError()
+    problems.connectionWorks()
     try {
         val result = block(session)
-        problems.set(module.id, null)
+        problems.worked(module.id, LisbonTime.format(Clock.System.now()))
         return result
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         if (e is SynologyException && e.isConnectionProblem()) {
             recordConnectionFailure(profile, status, settings.deviceId, e)
+            problems.setConnection(module.id, connectionProblemLine(e.message))
         } else {
             problems.set(module.id, nasProblemLine(e.message))
         }

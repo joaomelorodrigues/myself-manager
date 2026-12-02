@@ -1,0 +1,151 @@
+package com.myself.app.modules
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.appContext
+import com.myself.app.settings.NasSettings
+import com.myself.app.settings.SettingsRepository
+import com.myself.app.sync.NOTHING_NEW
+import com.myself.app.sync.SyncRunner
+import com.myself.app.ui.NoticeGroup
+import com.myself.app.ui.NoticeRow
+import com.myself.app.ui.formatWhen
+import com.myself.app.ui.theme.TextPrimary
+import com.myself.app.ui.theme.TextSecondary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * A module's NAS group on its settings page: whether it keeps a copy on the NAS (and in which
+ * folder), when it last synced or what is wrong (its own problem or the connection's), and "Send
+ * now" for it alone. [more] goes below, while it keeps a copy (Health's past days). The connection
+ * itself (address, password, one-time code) is one for every module, in Settings → NAS.
+ */
+@Composable
+fun ModuleNasSettings(
+    module: AppModule,
+    settings: NasSettings = rememberNasSettings(),
+    more: @Composable ColumnScope.() -> Unit = {},
+) {
+    val nas = module.nas ?: return
+    val context = LocalPlatformContext.current
+    val copies = remember(context) { context.nasCopies() }
+    val off by copies.off.collectAsState()
+    val keeps = module.id !in off
+    val tick by NasProblems.changes.collectAsState()
+    val problems = remember(context) { context.nasProblems() }
+    val problem = remember(tick, module.id) { problems.of(module.id) }
+    val synced = remember(tick, module.id) { problems.syncedAt(module.id) }
+    val notes by ModuleSends.notes.collectAsState()
+    val note = notes[module.id]
+    NoticeGroup("NAS") {
+        if (!settings.isComplete) {
+            Text(
+                "No NAS set up: ${module.title} stays only on this phone. Set up the NAS in Settings → NAS.",
+                color = TextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(vertical = 14.dp),
+            )
+            return@NoticeGroup
+        }
+        NoticeRow(
+            "Keep a copy on the NAS",
+            nas.folder?.let(settings::folder) ?: settings.baseFolderPath(),
+            keeps,
+            { on ->
+                copies.set(module.id, on)
+                // Off, there is nothing to show until it is back on.
+                if (!on) problems.clear(module.id)
+            },
+        )
+        if (keeps) {
+            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (problem != null) {
+                    Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("module-nas-problem"))
+                } else {
+                    Text(synced?.let { "Last synced: ${formatWhen(it)}" } ?: "Not synced yet.", color = TextPrimary)
+                }
+                OutlinedButton(
+                    onClick = { ModuleSends.send(context.appContext, module) },
+                    enabled = note != ModuleSends.SENDING,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(if (note == ModuleSends.SENDING) "Sending…" else "Send now") }
+                note?.takeIf { it != ModuleSends.SENDING }?.let {
+                    Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                more()
+            }
+        }
+    }
+}
+
+/**
+ * The NAS the modules' NAS groups show, when one is given (a test or a preview, which have no
+ * password store); the app gives none, so they read the one saved in Settings → NAS.
+ */
+val LocalNasSettings = staticCompositionLocalOf<NasSettings?> { null }
+
+/** The NAS as saved in Settings → NAS (or as [LocalNasSettings] gives it). */
+@Composable
+fun rememberNasSettings(): NasSettings {
+    val given = LocalNasSettings.current
+    val context = LocalPlatformContext.current
+    return given ?: remember(context) { SettingsRepository(context).get() }
+}
+
+/**
+ * Each module's "Send now", run in the app's scope so leaving its settings does not stop it, and
+ * what it last said (by module id): "Sending…" while it runs. Why it did not send is the module's
+ * problem, shown above it.
+ */
+internal object ModuleSends {
+    const val SENDING = "Sending…"
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _notes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val notes: StateFlow<Map<String, String>> = _notes.asStateFlow()
+
+    fun send(context: PlatformContext, module: AppModule) {
+        if (_notes.value[module.id] == SENDING) return
+        _notes.update { it + (module.id to SENDING) }
+        scope.launch {
+            val line = try {
+                val outcome = SyncRunner(context, only = module.id).run("manual", null)
+                when {
+                    !outcome.success -> "Not sent."
+                    outcome.message == NOTHING_NEW -> "Nothing new to send."
+                    else -> "Sent."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "Not sent."
+            }
+            _notes.update { it + (module.id to line) }
+        }
+    }
+}
