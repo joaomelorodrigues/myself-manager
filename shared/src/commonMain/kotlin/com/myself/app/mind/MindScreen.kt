@@ -229,7 +229,7 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
 }
 
 @Composable
-fun MindScreen(onClose: () -> Unit) {
+fun MindScreen(onClose: () -> Unit, onSettings: (() -> Unit)? = null) {
     val model = mindModel()
     val state by model.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.reload() }
@@ -308,6 +308,7 @@ fun MindScreen(onClose: () -> Unit) {
         MindHub(
             attempts = state.file.attempts,
             onClose = onClose,
+            onSettings = onSettings,
             onSession = model::startSession,
             onPlay = model::play,
             onInfo = model::info,
@@ -354,6 +355,8 @@ fun MindHub(
     sound: Boolean = true,
     onSound: (Boolean) -> Unit = {},
     onGame: (String) -> Unit = {},
+    /** Opens Mind's settings (the gear beside its title). */
+    onSettings: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -362,6 +365,7 @@ fun MindHub(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Mind", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             SoundButton(sound, onSound)
+            if (onSettings != null) com.myself.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Mind settings")
             CloseButton(onClick = onClose)
         }
         var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }

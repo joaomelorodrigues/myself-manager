@@ -112,6 +112,8 @@ fun WorkoutScreen(
     onPlansChanged: () -> Unit = {},
     /** Opens Progress (the chart beside the title). */
     onProgress: (() -> Unit)? = null,
+    /** Opens Workout's settings (the gear beside the title). */
+    onSettings: (() -> Unit)? = null,
     /** Leaves Workout (the X beside the title). */
     onClose: (() -> Unit)? = null,
 ) {
@@ -144,7 +146,7 @@ fun WorkoutScreen(
                 },
             )
             // No plan yet: in place of today's session, make it.
-            !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan, onProgress = onProgress, onClose = onClose)
+            !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan, onProgress = onProgress, onSettings = onSettings, onClose = onClose)
             page == "summary" -> SummaryPage(state, onBackToList)
             page == "session" && state.session.exercises.isNotEmpty() -> SessionPage(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
@@ -159,6 +161,7 @@ fun WorkoutScreen(
                 onPickWorkout = onPickWorkout,
                 onEditPlan = editPlan,
                 onProgress = onProgress,
+                onSettings = onSettings,
                 onClose = onClose,
             )
         }
@@ -174,7 +177,7 @@ internal fun planBuilder(): PlanBuilderViewModel {
 
 /** Workout before there is a plan: a card to make it, under the tab's title. */
 @Composable
-private fun NoPlan(history: Int, onCreate: () -> Unit, onProgress: (() -> Unit)?, onClose: (() -> Unit)?) {
+private fun NoPlan(history: Int, onCreate: () -> Unit, onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, onClose: (() -> Unit)?) {
     Column(
         Modifier
             .fillMaxSize()
@@ -186,7 +189,7 @@ private fun NoPlan(history: Int, onCreate: () -> Unit, onProgress: (() -> Unit)?
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Workout", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
-            WorkoutExits(onProgress, onClose)
+            WorkoutExits(onProgress, onSettings, onClose)
         }
         NoPlanCard(onCreate = onCreate)
         if (history > 0) {
@@ -210,6 +213,7 @@ private fun UserList(
     onPickWorkout: (String) -> Unit = {},
     onEditPlan: () -> Unit = {},
     onProgress: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
 ) {
     val program = programById(state.planId ?: return)
@@ -247,8 +251,11 @@ private fun UserList(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            PlanAction("Edit plan", Res.drawable.ic_edit, onEditPlan, Modifier.testTag("workout-edit"))
-            WorkoutExits(onProgress, onClose)
+            // An icon like the others beside it, so the title keeps one line on a narrow phone.
+            androidx.compose.material3.IconButton(onClick = onEditPlan, modifier = Modifier.size(48.dp).testTag("workout-edit")) {
+                Icon(painterResource(Res.drawable.ic_edit), contentDescription = "Edit plan", tint = Lilac)
+            }
+            WorkoutExits(onProgress, onSettings, onClose)
         }
         // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
         if (program.days.size > 1) {
@@ -387,35 +394,16 @@ private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (Stri
     }
 }
 
-/** Beside Workout's title: Progress, then the X. */
+/** Beside Workout's title (after Edit plan, when there is a plan): Progress, its settings, then the X. */
 @Composable
-private fun WorkoutExits(onProgress: (() -> Unit)?, onClose: (() -> Unit)?) {
+private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, onClose: (() -> Unit)?) {
     if (onProgress != null) {
         androidx.compose.material3.IconButton(onClick = onProgress, modifier = Modifier.size(48.dp)) {
             Icon(painterResource(Res.drawable.ic_nav_chart), contentDescription = "Progress", tint = MaterialTheme.colorScheme.onBackground)
         }
     }
+    if (onSettings != null) com.myself.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Workout settings")
     if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
-}
-
-@Composable
-private fun PlanAction(label: String, icon: org.jetbrains.compose.resources.DrawableResource, onClick: () -> Unit, modifier: Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = com.myself.app.ui.theme.SurfaceHigh,
-        modifier = modifier.heightIn(min = 44.dp).semantics { contentDescription = label },
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = Lilac, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
-    }
 }
 
 @Composable

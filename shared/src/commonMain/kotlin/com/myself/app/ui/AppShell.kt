@@ -1,6 +1,15 @@
 package com.myself.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -18,12 +27,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
+import com.myself.app.modules.AppModule
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.notify.ReminderScheduler
@@ -31,6 +45,7 @@ import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.filesPath
 import com.myself.app.settings.ProfileStore
+import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.Toast
 import kotlinx.coroutines.Dispatchers
@@ -40,18 +55,13 @@ import kotlinx.coroutines.withContext
 /**
  * The skeleton the modules are installed in: Home (the greeting, "Your day" and a card for each
  * module that is on, in the order of [Modules.all]), the page of the module a card opened, and
- * Settings. There is no bottom bar: a module's page has its X, and back, to return Home.
+ * Settings. There is no bottom bar: a module's page has its X, and back, to return Home. A module
+ * with settings has its own page for them, over its page (its ⚙) or over Settings (Modules).
  */
 @Composable
 fun AppShell(
     health: UiState,
-    onGrant: () -> Unit,
-    onHealthSettings: () -> Unit,
-    onInstall: () -> Unit,
     onSync: () -> Unit,
-    onBackfill: (Int) -> Unit,
-    onAllHistory: () -> Unit,
-    onAllowPast: () -> Unit,
     onTest: () -> Unit,
     onBattery: () -> Unit,
     onOtp: () -> Unit,
@@ -65,6 +75,10 @@ fun AppShell(
     var settings by rememberSaveable { mutableStateOf(false) }
     /** The module whose page is open (its id), or null for Home. */
     var open by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The module whose settings page is open, over its page or over Settings; null when none is. */
+    var moduleSettings by rememberSaveable { mutableStateOf<String?>(null) }
+    // Each page keeps what was typed or opened on it while another one is over it.
+    val pages = rememberSaveableStateHolder()
     val ctx = LocalPlatformContext.current
     // Re-read after Settings closes, where the name can change (or a backup be imported).
     var profileName by remember { mutableStateOf("") }
@@ -80,9 +94,11 @@ fun AppShell(
     val modules = Modules.all.filter { it.id !in modulesOff }
     // A module turned off while its page was open is gone with it: back Home.
     val openModule = modules.firstOrNull { it.id == open }
+    val settingsOf = modules.firstOrNull { it.id == moduleSettings && it.hasSettings }
     var shellNote by remember { mutableStateOf<String?>(null) }
     val clearShellNote = { shellNote = null }
     val openPage = { id: String ->
+        moduleSettings = null
         settings = false
         open = id
     }
@@ -107,8 +123,12 @@ fun AppShell(
         AppEvents.openModule.value = null
         if (modules.any { it.id == id }) openPage(id)
     }
-    PlatformBackHandler(enabled = settings || openModule != null) {
-        if (settings) settings = false else goHome()
+    PlatformBackHandler(enabled = settingsOf != null || settings || openModule != null) {
+        when {
+            settingsOf != null -> moduleSettings = null
+            settings -> settings = false
+            else -> goHome()
+        }
     }
     Scaffold(
         containerColor = Color.Transparent,
@@ -117,32 +137,35 @@ fun AppShell(
     ) { padding ->
         androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
             when {
-                settings -> SettingsScreen(
-                    state = health,
-                    onSave = onSave,
-                    onGrant = onGrant,
-                    onHealthSettings = onHealthSettings,
-                    onInstall = onInstall,
-                    onSync = onSync,
-                    onBackfill = onBackfill,
-                    onAllHistory = onAllHistory,
-                    onAllowPast = onAllowPast,
-                    onTest = onTest,
-                    onBattery = onBattery,
-                    onOtp = onOtp,
-                    onClearLog = onClearLog,
-                    onBack = { settings = false },
-                    onImported = {
-                        onImported()
-                        controllers.values.forEach { it.reload() }
-                    },
-                    modulesOff = modulesOff,
-                    onModule = { id, on ->
-                        switches.set(id, on)
-                        ReminderScheduler.reschedule(ctx)
-                    },
-                )
-                openModule != null -> key(openModule.id) { openModule.Screen(onClose = goHome) }
+                // Over the page that opened it (the module's, or Settings), which is there again when it closes.
+                settingsOf != null -> pages.SaveableStateProvider("settings:${settingsOf.id}") {
+                    ModuleSettingsPage(settingsOf, onClose = { moduleSettings = null })
+                }
+                settings -> pages.SaveableStateProvider("settings") {
+                    SettingsScreen(
+                        state = health,
+                        onSave = onSave,
+                        onSync = onSync,
+                        onTest = onTest,
+                        onBattery = onBattery,
+                        onOtp = onOtp,
+                        onClearLog = onClearLog,
+                        onBack = { settings = false },
+                        onImported = {
+                            onImported()
+                            controllers.values.forEach { it.reload() }
+                        },
+                        modulesOff = modulesOff,
+                        onModule = { id, on ->
+                            switches.set(id, on)
+                            ReminderScheduler.reschedule(ctx)
+                        },
+                        onModuleSettings = { moduleSettings = it },
+                    )
+                }
+                openModule != null -> pages.SaveableStateProvider("module:${openModule.id}") {
+                    key(openModule.id) { openModule.Screen(onClose = goHome, onSettings = { moduleSettings = openModule.id }) }
+                }
                 else -> {
                     // "Your day" holds the lines of the modules that have a part in it; none, and it is left out.
                     val parts = modules.map { module -> key(module.id) { module.todayRows() } }
@@ -162,7 +185,7 @@ fun AppShell(
             }
             // A module's note (the workout's "plan changed") shows on Home and on its own page.
             val noteFrom = when {
-                settings -> emptyList()
+                settingsOf != null || settings -> emptyList()
                 openModule != null -> listOf(openModule)
                 else -> modules
             }
@@ -205,5 +228,33 @@ private fun ColumnDialog(message: String, code: String, onCode: (String) -> Unit
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         )
+    }
+}
+
+/**
+ * A module's own settings: its title and X, then what [AppModule.Settings] holds. The X and back
+ * go to the page underneath (the module's page, or Settings).
+ */
+@Composable
+internal fun ModuleSettingsPage(module: AppModule, onClose: () -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("module-settings-${module.id}"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${module.title} settings",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            CloseButton(onClick = onClose)
+        }
+        module.Settings()
+        Spacer(Modifier.height(24.dp))
     }
 }

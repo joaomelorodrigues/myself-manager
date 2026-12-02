@@ -34,12 +34,16 @@ object MindModule : AppModule {
     override val backup = MindBackup
     override val reminders = setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING)
     override val nas = MindNas
+    override val hasSettings = true
 
     @Composable
     override fun controller(): ModuleController = mindModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit) = MindScreen(onClose = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = MindScreen(onClose = onClose, onSettings = onSettings)
+
+    @Composable
+    override fun Settings() = MindSettings()
 
     @Composable
     override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open, problem = nasProblem(this))

@@ -38,7 +38,7 @@ object NetworkModule : AppModule {
     override fun controller(): ModuleController = networkModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit) = NetworkTab(onClose = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = NetworkTab(onClose = onClose)
 
     /** Who to get back in touch with, ticked off right there; no one yet before the first person. */
     @Composable

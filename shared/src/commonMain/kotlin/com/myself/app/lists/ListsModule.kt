@@ -30,7 +30,7 @@ object ListsModule : AppModule {
     override fun controller(): ModuleController = listsModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit) = ListsTab(onClose = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = ListsTab(onClose = onClose)
 
     /** How many lists there are; a tap opens the start page. */
     @Composable

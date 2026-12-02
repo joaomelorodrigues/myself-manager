@@ -93,9 +93,9 @@ fun nutriViewModel(): NutriViewModel {
     return viewModel { NutriViewModel(app) }
 }
 
-/** Nutrition's page. [onExit] leaves it (its X), when it has a way out. */
+/** Nutrition's page. [onExit] leaves it (its X), when it has a way out; [onSettings] opens its settings (the gear). */
 @Composable
-fun NutriTab(model: NutriViewModel = nutriViewModel(), onExit: (() -> Unit)? = null) {
+fun NutriTab(model: NutriViewModel = nutriViewModel(), onExit: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val state by model.ui.collectAsStateWithLifecycle()
     PlatformBackHandler(enabled = state.recipeId != null || state.section != "plan") {
         if (state.recipeId != null) model.closeRecipe() else model.section("plan")
@@ -116,6 +116,7 @@ fun NutriTab(model: NutriViewModel = nutriViewModel(), onExit: (() -> Unit)? = n
         onEditWindow = model::editWindow,
         onShiftWindow = model::nudgeWindow,
         onExit = onExit,
+        onSettings = onSettings,
     )
 }
 
@@ -139,6 +140,8 @@ fun NutriScreen(
     onShiftWindow: (Int) -> Unit = {},
     /** Leaves Nutrition (the X beside its title); none when null. */
     onExit: (() -> Unit)? = null,
+    /** Opens Nutrition's settings (the gear beside its title); none when null. */
+    onSettings: (() -> Unit)? = null,
 ) {
     val plan = state.plan
     Column(
@@ -154,6 +157,7 @@ fun NutriScreen(
         }
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Nutrition", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+            if (onSettings != null) com.myself.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Nutrition settings")
             if (onExit != null) CloseButton(onClick = onExit)
         }
         SegmentedTabs(

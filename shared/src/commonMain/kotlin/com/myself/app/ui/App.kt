@@ -1,6 +1,7 @@
 package com.myself.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,10 +18,9 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
 import com.myself.app.platform.openBatteryOptimizationSettings
-import com.myself.app.platform.openHealthInstall
-import com.myself.app.platform.openHealthSettings
 import com.myself.app.settings.ProfileStore
 import com.myself.app.modules.moduleSwitches
+import com.myself.app.vitals.LocalRequestHealthAccess
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.workout.workoutModel
 import com.myself.app.workout.canResume
@@ -112,27 +112,24 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             }
             return@HealthSyncTheme
         }
-        AppShell(
-            health = state,
-            onGrant = onRequestHealthAccess,
-            onHealthSettings = { openHealthSettings(context) },
-            onInstall = { openHealthInstall(context) },
-            onSync = { model.syncNow() },
-            onBackfill = { model.backfill(it) },
-            onAllHistory = { model.backfillAll() },
-            onAllowPast = { openHealthSettings(context) },
-            onTest = { model.testNas() },
-            onBattery = { openBatteryOptimizationSettings(context) },
-            onOtp = { model.requestOtpPrompt() },
-            onDismissOtp = { model.dismissOtp() },
-            onSubmitOtp = { model.submitOtp(it) },
-            onClearLog = { model.clearLog() },
-            onSave = { url, user, password, folder, trust, device ->
-                model.saveSettings(url, user, password, folder, trust, device)
-            },
-            onClearBanner = model::clearBanner,
-            // The modules (Workout among them) read their own data again in the shell.
-            onImported = { model.refresh() },
-        )
+        // Health's settings page asks for health access through it.
+        CompositionLocalProvider(LocalRequestHealthAccess provides onRequestHealthAccess) {
+            AppShell(
+                health = state,
+                onSync = { model.syncNow() },
+                onTest = { model.testNas() },
+                onBattery = { openBatteryOptimizationSettings(context) },
+                onOtp = { model.requestOtpPrompt() },
+                onDismissOtp = { model.dismissOtp() },
+                onSubmitOtp = { model.submitOtp(it) },
+                onClearLog = { model.clearLog() },
+                onSave = { url, user, password, folder, trust, device ->
+                    model.saveSettings(url, user, password, folder, trust, device)
+                },
+                onClearBanner = model::clearBanner,
+                // The modules (Workout among them) read their own data again in the shell.
+                onImported = { model.refresh() },
+            )
+        }
     }
 }

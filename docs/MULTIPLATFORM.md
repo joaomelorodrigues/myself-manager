@@ -33,18 +33,20 @@ and the backup only go through the interface:
 | --- | --- |
 | `id`, `title`, `summary`, `icon`, `tint` | Its switch in Settings → Modules, and its card when it has nothing else to say. Never change `id`: it keys the switch. |
 | `HomeCard(open)` | Its card on Home, always there while the module is on: the way into it. `open` shows its page; a card that opens somewhere inside (a task, a person, a recipe) tells its own model first. |
-| `Screen(onClose)` | Its page, with its own X calling `onClose` to go back Home. |
+| `Screen(onClose, onSettings)` | Its page, with its own X calling `onClose` to go back Home and, for a module with settings, a ⚙ beside the X calling `onSettings`. |
+| `hasSettings`, `Settings()` | Its own settings page: the shell draws the title and X and puts `Settings()` below them (its reminders, Health's store access and past days). Opened from the ⚙ on its page or beside its switch in Settings → Modules; the X and back return to the page underneath, which keeps its state. Tasks, Lists and Network have none. |
 | `todayRows()` | Its lines in **Your day** (the workout, the meals): null for a module with no part in the day. Home leaves **Your day** out when no module that is on has a part in it. |
 | `note()` | A short note for the toast (the workout's "plan changed"), shown on Home and on its own page; `ModuleController.dismissNote` when dismissed. |
 | `controller()` | Its live side (usually its view model, implementing `ModuleController`): `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import, `dismissNote`. Asked for whether the module is on or off, so an import reaches it either way. |
-| `reminders` | The `ReminderScheduler` actions it owns: not scheduled, and not shown in Settings → Notifications, while it is off. |
+| `reminders` | The `ReminderScheduler` actions it owns (Health owns bedtime): shown only on its settings page, and not scheduled while it is off. Settings → Notifications keeps what is the skeleton's: the NAS alerts and the system's notices. |
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
-| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off), its folders' older names (`renames`, done once per phone) and whether it sends past days (`sendsPastDays`, Health). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
+| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
-`ui/theme/ListParts.kt`, and the pieces of a card on Home (`HomeItem`, `HomeIcon`, `HomeTick`) in
-`ui/theme/HomeItem.kt`, so a module does not import another. The modules are Workout (with
+`ui/theme/ListParts.kt`, the pieces of a card on Home (`HomeItem`, `HomeIcon`, `HomeTick`) in
+`ui/theme/HomeItem.kt`, and those of a settings page (`NoticeGroup`, `NoticeRow`, `TimeDialog`,
+`rememberReminderAccess`, `ReminderNotices`) in `ui/SettingsParts.kt`, so a module does not import another. The modules are Workout (with
 Progress, opened beside Workout's title), Nutrition, Tasks, Lists, Network, Mind and Health, each
 in its package's `*Module.kt`. Something outside the app that wants a module's page (a workout
 reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on. Workout's

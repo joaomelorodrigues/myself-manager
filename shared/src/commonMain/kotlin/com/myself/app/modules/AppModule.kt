@@ -41,9 +41,25 @@ interface AppModule {
     @Composable
     fun controller(): ModuleController
 
-    /** Its page, opened from its card on Home (or by a share or a reminder). [onClose] goes back Home. */
+    /**
+     * It has a settings page ([Settings]): a ⚙ on its page and in Settings → Modules opens it. A
+     * module with nothing to set (no reminders, no store of its own) has none.
+     */
+    val hasSettings: Boolean get() = false
+
+    /**
+     * Its page, opened from its card on Home (or by a share or a reminder). [onClose] goes back
+     * Home; [onSettings] opens its settings page, from the ⚙ beside its X (when [hasSettings]).
+     */
     @Composable
-    fun Screen(onClose: () -> Unit)
+    fun Screen(onClose: () -> Unit, onSettings: () -> Unit)
+
+    /**
+     * What its settings page holds below the page's title (its reminders, its store's access),
+     * in groups; only asked for when [hasSettings]. Its reminders are there and nowhere else.
+     */
+    @Composable
+    fun Settings() {}
 
     /**
      * Its card on Home, always there while it is on: the way into its page. [open] shows the page;

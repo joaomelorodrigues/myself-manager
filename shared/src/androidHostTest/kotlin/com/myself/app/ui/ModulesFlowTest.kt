@@ -43,7 +43,8 @@ import java.io.File
  * The real AppShell as the skeleton modules are installed in: Home with a card for each module
  * that is on and no bottom bar or More; a card opens its module and the module's X goes back Home.
  * Settings → Modules turns modules off and on: off, a module leaves Home, its reminders and (Lists)
- * the shares, which say where to turn it on.
+ * the shares, which say where to turn it on. A module with settings has its own page for them,
+ * from the ⚙ on its page or beside its switch in Settings → Modules.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -66,13 +67,7 @@ class ModulesFlowTest {
         HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                onGrant = {},
-                onHealthSettings = {},
-                onInstall = {},
                 onSync = {},
-                onBackfill = {},
-                onAllHistory = {},
-                onAllowPast = {},
                 onTest = {},
                 onBattery = {},
                 onOtp = {},
@@ -223,6 +218,79 @@ class ModulesFlowTest {
     }
 
     @Test
+    fun aModulesGearOpensItsSettingsAndItsXGoesBackToItsPage() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-workout").tap()
+        rule.onNodeWithContentDescription("Workout settings").tap()
+        rule.onNodeWithTag("module-settings-workout").assertExists()
+        rule.onNodeWithText("Workout settings").assertExists()
+        // Only its own reminders.
+        rule.onNodeWithText("Training day reminder").assertExists()
+        rule.onNodeWithText("End of rest").assertExists()
+        rule.onNodeWithText("Next meal").assertDoesNotExist()
+        rule.onNodeWithText("Bedtime").assertDoesNotExist()
+        shot("settings-workout-from-its-page")
+        // Its X (and back) go to Workout's page, Workout's X Home.
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("workout-no-plan").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("home-workout").assertExists()
+    }
+
+    @Test
+    fun eachModuleWithSettingsHasItsGearOnItsPage() {
+        rule.setContent { Shell() }
+        settle()
+        // Each page opened as a reminder would (Nutrition's card opens the next meal's recipe).
+        fun open(id: String) {
+            AppEvents.openModule.value = id
+            settle()
+            rule.onNodeWithTag("home-workout").assertDoesNotExist()
+        }
+        listOf("nutri" to "Nutrition", "mind" to "Mind", "vitals" to "Health").forEach { (id, title) ->
+            open(id)
+            rule.onNodeWithContentDescription("$title settings").assertExists()
+            rule.onNodeWithContentDescription("Close").tap()
+        }
+        // Tasks, Lists and Network have nothing to set.
+        listOf("tasks" to "Tasks", "lists" to "Lists", "network" to "Network").forEach { (id, title) ->
+            open(id)
+            rule.onNodeWithContentDescription("$title settings").assertDoesNotExist()
+            rule.onNodeWithContentDescription("Close").tap()
+        }
+    }
+
+    @Test
+    fun settingsModulesOpensAModulesSettingsAndComesBackWithModulesOpen() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithContentDescription("Settings").tap()
+        rule.onNodeWithContentDescription("Modules, closed").tap()
+        listOf("Tasks", "Lists", "Network").forEach { rule.onNodeWithContentDescription("$it settings").assertDoesNotExist() }
+        rule.onNodeWithContentDescription("Health settings").assertExists()
+        shot("settings-modules-gears")
+        rule.onNodeWithContentDescription("Mind settings").tap()
+        rule.onNodeWithTag("module-settings-mind").assertExists()
+        rule.onNodeWithText("Mind session").assertExists()
+        rule.onNodeWithText("Evening wellbeing").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        // Back on Settings as it was left.
+        rule.onNodeWithTag("module-settings-mind").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Modules, open").assertExists()
+    }
+
+    @Test
+    fun healthTurnedOffTakesTheBedtimeReminder() {
+        rule.setContent { Shell() }
+        settle()
+        assertFalse(ReminderScheduler.ACTION_BED in app.remindersOff())
+        switchModule("Health")
+        assertTrue(ReminderScheduler.ACTION_BED in app.remindersOff())
+        rule.onNodeWithContentDescription("Health settings").assertDoesNotExist()
+    }
+
+    @Test
     fun aWorkoutReminderOpensWorkoutWhileItIsOn() {
         rule.setContent { Shell() }
         settle()
@@ -262,13 +330,14 @@ class ModulesFlowTest {
             .forEach { assertTrue(it, it in off) }
         assertFalse(ReminderScheduler.ACTION_BED in off)
 
-        // Their reminders leave Settings too; bedtime and the NAS alerts stay.
-        rule.onNodeWithContentDescription("Reminders, closed").tap()
+        // Their settings (and reminders) go with them; the others' stay, and the NAS alerts are the skeleton's.
+        rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Nutrition settings").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Mind settings").assertExists()
+        rule.onNodeWithContentDescription("Notifications, closed").tap()
+        rule.onNodeWithContentDescription("NAS alerts").assertExists()
         rule.onNodeWithText("Training day reminder").assertDoesNotExist()
         rule.onNodeWithText("Next meal").assertDoesNotExist()
-        rule.onNodeWithText("Window opening").assertDoesNotExist()
-        rule.onNodeWithText("Bedtime").assertExists()
-        rule.onNodeWithText("NAS alerts").assertExists()
 
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-workout").assertDoesNotExist()

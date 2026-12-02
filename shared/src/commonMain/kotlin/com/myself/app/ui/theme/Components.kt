@@ -11,6 +11,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_close
+import com.myself.app.resources.ic_settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -151,6 +152,19 @@ fun CloseButton(
 ) {
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(painterResource(Res.drawable.ic_close), contentDescription = "Close", tint = tint)
+    }
+}
+
+/** A module's settings (the gear), beside its X: [contentDescription] names the module ("Workout settings"). */
+@Composable
+fun SettingsButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    tint: Color = TextPrimary,
+) {
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
+        Icon(painterResource(Res.drawable.ic_settings), contentDescription = contentDescription, tint = tint)
     }
 }
 

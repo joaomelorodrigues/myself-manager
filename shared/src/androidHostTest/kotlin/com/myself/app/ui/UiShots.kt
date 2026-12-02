@@ -297,6 +297,38 @@ class UiShots {
         )
     }
 
+    /** The plan's page on a narrow phone, with everything beside its title: Edit plan, Progress, settings and the X. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w360dp-h800dp-xhdpi", application = android.app.Application::class)
+    fun workoutHeader() = shot("workout-header") {
+        val program = programById(com.myself.app.workout.GYM_PLAN_ID)
+        val start = LocalDate.parse("2026-11-09")
+        WorkoutScreen(
+            state = WorkoutUi(
+                week = 1,
+                day = "GA",
+                planId = program.id,
+                planName = program.name,
+                startDate = start,
+                date = start,
+                session = blankSession(start, 1, "GA", false, program),
+                page = "list",
+            ),
+            onStart = {},
+            onFocus = {},
+            onToggle = { _, _ -> },
+            onBumpKg = { _, _, _ -> },
+            onBumpReps = { _, _, _ -> },
+            onLight = {},
+            onStopRest = {},
+            onFinish = {},
+            onBackToList = {},
+            onProgress = {},
+            onSettings = {},
+            onClose = {},
+        )
+    }
+
     /** The Workout tab with no plan: the same card as on Today under the tab's title. */
     @Test
     fun workoutNoPlan() = shot("workout-no-plan") {
@@ -364,6 +396,41 @@ class UiShots {
     }
 
     @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    fun settingsWorkout() = shot("settings-workout") { ModuleSettingsPage(com.myself.app.workout.WorkoutModule, onClose = {}) }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    fun settingsNutrition() = shot("settings-nutrition") { ModuleSettingsPage(com.myself.app.nutri.NutriModule, onClose = {}) }
+
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    fun settingsMind() = shot("settings-mind") { ModuleSettingsPage(com.myself.app.mind.MindModule, onClose = {}) }
+
+    /** Health's settings with the NAS set up and "All" under way (the model itself needs WorkManager). */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    fun settingsHealth() = shot("settings-health") {
+        Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+            com.myself.app.vitals.HealthSettingsContent(
+                state = UiState(
+                    healthAvailable = true,
+                    healthStatus = "Health Connect is ready.",
+                    grantedCount = 17,
+                    requiredCount = 18,
+                    historyGranted = false,
+                    historyFeatureAvailable = true,
+                    settingsComplete = true,
+                    history = HistoryUi(running = true, done = 120, total = 400, uploaded = 96, alreadyOnNas = 24),
+                ),
+                onRequestAccess = {},
+                onPastDays = {},
+                onAllHistory = {},
+            )
+        }
+    }
+
+    @Test
     fun settings() = shot("settings") {
         SettingsScreen(
             state = UiState(
@@ -382,13 +449,7 @@ class UiShots {
                 batteryUnrestricted = true,
             ),
             onSave = { _, _, _, _, _, _ -> null },
-            onGrant = {},
-            onHealthSettings = {},
-            onInstall = {},
             onSync = {},
-            onBackfill = {},
-            onAllHistory = {},
-            onAllowPast = {},
             onTest = {},
             onBattery = {},
             onOtp = {},

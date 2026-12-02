@@ -48,8 +48,8 @@ class ModuleSwitchesTest {
             setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST),
             Modules.remindersOf(setOf(WorkoutModule.id)),
         )
-        // Bedtime belongs to no module: it stays with every module off.
-        assertFalse(ReminderScheduler.ACTION_BED in Modules.remindersOf(Modules.all.map { it.id }.toSet()))
+        // Bedtime is Health's: it stops while Health is off.
+        assertEquals(setOf(ReminderScheduler.ACTION_BED), Modules.remindersOf(setOf(VitalsModule.id)))
         // Nothing is owned twice.
         val owned = Modules.all.flatMap { it.reminders }
         assertEquals(owned.size, owned.toSet().size)
@@ -64,8 +64,7 @@ class ModuleSwitchesTest {
         assertEquals(listOf("Workouts"), WorkoutModule.nas?.renames?.map { it.new })
         assertEquals(listOf("Mind"), MindModule.nas?.renames?.map { it.new })
         assertEquals(listOf("Nutrition"), NutriModule.nas?.renames?.map { it.new })
-        // Only Health sends past days; Tasks, Lists and Network keep nothing on the NAS.
-        assertEquals(listOf(VitalsModule.id), Modules.all.filter { it.nas?.sendsPastDays == true }.map { it.id })
+        // Tasks, Lists and Network keep nothing on the NAS.
         assertEquals(listOf("tasks", "lists", "network"), Modules.all.filter { it.nas == null }.map { it.id })
     }
 }

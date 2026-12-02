@@ -3,7 +3,6 @@ package com.myself.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +42,6 @@ import com.myself.app.platform.rememberDocumentSaver
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_bell
 import com.myself.app.resources.ic_cloud
-import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_person
 import com.myself.app.resources.ic_stat_sync
@@ -57,6 +54,7 @@ import com.myself.app.settings.BackupRejected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.DismissDialog
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -84,13 +82,7 @@ import kotlin.time.Instant
 fun SettingsScreen(
     state: UiState,
     onSave: (String, String, String, String, Boolean, String) -> String?,
-    onGrant: () -> Unit,
-    onHealthSettings: () -> Unit,
-    onInstall: () -> Unit,
     onSync: () -> Unit,
-    onBackfill: (Int) -> Unit,
-    onAllHistory: () -> Unit,
-    onAllowPast: () -> Unit,
     onTest: () -> Unit,
     onBattery: () -> Unit,
     onOtp: () -> Unit,
@@ -100,6 +92,8 @@ fun SettingsScreen(
     /** Ids of the modules that are off. */
     modulesOff: Set<String> = emptySet(),
     onModule: (String, Boolean) -> Unit = { _, _ -> },
+    /** Opens a module's own settings page (its id). */
+    onModuleSettings: (String) -> Unit = {},
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(state.baseUrl) }
     var username by rememberSaveable { mutableStateOf(state.username) }
@@ -124,28 +118,10 @@ fun SettingsScreen(
         }
         SyncStatusCard(state, onSync, onTest)
         ProfileCard()
-        ModulesCard(modulesOff, onModule)
-        SettingsCard("Reminders", detail = "Workout, meals, fasting, sleep and Mind", icon = Res.drawable.ic_bell) {
-            NotificationSettings(off = Modules.remindersOf(modulesOff))
-        }
-        SettingsCard(state.healthStore, detail = permissionsLabel(state.grantedCount, state.requiredCount), icon = Res.drawable.ic_health) {
-            Text(state.healthStatus)
-            Text(permissionsLabel(state.grantedCount, state.requiredCount))
-            if (!state.healthAvailable) {
-                // iOS has nothing to install: Health is part of the system.
-                if (!isIos) {
-                    Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.healthNeedsUpdate) "Update Health Connect" else "Install Health Connect")
-                    }
-                }
-            } else {
-                Button(onClick = onGrant, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Review permissions") }
-                OutlinedButton(onClick = onHealthSettings, modifier = Modifier.fillMaxWidth()) { Text("Open ${state.healthStore}") }
-                if (!state.historyGranted || !state.historyFeatureAvailable) {
-                    Text(historyAccessMessage(state.historyFeatureAvailable), color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = onAllowPast, modifier = Modifier.fillMaxWidth()) { Text("Allow past data") }
-                }
-            }
+        ModulesCard(modulesOff, onModule, onModuleSettings)
+        // Each module's reminders are on its own settings page; here, what is the skeleton's.
+        SettingsCard("Notifications", detail = "NAS alerts", icon = Res.drawable.ic_bell) {
+            NotificationSettings()
         }
         SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Set up" } else "Optional · not set up", icon = Res.drawable.ic_cloud) {
             Text(
@@ -198,39 +174,17 @@ fun SettingsScreen(
             }
         }
         if (state.settingsComplete) {
-            // Past days are a module's (Health's): offered while one that sends them is on.
-            val pastDays = Modules.all.any { it.id !in modulesOff && it.nas?.sendsPastDays == true }
-            val what = if (pastDays) "Past days" else "Log"
+            // Past days are Health's: they are on its settings page.
             SettingsCard(
                 "Sync",
                 detail = when {
                     state.syncRunning -> "In progress"
-                    rows.isEmpty() -> if (pastDays) "Past days and log" else "Log"
-                    rows.size == 1 -> "$what · 1 entry"
-                    else -> "$what · ${rows.size} entries"
+                    rows.isEmpty() -> "Log"
+                    rows.size == 1 -> "Log · 1 entry"
+                    else -> "Log · ${rows.size} entries"
                 },
                 icon = Res.drawable.ic_stat_sync,
             ) {
-                if (pastDays) {
-                    Text("Send past days. Days without data aren't sent.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(7, 30, 90, 365).forEach { days ->
-                            FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
-                        }
-                        FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
-                    }
-                }
-                if (pastDays && (state.history.running || state.history.paused || state.history.finished)) {
-                    Text(
-                        buildString {
-                            if (state.history.running) append("History in progress. ")
-                            append("${state.history.done} of ${state.history.total}. ${state.history.uploaded} ${if (state.history.uploaded == 1) "file" else "files"}.")
-                            if (state.history.alreadyOnNas > 0) {
-                                append(" ${state.history.alreadyOnNas} ${if (state.history.alreadyOnNas == 1) "was" else "were"} already on the NAS.")
-                            }
-                        },
-                    )
-                }
                 if (hasBatteryOptimization && !state.batteryUnrestricted) {
                     OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow in the background") }
                 }
@@ -379,10 +333,6 @@ private fun statusLabel(status: SyncLogStatus) = when (status) {
 
 private fun originLabel(trigger: String) = if (trigger == "Backfill") "History" else trigger
 
-/** "3 of 7 permissions". */
-private fun permissionsLabel(granted: Int, required: Int) =
-    "$granted of $required ${if (required == 1) "permission" else "permissions"}"
-
 @Composable
 private fun ProfileCard() {
     val context = LocalPlatformContext.current
@@ -437,9 +387,12 @@ private fun ProfileCard() {
     }
 }
 
-/** A switch per module. Off, a module leaves the app; what it keeps stays on the phone and in the backup. */
+/**
+ * A switch per module. Off, a module leaves the app; what it keeps stays on the phone and in the
+ * backup. One that is on and has settings has its ⚙ beside the switch, to its settings page.
+ */
 @Composable
-private fun ModulesCard(off: Set<String>, onModule: (String, Boolean) -> Unit) {
+private fun ModulesCard(off: Set<String>, onModule: (String, Boolean) -> Unit, onModuleSettings: (String) -> Unit) {
     if (Modules.all.isEmpty()) return
     val offTitles = Modules.all.filter { it.id in off }.map { it.title }
     SettingsCard(
@@ -453,11 +406,17 @@ private fun ModulesCard(off: Set<String>, onModule: (String, Boolean) -> Unit) {
         )
         Column {
             Modules.all.forEach { module ->
+                val on = module.id !in off
                 NoticeRow(
                     title = module.title,
                     subtitle = module.summary,
-                    checked = module.id !in off,
+                    checked = on,
                     onChecked = { onModule(module.id, it) },
+                    trailing = if (on && module.hasSettings) {
+                        { SettingsButton(onClick = { onModuleSettings(module.id) }, contentDescription = "${module.title} settings") }
+                    } else {
+                        null
+                    },
                 )
             }
         }

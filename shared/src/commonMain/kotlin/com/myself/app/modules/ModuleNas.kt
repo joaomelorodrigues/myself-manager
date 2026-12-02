@@ -27,9 +27,6 @@ interface ModuleNas {
     /** Its folders' older names (and its files'), renamed once per phone by [NasFolderMigration]. */
     val renames: List<NasFolderRename> get() = emptyList()
 
-    /** It sends past days: Settings → Sync offers "Send past days" while it is on. */
-    val sendsPastDays: Boolean get() = false
-
     /**
      * Its part of a sync ("Sync now", the scheduled runs, or past days when [backfillDays] is set),
      * run only while the module is on. Null when it had nothing to say.

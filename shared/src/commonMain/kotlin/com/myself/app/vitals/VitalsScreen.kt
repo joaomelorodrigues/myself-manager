@@ -83,13 +83,13 @@ fun vitalsViewModel(): VitalsViewModel {
 }
 
 @Composable
-fun VitalsTab(onClose: (() -> Unit)? = null) {
+fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val model: VitalsViewModel = vitalsViewModel()
     val state by model.ui.collectAsStateWithLifecycle()
     val topic = state.detail
     PlatformBackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {
-        VitalsScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose)
+        VitalsScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose, onSettings)
     } else {
         VitalsDetail(
             topic = topic,
@@ -111,6 +111,7 @@ fun VitalsScreen(
     onSelect: (LocalDate) -> Unit,
     onOpen: (VitalsTopic) -> Unit,
     onClose: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
     val recent = days.takeLast(7).ifEmpty { listOf(VitalsDay.empty(selected)) }
     val day = days.find { it.date == selected } ?: recent.last()
@@ -142,6 +143,7 @@ fun VitalsScreen(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Health", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            if (onSettings != null) com.myself.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Health settings")
             if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
         }
         note?.let {

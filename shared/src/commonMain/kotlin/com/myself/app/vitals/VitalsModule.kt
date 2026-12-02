@@ -7,6 +7,7 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.nasProblem
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_health
@@ -17,8 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
 /**
- * Health (the days read from the phone and the NAS) as a module: its card on Home, its page and
- * its side of the NAS ([HealthNas]: the days sent with every sync, past days and all history).
+ * Health (the days read from the phone and the NAS) as a module: its card on Home, its page, its
+ * settings (the health store's access, past days and the bedtime reminder) and its side of the NAS
+ * ([HealthNas]: the days sent with every sync, past days and all history).
  * It keeps nothing of its own, so it has no field in the backup. Turned off, its days are no
  * longer sent: they wait in Health Connect or Apple Health until it is back on.
  */
@@ -31,12 +33,17 @@ object VitalsModule : AppModule {
     override val takesShares = false
     override val backup = null
     override val nas = HealthNas
+    override val reminders = setOf(ReminderScheduler.ACTION_BED)
+    override val hasSettings = true
 
     @Composable
     override fun controller(): ModuleController = vitalsViewModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit) = VitalsTab(onClose = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = VitalsTab(onClose = onClose, onSettings = onSettings)
+
+    @Composable
+    override fun Settings() = HealthSettings()
 
     /** Last night's sleep, today's steps and protein; under them, what kept its days off the NAS. */
     @Composable

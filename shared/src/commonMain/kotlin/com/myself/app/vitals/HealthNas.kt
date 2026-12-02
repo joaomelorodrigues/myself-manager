@@ -58,8 +58,6 @@ const val FOOD_FOLDER = "Food Log"
  * longer has. Its runs write their own lines in the sync log, with the days they sent.
  */
 object HealthNas : ModuleNas {
-    override val sendsPastDays = true
-
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome {
         val problems = context.nasProblems()
         return HealthSync(

@@ -34,7 +34,7 @@ object TasksModule : AppModule {
 
     /** A task opened from Home closes straight back to Home. */
     @Composable
-    override fun Screen(onClose: () -> Unit) = TasksTab(onClose = onClose, onReturnHome = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = TasksTab(onClose = onClose, onReturnHome = onClose)
 
     /** The first task due, ticked off right there; how many are to do; or nothing to do. */
     @Composable

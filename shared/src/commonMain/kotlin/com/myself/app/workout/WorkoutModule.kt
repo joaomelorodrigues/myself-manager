@@ -46,13 +46,14 @@ object WorkoutModule : AppModule {
     override val backup = null
     override val reminders = setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST)
     override val nas = WorkoutNas
+    override val hasSettings = true
 
     @Composable
     override fun controller(): ModuleController = workoutModel()
 
     /** Workout, or Progress over it; Progress goes back to Workout, Workout back Home. */
     @Composable
-    override fun Screen(onClose: () -> Unit) {
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
         var progress by rememberSaveable { mutableStateOf(false) }
         // A workout started meanwhile (a reminder tapped) shows over Progress.
@@ -61,9 +62,12 @@ object WorkoutModule : AppModule {
             PlatformBackHandler { progress = false }
             ProgressTab(onStarted = { progress = false }, onClose = { progress = false })
         } else {
-            WorkoutTab(onClose = onClose, onProgress = { progress = true })
+            WorkoutTab(onClose = onClose, onProgress = { progress = true }, onSettings = onSettings)
         }
     }
+
+    @Composable
+    override fun Settings() = WorkoutSettings()
 
     /**
      * The next workout, the one under way or the one done today, and what kept sessions off the
@@ -146,10 +150,10 @@ internal fun workoutToday(state: WorkoutUi, day: String): List<DayRow> {
 
 /**
  * The Workout page: the plan's workouts, the session, the summary and the plan editor. [onProgress]
- * opens Progress and [onClose] leaves, both from beside its title.
+ * opens Progress, [onSettings] Workout's settings and [onClose] leaves, all from beside its title.
  */
 @Composable
-fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null) {
+fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val model = workoutModel()
     val state by model.ui.collectAsStateWithLifecycle()
     // The summary goes back to the plan's workouts.
@@ -179,6 +183,7 @@ fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null) 
         onOpenEditor = model::openEditor,
         onPlansChanged = model::refreshPlan,
         onProgress = onProgress,
+        onSettings = onSettings,
         onClose = onClose,
     )
 }

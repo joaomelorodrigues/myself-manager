@@ -40,6 +40,7 @@ object NutriModule : AppModule {
     override val takesShares = false
     override val backup = NutriBackupSection
     override val nas = NutriNas
+    override val hasSettings = true
     override val reminders = setOf(
         ReminderScheduler.ACTION_MEAL,
         ReminderScheduler.ACTION_SUPPER,
@@ -53,11 +54,14 @@ object NutriModule : AppModule {
     override fun controller(): ModuleController = nutriViewModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit) {
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) {
         val model = nutriViewModel()
         RefreshOnResume(model)
-        NutriTab(model, onExit = onClose)
+        NutriTab(model, onExit = onClose, onSettings = onSettings)
     }
+
+    @Composable
+    override fun Settings() = NutriSettings()
 
     /** The next meal of the plan, with the fasting window beside it; a tap opens its recipe. */
     @Composable
