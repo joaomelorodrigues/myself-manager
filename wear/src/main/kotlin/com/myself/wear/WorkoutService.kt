@@ -97,7 +97,7 @@ class WorkoutService : Service() {
             val title = workout?.dayLabel ?: "Treino"
             val text = workout?.statusLine() ?: "Treino em curso"
             val builder = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_nav_treino)
+                .setSmallIcon(R.drawable.ic_nav_workout)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setContentIntent(open)
@@ -111,7 +111,7 @@ class WorkoutService : Service() {
                 .addPart("text", Status.TextPart("$title · $text"))
                 .build()
             OngoingActivity.Builder(context, NOTIFICATION_ID, builder)
-                .setStaticIcon(R.drawable.ic_nav_treino)
+                .setStaticIcon(R.drawable.ic_nav_workout)
                 .setTouchIntent(open)
                 .setStatus(status)
                 .build()

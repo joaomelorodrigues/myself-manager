@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// Myself on the Galaxy Watch (Wear OS): Treino on the wrist. It trains from the plan the phone
+// Myself on the Galaxy Watch (Wear OS): Workout on the wrist. It trains from the plan the phone
 // app publishes and sends each finished workout back to it (Wearable Data Layer, see :wearlink).
 plugins {
     alias(libs.plugins.android.application)

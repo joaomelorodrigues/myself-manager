@@ -1,0 +1,550 @@
+package com.myself.app.lists
+
+import com.myself.app.settings.BackupFile
+import com.myself.app.settings.encodeBackup
+import com.myself.app.settings.importSummary
+import com.myself.app.settings.parseBackup
+import com.myself.app.testing.restoreFileSystem
+import com.myself.app.testing.useFakeFileSystem
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ListsTest {
+    @AfterTest
+    fun tearDown() = restoreFileSystem()
+
+    private val today = "2026-12-01"
+    private val films = UserList("f", "Filmes", kind = "filmes")
+    private val anime = UserList("a", "Anime", kind = "anime")
+    private val shopping = UserList("c", "Compras")
+
+    // ---------------------------------------------------------------- Lists and items
+
+    @Test
+    fun aListWithoutANameTakesItsKind() {
+        assertEquals("Filmes", newList("1", "  ", ListKind.FILMS, 0, today).name)
+        assertEquals("Lista", newList("1", "", null, 0, today).name)
+        assertEquals("Vistos em 2026", newList("1", " Vistos em 2026 ", ListKind.FILMS, 0, today).name)
+    }
+
+    @Test
+    fun aNewItemTakesTheStateTheListAddsAs() {
+        assertEquals(STATE_WANTED, newItem("1", films, "Dune", null, today).status)
+        val seen = newItem("1", films.copy(addAs = STATE_DONE), "Dune", null, today)
+        assertEquals(STATE_DONE, seen.status)
+        assertEquals(today, seen.doneOn)
+        // A state the kind does not have falls back to its first.
+        assertEquals(STATE_WANTED, newItem("1", films.copy(addAs = STATE_ONGOING), "Dune", null, today).status)
+        assertNull(newItem("1", shopping, "Leite", null, today).status)
+    }
+
+    @Test
+    fun finishingKeepsTheDayAndFillsTheProgress() {
+        val item = Item("1", "a", "Frieren", status = STATE_ONGOING, progress = 10, record = SiteRecord(SOURCE_ANILIST, "1", total = 28))
+        val done = item.withStatus(STATE_DONE, today)
+        assertEquals(today, done.doneOn)
+        assertEquals(28, done.progress)
+        assertNull(done.withStatus(STATE_ONGOING, "2026-12-02").doneOn)
+        // Finishing again keeps the first day.
+        assertEquals(today, done.withStatus(STATE_DONE, "2026-12-09").doneOn)
+    }
+
+    @Test
+    fun progressStartsAndFinishesTheItem() {
+        val item = Item("1", "a", "Frieren", status = STATE_WANTED, record = SiteRecord(SOURCE_ANILIST, "1", total = 28))
+        val started = item.withProgress(1, anime, today)
+        assertEquals(STATE_ONGOING, started.status)
+        assertEquals(1, started.progress)
+        val last = started.withProgress(40, anime, today)
+        assertEquals(28, last.progress)
+        assertEquals(STATE_DONE, last.status)
+        assertEquals(0, item.withProgress(-3, anime, today).progress)
+        // Without a total the count just goes on.
+        assertEquals(120, item.copy(record = null).withProgress(120, anime, today).progress)
+    }
+
+    @Test
+    fun movingBetweenASimpleListAndACollectionKeepsWhatWasFinished() {
+        val ticked = Item("1", "c", "Dune", done = true, doneOn = "2026-11-30")
+        val inFilms = ticked.movedTo(films, today)
+        assertEquals("f", inFilms.listId)
+        assertEquals(STATE_DONE, inFilms.status)
+        assertEquals("2026-11-30", inFilms.doneOn)
+        assertFalse(inFilms.done)
+        val back = inFilms.movedTo(shopping, today)
+        assertTrue(back.done)
+        assertNull(back.status)
+        val open = Item("2", "c", "Alien").movedTo(films.copy(addAs = STATE_WANTED), today)
+        assertEquals(STATE_WANTED, open.status)
+        assertNull(open.doneOn)
+    }
+
+    @Test
+    fun aRecordFetchedLaterOnlyFillsTheGaps() {
+        val mine = SiteRecord(SOURCE_DEEZER, "1", year = 2013, subtitle = "Daft Punk")
+        val more = SiteRecord(SOURCE_DEEZER, "1", year = 1999, genres = listOf("Pop"), total = 13, synopsis = "x")
+        val merged = mine.mergedWith(more)
+        assertEquals(2013, merged.year)
+        assertEquals(listOf("Pop"), merged.genres)
+        assertEquals(13, merged.total)
+    }
+
+    @Test
+    fun theGridShowsTheNewestFirstOrTheChosenOrder() {
+        val items = listOf(
+            Item("1", "f", "Alien", status = STATE_DONE, addedOn = "2026-11-01", rating = 5, record = SiteRecord(SOURCE_WIKIPEDIA, "1", year = 1979)),
+            Item("2", "f", "Ébano", status = STATE_WANTED, addedOn = "2026-11-20", record = SiteRecord(SOURCE_WIKIPEDIA, "2", year = 2016)),
+            Item("3", "f", "dune", status = STATE_DONE, addedOn = "2026-11-20", rating = 3),
+            Item("4", "c", "Leite"),
+        )
+        assertEquals(listOf("3", "2", "1"), collection(items, films, null).map { it.id })
+        assertEquals(listOf("3", "1"), collection(items, films, STATE_DONE).map { it.id })
+        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "titulo"), null).map { it.id })
+        assertEquals(listOf("2", "1", "3"), collection(items, films.copy(sort = "ano"), null).map { it.id })
+        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "nota"), null).map { it.id })
+    }
+
+    @Test
+    fun aSimpleListKeepsItsOrderAndTheTickedOnesGoBelow() {
+        val items = listOf(
+            Item("1", "c", "Leite", done = true, doneOn = "2026-11-29"),
+            Item("2", "c", "Pão"),
+            Item("3", "c", "Ovos", done = true, doneOn = "2026-11-30"),
+            Item("4", "c", "Café"),
+        )
+        val (open, done) = simpleList(items, "c")
+        assertEquals(listOf("2", "4"), open.map { it.id })
+        assertEquals(listOf("3", "1"), done.map { it.id })
+    }
+
+    @Test
+    fun theLineUnderAListCountsInItsOwnWords() {
+        val items = listOf(
+            Item("1", "f", "A", status = STATE_DONE),
+            Item("2", "f", "B", status = STATE_DONE),
+            Item("3", "f", "C", status = STATE_WANTED),
+            Item("4", "a", "D", status = STATE_DONE),
+            Item("5", "a", "E", status = STATE_ONGOING),
+            Item("6", "c", "Leite"),
+            Item("7", "c", "Pão", done = true),
+        )
+        assertEquals("2 vistos · 1 por ver", listSummary(films, items))
+        assertEquals("1 visto · 1 a ver", listSummary(anime, items))
+        assertEquals("1 por fazer · 1 feito", listSummary(shopping, items))
+        assertEquals("Vazia", listSummary(UserList("x", "X", kind = "livros"), items))
+        assertEquals("2 lidos", listSummary(UserList("l", "Livros", kind = "livros"), listOf(Item("1", "l", "A", status = STATE_DONE), Item("2", "l", "B", status = STATE_DONE))))
+    }
+
+    @Test
+    fun aResultAlreadyKeptIsFoundByItsRecordOrItsTitle() {
+        val file = ListsFile(
+            lists = listOf(films, anime, UserList("f2", "Para ver com a Ana", kind = "filmes")),
+            items = listOf(
+                Item("1", "a", "Frieren", status = STATE_DONE, record = SiteRecord(SOURCE_ANILIST, "154587")),
+                Item("2", "f2", "Dune: Part Two", record = SiteRecord(SOURCE_WIKIPEDIA, "pt:1", year = 2024)),
+            ),
+        )
+        assertEquals("1", findDuplicate(file, "a", "Sousou no Frieren", SiteRecord(SOURCE_ANILIST, "154587"))?.item?.id)
+        // The same title in another list of films, with the same year.
+        val dune = findDuplicate(file, "f", "Dune - Part two", SiteRecord(SOURCE_WIKIPEDIA, "en:9", year = 2024))
+        assertEquals("Para ver com a Ana", dune?.list?.name)
+        assertNull(findDuplicate(file, "f", "Dune: Part Two", SiteRecord(SOURCE_WIKIPEDIA, "en:9", year = 1984)))
+        // A title is only compared within lists of the same kind.
+        assertNull(findDuplicate(file, "a", "Dune: Part Two", null))
+    }
+
+    @Test
+    fun linksAreFoundInSharedTextAndTellTheirKind() {
+        assertEquals("https://letterboxd.com/film/dune-part-two/", firstUrl("Dune: Part Two (2024) https://letterboxd.com/film/dune-part-two/"))
+        assertNull(firstUrl("só texto"))
+        assertTrue(isLink("https://myanimelist.net/anime/52991"))
+        assertTrue(isLink("www.goodreads.com/book/show/1"))
+        assertFalse(isLink("ver https://x.pt depois"))
+        assertEquals("https://www.goodreads.com/book/show/1", asUrl("www.goodreads.com/book/show/1"))
+        assertEquals("letterboxd.com", hostOf("https://www.letterboxd.com/film/x/"))
+        assertEquals(ListKind.ANIME, kindOfLink("https://myanimelist.net/anime/52991/Sousou_no_Frieren"))
+        assertEquals(ListKind.SERIES, kindOfLink("https://www.themoviedb.org/tv/95396"))
+        assertEquals(ListKind.FILMS, kindOfLink("https://www.imdb.com/title/tt0816692/"))
+        assertEquals(ListKind.GAMES, kindOfLink("https://store.steampowered.com/app/1245620/ELDEN_RING/"))
+        assertNull(kindOfLink("https://www.publico.pt/"))
+        assertEquals("DP", initialsOf("Dune: Part Two"))
+    }
+
+    // ---------------------------------------------------------------- Sites
+
+    @Test
+    fun aniListGivesTheEnglishTitleTheEpisodesAndAPlainSynopsis() {
+        val found = parseAniList(ANILIST)
+        assertEquals(1, found.size)
+        val frieren = found.single()
+        assertEquals("Frieren: Beyond Journey’s End", frieren.title)
+        assertEquals("Sousou no Frieren", frieren.record.originalTitle)
+        assertEquals(2023, frieren.record.year)
+        assertEquals(28, frieren.record.total)
+        assertEquals("Série · MADHOUSE", frieren.record.subtitle)
+        assertEquals("https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg", frieren.record.image)
+        assertEquals("The adventure is over but life goes on.\nFrieren sets out.", frieren.record.synopsis)
+        assertEquals(listOf("Adventure", "Drama"), frieren.record.genres)
+        assertEquals(ListKind.ANIME, frieren.kind)
+    }
+
+    @Test
+    fun tvmazeGivesTheChannelAndCountsEmbeddedEpisodes() {
+        val severance = parseTvmazeSearch(TVMAZE).single()
+        assertEquals("Severance", severance.title)
+        assertEquals("Apple TV", severance.record.subtitle)
+        assertEquals(2022, severance.record.year)
+        assertEquals("Mark Scout leads a team at Lumon.", severance.record.synopsis)
+        assertNull(severance.record.total)
+        val withEpisodes = parseTvmazeShow("""{"id": 1, "name": "X", "_embedded": {"episodes": [{"id": 1}, {"id": 2}]}}""")
+        assertEquals(2, withEpisodes?.record?.total)
+    }
+
+    @Test
+    fun wikipediaPagesComeInSearchOrderWithoutTheirBrackets() {
+        val found = parseWikipedia(WIKIPEDIA, "pt")
+        assertEquals(listOf("Duna", "Dune", "Jodorowsky's Dune"), found.map { it.title })
+        val dune = found[1]
+        assertEquals(2021, dune.record.year)
+        assertEquals("Denis Villeneuve", dune.record.subtitle)
+        assertEquals("pt:6440213", dune.record.sourceId)
+        assertEquals("https://upload.wikimedia.org/wikipedia/pt/a/a3/Dune_2021.jpeg", dune.record.image)
+        assertTrue(dune.record.synopsis!!.startsWith("Dune é um filme"))
+        assertNull(found[2].record.image)
+    }
+
+    @Test
+    fun aPortugueseWikipediaFilmShowsItsTitleInPortugal() {
+        val found = parseWikipedia(
+            """{"query": {"pages": [{"pageid": 1, "index": 1, "title": "The Godfather Part II", "description": "filme de 1974 dirigido por Francis Ford Coppola",
+              "extract": "The Godfather Part II (bra: O Poderoso Chefão Parte 2; prt: O Padrinho - Parte II:) é um filme de 1974."},
+              {"pageid": 2, "index": 2, "title": "Interstellar", "extract": "Interstellar (no Brasil, Interestelar) é um filme épico."}]}}""",
+            "pt",
+        )
+        assertEquals("O Padrinho - Parte II", found[0].title)
+        assertEquals("The Godfather Part II", found[0].record.originalTitle)
+        assertEquals("The Godfather Part II é um filme de 1974.", found[0].record.synopsis)
+        assertEquals("Interstellar", found[1].title)
+        assertNull(found[1].record.originalTitle)
+        assertEquals("Interstellar é um filme épico.", found[1].record.synopsis)
+        // English pages are left as they are.
+        assertEquals("The Godfather Part II", parseWikipedia(
+            """{"query": {"pages": [{"pageid": 1, "title": "The Godfather Part II", "extract": "(prt: O Padrinho)"}]}}""", "en",
+        ).single().title)
+    }
+
+    @Test
+    fun aWikipediaDescriptionNamesWhoMadeItOrNothingWhenItOnlySaysWhatItIs() {
+        assertEquals("Francis Ford Coppola", wikiSubtitle("filme de 1972 dirigido por Francis Ford Coppola"))
+        assertEquals("Denis Villeneuve", wikiSubtitle("2024 film by Denis Villeneuve"))
+        assertNull(wikiSubtitle("2017 video game"))
+        assertNull(wikiSubtitle("filme de 2003"))
+        assertEquals("Capital de Portugal", wikiSubtitle("capital de Portugal"))
+        assertEquals("Christopher Nolan", wikiSubtitle("filme de ficção científica de 2014 de Christopher Nolan"))
+        assertEquals("Daft Punk", wikiSubtitle("álbum de 2013 de Daft Punk"))
+        assertEquals("Filme de ficção científica", wikiSubtitle("filme de ficção científica de 2014"))
+        assertEquals("Dune" to 2021, wikiTitle("Dune (2021 film)"))
+        assertEquals("Python" to null, wikiTitle("Python (linguagem de programação)"))
+    }
+
+    @Test
+    fun openLibraryDeezerAndSteamReadTheirOwnAnswers() {
+        val book = parseOpenLibrary(OPEN_LIBRARY).first()
+        assertEquals("The Name of the Wind", book.title)
+        assertEquals("Patrick Rothfuss, Marc Simonetti", book.record.subtitle)
+        assertEquals("https://covers.openlibrary.org/b/id/11480483-L.jpg", book.record.image)
+        assertEquals(736, book.record.total)
+        assertEquals("OL8479867W", book.record.sourceId)
+        assertNull(parseOpenLibrary(OPEN_LIBRARY)[1].record.image)
+        assertEquals(
+            "The Name of the Wind is a heroic fantasy novel.",
+            parseOpenLibraryWork("""{"description": {"type": "/type/text", "value": "***The Name of the Wind*** is a heroic fantasy novel.\n----------\nSee also"}}""")?.synopsis,
+        )
+
+        val album = parseDeezerSearch(DEEZER).single()
+        assertEquals("Random Access Memories", album.title)
+        assertEquals("Daft Punk", album.record.subtitle)
+        assertEquals(13, album.record.total)
+        assertEquals(2013, parseDeezerAlbum("""{"id": 1, "title": "RAM", "release_date": "2013-05-17", "genres": {"data": [{"name": "Pop"}]}}""")?.record?.year)
+
+        val game = parseSteamSearch(STEAM).single()
+        assertEquals("ELDEN RING", game.title)
+        assertEquals("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg", game.record.image)
+        assertEquals("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg", game.record.imageAlt)
+        val details = parseSteamDetails(STEAM_DETAILS, "1245620")!!
+        assertEquals(2022, details.record.year)
+        assertEquals("FromSoftware, Inc.", details.record.subtitle)
+        assertEquals("O NOVO RPG DE AÇÃO E FANTASIA. Ergue-te, Maculado.", details.record.synopsis)
+    }
+
+    @Test
+    fun tmdbGivesPortugueseTitlesAndPosters() {
+        val found = parseTmdbSearch(TMDB_MOVIES, tv = false).single()
+        assertEquals("Duna", found.title)
+        assertEquals("Dune", found.record.originalTitle)
+        assertEquals(2021, found.record.year)
+        assertEquals("https://image.tmdb.org/t/p/w500/abc.jpg", found.record.image)
+        assertEquals(SOURCE_TMDB_MOVIE, found.record.source)
+        val tv = parseTmdbFind("""{"movie_results": [], "tv_results": [{"id": 95396, "name": "Separação", "original_name": "Severance", "first_air_date": "2022-02-17"}]}""")
+        assertEquals("Separação", tv?.title)
+        assertEquals(SOURCE_TMDB_SERIES, tv?.record?.source)
+        val details = parseTmdbDetails(
+            """{"id": 1, "title": "Duna", "release_date": "2021-09-15", "genres": [{"name": "Ficção científica"}], "credits": {"crew": [{"job": "Writer", "name": "X"}, {"job": "Director", "name": "Denis Villeneuve"}]}}""",
+            tv = false,
+        )
+        assertEquals("Denis Villeneuve", details?.record?.subtitle)
+    }
+
+    // ---------------------------------------------------------------- Any page
+
+    @Test
+    fun aPageIsReadFromItsJsonLdFirst() {
+        val found = parsePage(LETTERBOXD, "https://letterboxd.com/film/dune-part-two/")!!
+        assertEquals("Dune: Part Two", found.title)
+        assertEquals(2024, found.record.year)
+        assertEquals("Denis Villeneuve", found.record.subtitle)
+        assertEquals("https://a.ltrbxd.com/resized/film-poster/617443-0-600-0-900-crop.jpg", found.record.image)
+        assertEquals("Follow the mythic journey of Paul Atreides.", found.record.synopsis)
+        assertEquals(ListKind.FILMS, found.kind)
+        assertEquals(SOURCE_LINK, found.record.source)
+        assertEquals("https://letterboxd.com/film/dune-part-two/", found.record.url)
+    }
+
+    @Test
+    fun aPageWithoutJsonLdUsesOpenGraphThenItsTitle() {
+        val og = parsePage(
+            """<html><head><title>Ignorado</title>
+              <meta property="og:title" content="The Name of the Wind (The Kingkiller Chronicle, #1)"/>
+              <meta property="og:type" content="books.book"/>
+              <meta content='/img/capa.jpg' property='og:image'>
+              <meta name="description" content="Told in Kvothe&#x27;s own voice &amp; more."/>
+              <meta property="og:site_name" content="Goodreads"></head></html>""",
+            "https://www.goodreads.com/book/show/186074",
+        )!!
+        assertEquals("The Name of the Wind (The Kingkiller Chronicle, #1)", og.title)
+        assertEquals("https://www.goodreads.com/img/capa.jpg", og.record.image)
+        assertEquals("Told in Kvothe's own voice & more.", og.record.synopsis)
+        assertEquals("Goodreads", og.record.subtitle)
+        assertEquals(ListKind.BOOKS, og.kind)
+
+        val plain = parsePage("<html><head><title> Receita de bacalhau &ndash; Blog </title></head></html>", "https://blog.pt/receita")!!
+        assertEquals("Receita de bacalhau – Blog", plain.title)
+        assertEquals("blog.pt", plain.record.subtitle)
+        assertNull(parsePage("<html><body>nada</body></html>", "https://x.pt"))
+        assertEquals("https://cdn.x.pt/a.jpg", absoluteUrl("//cdn.x.pt/a.jpg", "https://x.pt/p"))
+    }
+
+    // ---------------------------------------------------------------- Going to the sites
+
+    private class Site(val answer: (String) -> Pair<HttpStatusCode, String>?) {
+        val asked = mutableListOf<String>()
+        val bodies = mutableListOf<String>()
+        val sources = Sources(
+            HttpClient(
+                MockEngine { request ->
+                    val url = request.url.toString()
+                    asked += url
+                    bodies += request.body.toByteArray().decodeToString()
+                    val (status, body) = answer(url) ?: throw IOException("Sem rede")
+                    val type = if (body.trimStart().startsWith("<")) "text/html; charset=utf-8" else "application/json"
+                    respond(body, status, headersOf(HttpHeaders.ContentType, type))
+                },
+            ) { expectSuccess = false },
+        )
+    }
+
+    @Test
+    fun aMyAnimeListLinkIsAskedOfAniListByItsMalId() = runTest {
+        val site = Site { url -> if (url.startsWith("https://graphql.anilist.co")) HttpStatusCode.OK to ANILIST_ONE else null }
+        val found = site.sources.link("https://myanimelist.net/anime/52991/Sousou_no_Frieren")
+        assertEquals("Frieren: Beyond Journey’s End", found?.title)
+        assertEquals(ListKind.ANIME, found?.kind)
+        assertTrue(site.bodies.single().contains("idMal"))
+        assertTrue(site.bodies.single().contains("52991"))
+    }
+
+    @Test
+    fun anImdbLinkGoesThroughWikidataToWikipedia() = runTest {
+        val site = Site { url ->
+            when {
+                url.contains("wikidata.org") && url.contains("list=search") -> HttpStatusCode.OK to """{"query": {"search": [{"title": "Q13417189"}]}}"""
+                url.contains("wikidata.org") -> HttpStatusCode.OK to """{"entities": {"Q13417189": {"sitelinks": {"ptwiki": {"title": "Interstellar"}, "enwiki": {"title": "Interstellar (film)"}}}}}"""
+                url.startsWith("https://pt.wikipedia.org") -> HttpStatusCode.OK to
+                    """{"query": {"pages": [{"pageid": 4, "title": "Interstellar", "description": "filme de 2014 dirigido por Christopher Nolan", "fullurl": "https://pt.wikipedia.org/wiki/Interstellar"}]}}"""
+                else -> null
+            }
+        }
+        val found = site.sources.link("https://www.imdb.com/title/tt0816692/?ref_=x")!!
+        assertEquals("Interstellar", found.title)
+        assertEquals(2014, found.record.year)
+        assertEquals("Christopher Nolan", found.record.subtitle)
+        assertEquals("https://www.imdb.com/title/tt0816692/", found.record.url)
+        assertEquals(ListKind.FILMS, found.kind)
+        assertTrue(site.asked.none { it.contains("imdb.com") })
+    }
+
+    @Test
+    fun anyOtherLinkIsReadAsAPageAndAFailedPageIsNull() = runTest {
+        val site = Site { url ->
+            when {
+                url.contains("letterboxd") -> HttpStatusCode.OK to LETTERBOXD
+                url.contains("fechado") -> HttpStatusCode.Forbidden to "<html></html>"
+                else -> null
+            }
+        }
+        assertEquals("Dune: Part Two", site.sources.link("https://letterboxd.com/film/dune-part-two/")?.title)
+        assertNull(site.sources.link("https://fechado.pt/x"))
+        assertFailsWith<NoConnection> { site.sources.link("https://sem-rede.pt/x") }
+    }
+
+    @Test
+    fun filmsSearchPortugueseWikipediaAndFillFromTheEnglishOneOnlyWhenFew() = runTest {
+        val site = Site { url ->
+            when {
+                url.startsWith("https://pt.wikipedia.org") -> HttpStatusCode.OK to WIKIPEDIA
+                url.startsWith("https://en.wikipedia.org") -> HttpStatusCode.OK to
+                    """{"query": {"pages": [{"pageid": 1, "index": 1, "title": "Dune (2021 film)", "description": "2021 film by Denis Villeneuve"}, {"pageid": 2, "index": 2, "title": "Dune: Part Two", "description": "2024 film by Denis Villeneuve"}]}}"""
+                else -> null
+            }
+        }
+        val found = site.sources.search(ListKind.FILMS, "dune")
+        // "Dune" (2021) is already there from the Portuguese page; only Part Two is new.
+        assertEquals(listOf("Duna", "Dune", "Jodorowsky's Dune", "Dune: Part Two"), found.map { it.title })
+        assertTrue(site.asked.first().contains("hastemplate"))
+    }
+
+    @Test
+    fun aSearchFailsOnlyWhenNoSiteAnswered() = runTest {
+        val half = Site { url -> if (url.contains("steampowered")) HttpStatusCode.OK to STEAM else null }
+        assertEquals(listOf("ELDEN RING"), half.sources.search(ListKind.GAMES, "elden").map { it.title })
+        val none = Site { null }
+        assertFailsWith<NoConnection> { none.sources.search(ListKind.GAMES, "elden") }
+        assertEquals(emptyList(), none.sources.search(ListKind.GAMES, "e"))
+    }
+
+    @Test
+    fun aKeyFromTmdbSearchesThereInPortuguese() = runTest {
+        val site = Site { url -> if (url.startsWith("https://api.themoviedb.org/3/search/movie")) HttpStatusCode.OK to TMDB_MOVIES else null }
+        val keyed = Sources(
+            HttpClient(MockEngine { request ->
+                site.asked += request.url.toString()
+                respond(TMDB_MOVIES, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }),
+            tmdbKey = { "abc123" },
+        )
+        assertEquals("Duna", keyed.search(ListKind.FILMS, "duna").single().title)
+        assertTrue(site.asked.single().contains("api_key=abc123"))
+        assertTrue(site.asked.single().contains("language=pt-PT"))
+    }
+
+    @Test
+    fun aCoverThatFailedWaitsTwoMinutesBeforeTryingAgain() = runTest {
+        val root = useFakeFileSystem()
+        var asked = 0
+        var clock = 1_000_000L
+        val client = HttpClient(
+            MockEngine {
+                asked++
+                respond("<html>Ocupado</html>", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "text/html"))
+            },
+        ) { expectSuccess = false }
+        val covers = CoverCache(root, client, now = { clock })
+        val url = "https://covers.test/dune.jpg"
+        assertNull(covers.load(url, alt = null))
+        assertNull(covers.load(url, alt = null))
+        assertEquals(1, asked)
+        clock += 119_000
+        assertNull(covers.load(url, alt = null))
+        assertEquals(1, asked)
+        clock += 2_000
+        assertNull(covers.load(url, alt = null))
+        assertEquals(2, asked)
+    }
+
+    // ---------------------------------------------------------------- Phone and backup
+
+    @Test
+    fun listsAreKeptOnThePhone() {
+        val root = useFakeFileSystem()
+        val store = ListsStore(root)
+        assertEquals(ListsFile(), store.read())
+        val data = ListsFile(listOf(films), listOf(Item("1", "f", "Dune", status = STATE_DONE, rating = 5, record = SiteRecord(SOURCE_WIKIPEDIA, "pt:1", year = 2021))))
+        store.write(data)
+        assertEquals(data, ListsStore(root).read())
+    }
+
+    @Test
+    fun listsGoIntoTheBackupAndAnOldBackupLeavesThemAlone() {
+        val data = ListsFile(listOf(films, shopping), listOf(Item("1", "f", "Dune")))
+        val parsed = parseBackup(encodeBackup(BackupFile(lists = data)))
+        assertEquals(data, parsed.lists)
+        assertTrue(importSummary(parsed, needsPassword = false).contains("2 listas"))
+        assertNull(parseBackup("""{"version": 2, "treinos": [], "rede": []}""").lists)
+        assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "Uma"}]}}""").lists)
+    }
+
+    private companion object {
+        val ANILIST = """{"data":{"Page":{"media":[{"id":154587,"idMal":52991,"siteUrl":"https://anilist.co/anime/154587",
+            "title":{"romaji":"Sousou no Frieren","english":"Frieren: Beyond Journey’s End","native":"葬送のフリーレン"},
+            "format":"TV","episodes":28,"seasonYear":2023,"startDate":{"year":2023},
+            "coverImage":{"large":"https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587.jpg","extraLarge":"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg"},
+            "genres":["Adventure","Drama"],"description":"The adventure is over but life goes on.<br>\nFrieren sets out.\n<br><br>\n(Source: Crunchyroll)",
+            "studios":{"nodes":[{"name":"MADHOUSE"}]}}]}}}"""
+
+        val ANILIST_ONE = ANILIST.replace("""{"Page":{"media":[""", """{"Media":""").replace("""}]}}}""", """}}}""")
+
+        val TVMAZE = """[{"score":0.9,"show":{"id":44933,"url":"https://www.tvmaze.com/shows/44933/severance","name":"Severance",
+            "genres":["Drama","Science-Fiction"],"premiered":"2022-02-18","network":null,"webChannel":{"id":310,"name":"Apple TV"},
+            "image":{"medium":"https://static.tvmaze.com/m.jpg","original":"https://static.tvmaze.com/o.jpg"},
+            "summary":"<p>Mark Scout leads a team at <b>Lumon</b>.</p>"}}]"""
+
+        val WIKIPEDIA = """{"batchcomplete":true,"query":{"pages":[
+            {"pageid":36113,"index":3,"title":"Jodorowsky's Dune","extract":"Jodorowsky's Dune é um documentário.","fullurl":"https://pt.wikipedia.org/wiki/Jodorowsky%27s_Dune"},
+            {"pageid":55,"index":1,"title":"Duna (1984)","thumbnail":{"source":"https://upload.wikimedia.org/wikipedia/pt/5/51/Dune_1984_Poster.jpg"},"description":"filme de 1984 dirigido por David Lynch","fullurl":"https://pt.wikipedia.org/wiki/Duna_(1984)","extract":"Duna é um filme de 1984."},
+            {"pageid":6440213,"index":2,"title":"Dune (2021)","thumbnail":{"source":"https://upload.wikimedia.org/wikipedia/pt/a/a3/Dune_2021.jpeg"},"description":"filme de 2021 dirigido por Denis Villeneuve","fullurl":"https://pt.wikipedia.org/wiki/Dune_(2021)","extract":"Dune é um filme épico de ficção científica."}
+            ]}}"""
+
+        val OPEN_LIBRARY = """{"numFound":169,"docs":[
+            {"author_name":["Patrick Rothfuss","Marc Simonetti"],"cover_i":11480483,"first_publish_year":2007,"key":"/works/OL8479867W","number_of_pages_median":736,"title":"The Name of the Wind"},
+            {"author_name":["Carlos Rodrigues Brandão"],"first_publish_year":1999,"key":"/works/OL11200539W","title":"Os nomes"}]}"""
+
+        val DEEZER = """{"data":[{"id":6575789,"title":"Random Access Memories","link":"https://www.deezer.com/album/6575789",
+            "cover_medium":"https://cdn-images.dzcdn.net/250.jpg","cover_xl":"https://cdn-images.dzcdn.net/1000.jpg","nb_tracks":13,
+            "record_type":"album","artist":{"id":27,"name":"Daft Punk"}}],"total":1}"""
+
+        val STEAM = """{"total":1,"items":[{"type":"app","name":"ELDEN RING","id":1245620,"tiny_image":"https://x/capsule_231x87.jpg","metascore":"94"}]}"""
+
+        val STEAM_DETAILS = """{"1245620":{"success":true,"data":{"name":"ELDEN RING","short_description":"O NOVO RPG DE AÇÃO E FANTASIA. Ergue-te, Maculado.",
+            "developers":["FromSoftware, Inc."],"genres":[{"id":"1","description":"Ação"}],"release_date":{"coming_soon":false,"date":"24 fev. 2022"}}}}"""
+
+        val TMDB_MOVIES = """{"page":1,"results":[{"id":438631,"title":"Duna","original_title":"Dune","release_date":"2021-09-15","poster_path":"/abc.jpg","overview":"Paul Atreides."}]}"""
+
+        val LETTERBOXD = """<!DOCTYPE html><html><head>
+            <meta property="og:type" content="video.movie">
+            <meta property="og:title" content="Dune: Part Two (2024)">
+            <meta property="og:image" content="https://a.ltrbxd.com/resized/backdrop.jpg">
+            <script type="application/ld+json">
+            /* <![CDATA[ */
+            {"image":"https://a.ltrbxd.com/resized/film-poster/617443-0-600-0-900-crop.jpg","@type":"Movie",
+             "director":[{"@type":"Person","name":"Denis Villeneuve"}],"description":"Follow the mythic journey of Paul Atreides.",
+             "@context":"https://schema.org","url":"https://letterboxd.com/film/dune-part-two/","name":"Dune: Part Two",
+             "releasedEvent":[{"@type":"PublicationEvent","startDate":"2024"}]}
+            /* ]]> */
+            </script></head><body></body></html>"""
+    }
+}

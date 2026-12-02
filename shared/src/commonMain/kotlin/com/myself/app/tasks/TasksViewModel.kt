@@ -1,0 +1,313 @@
+package com.myself.app.tasks
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.localDateNow
+import com.myself.app.platform.randomUuid
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+/** A page above the start page ("As minhas tarefas" and "Projetos"). */
+sealed interface TasksPage {
+    /** Names the page's saved scroll positions. */
+    val key: String
+
+    data class OpenProject(val id: String) : TasksPage {
+        override val key get() = "project-$id"
+    }
+
+    data class OpenTask(val id: String) : TasksPage {
+        override val key get() = "task-$id"
+    }
+
+    data object Search : TasksPage {
+        override val key get() = "search"
+    }
+}
+
+/** The "Nova tarefa" sheet. */
+data class QuickAdd(
+    val name: String = "",
+    val due: String? = null,
+    val projectId: String? = null,
+    val sectionId: String? = null,
+)
+
+data class TasksUi(
+    val projects: List<Project> = emptyList(),
+    val tasks: List<Task> = emptyList(),
+    /** 0: my tasks, 1: projects. */
+    val tab: Int = 0,
+    /** The pages open above the start page; the last one shows. */
+    val stack: List<TasksPage> = emptyList(),
+    /** 0: list, 1: board. */
+    val projectView: Int = 0,
+    val showDone: Boolean = false,
+    /** Groups and sections folded shut, by their key. */
+    val collapsed: Set<String> = emptySet(),
+    val query: String = "",
+    val quickAdd: QuickAdd? = null,
+    /** A short confirmation ("Tarefa criada."). */
+    val note: String? = null,
+    /** The open task came from Today: closing it goes back there. */
+    val fromHome: Boolean = false,
+) {
+    val page: TasksPage? get() = stack.lastOrNull()
+    val file: TasksFile get() = TasksFile(projects, tasks)
+}
+
+/**
+ * What the Tasks screens can do. Every action defaults to nothing, so a screenshot or a preview
+ * passes `object : TasksActions {}`; [TasksViewModel] does them for real.
+ */
+interface TasksActions {
+    fun tab(index: Int) {}
+    fun openProject(id: String) {}
+    fun openTask(id: String) {}
+    fun openSearch() {}
+    fun search(query: String) {}
+    fun toggleGroup(key: String) {}
+    fun showDone(value: Boolean) {}
+    fun projectView(index: Int) {}
+    fun clearNote() {}
+
+    fun startAdd(projectId: String? = null, sectionId: String? = null) {}
+    fun editAdd(draft: QuickAdd) {}
+    fun cancelAdd() {}
+    fun confirmAdd() {}
+
+    fun toggle(id: String) {}
+    fun rename(id: String, name: String) {}
+    fun notes(id: String, notes: String) {}
+    fun due(id: String, date: LocalDate?) {}
+    fun repeat(id: String, repeat: String?) {}
+    fun priority(id: String, priority: String?) {}
+    fun project(id: String, projectId: String?) {}
+    fun section(id: String, sectionId: String) {}
+    fun move(id: String, delta: Int) {}
+    fun delete(id: String) {}
+    fun addSubtask(id: String, name: String) {}
+    fun toggleSubtask(id: String, subId: String) {}
+    fun renameSubtask(id: String, subId: String, name: String) {}
+    fun deleteSubtask(id: String, subId: String) {}
+
+    fun createProject(name: String, color: Int) {}
+    fun editProject(id: String, name: String, color: Int) {}
+    fun deleteProject(id: String) {}
+    fun addSection(projectId: String, name: String) {}
+    fun renameSection(projectId: String, sectionId: String, name: String) {}
+    fun moveSection(projectId: String, sectionId: String, delta: Int) {}
+    fun deleteSection(projectId: String, sectionId: String) {}
+}
+
+/**
+ * Keeps the projects, the tasks and where the person is in Tasks. Changes are saved at once;
+ * typing (a name, the description) is saved when it pauses, so a file isn't written per letter.
+ */
+class TasksViewModel(
+    app: PlatformContext,
+    private val today: () -> LocalDate = { localDateNow() },
+) : ViewModel(), TasksActions {
+    private val store = TasksStore(app.filesPath)
+    private val _ui = MutableStateFlow(store.read().let { TasksUi(projects = it.projects, tasks = it.tasks) })
+    val ui: StateFlow<TasksUi> = _ui.asStateFlow()
+
+    /** A save waiting for the typing to pause. */
+    private var pending: Job? = null
+
+    private fun change(typing: Boolean = false, block: (TasksFile) -> TasksFile) {
+        val before = _ui.value.file
+        val after = block(before)
+        if (after == before) return
+        _ui.update { it.copy(projects = after.projects, tasks = after.tasks) }
+        pending?.cancel()
+        if (typing) {
+            pending = viewModelScope.launch {
+                delay(TYPING_SAVE_MS)
+                save()
+            }
+        } else {
+            save()
+        }
+    }
+
+    private fun save() {
+        pending = null
+        store.write(_ui.value.file)
+    }
+
+    override fun onCleared() {
+        if (pending?.isActive == true) save()
+    }
+
+    /** Re-reads the file, for example after a backup import. */
+    fun reload() {
+        pending?.cancel()
+        pending = null
+        val file = store.read()
+        _ui.update { it.copy(projects = file.projects, tasks = file.tasks, stack = emptyList(), quickAdd = null, fromHome = false) }
+    }
+
+    // ------------------------------------------------------------------ Where the person is
+
+    /** Coming in from More or the home card: the start page, nothing left open from last time. */
+    fun openStart() = _ui.update { it.copy(stack = emptyList(), quickAdd = null, query = "", fromHome = false) }
+
+    /** A task tapped on Today: it opens alone, and closing it goes back to Today. */
+    fun openFromHome(id: String) = _ui.update {
+        it.copy(stack = listOf(TasksPage.OpenTask(id)), quickAdd = null, query = "", fromHome = true)
+    }
+
+    /** Closes the sheet, or else the page on top. False when there was nothing to close. */
+    fun back(): Boolean {
+        val state = _ui.value
+        if (state.quickAdd == null && state.stack.isEmpty()) return false
+        _ui.update {
+            when {
+                it.quickAdd != null -> it.copy(quickAdd = null)
+                else -> it.copy(stack = it.stack.dropLast(1), fromHome = it.fromHome && it.stack.size > 1)
+            }
+        }
+        return true
+    }
+
+    private fun push(page: TasksPage) = _ui.update { it.copy(stack = it.stack.filterNot { open -> open == page } + page) }
+
+    override fun tab(index: Int) = _ui.update { it.copy(tab = index) }
+
+    override fun openProject(id: String) = push(TasksPage.OpenProject(id))
+
+    override fun openTask(id: String) = push(TasksPage.OpenTask(id))
+
+    override fun openSearch() {
+        _ui.update { it.copy(query = "") }
+        push(TasksPage.Search)
+    }
+
+    override fun search(query: String) = _ui.update { it.copy(query = query) }
+
+    override fun toggleGroup(key: String) = _ui.update {
+        it.copy(collapsed = if (key in it.collapsed) it.collapsed - key else it.collapsed + key)
+    }
+
+    override fun showDone(value: Boolean) = _ui.update { it.copy(showDone = value) }
+
+    override fun projectView(index: Int) = _ui.update { it.copy(projectView = index) }
+
+    override fun clearNote() = _ui.update { it.copy(note = null) }
+
+    // ------------------------------------------------------------------ New task
+
+    override fun startAdd(projectId: String?, sectionId: String?) = _ui.update {
+        it.copy(quickAdd = QuickAdd(projectId = projectId, sectionId = sectionId), note = null)
+    }
+
+    override fun editAdd(draft: QuickAdd) = _ui.update { state ->
+        if (state.quickAdd == null) return@update state
+        // Another project: the section named for the old one no longer applies.
+        val sameProject = draft.projectId == state.quickAdd.projectId
+        state.copy(quickAdd = if (sameProject) draft else draft.copy(sectionId = null))
+    }
+
+    override fun cancelAdd() = _ui.update { it.copy(quickAdd = null) }
+
+    override fun confirmAdd() {
+        val draft = _ui.value.quickAdd ?: return
+        if (draft.name.isBlank()) return
+        val project = _ui.value.projects.firstOrNull { it.id == draft.projectId }
+        val section = project?.sections?.firstOrNull { it.id == draft.sectionId } ?: project?.sections?.firstOrNull()
+        val task = Task(
+            id = randomUuid(),
+            name = draft.name.trim(),
+            due = draft.due,
+            projectId = project?.id,
+            sectionId = section?.id,
+            createdOn = today().toString(),
+        )
+        change { TaskEdits.add(it, task) }
+        _ui.update { it.copy(quickAdd = null, note = "Tarefa criada.") }
+    }
+
+    // ------------------------------------------------------------------ Tasks
+
+    override fun toggle(id: String) = change { TaskEdits.toggle(it, id, today()) { randomUuid() } }
+
+    override fun rename(id: String, name: String) = change(typing = true) { file -> TaskEdits.update(file, id) { it.copy(name = name) } }
+
+    override fun notes(id: String, notes: String) = change(typing = true) { file -> TaskEdits.update(file, id) { it.copy(notes = notes) } }
+
+    /** Without a due day there is nothing to repeat from. */
+    override fun due(id: String, date: LocalDate?) = change { file ->
+        TaskEdits.update(file, id) { it.copy(due = date?.toString(), repeat = if (date == null) null else it.repeat) }
+    }
+
+    override fun repeat(id: String, repeat: String?) = change { file -> TaskEdits.update(file, id) { it.copy(repeat = repeat) } }
+
+    override fun priority(id: String, priority: String?) = change { file -> TaskEdits.update(file, id) { it.copy(priority = priority) } }
+
+    override fun project(id: String, projectId: String?) = change { TaskEdits.setProject(it, id, projectId) }
+
+    override fun section(id: String, sectionId: String) = change { TaskEdits.setSection(it, id, sectionId) }
+
+    override fun move(id: String, delta: Int) = change { TaskEdits.move(it, id, delta) }
+
+    override fun delete(id: String) {
+        change { TaskEdits.delete(it, id) }
+        _ui.update { it.copy(note = "Tarefa apagada.") }
+    }
+
+    override fun addSubtask(id: String, name: String) = change { TaskEdits.addSubtask(it, id, Subtask(randomUuid(), name)) }
+
+    override fun toggleSubtask(id: String, subId: String) = change { file -> TaskEdits.updateSubtask(file, id, subId) { it.copy(done = !it.done) } }
+
+    override fun renameSubtask(id: String, subId: String, name: String) =
+        change(typing = true) { file -> TaskEdits.updateSubtask(file, id, subId) { it.copy(name = name) } }
+
+    override fun deleteSubtask(id: String, subId: String) = change { TaskEdits.deleteSubtask(it, id, subId) }
+
+    // ------------------------------------------------------------------ Projects
+
+    /** The new project opens straight away, ready for its first task. */
+    override fun createProject(name: String, color: Int) {
+        if (name.isBlank()) return
+        change { TaskEdits.addProject(it, name, color) { randomUuid() } }
+        _ui.value.projects.lastOrNull()?.let { openProject(it.id) }
+    }
+
+    override fun editProject(id: String, name: String, color: Int) {
+        if (name.isBlank()) return
+        change { file -> TaskEdits.updateProject(file, id) { it.copy(name = name.trim(), color = color) } }
+    }
+
+    override fun deleteProject(id: String) {
+        change { TaskEdits.deleteProject(it, id) }
+        _ui.update { state ->
+            // Its page, and any of its tasks' pages, go with it.
+            val gone = state.stack.filter { page ->
+                page == TasksPage.OpenProject(id) || (page is TasksPage.OpenTask && state.tasks.none { it.id == page.id })
+            }
+            state.copy(stack = state.stack - gone.toSet(), note = "Projeto apagado.")
+        }
+    }
+
+    override fun addSection(projectId: String, name: String) = change { TaskEdits.addSection(it, projectId, TaskSection(randomUuid(), name)) }
+
+    override fun renameSection(projectId: String, sectionId: String, name: String) =
+        change { TaskEdits.renameSection(it, projectId, sectionId, name) }
+
+    override fun moveSection(projectId: String, sectionId: String, delta: Int) = change { TaskEdits.moveSection(it, projectId, sectionId, delta) }
+
+    override fun deleteSection(projectId: String, sectionId: String) = change { TaskEdits.deleteSection(it, projectId, sectionId) }
+
+    private companion object {
+        const val TYPING_SAVE_MS = 500L
+    }
+}

@@ -165,7 +165,7 @@ class OnboardingTypingAndNasTest {
     }
 
     @Test
-    fun nasErrorsAreInPlainPortugueseWithTryAgainAndAgoraNao() {
+    fun nasErrorsAreInPlainPortugueseWithTryAgainAndNotNow() {
         var done = false
         val gate = CompletableDeferred<NasSignIn>()
         var calls = 0
@@ -194,7 +194,7 @@ class OnboardingTypingAndNasTest {
         tap("Agora não")
         assertTrue(done)
         assertEquals(listOf<String?>(null, null), nas.codes)
-        // What was typed stays saved, for Definições to finish the connection later.
+        // What was typed stays saved, for Settings to finish the connection later.
         assertEquals("https://nas.example.com:5001", nas.saved.baseUrl)
     }
 

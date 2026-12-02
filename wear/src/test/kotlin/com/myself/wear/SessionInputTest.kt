@@ -77,9 +77,9 @@ class SessionInputTest {
             WatchTheme {
                 AppScaffold {
                     nav = rememberSwipeDismissableNavController()
-                    SwipeDismissableNavHost(navController = nav, startDestination = "dia") {
-                        composable("dia") { DayScreen(day, otherInProgress = false, onStart = {}) }
-                        composable("sessao") {
+                    SwipeDismissableNavHost(navController = nav, startDestination = "day") {
+                        composable("day") { DayScreen(day, otherInProgress = false, onStart = {}) }
+                        composable("session") {
                             SessionScreen(
                                 current,
                                 0L,
@@ -91,7 +91,7 @@ class SessionInputTest {
             }
         }
         compose.waitForIdle()
-        compose.runOnUiThread { nav.navigate("sessao") }
+        compose.runOnUiThread { nav.navigate("session") }
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
     }
@@ -125,7 +125,7 @@ class SessionInputTest {
     }
 
     @Test
-    fun terminarAsksFirstWhenSetsAreLeft() {
+    fun finishAsksFirstWhenSetsAreLeft() {
         openTheWorkout()
         compose.onRoot().performTouchInput { swipeRight() }
         compose.waitForIdle()

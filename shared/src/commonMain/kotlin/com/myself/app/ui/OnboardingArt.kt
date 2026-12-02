@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_health
-import com.myself.app.resources.ic_mente
+import com.myself.app.resources.ic_mind
 import com.myself.app.resources.ic_nutri
 import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.FoodStart
@@ -42,15 +42,15 @@ import kotlin.math.sin
 
 /**
  * The welcome picture: three soft discs of light (lime, lilac and mint) that breathe
- * and turn slowly in the middle, with the four parts of the app (treino, nutrição,
- * mente, saúde) orbiting around them. Drawn, so it stays sharp and needs no image.
+ * and turn slowly in the middle, with the four parts of the app (workout, nutrition,
+ * mind, health) orbiting around them. Drawn, so it stays sharp and needs no image.
  */
 @Composable
 fun WelcomeArt(modifier: Modifier = Modifier) {
     val pillars = listOf(
         painterResource(Res.drawable.ic_fitness) to Lime,
         painterResource(Res.drawable.ic_nutri) to FoodStart,
-        painterResource(Res.drawable.ic_mente) to Lilac,
+        painterResource(Res.drawable.ic_mind) to Lilac,
         painterResource(Res.drawable.ic_health) to HeartStart,
     )
     val motion = rememberInfiniteTransition(label = "welcome")

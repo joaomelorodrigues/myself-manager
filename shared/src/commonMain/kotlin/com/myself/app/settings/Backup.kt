@@ -2,21 +2,22 @@ package com.myself.app.settings
 
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
-import com.myself.app.listas.ListasFile
-import com.myself.app.listas.ListasStore
-import com.myself.app.mente.MenteFile
-import com.myself.app.mente.MenteStore
+import com.myself.app.lists.ListsFile
+import com.myself.app.lists.ListsStore
+import com.myself.app.mind.MindFile
+import com.myself.app.mind.MindStore
 import com.myself.app.nutri.DayChoice
 import com.myself.app.nutri.NutriPrefs
-import com.myself.app.rede.Person
-import com.myself.app.rede.RedeStore
-import com.myself.app.tarefas.TarefasFile
-import com.myself.app.tarefas.TarefasStore
-import com.myself.app.treino.ActivePlan
-import com.myself.app.treino.CustomPlan
-import com.myself.app.treino.CustomPlanStore
-import com.myself.app.treino.TreinoSession
-import com.myself.app.treino.TreinoStore
+import com.myself.app.network.Person
+import com.myself.app.network.NetworkStore
+import com.myself.app.tasks.TasksFile
+import com.myself.app.tasks.TasksStore
+import com.myself.app.workout.ActivePlan
+import com.myself.app.workout.CustomPlan
+import com.myself.app.workout.CustomPlanStore
+import com.myself.app.workout.WorkoutSession
+import com.myself.app.workout.WorkoutStore
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -40,8 +41,8 @@ data class NutriBackup(
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Criar o meu plano" have no `customPlans`; importing one keeps the plans on the phone.
- * Files from before Tarefas have no `tarefas`; importing one keeps the projects and tasks on the phone.
- * Files from before Listas have no `listas`; importing one keeps the lists on the phone.
+ * Files from before Tasks have no `tarefas`; importing one keeps the projects and tasks on the phone.
+ * Files from before Lists have no `listas`; importing one keeps the lists on the phone.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
 @Serializable
@@ -54,17 +55,23 @@ data class BackupFile(
     val nasBaseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
     val nasDeviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
     val nasTrustSelfSigned: Boolean = true,
-    val treinos: List<TreinoSession> = emptyList(),
-    val mente: MenteFile = MenteFile(),
-    val rede: List<Person> = emptyList(),
+    // Older names on the wire, kept so every backup already on a NAS still imports.
+    @SerialName("treinos")
+    val workouts: List<WorkoutSession> = emptyList(),
+    @SerialName("mente")
+    val mind: MindFile = MindFile(),
+    @SerialName("rede")
+    val network: List<Person> = emptyList(),
     val activePlan: ActivePlan? = null,
     val nutri: NutriBackup? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in older files. */
     val customPlans: List<CustomPlan>? = null,
     /** Projects and tasks. Null in older files. */
-    val tarefas: TarefasFile? = null,
+    @SerialName("tarefas")
+    val tasks: TasksFile? = null,
     /** Lists and collections. Null in older files. */
-    val listas: ListasFile? = null,
+    @SerialName("listas")
+    val lists: ListsFile? = null,
 )
 
 private const val BACKUP_APP = "myself"
@@ -82,13 +89,13 @@ fun exportBackup(context: PlatformContext): String {
         nasBaseFolder = settings.baseFolder,
         nasDeviceName = settings.deviceName,
         nasTrustSelfSigned = settings.trustSelfSigned,
-        treinos = TreinoStore(context.filesPath).list(),
-        mente = MenteStore(context.filesPath).read(),
-        rede = RedeStore(context.filesPath).list(),
-        activePlan = TreinoStore(context.filesPath).readActive(),
+        workouts = WorkoutStore(context.filesPath).list(),
+        mind = MindStore(context.filesPath).read(),
+        network = NetworkStore(context.filesPath).list(),
+        activePlan = WorkoutStore(context.filesPath).readActive(),
         customPlans = CustomPlanStore(context.filesPath).all(),
-        tarefas = TarefasStore(context.filesPath).read(),
-        listas = ListasStore(context.filesPath).read(),
+        tasks = TasksStore(context.filesPath).read(),
+        lists = ListsStore(context.filesPath).read(),
         nutri = NutriBackup(
             choices = NutriPrefs.choices(context),
             eaten = NutriPrefs.eaten(context).sorted(),
@@ -123,11 +130,11 @@ fun importBackup(context: PlatformContext, text: String): BackupFile {
     ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
-    restoreTreino(context.filesPath, file)
-    MenteStore(context.filesPath).write(file.mente)
-    RedeStore(context.filesPath).replaceAll(file.rede)
-    file.tarefas?.let { TarefasStore(context.filesPath).write(it) }
-    file.listas?.let { ListasStore(context.filesPath).write(it) }
+    restoreWorkout(context.filesPath, file)
+    MindStore(context.filesPath).write(file.mind)
+    NetworkStore(context.filesPath).replaceAll(file.network)
+    file.tasks?.let { TasksStore(context.filesPath).write(it) }
+    file.lists?.let { ListsStore(context.filesPath).write(it) }
     file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
     return file
 }
@@ -138,13 +145,13 @@ fun importBackup(context: PlatformContext, text: String): BackupFile {
  * A copy made with no plan (version 2, no `activePlan`) leaves no plan here either; a version 1
  * file never had one, so the phone keeps its own.
  */
-internal fun restoreTreino(root: Path, file: BackupFile) {
+internal fun restoreWorkout(root: Path, file: BackupFile) {
     file.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
-    val treinos = TreinoStore(root)
-    treinos.replaceAll(file.treinos)
+    val workouts = WorkoutStore(root)
+    workouts.replaceAll(file.workouts)
     when {
-        file.activePlan != null -> treinos.writeActive(file.activePlan)
-        file.version >= 2 -> treinos.writeActive(null)
+        file.activePlan != null -> workouts.writeActive(file.activePlan)
+        file.version >= 2 -> workouts.writeActive(null)
     }
 }
 
@@ -178,12 +185,12 @@ private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String
 /** [needsPassword]: the NAS from the backup has no password on this phone yet. */
 fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val plans = file.customPlans.orEmpty().count { !it.deleted }
-    val tasks = file.tarefas?.tasks.orEmpty().size
-    val lists = file.listas?.lists.orEmpty().size
+    val tasks = file.tasks?.tasks.orEmpty().size
+    val lists = file.lists?.lists.orEmpty().size
     val parts = listOfNotNull(
-        "${file.treinos.size} treinos",
-        "${file.mente.attempts.size} registos da Mente",
-        "${file.rede.size} contactos",
+        "${file.workouts.size} treinos",
+        "${file.mind.attempts.size} registos da Mente",
+        "${file.network.size} contactos",
         if (plans > 0) "$plans ${if (plans == 1) "plano teu" else "planos teus"}" else null,
         if (tasks > 0) "$tasks ${if (tasks == 1) "tarefa" else "tarefas"}" else null,
         if (lists > 0) "$lists ${if (lists == 1) "lista" else "listas"}" else null,

@@ -55,7 +55,7 @@ class BackupParseTest {
     fun oldBackupWithTennisDaysStillImports() {
         val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "treinos": [], "rede": []}""")
         assertEquals("Alex", file.profile.name)
-        assertEquals(0, file.treinos.size)
+        assertEquals(0, file.workouts.size)
     }
 
     @Test

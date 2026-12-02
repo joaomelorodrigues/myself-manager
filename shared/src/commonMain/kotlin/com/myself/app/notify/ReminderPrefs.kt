@@ -23,12 +23,12 @@ object ReminderPrefs {
     fun fastCloseEnabled(context: PlatformContext) = flag(context, "fastClose", "fastWindow")
     fun fastSummaryEnabled(context: PlatformContext) = prefs(context).getBoolean("fastSummary", false)
     fun nasEnabled(context: PlatformContext) = prefs(context).getBoolean("nas", true)
-    fun menteEnabled(context: PlatformContext) = prefs(context).getBoolean("mente", false)
-    fun menteHour(context: PlatformContext) = prefs(context).getInt("menteHour", 8)
-    fun menteMinute(context: PlatformContext) = prefs(context).getInt("menteMinute", 0)
-    fun bemEstarEnabled(context: PlatformContext) = prefs(context).getBoolean("bemestar", false)
-    fun bemEstarHour(context: PlatformContext) = prefs(context).getInt("bemestarHour", 21)
-    fun bemEstarMinute(context: PlatformContext) = prefs(context).getInt("bemestarMinute", 30)
+    fun mindEnabled(context: PlatformContext) = prefs(context).getBoolean("mente", false)
+    fun mindHour(context: PlatformContext) = prefs(context).getInt("menteHour", 8)
+    fun mindMinute(context: PlatformContext) = prefs(context).getInt("menteMinute", 0)
+    fun wellbeingEnabled(context: PlatformContext) = prefs(context).getBoolean("bemestar", false)
+    fun wellbeingHour(context: PlatformContext) = prefs(context).getInt("bemestarHour", 21)
+    fun wellbeingMinute(context: PlatformContext) = prefs(context).getInt("bemestarMinute", 30)
 
     fun setTraining(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("training", enabled).apply()
     fun setTrainingTime(context: PlatformContext, hour: Int, minute: Int) {
@@ -49,12 +49,12 @@ object ReminderPrefs {
     fun setFastClose(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastClose", enabled).apply()
     fun setFastSummary(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastSummary", enabled).apply()
     fun setNas(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("nas", enabled).apply()
-    fun setMente(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mente", enabled).apply()
-    fun setMenteTime(context: PlatformContext, hour: Int, minute: Int) {
+    fun setMind(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mente", enabled).apply()
+    fun setMindTime(context: PlatformContext, hour: Int, minute: Int) {
         prefs(context).edit().putInt("menteHour", hour).putInt("menteMinute", minute).apply()
     }
-    fun setBemEstar(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("bemestar", enabled).apply()
-    fun setBemEstarTime(context: PlatformContext, hour: Int, minute: Int) {
+    fun setWellbeing(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("bemestar", enabled).apply()
+    fun setWellbeingTime(context: PlatformContext, hour: Int, minute: Int) {
         prefs(context).edit().putInt("bemestarHour", hour).putInt("bemestarMinute", minute).apply()
     }
 

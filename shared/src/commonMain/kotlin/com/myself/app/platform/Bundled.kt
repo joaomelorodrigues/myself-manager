@@ -6,7 +6,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 /**
  * Files shipped with the app under `shared/src/commonMain/composeResources/files/`.
- * Paths are relative to `composeResources`, e.g. `"files/nutri/plano_nutricao.json"`.
+ * Paths are relative to `composeResources`, e.g. `"files/nutri/nutrition_plan.json"`.
  * Replaces Android `context.assets.open(...)`.
  */
 @OptIn(ExperimentalResourceApi::class)

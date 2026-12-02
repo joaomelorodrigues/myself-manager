@@ -1,0 +1,174 @@
+package com.myself.app.network
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.stripAccents
+import com.myself.app.resources.Res
+import com.myself.app.resources.ic_network
+import com.myself.app.ui.theme.AccentChip
+import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.EmptyState
+import com.myself.app.ui.theme.GlowButton
+import com.myself.app.ui.theme.Ink
+import com.myself.app.ui.theme.Muted
+import com.myself.app.ui.theme.TextPrimary
+import com.myself.app.ui.theme.TextSecondary
+import com.myself.app.ui.theme.Violet
+
+/** Contacts shown for [state]: the search, and on Android the WhatsApp filter. */
+fun shownContacts(state: ImportUi): List<PhoneContact> {
+    val needle = stripAccents(state.query.trim().lowercase())
+    val digits = needle.filter { it.isDigit() }
+    return state.contacts.filter { contact ->
+        (!state.whatsOnly || contact.hasWhatsApp) &&
+            (needle.isEmpty() || stripAccents(contact.name.lowercase()).contains(needle) ||
+                (digits.length >= 3 && contact.phones.any { phoneDigits(it).contains(digits) }) ||
+                contact.emails.any { it.lowercase().contains(needle) })
+    }
+}
+
+/** "Importar contactos": pick people from the phone's address book into Network. */
+@Composable
+fun ContactImportScreen(
+    state: ImportUi,
+    people: List<Person>,
+    onAccess: (Boolean) -> Unit,
+    onQuery: (String) -> Unit,
+    onWhatsOnly: (Boolean) -> Unit,
+    onToggle: (String) -> Unit,
+    onToggleAll: (List<PhoneContact>) -> Unit,
+    onImport: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalPlatformContext.current
+    val ask = rememberContactsAccessRequest(onAccess)
+    LaunchedEffect(Unit) {
+        if (PhoneContacts.hasAccess(context)) onAccess(true) else ask()
+    }
+    val shown = remember(state, people) { shownContacts(state) }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Importar contactos", color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            CloseButton(onClick = onBack)
+        }
+        when {
+            state.denied -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                EmptyState(
+                    "Sem acesso aos contactos",
+                    "Para escolher pessoas da agenda, o Myself precisa de ler os contactos. Nada sai do telemóvel.",
+                    icon = Res.drawable.ic_network,
+                    action = "Pedir acesso",
+                    onAction = ask,
+                )
+            }
+            state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Violet)
+            }
+            state.contacts.isEmpty() -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                EmptyState("Agenda vazia", "Não há contactos com telefone ou email neste telemóvel.", icon = Res.drawable.ic_network)
+            }
+            else -> {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = onQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    label = { Text("Procurar") },
+                )
+                if (PhoneContacts.detectsWhatsApp && state.contacts.any { it.hasWhatsApp }) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = state.whatsOnly, role = Role.Switch, onValueChange = onWhatsOnly),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Só quem tem WhatsApp", color = TextPrimary, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = state.whatsOnly,
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(checkedTrackColor = Violet, checkedThumbColor = Ink),
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${shown.size} contactos", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onToggleAll(shown) }) {
+                        val open = shown.filterNot { alreadyInNetwork(it, people) }
+                        Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "Nenhum" else "Todos", color = Violet)
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(shown, key = { it.id }) { contact ->
+                        val inNetwork = alreadyInNetwork(contact, people)
+                        val checked = contact.id in state.selected
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .testTag("contact-${contact.id}")
+                                .toggleable(value = checked, enabled = !inNetwork, role = Role.Checkbox) { onToggle(contact.id) }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Checkbox(
+                                checked = checked || inNetwork,
+                                onCheckedChange = null,
+                                enabled = !inNetwork,
+                                colors = CheckboxDefaults.colors(checkedColor = Violet, checkmarkColor = Ink),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(contact.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val detail = (contact.phones + contact.emails).firstOrNull().orEmpty()
+                                if (detail.isNotEmpty()) {
+                                    Text(detail, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            when {
+                                inNetwork -> Text("Já na rede", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                contact.hasWhatsApp -> AccentChip("WhatsApp", Violet)
+                            }
+                        }
+                    }
+                }
+                GlowButton(
+                    onClick = onImport,
+                    enabled = state.selected.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    val count = state.selected.size
+                    Text(if (count == 0) "Escolhe quem importar" else "Importar $count", style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+}

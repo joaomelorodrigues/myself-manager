@@ -21,9 +21,9 @@ data class NasSettings(
 
     fun healthFolder(): String = child("Samsung Health")
     fun foodFolder(): String = child("Food Log")
-    fun treinoFolder(): String = child("Treinos")
+    fun workoutFolder(): String = child("Treinos")
     fun nutriFolder(): String = child("Nutricao")
-    fun menteFolder(): String = child("Mente")
+    fun mindFolder(): String = child("Mente")
 
     private fun child(name: String): String {
         val root = baseFolder.trim().trimEnd('/').ifBlank { DEFAULT_BASE_FOLDER }

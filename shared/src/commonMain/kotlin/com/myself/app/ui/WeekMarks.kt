@@ -20,7 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
-import com.myself.app.treino.WeekDot
+import com.myself.app.workout.WeekDot
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.Muted
 

@@ -1,6 +1,6 @@
 package com.myself.app.sync
 
-import com.myself.app.treino.mensagemSimples
+import com.myself.app.workout.simpleMessage
 
 /**
  * A NAS problem the person has to act on (code, password, folder, address), in plain words.
@@ -9,9 +9,9 @@ import com.myself.app.treino.mensagemSimples
  */
 fun nasAlert(configured: Boolean, lastError: String?, otpNeeded: Boolean): String? {
     if (!configured) return null
-    if (otpNeeded) return mensagemSimples("Synology needs a one-time code.")
+    if (otpNeeded) return simpleMessage("Synology needs a one-time code.")
     if (lastError.isNullOrBlank()) return null
-    val plain = mensagemSimples(lastError)
+    val plain = simpleMessage(lastError)
     val passing = listOf(
         "não está acessível",
         "Sincronização concluída",

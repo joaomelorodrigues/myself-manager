@@ -43,7 +43,7 @@ class OnboardingSkipTest {
     }
 
     @Test
-    fun continuarKeepsEachAnswerAndSaltarLeavesItBlank() {
+    fun continueKeepsEachAnswerAndSkipLeavesItBlank() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
         rule.onNodeWithText("Olá!").assertExists()
@@ -65,8 +65,8 @@ class OnboardingSkipTest {
         rule.onNodeWithContentDescription("Passo 3 de 7").assertExists()
         rule.onNodeWithText("36 anos").assertExists() // 1 Jan 1990 until the wheels move
         setWheel("Ano", 59f) // 1926 + 59
-        setWheel("Mês", 2f) // março
-        setWheel("Dia", 14f) // dia 15
+        setWheel("Mês", 2f) // March
+        setWheel("Dia", 14f) // the 15th
         rule.onNodeWithText("41 anos").assertExists()
         tap("Continuar")
 
@@ -102,7 +102,7 @@ class OnboardingSkipTest {
     }
 
     @Test
-    fun voltarGoesBackAndSaltarForgetsAnEarlierAnswer() {
+    fun backGoesBackAndSkipForgetsAnEarlierAnswer() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
         tap("Vamos começar")
@@ -147,7 +147,7 @@ class OnboardingSkipTest {
     }
 
     @Test
-    fun emptyNameContinuesLikeSaltarAndAgoraNaoFinishesWithoutTheNas() {
+    fun emptyNameContinuesLikeSkipAndNotNowFinishesWithoutTheNas() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
         tap("Vamos começar")

@@ -32,8 +32,8 @@ import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
-import com.myself.app.treino.uploadPendingTreinos
-import com.myself.app.relogio.WatchLink
+import com.myself.app.workout.uploadPendingWorkouts
+import com.myself.app.watch.WatchLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -61,7 +61,7 @@ class SyncRunner(
     suspend fun run(kind: String, backfillDays: Int?): SyncOutcome = withContext(Dispatchers.IO) {
         val outcome = health.run(kind, backfillDays, Clock.System.now())
         val sent = try {
-            uploadPendingTreinos(appContext)
+            uploadPendingWorkouts(appContext)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -436,7 +436,7 @@ private fun defaultNasClient(baseUrl: String, trustSelfSigned: Boolean): Synolog
  * is stored encrypted. Later calls omit the code and send `device_id`.
  *
  * A successful sign-in clears the one-time-code flag and the last sync error, so
- * Definições and the home alert stop showing a NAS failure that is now fixed.
+ * Settings and the home alert stop showing a NAS failure that is now fixed.
  */
 suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn =
     signInToNas(

@@ -15,7 +15,7 @@
 -keep class com.myself.app.sync.HistoryBackfillWorker { *; }
 -keep class com.myself.app.notify.ReminderReceiver { *; }
 -keep class com.myself.app.notify.BootReceiver { *; }
--keep class com.myself.app.relogio.PhoneWearService { *; }
+-keep class com.myself.app.watch.PhoneWearService { *; }
 -keep class androidx.work.WorkerParameters
 -keepnames class * extends androidx.work.ListenableWorker
 -keepclassmembers public class * extends androidx.work.ListenableWorker {

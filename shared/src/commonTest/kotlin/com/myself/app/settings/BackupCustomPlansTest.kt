@@ -2,13 +2,13 @@ package com.myself.app.settings
 
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
-import com.myself.app.treino.ActivePlan
-import com.myself.app.treino.CustomPlanRegistry
-import com.myself.app.treino.CustomPlanStore
-import com.myself.app.treino.TreinoSession
-import com.myself.app.treino.TreinoStore
-import com.myself.app.treino.programById
-import com.myself.app.treino.samplePlan
+import com.myself.app.workout.ActivePlan
+import com.myself.app.workout.CustomPlanRegistry
+import com.myself.app.workout.CustomPlanStore
+import com.myself.app.workout.WorkoutSession
+import com.myself.app.workout.WorkoutStore
+import com.myself.app.workout.programById
+import com.myself.app.workout.samplePlan
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,9 +31,9 @@ class BackupCustomPlansTest {
     @Test
     fun yourPlansGoThereAndBack() {
         val plans = listOf(samplePlan(), samplePlan("meu-teste02").copy(name = "Apagado", deleted = true))
-        val session = TreinoSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "meu-teste01", planName = "Força 2 dias")
+        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "meu-teste01", planName = "Força 2 dias")
         val file = BackupFile(
-            treinos = listOf(session),
+            workouts = listOf(session),
             activePlan = ActivePlan("meu-teste01", "2026-11-16"),
             customPlans = plans,
         )
@@ -42,12 +42,12 @@ class BackupCustomPlansTest {
         assertEquals(file, parsed)
 
         val root = useFakeFileSystem()
-        restoreTreino(root, parsed)
+        restoreWorkout(root, parsed)
         assertEquals(plans, CustomPlanStore(root).all())
         // The active plan of yours is known straight away, and stays active.
-        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
+        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
         assertEquals("Força 2 dias", programById("meu-teste01").name)
-        assertEquals(listOf(session), TreinoStore(root).list())
+        assertEquals(listOf(session), WorkoutStore(root).list())
         assertTrue(importSummary(parsed, needsPassword = false).contains("1 plano teu"))
     }
 
@@ -57,12 +57,12 @@ class BackupCustomPlansTest {
         CustomPlanStore(root).save(samplePlan())
         val old = parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "meu-teste01", "start": "2026-11-09"}}""")
         assertNull(old.customPlans)
-        restoreTreino(root, old)
+        restoreWorkout(root, old)
         assertEquals(listOf("meu-teste01"), CustomPlanStore(root).all().map { it.id })
-        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
+        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
         // One made with the gym plan that left the app: your plan stays the plan.
-        restoreTreino(root, parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
-        assertEquals("meu-teste01", TreinoStore(root).readActive()?.planId)
+        restoreWorkout(root, parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
+        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
         assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
     }
 
@@ -81,7 +81,7 @@ class BackupCustomPlansTest {
     fun anEmptyListOfPlansReplacesThePhonesPlans() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        restoreTreino(root, BackupFile(customPlans = emptyList()))
+        restoreWorkout(root, BackupFile(customPlans = emptyList()))
         assertTrue(CustomPlanStore(root).all().isEmpty())
         assertTrue(CustomPlanRegistry.livePrograms().isEmpty())
     }

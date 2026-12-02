@@ -263,7 +263,7 @@ fun WheelIndicator(itemHeight: Dp, modifier: Modifier = Modifier) {
 }
 
 /**
- * Three wheels (dia, mês, ano) for a date between [earliest] and [latest]. The day
+ * Three wheels (day, month, year) for a date between [earliest] and [latest]. The day
  * wheel has as many days as the month; a day or date out of range is pulled back.
  */
 @Composable

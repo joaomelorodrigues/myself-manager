@@ -40,19 +40,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
-import com.myself.app.rede.sinceLabel
-import com.myself.app.rede.FollowUp
+import com.myself.app.network.sinceLabel
+import com.myself.app.network.FollowUp
 import com.myself.app.ui.theme.Violet
-import com.myself.app.resources.ic_rede
+import com.myself.app.resources.ic_network
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_health
-import com.myself.app.resources.ic_mente
+import com.myself.app.resources.ic_mind
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_settings
 import com.myself.app.resources.ic_tasks
-import com.myself.app.tarefas.TarefaHoje
+import com.myself.app.tasks.TodayTask
 import com.myself.app.ui.theme.TaskStart
-import com.myself.app.treino.WeekDot
+import com.myself.app.workout.WeekDot
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.IconPill
 import com.myself.app.ui.theme.Ink
@@ -65,7 +65,7 @@ import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextPrimary
 
 /**
- * Hoje. The workout lives in Treino; here only the week's trained days show ([week], left out
+ * Today. The workout lives in Workout; here only the week's trained days show ([week], left out
  * when empty) and the workout joins "O teu dia" once started.
  */
 @Composable
@@ -73,23 +73,23 @@ fun HomeScreen(
     week: List<WeekDot>,
     greeting: String,
     dateLabel: String,
-    hoje: HojeSaude = HojeSaude("—", "—", "—"),
+    todayVitals: TodayVitals = TodayVitals("—", "—", "—"),
     onSettings: () -> Unit,
     onHealth: () -> Unit = {},
-    proxima: ProximaRefeicao? = null,
+    next: NextMeal? = null,
     onMeal: () -> Unit = {},
-    menteNote: String = "Sessão do dia",
-    onMente: () -> Unit = {},
-    dia: List<DiaLinha> = emptyList(),
+    mindNote: String = "Sessão do dia",
+    onMind: () -> Unit = {},
+    dayRows: List<DayRow> = emptyList(),
     nasAlert: String? = null,
-    rede: RedeHoje? = null,
-    onRede: () -> Unit = {},
+    network: NetworkToday? = null,
+    onNetwork: () -> Unit = {},
     onPerson: (String) -> Unit = {},
     onContacted: (String) -> Unit = {},
-    tarefas: TarefasCard? = null,
-    onTarefas: () -> Unit = {},
-    onTarefa: (String) -> Unit = {},
-    onTarefaDone: (String) -> Unit = {},
+    tasks: TasksCard? = null,
+    onTasks: () -> Unit = {},
+    onTask: (String) -> Unit = {},
+    onTaskDone: (String) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -113,8 +113,8 @@ fun HomeScreen(
         }
         nasAlert?.let { NasAlertPill(it, onSettings) }
         if (week.isNotEmpty()) WeekMarks(week)
-        OTeuDia(dia)
-        proxima?.let { meal ->
+        YourDay(dayRows)
+        next?.let { meal ->
             HomeItem(
                 label = "Próxima refeição",
                 title = meal.title,
@@ -134,19 +134,19 @@ fun HomeScreen(
                 trailing = meal.fasting?.let { fasting -> { com.myself.app.ui.theme.AccentChip(fasting.substringBefore(" · "), Lilac) } },
             )
         }
-        tarefas?.let { TarefasItem(it, onTarefas, onTarefa, onTarefaDone) }
-        rede?.let { RedeItem(it, onRede, onPerson, onContacted) }
+        tasks?.let { TasksItem(it, onTasks, onTask, onTaskDone) }
+        network?.let { NetworkItem(it, onNetwork, onPerson, onContacted) }
         HomeItem(
             label = "Mente",
-            title = menteNote.substringBefore(" · "),
-            detail = menteNote.substringAfter(" · ", "").ifBlank { null },
-            onClick = onMente,
-            leading = { HomeIcon(Res.drawable.ic_mente, Lilac) },
+            title = mindNote.substringBefore(" · "),
+            detail = mindNote.substringAfter(" · ", "").ifBlank { null },
+            onClick = onMind,
+            leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
         )
         HomeItem(
             label = "Saúde",
-            title = if (hoje.sleep == "—" && hoje.steps == "—") "Sem dados de hoje" else "Sono ${hoje.sleep} · ${hoje.steps} passos",
-            detail = if (hoje.protein == "—") "Sono, passos, coração e corpo" else "Proteína ${hoje.protein}",
+            title = if (todayVitals.sleep == "—" && todayVitals.steps == "—") "Sem dados de hoje" else "Sono ${todayVitals.sleep} · ${todayVitals.steps} passos",
+            detail = if (todayVitals.protein == "—") "Sono, passos, coração e corpo" else "Proteína ${todayVitals.protein}",
             onClick = onHealth,
             leading = { HomeIcon(Res.drawable.ic_health, com.myself.app.ui.theme.HeartStart) },
         )
@@ -207,7 +207,7 @@ private fun HomeItem(
 }
 
 @Composable
-private fun OTeuDia(items: List<DiaLinha>) {
+private fun YourDay(items: List<DayRow>) {
     var open by rememberSaveable { mutableStateOf(false) }
     val done = items.count { it.done }
     val pct = if (items.isEmpty()) null else done * 100 / items.size
@@ -256,7 +256,7 @@ private fun OTeuDia(items: List<DiaLinha>) {
     )
 }
 
-/** One line when the NAS needs the person; the tap opens Definições where it can be fixed. */
+/** One line when the NAS needs the person; the tap opens Settings where it can be fixed. */
 @Composable
 private fun NasAlertPill(message: String, onOpen: () -> Unit) {
     Surface(
@@ -284,26 +284,26 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
 }
 
 
-data class HojeSaude(val sleep: String, val steps: String, val protein: String)
+data class TodayVitals(val sleep: String, val steps: String, val protein: String)
 
-data class DiaLinha(val label: String, val done: Boolean)
+data class DayRow(val label: String, val done: Boolean)
 
-/** Rede on the home screen: who to talk to again. Null hides the card (nobody in Rede yet). */
-data class RedeHoje(val due: List<FollowUp>)
+/** Network on the home screen: who to talk to again. Null hides the card (nobody in Network yet). */
+data class NetworkToday(val due: List<FollowUp>)
 
 @Composable
-private fun RedeItem(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
-    val first = rede.due.firstOrNull()
-    val others = rede.due.size - 1
+private fun NetworkItem(network: NetworkToday, onNetwork: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
+    val first = network.due.firstOrNull()
+    val others = network.due.size - 1
     HomeItem(
         label = if (first != null) "Rede · voltar a falar" else "Rede",
         title = first?.name ?: "Em dia com toda a gente",
         detail = first?.let {
             "Último contacto ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
         } ?: "Ninguém há mais de um mês sem notícias",
-        onClick = { if (first != null) onPerson(first.personId) else onRede() },
-        modifier = Modifier.testTag("home-rede"),
-        leading = { HomeIcon(Res.drawable.ic_rede, Violet) },
+        onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
+        modifier = Modifier.testTag("home-network"),
+        leading = { HomeIcon(Res.drawable.ic_network, Violet) },
         trailing = first?.let { person ->
             {
                 Surface(
@@ -321,17 +321,17 @@ private fun RedeItem(rede: RedeHoje, onRede: () -> Unit, onPerson: (String) -> U
     )
 }
 
-data class ProximaRefeicao(val title: String, val meta: String, val image: String?, val fasting: String? = null)
+data class NextMeal(val title: String, val meta: String, val image: String?, val fasting: String? = null)
 
 /**
- * Tarefas on the home screen: what is [due] today or late (the oldest first) and how many tasks are
+ * Tasks on the home screen: what is [due] today or late (the oldest first) and how many tasks are
  * [open] in all. Null hides the card (nothing to do yet).
  */
-data class TarefasCard(val due: List<TarefaHoje>, val open: Int)
+data class TasksCard(val due: List<TodayTask>, val open: Int)
 
-/** The first task due, with a tick to complete it there; a tap opens it, or Tarefas when nothing is due. */
+/** The first task due, with a tick to complete it there; a tap opens it, or Tasks when nothing is due. */
 @Composable
-private fun TarefasItem(card: TarefasCard, onTarefas: () -> Unit, onTarefa: (String) -> Unit, onDone: (String) -> Unit) {
+private fun TasksItem(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> Unit, onDone: (String) -> Unit) {
     val first = card.due.firstOrNull()
     val others = card.due.size - 1
     HomeItem(
@@ -346,8 +346,8 @@ private fun TarefasItem(card: TarefasCard, onTarefas: () -> Unit, onTarefa: (Str
             card.open == 1 -> "1 tarefa por fazer"
             else -> "${card.open} tarefas por fazer"
         },
-        onClick = { if (first != null) onTarefa(first.id) else onTarefas() },
-        modifier = Modifier.testTag("home-tarefas"),
+        onClick = { if (first != null) onTask(first.id) else onTasks() },
+        modifier = Modifier.testTag("home-tasks"),
         leading = { HomeIcon(Res.drawable.ic_tasks, TaskStart) },
         trailing = first?.let { task ->
             {

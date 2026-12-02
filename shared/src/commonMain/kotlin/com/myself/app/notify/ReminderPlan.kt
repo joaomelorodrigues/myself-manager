@@ -7,12 +7,12 @@ import com.myself.app.platform.hhmm
 import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.plusWeeks
-import com.myself.app.treino.ActivePlan
-import com.myself.app.treino.TrainingProgram
-import com.myself.app.treino.TreinoSession
-import com.myself.app.treino.program
-import com.myself.app.treino.startDate
-import com.myself.app.treino.suggestedDay
+import com.myself.app.workout.ActivePlan
+import com.myself.app.workout.TrainingProgram
+import com.myself.app.workout.WorkoutSession
+import com.myself.app.workout.program
+import com.myself.app.workout.startDate
+import com.myself.app.workout.suggestedDay
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -104,7 +104,7 @@ fun nextTrainingReminder(
     minute: Int,
     trained: Set<LocalDate> = emptySet(),
     zone: TimeZone = LisbonTime.zone,
-    finished: List<TreinoSession> = emptyList(),
+    finished: List<WorkoutSession> = emptyList(),
 ): TrainingReminder? {
     val program = active?.program() ?: return null
     val at = nextTrainingAlarm(program, active.startDate(), now, hour, minute, trained, zone) ?: return null
@@ -129,7 +129,7 @@ fun nextWeekdayAlarm(
     return now.plusLocalDays(7, zone)
 }
 
-/** [doneToday] moves the reminder to tomorrow, e.g. when today's Mente session is already done. */
+/** [doneToday] moves the reminder to tomorrow, e.g. when today's Mind session is already done. */
 fun nextDailyAlarm(
     now: LocalDateTime,
     hour: Int,

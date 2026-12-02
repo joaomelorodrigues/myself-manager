@@ -97,63 +97,63 @@ class WatchShots {
     }
 
     @Test
-    fun home() = shot("inicio") {
+    fun home() = shot("home") {
         HomeScreen(HomeState(plan = plan, asking = false, phoneInReach = true), dayRows(plan, emptyList(), "2026-11-25"), null, emptyList(), "2026-11-25", {}, {}, {})
     }
 
     @Test
-    fun homeWaitingForThePhone() = shot("inicio_sem_plano") {
+    fun homeWaitingForThePhone() = shot("home_no_plan") {
         HomeScreen(HomeState(plan = null, asking = false, phoneInReach = false), emptyList(), null, emptyList(), "2026-11-25", {}, {}, {})
     }
 
     @Test
-    fun day() = shot("dia") { DayScreen(dayA, otherInProgress = false, onStart = {}) }
+    fun day() = shot("day") { DayScreen(dayA, otherInProgress = false, onStart = {}) }
 
     @Test
-    fun exercise() = shot("exercicio") { ExerciseScreen(bench, onList = {}) }
+    fun exercise() = shot("exercise") { ExerciseScreen(bench, onList = {}) }
 
     @Test
-    fun set() = shot("serie") { SessionScreen(workout, t0, SessionActions()) }
+    fun set() = shot("set") { SessionScreen(workout, t0, SessionActions()) }
 
     @Test
-    fun rest() = shot("descanso") { SessionScreen(workout.completeSet(t0), t0 + 36_000, SessionActions()) }
+    fun rest() = shot("rest") { SessionScreen(workout.completeSet(t0), t0 + 36_000, SessionActions()) }
 
     @Test
-    fun timed() = shot("tempo") { SessionScreen(workout.focus(2).startTimer(t0), t0 + 41_000, SessionActions()) }
+    fun timed() = shot("timed") { SessionScreen(workout.focus(2).startTimer(t0), t0 + 41_000, SessionActions()) }
 
     @Test
-    fun pausedTimer() = shot("tempo_pausa") { SessionScreen(workout.focus(2).startTimer(t0).toggleTimer(t0 + 20_000), t0 + 41_000, SessionActions()) }
+    fun pausedTimer() = shot("timed_paused") { SessionScreen(workout.focus(2).startTimer(t0).toggleTimer(t0 + 20_000), t0 + 41_000, SessionActions()) }
 
     @Test
-    fun allDone() = shot("tudo_feito") {
+    fun allDone() = shot("all_done") {
         var done = workout
         repeat(8) { done = done.copy(rest = null).completeSet(t0) }
         SessionScreen(done, t0, SessionActions())
     }
 
     @Test
-    fun aDoneExerciseOpenedFromTheList() = shot("exercicio_feito") {
+    fun aDoneExerciseOpenedFromTheList() = shot("exercise_done") {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
         SessionScreen(done.focus(0).copy(rest = null), t0, SessionActions())
     }
 
     @Test
-    fun list() = shot("exercicios") {
+    fun list() = shot("exercises") {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
         ExercisesScreen(done.focus(2).cancelExercise().focus(1).copy(rest = null), {}, {}, {}, {}, {})
     }
 
     @Test
-    fun summary() = shot("resumo") {
+    fun summary() = shot("summary") {
         var done = workout
         repeat(8) { done = done.copy(rest = null).completeSet(t0) }
         SummaryScreen(Finished(done.toSession("2026-11-25T18:52:00+00:00"), "Treino A", Finished.QUEUED), onClose = {})
     }
 
     @Test
-    fun restBeforeTheRowsAnimationArrives() = shot("descanso_sem_animacao") {
+    fun restBeforeTheRowsAnimationArrives() = shot("rest_no_animation") {
         SessionScreen(workout.completeSet(t0).completeSet(t0).completeSet(t0), t0 + 5_000, SessionActions())
     }
 }

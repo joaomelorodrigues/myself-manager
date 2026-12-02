@@ -13,11 +13,11 @@ import com.myself.app.platform.preferences
 import com.myself.app.platform.readBundledTextBlocking
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
-import com.myself.app.saude.SaudeCache
-import com.myself.app.saude.foodFileName
-import com.myself.app.saude.parseFoodLog
+import com.myself.app.vitals.VitalsCache
+import com.myself.app.vitals.foodFileName
+import com.myself.app.vitals.parseFoodLog
 import com.myself.app.settings.SettingsRepository
-import com.myself.app.treino.TreinoStore
+import com.myself.app.workout.WorkoutStore
 import kotlinx.datetime.LocalDate
 
 object NutriPrefs {
@@ -70,7 +70,7 @@ object NutriPrefs {
 }
 
 /** Bundled copy of the plan, under `composeResources/files/nutri/`. */
-private const val BUNDLED_PLAN = "files/nutri/$NUTRI_FILE"
+private const val BUNDLED_PLAN = "files/nutri/nutrition_plan.json"
 
 /**
  * The newer of the bundled plan and the copy last downloaded from the NAS.
@@ -111,7 +111,7 @@ suspend fun refreshNutriPlan(context: PlatformContext): NutriPlan {
 }
 
 fun foodLogFor(context: PlatformContext, date: LocalDate) =
-    SaudeCache(context.filesPath).read(foodFileName(date))?.let { parseFoodLog(it) }?.takeIf { it.logged }
+    VitalsCache(context.filesPath).read(foodFileName(date))?.let { parseFoodLog(it) }?.takeIf { it.logged }
 
 private suspend fun uploadChoices(context: PlatformContext, body: String) {
     val settings = SettingsRepository(context).get()
@@ -128,4 +128,4 @@ private suspend fun uploadChoices(context: PlatformContext, body: String) {
 
 /** The weekdays of this week you trained at the gym ("Seg", "Qua"…). */
 fun activeGymDays(context: PlatformContext): Set<String> =
-    gymDayCodes(TreinoStore(context.filesPath).list(), com.myself.app.export.LisbonTime.today())
+    gymDayCodes(WorkoutStore(context.filesPath).list(), com.myself.app.export.LisbonTime.today())

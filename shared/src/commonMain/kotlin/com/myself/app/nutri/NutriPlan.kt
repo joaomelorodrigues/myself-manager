@@ -4,14 +4,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import com.myself.app.platform.formatFixedPt
 import com.myself.app.platform.plusDays
-import com.myself.app.treino.TreinoSession
-import com.myself.app.treino.findProgram
+import com.myself.app.workout.WorkoutSession
+import com.myself.app.workout.findProgram
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlin.time.Instant
 
 const val NUTRI_FOLDER = "/MyHealth/Nutricao"
+/** The plan's file name on the NAS and in the phone's cache. Kept as it was, so existing files still load. */
 const val NUTRI_FILE = "plano_nutricao.json"
 
 private val nutriJson = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -176,7 +177,7 @@ fun slotLabel(slot: String): String = when (slot) {
  * training day any more, so these are the days you trained. Easy zone-2 cardio and a walk in
  * place of the workout are not gym days.
  */
-fun gymDayCodes(sessions: List<TreinoSession>, today: LocalDate): Set<String> {
+fun gymDayCodes(sessions: List<WorkoutSession>, today: LocalDate): Set<String> {
     val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
     val monday = today.plusDays(1 - today.dayOfWeek.isoDayNumber)
     val sunday = monday.plusDays(6)

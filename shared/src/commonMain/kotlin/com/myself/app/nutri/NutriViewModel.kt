@@ -15,13 +15,13 @@ import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.localTimeNow
 import com.myself.app.platform.plusDays
-import com.myself.app.saude.FoodView
+import com.myself.app.vitals.FoodView
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 data class NutriUi(
     val plan: NutriPlan? = null,
-    val section: String = "plano",
+    val section: String = "plan",
     val day: String = dayCode(LisbonTime.today()),
     val recipeId: String? = null,
     val servings: Double = 1.0,

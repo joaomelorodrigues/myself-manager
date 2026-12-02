@@ -243,7 +243,7 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             }
             is NasSignIn.Failed -> {
                 if (auth.unreachable && kind != "test") {
-                    val queued = "${com.myself.app.treino.mensagemSimples(auth.message)} Fica na fila e tenta outra vez."
+                    val queued = "${com.myself.app.workout.simpleMessage(auth.message)} Fica na fila e tenta outra vez."
                     enqueue(kind, days, queued)
                     reload(
                         syncRunning = kind != "history" || _ui.value.syncRunning,
@@ -293,7 +293,7 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
         val normalized = try {
             normalizeNasBaseUrl(baseUrl.trim())
         } catch (e: IllegalArgumentException) {
-            return com.myself.app.treino.mensagemSimples(e.message)
+            return com.myself.app.workout.simpleMessage(e.message)
         }
         val folderTrimmed = folder.trim()
         if (!folderTrimmed.startsWith("/")) {

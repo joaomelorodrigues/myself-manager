@@ -177,7 +177,7 @@ private fun DayButton(row: DayRow, enabled: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** One workout before it starts: Começar first, then its exercises (tap one to see how it is done). */
+/** One workout before it starts: "Começar" (start) first, then its exercises (tap one to see how it is done). */
 @Composable
 fun DayScreen(day: WearDay, otherInProgress: Boolean, onStart: () -> Unit, onExercise: (WearExercise) -> Unit = {}) {
     val list = rememberScalingLazyListState()
@@ -220,7 +220,7 @@ fun DayScreen(day: WearDay, otherInProgress: Boolean, onStart: () -> Unit, onExe
 
 /**
  * How an exercise is done: its animation, the muscles it works, your note and the steps. During the
- * workout, Exercícios leads on to the list (and to Terminar).
+ * workout, "Exercícios" leads on to the list (and to "Terminar").
  */
 @Composable
 fun ExerciseScreen(exercise: WearExercise, onList: (() -> Unit)? = null) {

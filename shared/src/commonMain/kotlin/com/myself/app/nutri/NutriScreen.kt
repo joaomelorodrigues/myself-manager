@@ -96,8 +96,8 @@ fun nutriViewModel(): NutriViewModel {
 @Composable
 fun NutriTab(model: NutriViewModel = nutriViewModel()) {
     val state by model.ui.collectAsStateWithLifecycle()
-    PlatformBackHandler(enabled = state.recipeId != null || state.section != "plano") {
-        if (state.recipeId != null) model.closeRecipe() else model.section("plano")
+    PlatformBackHandler(enabled = state.recipeId != null || state.section != "plan") {
+        if (state.recipeId != null) model.closeRecipe() else model.section("plan")
     }
     NutriScreen(
         state = state,
@@ -117,7 +117,7 @@ fun NutriTab(model: NutriViewModel = nutriViewModel()) {
     )
 }
 
-private val SECTIONS = listOf("plano" to "Plano", "receitas" to "Receitas", "compras" to "Compras", "dicas" to "Dicas")
+private val SECTIONS = listOf("plan" to "Plano", "recipes" to "Receitas", "shopping" to "Compras", "tips" to "Dicas")
 
 @Composable
 fun NutriScreen(
@@ -164,9 +164,9 @@ fun NutriScreen(
             return@Column
         }
         when (state.section) {
-            "receitas" -> RecipeGrid(plan, state.query, state.tag, onSearch, onTag) { onOpen(it, 1.0) }
-            "compras" -> Shopping(plan, state.shop, onShop)
-            "dicas" -> Tips(plan)
+            "recipes" -> RecipeGrid(plan, state.query, state.tag, onSearch, onTag) { onOpen(it, 1.0) }
+            "shopping" -> Shopping(plan, state.shop, onShop)
+            "tips" -> Tips(plan)
             else -> DayPlan(plan, state, onDay, onOpen, onEaten, onMode, onEditWindow, onShiftWindow)
         }
         Spacer(Modifier.height(8.dp))
@@ -240,7 +240,7 @@ private fun DayPlan(
             }
         }
     }
-    // One card for the eating window. The mode (Livre, 14:10, 16:8) and the times live behind "Ajustar".
+    // One card for the eating window. The mode (free, 14:10, 16:8) and the times live behind "Ajustar".
     val window = fastMode?.let { windowOf(it, choice) }
     AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {

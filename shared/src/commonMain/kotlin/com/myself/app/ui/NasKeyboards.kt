@@ -6,7 +6,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 
 /**
- * Keyboards for the NAS fields, in onboarding and in Definições. Address, user,
+ * Keyboards for the NAS fields, in onboarding and in Settings. Address, user,
  * password and folder get no capital letters and no autocorrect: a phone that turns
  * "https://" into "Https://" or "nas" into "NAS" breaks the login. Only the device
  * name, which DSM shows to people, keeps capitals on words.

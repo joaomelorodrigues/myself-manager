@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 
 /**
  * The exercise's animation, on white as on the phone, decoded at the size it is shown. Before it
- * arrives from the phone (or for an exercise without one), the Treino icon.
+ * arrives from the phone (or for an exercise without one), the Workout icon.
  */
 @Composable
 fun ExerciseGif(name: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = CircleShape) {
@@ -62,7 +62,7 @@ fun ExerciseGif(name: String?, size: Dp, modifier: Modifier = Modifier, shape: S
     ) {
         if (image == null) {
             Icon(
-                painterResource(R.drawable.ic_nav_treino),
+                painterResource(R.drawable.ic_nav_workout),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(size * 0.45f),

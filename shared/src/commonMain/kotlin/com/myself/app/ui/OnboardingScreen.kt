@@ -70,7 +70,7 @@ import com.myself.app.settings.SettingsRepository
 import com.myself.app.settings.UserProfile
 import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.signInToNas
-import com.myself.app.treino.mensagemSimples
+import com.myself.app.workout.simpleMessage
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Lime
@@ -142,7 +142,7 @@ internal interface OnboardingNas {
     suspend fun signIn(code: String?): NasSignIn
 }
 
-/** The phone's own settings and NAS: the same [SettingsRepository] and [signInToNas] as Definições. */
+/** The phone's own settings and NAS: the same [SettingsRepository] and [signInToNas] as Settings. */
 private class PhoneNas(private val context: PlatformContext) : OnboardingNas {
     override fun save(change: (NasSettings) -> NasSettings) {
         val repo = SettingsRepository(context)
@@ -277,14 +277,14 @@ internal fun OnboardingFlow(
                     nasStage = NasStage.Code
                     nasCode = ""
                     note = when {
-                        result.revoked -> mensagemSimples(result.message)
+                        result.revoked -> simpleMessage(result.message)
                         code != null -> "Esse código não foi aceite. Escreve o código que a app mostra agora."
                         else -> null
                     }
                 }
                 is NasSignIn.Failed -> {
                     nasFailed = true
-                    note = mensagemSimples(result.message)
+                    note = simpleMessage(result.message)
                 }
             }
         }
@@ -331,7 +331,7 @@ internal fun OnboardingFlow(
         if (normalized != null) connect(code = null) else complete()
     }
 
-    /** "Agora não": the app opens without (finishing) the NAS. What was saved stays for Definições. */
+    /** "Agora não": the app opens without (finishing) the NAS. What was saved stays for Settings. */
     fun skipNas() {
         nasJob?.cancel()
         nasBusy = false

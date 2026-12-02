@@ -20,8 +20,8 @@ import com.myself.app.platform.openBatteryOptimizationSettings
 import com.myself.app.platform.openHealthInstall
 import com.myself.app.platform.openHealthSettings
 import com.myself.app.settings.ProfileStore
-import com.myself.app.treino.TreinoViewModel
-import com.myself.app.treino.canResume
+import com.myself.app.workout.WorkoutViewModel
+import com.myself.app.workout.canResume
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -41,10 +41,10 @@ object AppEvents {
     val refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** A workout done on the watch was saved on the phone: its Lisbon date and workout id. */
-    val treinoFromWatch = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 4)
+    val workoutFromWatch = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 4)
 
     /**
-     * Text or a link shared from another app ("Partilhar → Myself"), waiting for Listas. Unlike the
+     * Text or a link shared from another app ("Partilhar → Myself"), waiting for Lists. Unlike the
      * events above it is kept until the app takes it, so a share that starts the app is not lost.
      */
     val shared = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -61,9 +61,9 @@ object AppEvents {
 fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     val context = LocalPlatformContext.current
     val model: HealthViewModel = viewModel { HealthViewModel(context.appContext) }
-    val treino: TreinoViewModel = viewModel { TreinoViewModel(context.appContext) }
+    val workout: WorkoutViewModel = viewModel { WorkoutViewModel(context.appContext) }
     val state by model.ui.collectAsState()
-    val treinoState by treino.ui.collectAsState()
+    val workoutState by workout.ui.collectAsState()
     val scope = rememberCoroutineScope()
 
     LifecycleResumeEffect(model) {
@@ -82,12 +82,12 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     LaunchedEffect(model) {
         AppEvents.refresh.collect { model.refresh() }
     }
-    LaunchedEffect(treino) {
-        AppEvents.treinoFromWatch.collect { (date, day) -> treino.fromWatch(date, day) }
+    LaunchedEffect(workout) {
+        AppEvents.workoutFromWatch.collect { (date, day) -> workout.fromWatch(date, day) }
     }
-    LaunchedEffect(treino) {
+    LaunchedEffect(workout) {
         AppEvents.openWorkout.collect {
-            if (canResume(treino.ui.value.session)) treino.retomar() else treino.comecar()
+            if (canResume(workout.ui.value.session)) workout.resumeWorkout() else workout.startWorkout()
         }
     }
 
@@ -97,14 +97,14 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             OnboardingScreen {
                 ready = true
                 model.refresh()
-                treino.reload()
+                workout.reload()
             }
             return@HealthSyncTheme
         }
         AppShell(
             health = state,
-            treino = treinoState,
-            onStartWorkout = { treino.comecar() },
+            workout = workoutState,
+            onStartWorkout = { workout.startWorkout() },
             onGrant = onRequestHealthAccess,
             onHealthSettings = { openHealthSettings(context) },
             onInstall = { openHealthInstall(context) },
@@ -121,33 +121,33 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             onSave = { url, user, password, folder, trust, device ->
                 model.saveSettings(url, user, password, folder, trust, device)
             },
-            onFocus = { treino.focar(it) },
-            onToggle = treino::toggleSet,
-            onBumpKg = treino::bumpKg,
-            onBumpReps = treino::bumpReps,
-            onLight = treino::setLight,
-            onStopRest = treino::stopRest,
-            onPauseRest = treino::pauseRest,
-            onFinish = treino::finish,
-            onBackToList = { treino.voltarLista() },
-            onPickWorkout = treino::escolherTreino,
-            onCancelWorkout = { treino.cancelar() },
-            onResumeWorkout = { treino.retomar() },
-            onAddSet = treino::adicionarSerie,
-            onSkip = treino::saltar,
-            onAddRest = treino::addRest,
-            onNotes = treino::setNotes,
-            onStartWork = treino::startWork,
-            onPauseWork = treino::pauseWork,
-            onStopWork = treino::stopWork,
+            onFocus = { workout.focusExercise(it) },
+            onToggle = workout::toggleSet,
+            onBumpKg = workout::bumpKg,
+            onBumpReps = workout::bumpReps,
+            onLight = workout::setLight,
+            onStopRest = workout::stopRest,
+            onPauseRest = workout::pauseRest,
+            onFinish = workout::finish,
+            onBackToList = { workout.backToList() },
+            onPickWorkout = workout::chooseWorkout,
+            onCancelWorkout = { workout.cancelWorkout() },
+            onResumeWorkout = { workout.resumeWorkout() },
+            onAddSet = workout::addSet,
+            onSkip = workout::skipExercise,
+            onAddRest = workout::addRest,
+            onNotes = workout::setNotes,
+            onStartWork = workout::startWork,
+            onPauseWork = workout::pauseWork,
+            onStopWork = workout::stopWork,
             onClearBanner = model::clearBanner,
-            onClearTreinoBanner = treino::clearBanner,
+            onClearWorkoutBanner = workout::clearBanner,
             onImported = {
                 model.refresh()
-                treino.reload()
+                workout.reload()
             },
-            onOpenEditor = { treino.abrirEditor() },
-            onPlansChanged = { treino.refreshPlan() },
+            onOpenEditor = { workout.openEditor() },
+            onPlansChanged = { workout.refreshPlan() },
         )
     }
 }

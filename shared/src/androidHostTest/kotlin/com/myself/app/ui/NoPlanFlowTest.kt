@@ -22,18 +22,18 @@ import com.myself.app.notify.ReminderScheduler
 import com.myself.app.notify.nextTrainingReminder
 import com.myself.app.nutri.activeGymDays
 import com.myself.app.platform.filesPath
-import com.myself.app.treino.ActivePlan
-import com.myself.app.treino.CustomPlanFixtures
-import com.myself.app.treino.CustomPlanRegistry
-import com.myself.app.treino.CustomPlanStore
-import com.myself.app.treino.ExerciseGifs
-import com.myself.app.treino.GYM_PLAN_ID
-import com.myself.app.treino.HOME_PLAN_ID
-import com.myself.app.treino.PlanBuilderViewModel
-import com.myself.app.treino.TreinoSession
-import com.myself.app.treino.TreinoStore
-import com.myself.app.treino.TreinoViewModel
-import com.myself.app.treino.hasPlan
+import com.myself.app.workout.ActivePlan
+import com.myself.app.workout.CustomPlanFixtures
+import com.myself.app.workout.CustomPlanRegistry
+import com.myself.app.workout.CustomPlanStore
+import com.myself.app.workout.ExerciseGifs
+import com.myself.app.workout.GYM_PLAN_ID
+import com.myself.app.workout.HOME_PLAN_ID
+import com.myself.app.workout.PlanBuilderViewModel
+import com.myself.app.workout.WorkoutSession
+import com.myself.app.workout.WorkoutStore
+import com.myself.app.workout.WorkoutViewModel
+import com.myself.app.workout.hasPlan
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -55,10 +55,10 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * A fresh install has no plan: Treino suggests making it ("Criar plano", the editor); no workout
- * reminder, no gym days. Once saved there is one plan, always the one trained, edited from the top
- * of Treino. There are no ready-made plans. The real AppShell is drawn, as after onboarding; the
- * images land in shared/build/outputs/roborazzi.
+ * A fresh install has no plan: the Workout tab suggests making it ("Criar plano", the editor); no
+ * workout reminder, no gym days. Once saved there is one plan, always the one trained, edited from
+ * the top of the Workout tab. There are no ready-made plans. The real AppShell is drawn, as after
+ * onboarding; the images land in shared/build/outputs/roborazzi.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,7 +69,7 @@ class NoPlanFlowTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
 
-    /** The editor's model: the same instance AppShell and TreinoScreen get from the activity. */
+    /** The editor's model: the same instance AppShell and WorkoutScreen get from the activity. */
     private var builder: PlanBuilderViewModel? = null
 
     @Before
@@ -85,15 +85,15 @@ class NoPlanFlowTest {
     }
 
     @Composable
-    private fun Shell(model: TreinoViewModel) {
+    private fun Shell(model: WorkoutViewModel) {
         val ui by model.ui.collectAsState()
         val context = app
         builder = viewModel { PlanBuilderViewModel(context) }
         HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                treino = ui,
-                onStartWorkout = model::comecar,
+                workout = ui,
+                onStartWorkout = model::startWorkout,
                 onGrant = {},
                 onHealthSettings = {},
                 onInstall = {},
@@ -108,7 +108,7 @@ class NoPlanFlowTest {
                 onSubmitOtp = {},
                 onClearLog = {},
                 onSave = { _, _, _, _, _, _ -> null },
-                onFocus = model::focar,
+                onFocus = model::focusExercise,
                 onToggle = model::toggleSet,
                 onBumpKg = model::bumpKg,
                 onBumpReps = model::bumpReps,
@@ -116,10 +116,10 @@ class NoPlanFlowTest {
                 onStopRest = model::stopRest,
                 onPauseRest = model::pauseRest,
                 onFinish = model::finish,
-                onBackToList = model::voltarLista,
-                onPickWorkout = model::escolherTreino,
-                onClearTreinoBanner = model::clearBanner,
-                onOpenEditor = model::abrirEditor,
+                onBackToList = model::backToList,
+                onPickWorkout = model::chooseWorkout,
+                onClearWorkoutBanner = model::clearBanner,
+                onOpenEditor = model::openEditor,
                 onPlansChanged = model::refreshPlan,
             )
         }
@@ -143,24 +143,24 @@ class NoPlanFlowTest {
     }
 
     @Test
-    fun aFreshInstallStartsWithNoPlanAndTreinoSuggestsMakingOne() {
-        val model = TreinoViewModel(app)
+    fun aFreshInstallStartsWithNoPlanAndWorkoutSuggestsMakingOne() {
+        val model = WorkoutViewModel(app)
         assertFalse(model.ui.value.hasPlan)
-        assertNull(TreinoStore(app.filesPath).readActive())
+        assertNull(WorkoutStore(app.filesPath).readActive())
         rule.setContent { Shell(model) }
         settle()
-        // Hoje has no workout card: the workout lives in Treino.
+        // Today has no workout card: the workout lives in the Workout tab.
         rule.onNodeWithTag("no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
-        shot("app-hoje-sem-plano")
+        shot("app-home-no-plan")
 
         rule.onNodeWithContentDescription("Treino").tap()
-        rule.onNodeWithTag("treino-no-plan").assertExists()
+        rule.onNodeWithTag("workout-no-plan").assertExists()
         rule.onNodeWithText("Cria o teu plano de treino").assertExists()
         rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
         // Only "Criar plano": there are no ready-made plans to offer, nor a list of plans.
         rule.onNodeWithTag("no-plan-library").assertDoesNotExist()
-        shot("app-treino-sem-plano")
+        shot("app-workout-no-plan")
 
         // "Criar plano": the editor, on a new plan.
         rule.onNodeWithTag("no-plan-create").tap()
@@ -169,55 +169,55 @@ class NoPlanFlowTest {
         assertNotNull(draft)
         assertFalse(builder!!.ui.value.stored)
         rule.onNodeWithText("O teu plano").assertExists()
-        shot("app-treino-criar-plano")
+        shot("app-workout-create-plan")
     }
 
     @Test
     fun yourPlanIsAlwaysTheOneTrained() {
         val plan = CustomPlanFixtures.plan().also { CustomPlanStore(app.filesPath).save(it) }
         // An old phone that still names a ready-made plan (or none): your plan takes its place.
-        TreinoStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().toString()))
-        val model = TreinoViewModel(app)
+        WorkoutStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().toString()))
+        val model = WorkoutViewModel(app)
         assertEquals(plan.id, model.ui.value.planId)
-        assertEquals(plan.id, TreinoStore(app.filesPath).readActive()?.planId)
+        assertEquals(plan.id, WorkoutStore(app.filesPath).readActive()?.planId)
         rule.setContent { Shell(model) }
         settle()
         rule.onNodeWithContentDescription("Treino").tap()
-        rule.onNodeWithTag("treino-no-plan").assertDoesNotExist()
+        rule.onNodeWithTag("workout-no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Começar treino").assertExists()
         // No plan to see, change or start: only "Editar plano".
         rule.onNodeWithContentDescription("Ver plano").assertDoesNotExist()
         rule.onNodeWithContentDescription("Mudar de plano").assertDoesNotExist()
-        rule.onNodeWithTag("treino-editar").assertExists()
+        rule.onNodeWithTag("workout-edit").assertExists()
         // The suggested workout is the first, as nothing was done yet.
         assertEquals(plan.days.first().id, model.ui.value.day)
         // Nothing trained this week: no gym days for nutrition yet.
         assertTrue(activeGymDays(app).isEmpty())
-        shot("app-treino-o-teu-plano")
+        shot("app-workout-your-plan")
     }
 
     @Test
-    fun editarPlanoOpensYourPlanAndSavingGoesBackToTreino() {
+    fun editPlanOpensYourPlanAndSavingGoesBackToWorkout() {
         val plan = CustomPlanFixtures.plan().also { CustomPlanStore(app.filesPath).save(it) }
-        val model = TreinoViewModel(app)
+        val model = WorkoutViewModel(app)
         rule.setContent { Shell(model) }
         settle()
         rule.onNodeWithContentDescription("Treino").tap()
-        rule.onNodeWithTag("treino-editar").tap()
+        rule.onNodeWithTag("workout-edit").tap()
         assertEquals("editor", model.ui.value.page)
         assertEquals(plan.id, builder!!.ui.value.draft?.id)
         assertTrue(builder!!.ui.value.stored)
         // Unchanged: nothing to save, the X goes back.
         rule.onNodeWithTag("plan-save").assertDoesNotExist()
         rule.onNodeWithContentDescription("Fechar").tap()
-        assertEquals("lista", model.ui.value.page)
+        assertEquals("list", model.ui.value.page)
 
-        // A changed name for a workout: "Guardar" saves it and Treino shows it at once.
-        rule.onNodeWithTag("treino-editar").tap()
+        // A changed name for a workout: "Guardar" saves it and the Workout tab shows it at once.
+        rule.onNodeWithTag("workout-edit").tap()
         builder!!.updateDay(plan.days[0].id, "Peito", easy = false)
         settle()
         rule.onNodeWithTag("plan-save").tap()
-        assertEquals("lista", model.ui.value.page)
+        assertEquals("list", model.ui.value.page)
         assertEquals("Peito", CustomPlanStore(app.filesPath).find(plan.id)!!.days[0].label)
         // On the workout's chip and on its card.
         assertEquals(2, rule.onAllNodesWithText("Peito").fetchSemanticsNodes().size)
@@ -226,20 +226,20 @@ class NoPlanFlowTest {
 
     @Test
     fun aWorkoutAskedForWithoutAPlanShowsTheChoice() {
-        // A reminder tapped, or "Criar plano" in Progresso.
-        val model = TreinoViewModel(app)
-        model.comecar()
-        assertEquals("lista", model.ui.value.page)
+        // A reminder tapped, or "Criar plano" in Progress.
+        val model = WorkoutViewModel(app)
+        model.startWorkout()
+        assertEquals("list", model.ui.value.page)
         assertNull(model.ui.value.planId)
         assertTrue(model.ui.value.session.exercises.isEmpty())
     }
 
     @Test
     fun noPlanMeansNoWorkoutRemindersAndNoGymDays() {
-        TreinoViewModel(app)
+        WorkoutViewModel(app)
         assertTrue(activeGymDays(app).isEmpty())
         val now = LocalDateTime(LisbonTime.today(), LocalTime(9, 0))
-        assertNull(nextTrainingReminder(TreinoStore(app.filesPath).readActive(), now, 18, 0))
+        assertNull(nextTrainingReminder(WorkoutStore(app.filesPath).readActive(), now, 18, 0))
         assertFalse(ReminderScheduler.stillWanted(app, ReminderScheduler.ACTION_TRAIN))
         assertFalse(ReminderScheduler.stillWanted(app, ReminderScheduler.ACTION_MORNING))
         ReminderScheduler.reschedule(app)
@@ -247,19 +247,19 @@ class NoPlanFlowTest {
             .mapNotNull { shadowOf(it.operation).savedIntent.action }
         assertFalse(alarms.toString(), ReminderScheduler.ACTION_TRAIN in alarms || ReminderScheduler.ACTION_MORNING in alarms)
         // A ready-made plan brings none; a plan of yours does.
-        TreinoStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().toString()))
-        assertNull(nextTrainingReminder(TreinoStore(app.filesPath).readActive(), now, 18, 0))
+        WorkoutStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().toString()))
+        assertNull(nextTrainingReminder(WorkoutStore(app.filesPath).readActive(), now, 18, 0))
         CustomPlanFixtures.activate(app, CustomPlanFixtures.plan(), LisbonTime.today())
-        assertNotNull(nextTrainingReminder(TreinoStore(app.filesPath).readActive(), now, 18, 0))
+        assertNotNull(nextTrainingReminder(WorkoutStore(app.filesPath).readActive(), now, 18, 0))
     }
 
     @Test
     fun anUpdatedPhoneWithWorkoutsKeepsItsPlanOfYours() {
         // Saved by the app before "no plan" existed: workouts on the phone, no active-plan file.
         val plan = CustomPlanFixtures.plan().also { CustomPlanStore(app.filesPath).save(it) }
-        val store = TreinoStore(app.filesPath)
-        store.save(TreinoSession(date = "2026-11-09", week = 1, day = "Uforca1", planId = plan.id, planName = plan.name, finishedAt = "2026-11-09T19:00:00Z"))
-        val model = TreinoViewModel(app)
+        val store = WorkoutStore(app.filesPath)
+        store.save(WorkoutSession(date = "2026-11-09", week = 1, day = "Uforca1", planId = plan.id, planName = plan.name, finishedAt = "2026-11-09T19:00:00Z"))
+        val model = WorkoutViewModel(app)
         assertEquals(plan.id, model.ui.value.planId)
         assertEquals(plan.id, store.readActive()?.planId)
         // The next workout is suggested: after Treino A comes Treino B (unless one was started today).
@@ -268,9 +268,9 @@ class NoPlanFlowTest {
 
     @Test
     fun anUpdatedPhoneThatTrainedAReadyMadePlanHasNoPlan() {
-        val store = TreinoStore(app.filesPath)
-        store.save(TreinoSession(date = "2026-11-09", week = 1, day = "EA", planId = HOME_PLAN_ID, planName = "Casa", finishedAt = "2026-11-09T19:00:00Z"))
-        val model = TreinoViewModel(app)
+        val store = WorkoutStore(app.filesPath)
+        store.save(WorkoutSession(date = "2026-11-09", week = 1, day = "EA", planId = HOME_PLAN_ID, planName = "Casa", finishedAt = "2026-11-09T19:00:00Z"))
+        val model = WorkoutViewModel(app)
         assertNull(model.ui.value.planId)
         // Its workouts stay in the history.
         assertEquals(1, model.ui.value.history.size)

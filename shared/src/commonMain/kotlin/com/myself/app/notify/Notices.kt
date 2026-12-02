@@ -3,11 +3,11 @@ package com.myself.app.notify
 import com.myself.app.platform.PlatformContext
 
 enum class NoticeChannel(val id: String, val label: String, val description: String) {
-    TREINO("myself_treino", "Treino", "Sessão, descanso e envio para o NAS."),
+    WORKOUT("myself_treino", "Treino", "Sessão, descanso e envio para o NAS."),
     NUTRI("myself_nutricao", "Nutrição", "Refeições, ceia e preparação de domingo."),
-    JEJUM("myself_jejum", "Jejum", "Abertura, fecho e resumo da janela."),
-    SONO("myself_sono", "Sono", "Hora de deitar."),
-    MENTE("myself_mente", "Mente", "Lembrete da sessão de foco."),
+    FASTING("myself_jejum", "Jejum", "Abertura, fecho e resumo da janela."),
+    SLEEP("myself_sono", "Sono", "Hora de deitar."),
+    MIND("myself_mente", "Mente", "Lembrete da sessão de foco."),
     NAS("myself_nas", "NAS", "Quando o envio para o NAS precisa de ti."),
 }
 

@@ -104,14 +104,14 @@ private const val WORKOUT_PAGE = 1
 
 /**
  * The workout on the wrist. The exercise in focus with its animation large, its next set (kg and reps from last time, moved
- * with the bezel or a vertical swipe on the value) and Feito. Then the rest, counting down around
+ * with the bezel or a vertical swipe on the value) and "Feito" (done). Then the rest, counting down around
  * the edge, with the next exercise's animation; the bezel still moves the next set. Tap the
  * exercise's name for how it is done. Swipe right for the list of exercises (open any one, done
  * or not), Terminar and Descartar.
  */
 @Composable
 fun SessionScreen(workout: Workout, now: Long, actions: SessionActions) {
-    // Swipe right for the list of exercises (and Terminar), and right again for Início.
+    // Swipe right for the list of exercises (and "Terminar"), and right again for the home screen.
     val pager = rememberPagerState(initialPage = WORKOUT_PAGE) { 2 }
     val scope = rememberCoroutineScope()
     val back: () -> Unit = { scope.launch { pager.animateScrollToPage(WORKOUT_PAGE) } }
@@ -418,7 +418,7 @@ private fun RestView(workout: Workout, exercise: WorkoutExercise, now: Long, sel
     }
 }
 
-/** A set against the clock: Começar, then the countdown beside the animation (which side, on two-sided sets). */
+/** A set against the clock: "Começar" (start), then the countdown beside the animation (which side, on two-sided sets). */
 @Composable
 private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, actions: SessionActions, onCancel: () -> Unit) {
     val total = exercise.info.timedSeconds ?: return

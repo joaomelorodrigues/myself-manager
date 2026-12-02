@@ -79,12 +79,12 @@ fun NotificationSettings() {
     var fastClose by rememberSaveable { mutableStateOf(ReminderPrefs.fastCloseEnabled(context)) }
     var summary by rememberSaveable { mutableStateOf(ReminderPrefs.fastSummaryEnabled(context)) }
     var bed by rememberSaveable { mutableStateOf(ReminderPrefs.bedtimeEnabled(context)) }
-    var mente by rememberSaveable { mutableStateOf(ReminderPrefs.menteEnabled(context)) }
-    var menteHour by rememberSaveable { mutableStateOf(ReminderPrefs.menteHour(context)) }
-    var menteMinute by rememberSaveable { mutableStateOf(ReminderPrefs.menteMinute(context)) }
-    var bemestar by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarEnabled(context)) }
-    var bemestarHour by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarHour(context)) }
-    var bemestarMinute by rememberSaveable { mutableStateOf(ReminderPrefs.bemEstarMinute(context)) }
+    var mind by rememberSaveable { mutableStateOf(ReminderPrefs.mindEnabled(context)) }
+    var mindHour by rememberSaveable { mutableStateOf(ReminderPrefs.mindHour(context)) }
+    var mindMinute by rememberSaveable { mutableStateOf(ReminderPrefs.mindMinute(context)) }
+    var wellbeing by rememberSaveable { mutableStateOf(ReminderPrefs.wellbeingEnabled(context)) }
+    var wellbeingHour by rememberSaveable { mutableStateOf(ReminderPrefs.wellbeingHour(context)) }
+    var wellbeingMinute by rememberSaveable { mutableStateOf(ReminderPrefs.wellbeingMinute(context)) }
 
     var exact by remember { mutableStateOf(canScheduleExactAlarms(context)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -167,17 +167,17 @@ fun NotificationSettings() {
         NoticeGroup("Mente") {
             NoticeRow(
                 "Sessão Mente",
-                "${clock(menteHour, menteMinute)} · foco do dia",
-                mente,
-                { mente = it; arm(it) { on -> ReminderPrefs.setMente(context, on) } },
-                if (mente) { { picking = "mente" } } else null,
+                "${clock(mindHour, mindMinute)} · foco do dia",
+                mind,
+                { mind = it; arm(it) { on -> ReminderPrefs.setMind(context, on) } },
+                if (mind) { { picking = "mind" } } else null,
             )
             NoticeRow(
                 "Bem-estar à noite",
-                "${clock(bemestarHour, bemestarMinute)} · gratidão, não é treino",
-                bemestar,
-                { bemestar = it; arm(it) { on -> ReminderPrefs.setBemEstar(context, on) } },
-                if (bemestar) { { picking = "bemestar" } } else null,
+                "${clock(wellbeingHour, wellbeingMinute)} · gratidão, não é treino",
+                wellbeing,
+                { wellbeing = it; arm(it) { on -> ReminderPrefs.setWellbeing(context, on) } },
+                if (wellbeing) { { picking = "wellbeing" } } else null,
             )
         }
         NoticeGroup("Sono / geral") {
@@ -214,16 +214,16 @@ fun NotificationSettings() {
             ReminderPrefs.setMorningTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
-        "mente" -> TimeDialog("Sessão Mente", menteHour, menteMinute, onDismiss = { picking = null }) { h, m ->
-            menteHour = h
-            menteMinute = m
-            ReminderPrefs.setMenteTime(context, h, m)
+        "mind" -> TimeDialog("Sessão Mente", mindHour, mindMinute, onDismiss = { picking = null }) { h, m ->
+            mindHour = h
+            mindMinute = m
+            ReminderPrefs.setMindTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
-        "bemestar" -> TimeDialog("Bem-estar à noite", bemestarHour, bemestarMinute, onDismiss = { picking = null }) { h, m ->
-            bemestarHour = h
-            bemestarMinute = m
-            ReminderPrefs.setBemEstarTime(context, h, m)
+        "wellbeing" -> TimeDialog("Bem-estar à noite", wellbeingHour, wellbeingMinute, onDismiss = { picking = null }) { h, m ->
+            wellbeingHour = h
+            wellbeingMinute = m
+            ReminderPrefs.setWellbeingTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
     }

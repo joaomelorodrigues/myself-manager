@@ -15,16 +15,16 @@ import com.myself.wear.Lisbon
 import com.myself.wear.WatchViewModel
 import com.myself.wear.dayRows
 
-private const val HOME = "inicio"
-private const val SESSION = "sessao"
-private const val LIST = "exercicios"
-private const val SUMMARY = "resumo"
-private const val HOW = "como"
+private const val HOME = "home"
+private const val SESSION = "session"
+private const val LIST = "exercises"
+private const val SUMMARY = "summary"
+private const val HOW = "how"
 
 /**
- * Início → Treino X (→ an exercise) → the workout ⇄ the exercise in focus → the exercise list →
- * the summary. Swiping right goes back;
- * leaving the workout screen keeps the workout running (Início offers to continue it).
+ * Home ("Início") → a workout (→ an exercise) → the workout ⇄ the exercise in focus → the
+ * exercise list → the summary. Swiping right goes back;
+ * leaving the workout screen keeps the workout running (home offers to continue it).
  */
 @Composable
 fun WatchApp(vm: WatchViewModel = viewModel()) {

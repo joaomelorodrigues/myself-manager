@@ -1,7 +1,7 @@
 package com.myself.app.notify
 
-import com.myself.app.treino.GYM_PLAN_ID
-import com.myself.app.treino.programById
+import com.myself.app.workout.GYM_PLAN_ID
+import com.myself.app.workout.programById
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -50,7 +50,7 @@ class ReminderPlanTest {
     }
 
     @Test
-    fun menteReminderMovesToTomorrowWhenDoneToday() {
+    fun mindReminderMovesToTomorrowWhenDoneToday() {
         val morning = LocalDateTime(2026, 11, 10, 7, 0)
         assertEquals(10, nextDailyAlarm(morning, 8, 0).day)
         assertEquals(11, nextDailyAlarm(morning, 8, 0, doneToday = true).day)

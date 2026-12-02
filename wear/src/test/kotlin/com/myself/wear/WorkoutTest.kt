@@ -68,7 +68,7 @@ class WorkoutTest {
     }
 
     @Test
-    fun feitoTicksTheSetAndStartsTheRest() {
+    fun doneTicksTheSetAndStartsTheRest() {
         val workout = fresh().completeSet(t0)
         assertTrue(workout.exercises[0].sets[0].done)
         assertEquals(Rest(t0 + 120_000, 120), workout.rest)
@@ -121,7 +121,7 @@ class WorkoutTest {
     }
 
     @Test
-    fun anyExerciseCanBeOpenedAndSeguinteGoesToTheNextWithSetsLeft() {
+    fun anyExerciseCanBeOpenedAndNextGoesToTheNextWithSetsLeft() {
         var workout = fresh().focus(2)
         assertEquals(2, workout.current)
         workout = workout.completeSet(t0).copy(rest = null)
