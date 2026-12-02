@@ -15,6 +15,8 @@ import com.myself.app.backfill.BackfillCursor
 import com.myself.app.platform.filesPath
 import com.myself.app.shared.R
 import com.myself.app.store.LocalHealthStore
+import com.myself.app.vitals.HistoryBackfillRunner
+import com.myself.app.vitals.HistoryProgress
 
 /**
  * Foreground history export. Health Connect throttles background reads, so

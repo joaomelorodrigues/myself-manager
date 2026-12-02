@@ -27,13 +27,13 @@ import com.myself.app.ui.theme.Lime
 
 /**
  * Workout as a module: the plan, the sessions and Progress (opened from Workout's page), with its
- * card and the week's trained days on Home, the workout in "Your day", its notes ("plan changed")
- * and its reminders (training day, next workout, end of rest).
+ * card and the week's trained days on Home, the workout in "Your day", its notes ("plan changed"),
+ * its reminders (training day, next workout, end of rest) and its folder on the NAS ([WorkoutNas]).
  *
  * The sessions, the active plan and your plans stay in the backup's own fields (their restore
  * depends on the file's version), so this module has no [backup] of its own; they are kept with
  * it off all the same. The watch goes on with its copy of the plan, and a workout done on it is
- * still saved on the phone.
+ * still saved on the phone; it goes to the NAS once Workout is back on.
  */
 object WorkoutModule : AppModule {
     override val id = "workout"
@@ -44,6 +44,7 @@ object WorkoutModule : AppModule {
     override val takesShares = false
     override val backup = null
     override val reminders = setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST)
+    override val nas = WorkoutNas
 
     @Composable
     override fun controller(): ModuleController = workoutModel()

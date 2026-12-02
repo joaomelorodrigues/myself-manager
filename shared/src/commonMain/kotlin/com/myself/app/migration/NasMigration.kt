@@ -1,5 +1,6 @@
 package com.myself.app.migration
 
+import com.myself.app.modules.Modules
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyClient
@@ -14,9 +15,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Renames the app's folders on the NAS ([NAS_FOLDER_RENAMES]) and the files in them, once per
- * phone. Every call that reads or writes those folders runs [ensure] first, so the new folder
- * is never made beside the old one by this phone.
+ * Renames the modules' folders on the NAS ([Modules.nasRenames], each module naming its own) and the
+ * files in them, once per phone. Every call that reads or writes those folders runs [ensure] first
+ * (see [com.myself.app.modules.withModuleNas]), so the new folder is never made beside the old one
+ * by this phone.
  */
 object NasFolderMigration {
     private const val PREFS = "nas_migration"
@@ -69,9 +71,9 @@ object NasFolderMigration {
  * is already there (then the old one stays, and [legacyNasFiles] still reads it). Then the files
  * in the new folder take their new names, unless a file already has that name.
  */
-suspend fun renameNasFolders(session: NasUploadSession) {
+suspend fun renameNasFolders(session: NasUploadSession, renames: List<NasFolderRename> = Modules.nasRenames) {
     val folders = session.listFolders().toSet()
-    for (rename in NAS_FOLDER_RENAMES) {
+    for (rename in renames) {
         var hasNew = rename.new in folders
         if (rename.old in folders && !hasNew) hasNew = refusedIsFalse { session.rename(rename.old, rename.new) }
         if (!hasNew) continue
@@ -85,12 +87,11 @@ suspend fun renameNasFolders(session: NasUploadSession) {
 }
 
 /**
- * Files of [folder] (one of the app's folders, by its new name) that still have an old name or sit
- * in the old folder, as paths below the base folder. Read them before the ones with new names, so
- * a newer copy under the new name wins.
+ * Files of a module's folder ([rename] gives its new and old names) that still have an old name or
+ * sit in the old folder, as paths below the base folder. Read them before the ones with new names,
+ * so a newer copy under the new name wins.
  */
-suspend fun legacyNasFiles(session: NasUploadSession, folder: String): List<String> {
-    val rename = NAS_FOLDER_RENAMES.firstOrNull { it.new == folder } ?: return emptyList()
+suspend fun legacyNasFiles(session: NasUploadSession, rename: NasFolderRename): List<String> {
     val inOld = session.listNames(rename.old).filter { rename.newFileName(it) != null }.map { "${rename.old}/$it" }
     val inNew = session.listNames(rename.new).filter { rename.newFileName(it) != null }.map { "${rename.new}/$it" }
     return inOld + inNew

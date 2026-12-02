@@ -228,8 +228,8 @@ class LegacyNamesTest {
         assertNull(nas.folders["Mente"])
         // Nutrition was already there: the old folder stays, and its plan is still read from it.
         assertEquals<List<String>?>(listOf("plano_nutricao.json", "fasting_choices.json"), nas.folders["Nutricao"])
-        assertEquals(listOf("Nutricao/plano_nutricao.json"), legacyNasFiles(nas, "Nutrition"))
-        assertEquals(emptyList(), legacyNasFiles(nas, "Workouts"))
+        assertEquals(listOf("Nutricao/plano_nutricao.json"), legacyNasFiles(nas, NUTRI_NAS_RENAME))
+        assertEquals(emptyList(), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
         assertEquals<List<String>?>(listOf("health_2026-11-16.json"), nas.folders["Samsung Health"])
     }
 
@@ -238,7 +238,7 @@ class LegacyNamesTest {
         val nas = FakeNas(mutableMapOf("Treinos" to mutableListOf("treino_a.json")), refuse = setOf("Treinos"))
         renameNasFolders(nas)
         assertEquals<List<String>?>(listOf("treino_a.json"), nas.folders["Treinos"])
-        assertEquals(listOf("Treinos/treino_a.json"), legacyNasFiles(nas, "Workouts"))
+        assertEquals(listOf("Treinos/treino_a.json"), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
     }
 
     /** A base folder on the NAS: its subfolders and their files. */

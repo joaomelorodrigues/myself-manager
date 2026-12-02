@@ -8,7 +8,7 @@ It is meant for one person's phones. Android installs by sideloading the APK; th
 
 ## What it uploads
 
-Each file is named `health_YYYY-MM-DD.json` and is written to the destination folder (default `/MyHealth/Samsung Health`). Timestamps are ISO-8601 with the Europe/Lisbon offset. Every record includes its unit and the source app package (`origin.sourcePackage`), which for Samsung Health is usually `com.sec.android.app.shealth`.
+Each file is named `health_YYYY-MM-DD.json` and is written to Health's folder, `Samsung Health` below the base folder (default `/MyHealth/Samsung Health`). This is the Health module's part of the NAS: with Health off, no day is sent (see [Modules](#modules)). Timestamps are ISO-8601 with the Europe/Lisbon offset. Every record includes its unit and the source app package (`origin.sourcePackage`), which for Samsung Health is usually `com.sec.android.app.shealth`.
 
 | Health Connect type | JSON group |
 | --- | --- |
@@ -79,6 +79,17 @@ Animations and thumbnails are © Gym visual — https://gymvisual.com/, used at 
 ## Modules
 
 The app is a skeleton that modules are installed in. **Today** (Home) is the greeting, **Your day** and a card for each module that is on: Workout (the next workout, with Progress beside Workout's title, and the week's trained days), Nutrition (the next meal), Tasks (the task due), Lists, Network (who to get back in touch with), Mind (the session) and Health (last night's sleep and today's steps). There is no bottom bar and no More: a card opens its module, and the module's X (or back) goes back to Today. Workout and Nutrition put the workout and the meals in **Your day**. **Settings** is the gear at the top of Today. **Settings → Modules** turns modules on or off. A module that is off leaves the app: no card, no page, no reminders of its own (training day, next workout and end of rest for Workout; meals, supper, Sunday prep and fasting for Nutrition; the session and evening wellbeing for Mind), and a **Share → Myself** says where to turn Lists on instead of opening it. With Workout off the watch goes on with its copy of the plan, and a workout done on it is still saved on the phone. Nothing is deleted: what it keeps stays on the phone and in the backup, and is there again when it is turned back on. A backup restores each module's data only when the file has it, so an older backup without Mind or Network leaves those alone. The workouts, the active plan and your plans stay in the backup's own fields. Every module is on until it is turned off, so a phone from before modules keeps everything. The switches are in the `modules` preferences (`off`, the ids of the modules that are off).
+
+The NAS works the same way. The app keeps the connection (address, sign-in, the one-time code and the trusted phone), runs the syncs ("Sync now", every 6 hours and around 06:00) and keeps their log and the alert on Today. Each module keeps its own folder below the base folder and decides what goes there:
+
+| Module | Folder | What |
+| --- | --- | --- |
+| Health | `Samsung Health` (and reads `Food Log`) | Every sync sends today, yesterday and any day still waiting; **Settings → Sync** sends past days or all history. Health's page reads the days the phone no longer has. |
+| Workout | `Workouts` | Each session when it finishes and with every sync; a phone without sessions takes them back from there. A sync also refreshes the watch's plan. |
+| Nutrition | `Nutrition` | Takes a newer meal plan put there; sends the day choices (fasting) when they change. |
+| Mind | `Mind` | Sends the day's exercises as they are done. |
+
+Tasks, Lists and Network keep nothing on the NAS (they are in the backup). A module that is off does not touch the NAS: its sync is skipped, and what it has waits on the phone (or, for Health, in Health Connect or Apple Health) until it is back on. With Health off, **Settings → Sync** no longer offers past days, and a sync with nothing to do logs "Nothing to sync."
 
 ## Galaxy Watch (Wear OS)
 

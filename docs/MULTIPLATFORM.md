@@ -22,7 +22,7 @@ job names, receivers, preference files and files on disk carry over on Android.
 
 ## Modules
 
-The app is a skeleton (Home, Settings, the NAS upload) that modules are installed in. A part of
+The app is a skeleton (Home, Settings, the NAS connection and its syncs) that modules are installed in. A part of
 the app that can be turned off in **Settings → Modules** is a module: it implements `AppModule`
 (`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names the modules.
 Home shows a card for each module that is on, in that order; a card opens the module's page, and
@@ -39,6 +39,7 @@ and the backup only go through the interface:
 | `controller()` | Its live side (usually its view model, implementing `ModuleController`): `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import, `dismissNote`. Asked for whether the module is on or off, so an import reaches it either way. |
 | `reminders` | The `ReminderScheduler` actions it owns: not scheduled, and not shown in Settings → Notifications, while it is off. |
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
+| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off), its folders' older names (`renames`, done once per phone) and whether it sends past days (`sendsPastDays`, Health). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
@@ -49,6 +50,18 @@ in its package's `*Module.kt`. Something outside the app that wants a module's p
 reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on. Workout's
 sessions and plans stay in the backup's own fields, as their restore depends on the file's
 version.
+
+The NAS is split the same way. The skeleton keeps the connection (`SettingsRepository`, `signInToNas`
+and the one-time code), the client (`nas/`), `SyncScheduler` and `SyncRunner`, and the log, status
+and alert (`LocalHealthStore`, `nasAlert`). `SyncRunner` runs `ModuleNas.sync` of each module that is
+on and tells the parts as one (`mergeSyncOutcomes`); Health writes its own line in the log with the
+days it sent, and a run nobody logged gets one from the runner. A module names its folder below the
+base folder in its own package (`HEALTH_FOLDER`, `WORKOUT_FOLDER`, `NUTRI_FOLDER`, `MIND_FOLDER`) and
+reads and writes it with `withModuleNas(context, module, folder) { session -> … }`, which opens and
+closes the session, keeps the trusted phone, runs the folder renames first, and does nothing when
+the NAS is not set up or the module is off. Each module's NAS code is in its `*Nas.kt` (Workout's in
+`WorkoutSync.kt`); Health's is `HealthNas.kt` (the sync), `HistoryBackfillRunner.kt` (all history)
+and `VitalsLoader.kt` (days the phone no longer has).
 
 ## Checking that common code is really common
 

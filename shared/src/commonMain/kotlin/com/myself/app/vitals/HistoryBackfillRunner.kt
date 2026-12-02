@@ -1,4 +1,4 @@
-package com.myself.app.sync
+package com.myself.app.vitals
 
 import com.myself.app.backfill.BackfillCursor
 import com.myself.app.backfill.BackfillCursorStore
@@ -8,6 +8,7 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
+import com.myself.app.modules.moduleSwitches
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
@@ -28,6 +29,7 @@ import com.myself.app.platform.minusDays
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
+import com.myself.app.sync.SyncOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -56,9 +58,10 @@ data class HistoryProgress(
  *
  * Android runs it inside `HistoryBackfillWorker` (a foreground WorkManager job, since
  * Health Connect throttles background reads). iOS runs it while the app is open and
- * picks up from the cursor next time.
+ * picks up from the cursor next time. Part of Health's NAS side: nothing while Health is off.
  */
 class HistoryBackfillRunner(context: PlatformContext) {
+    private val switches = context.moduleSwitches()
     private val gateway: HealthGateway = healthGateway(context)
     private val settingsRepository = SettingsRepository(context)
     private val store = LocalHealthStore(context.filesPath)
@@ -79,6 +82,10 @@ class HistoryBackfillRunner(context: PlatformContext) {
     }
 
     private suspend fun runBackfill(at: String, onProgress: suspend (HistoryProgress) -> Unit): SyncOutcome {
+        // Turned off since it was asked for: Health does not touch the NAS. The cursor waits.
+        if (!switches.isOn(VitalsModule.id)) {
+            return done(at, false, false, "Health is off. Turn it on in Settings → Modules to send its history.")
+        }
         val settings = settingsRepository.get()
         if (!settings.isComplete) {
             return done(at, false, false, "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.")
@@ -126,7 +133,7 @@ class HistoryBackfillRunner(context: PlatformContext) {
             client.openSession(
                 username = settings.username,
                 password = settings.password,
-                destinationFolder = settings.healthFolder(),
+                destinationFolder = settings.folder(HEALTH_FOLDER),
                 deviceId = settings.deviceId,
                 deviceName = settings.deviceName,
             )

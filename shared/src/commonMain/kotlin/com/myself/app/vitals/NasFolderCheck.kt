@@ -1,4 +1,4 @@
-package com.myself.app.sync
+package com.myself.app.vitals
 
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.sanitizeNasMessage

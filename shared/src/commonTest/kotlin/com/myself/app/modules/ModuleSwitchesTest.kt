@@ -4,6 +4,8 @@ import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.tasks.TasksModule
+import com.myself.app.nutri.NutriModule
+import com.myself.app.vitals.VitalsModule
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.platform.MemoryPrefs
 import kotlin.test.Test
@@ -51,5 +53,19 @@ class ModuleSwitchesTest {
         // Nothing is owned twice.
         val owned = Modules.all.flatMap { it.reminders }
         assertEquals(owned.size, owned.toSet().size)
+    }
+
+    @Test
+    fun eachModuleOwnsItsFoldersOnTheNas() {
+        assertEquals(
+            mapOf("Treinos" to "Workouts", "Mente" to "Mind", "Nutricao" to "Nutrition"),
+            Modules.nasRenames.associate { it.old to it.new },
+        )
+        assertEquals(listOf("Workouts"), WorkoutModule.nas?.renames?.map { it.new })
+        assertEquals(listOf("Mind"), MindModule.nas?.renames?.map { it.new })
+        assertEquals(listOf("Nutrition"), NutriModule.nas?.renames?.map { it.new })
+        // Only Health sends past days; Tasks, Lists and Network keep nothing on the NAS.
+        assertEquals(listOf(VitalsModule.id), Modules.all.filter { it.nas?.sendsPastDays == true }.map { it.id })
+        assertEquals(listOf("tasks", "lists", "network"), Modules.all.filter { it.nas == null }.map { it.id })
     }
 }

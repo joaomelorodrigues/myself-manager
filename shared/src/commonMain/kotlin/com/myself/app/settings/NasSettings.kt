@@ -19,30 +19,20 @@ data class NasSettings(
             password.isNotBlank() &&
             baseFolder.startsWith("/")
 
-    fun healthFolder(): String = child("Samsung Health")
-    fun foodFolder(): String = child("Food Log")
-    fun workoutFolder(): String = child(WORKOUT_FOLDER)
-    fun nutriFolder(): String = child(NUTRI_FOLDER)
-    fun mindFolder(): String = child(MIND_FOLDER)
-
-    /** The folder the others are in, absolute and without a trailing slash. */
+    /** The folder the modules' folders are in, absolute and without a trailing slash. */
     fun baseFolderPath(): String {
         val root = baseFolder.trim().trimEnd('/').ifBlank { DEFAULT_BASE_FOLDER }
         return if (root.startsWith("/")) root else "/$root"
     }
 
-    private fun child(name: String): String = "${baseFolderPath()}/$name"
+    /** A module's folder [name] (its own, see [com.myself.app.modules.ModuleNas]) below the base folder. */
+    fun folder(name: String): String = "${baseFolderPath()}/$name"
 
     companion object {
         const val DEFAULT_BASE_URL = ""
         const val DEFAULT_BASE_FOLDER = "/MyHealth"
         const val DEFAULT_DEVICE_NAME = "Myself"
         const val DEFAULT_FOLDER = "/MyHealth/Samsung Health"
-
-        /** The app's own folders under the base folder. */
-        const val WORKOUT_FOLDER = "Workouts"
-        const val NUTRI_FOLDER = "Nutrition"
-        const val MIND_FOLDER = "Mind"
 
         fun defaults() = NasSettings(
             baseUrl = DEFAULT_BASE_URL,

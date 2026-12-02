@@ -1,4 +1,4 @@
-package com.myself.app.sync
+package com.myself.app.vitals
 
 import com.myself.app.backfill.alreadyOnNas
 import com.myself.app.backfill.splitByNas
@@ -12,6 +12,7 @@ import com.myself.app.platform.minusDays
 import com.myself.app.platform.plusDays
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.presentSyncLog
+import com.myself.app.sync.nasAlert
 import com.myself.app.testing.FakeHealth
 import com.myself.app.testing.FakeNas
 import com.myself.app.testing.MemoryProfile

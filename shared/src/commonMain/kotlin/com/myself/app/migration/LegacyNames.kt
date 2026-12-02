@@ -1,9 +1,12 @@
 package com.myself.app.migration
 
 import com.myself.app.lists.ListsFile
+import com.myself.app.mind.MIND_FOLDER
 import com.myself.app.mind.MindFile
 import com.myself.app.nutri.DayChoice
 import com.myself.app.nutri.FREE_MODE
+import com.myself.app.nutri.NUTRI_FILE
+import com.myself.app.nutri.NUTRI_FOLDER
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
 import com.myself.app.platform.delete
@@ -19,6 +22,7 @@ import com.myself.app.tasks.TasksFile
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.CustomPlan
 import com.myself.app.workout.WORKOUT_FILE_PREFIX
+import com.myself.app.workout.WORKOUT_FOLDER
 import com.myself.app.workout.WorkoutSession
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -345,8 +349,13 @@ data class NasFolderRename(val old: String, val new: String, val filePrefixes: M
         filePrefixes.entries.firstOrNull { file.startsWith(it.key) }?.let { it.value + file.removePrefix(it.key) }
 }
 
-internal val NAS_FOLDER_RENAMES = listOf(
-    NasFolderRename("Treinos", "Workouts", mapOf(OLD_WORKOUT_FILE_PREFIX to WORKOUT_FILE_PREFIX)),
-    NasFolderRename("Mente", "Mind", mapOf("mente_" to "mind_")),
-    NasFolderRename("Nutricao", "Nutrition", mapOf("plano_nutricao.json" to "nutrition_plan.json")),
-)
+// Each module names its own in its [com.myself.app.modules.ModuleNas.renames].
+
+/** Workout's folder and sessions, by their old names. */
+internal val WORKOUT_NAS_RENAME = NasFolderRename("Treinos", WORKOUT_FOLDER, mapOf(OLD_WORKOUT_FILE_PREFIX to WORKOUT_FILE_PREFIX))
+
+/** Mind's folder and days, by their old names. */
+internal val MIND_NAS_RENAME = NasFolderRename("Mente", MIND_FOLDER, mapOf("mente_" to "mind_"))
+
+/** Nutrition's folder and plan, by their old names. */
+internal val NUTRI_NAS_RENAME = NasFolderRename("Nutricao", NUTRI_FOLDER, mapOf("plano_nutricao.json" to NUTRI_FILE))

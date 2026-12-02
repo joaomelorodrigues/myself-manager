@@ -11,7 +11,6 @@ const val PROTEIN_MIN_G = 120.0
 const val PROTEIN_MAX_G = 165.0
 const val BED_TARGET_MINUTES = 23 * 60 + 30
 const val SPO2_DIP = 88.0
-const val FOOD_FOLDER = "/MyHealth/Food Log"
 
 data class SleepView(
     val hours: Double? = null,

@@ -198,24 +198,29 @@ fun SettingsScreen(
             }
         }
         if (state.settingsComplete) {
+            // Past days are a module's (Health's): offered while one that sends them is on.
+            val pastDays = Modules.all.any { it.id !in modulesOff && it.nas?.sendsPastDays == true }
+            val what = if (pastDays) "Past days" else "Log"
             SettingsCard(
                 "Sync",
                 detail = when {
                     state.syncRunning -> "In progress"
-                    rows.isEmpty() -> "Past days and log"
-                    rows.size == 1 -> "Past days · 1 entry"
-                    else -> "Past days · ${rows.size} entries"
+                    rows.isEmpty() -> if (pastDays) "Past days and log" else "Log"
+                    rows.size == 1 -> "$what · 1 entry"
+                    else -> "$what · ${rows.size} entries"
                 },
                 icon = Res.drawable.ic_stat_sync,
             ) {
-                Text("Send past days. Days without data aren't sent.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(7, 30, 90, 365).forEach { days ->
-                        FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
+                if (pastDays) {
+                    Text("Send past days. Days without data aren't sent.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(7, 30, 90, 365).forEach { days ->
+                            FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
+                        }
+                        FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
                     }
-                    FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
                 }
-                if (state.history.running || state.history.paused || state.history.finished) {
+                if (pastDays && (state.history.running || state.history.paused || state.history.finished)) {
                     Text(
                         buildString {
                             if (state.history.running) append("History in progress. ")

@@ -80,13 +80,13 @@ class SyncWorker(
                 "Myself",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Shows while your health data goes to the NAS."
+            channel.description = "Shows while the app syncs with the NAS."
             manager.createNotificationChannel(channel)
         }
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sync)
             .setContentTitle("Myself")
-            .setContentText("Sending health data to the NAS")
+            .setContentText("Syncing with the NAS")
             .setOngoing(true)
             .build()
     }

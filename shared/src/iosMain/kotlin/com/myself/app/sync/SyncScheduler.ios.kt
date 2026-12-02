@@ -11,6 +11,7 @@ import com.myself.app.platform.onMain
 import com.myself.app.safely
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
+import com.myself.app.vitals.HistoryBackfillRunner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred

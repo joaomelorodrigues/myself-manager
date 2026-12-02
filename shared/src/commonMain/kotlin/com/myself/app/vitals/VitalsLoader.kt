@@ -6,16 +6,13 @@ import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
 import com.myself.app.health.healthGateway
 import com.myself.app.migration.migrateLegacyFiles
-import com.myself.app.nas.NasHttp
-import com.myself.app.nas.SynologyClient
-import com.myself.app.nas.normalizeNasBaseUrl
+import com.myself.app.modules.withModuleNas
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isFile
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
-import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.workout.WorkoutStore
@@ -89,11 +86,11 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
         if (!settings.isComplete) {
             note = "Set up the NAS to read the history."
         } else {
-            val fetchedHealth = downloadMissing(settings, healthMissing, ::healthFileName, cache) { text ->
+            val fetchedHealth = downloadMissing(context, healthMissing, ::healthFileName, cache, HEALTH_FOLDER) { text ->
                 runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() }
             }
             fetchedHealth.values.forEach { (date, document) -> health[date] = document }
-            val fetchedFood = downloadMissing(settings, foodMissing, ::foodFileName, cache, settings.foodFolder()) { text ->
+            val fetchedFood = downloadMissing(context, foodMissing, ::foodFileName, cache, FOOD_FOLDER) { text ->
                 parseFoodLog(text).takeIf { it.logged }
             }
             fetchedFood.values.forEach { (date, parsed) -> food[date] = parsed }
@@ -121,22 +118,20 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
 
 private data class NasFetch<T>(val values: Map<LocalDate, T>, val error: String?)
 
+/** The days in [dates] that the NAS has in [folder], kept in [cache]. Nothing while Health is off. */
 private suspend fun <T> downloadMissing(
-    settings: NasSettings,
+    context: PlatformContext,
     dates: List<LocalDate>,
     nameOf: (LocalDate) -> String,
     cache: VitalsCache,
-    folder: String = settings.healthFolder(),
+    folder: String,
     parse: (String) -> T?,
 ): NasFetch<T> {
     if (dates.isEmpty()) return NasFetch(emptyMap(), null)
     return try {
-        val base = normalizeNasBaseUrl(settings.baseUrl)
-        val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
-        val session = client.openSession(settings.username, settings.password, folder, settings.deviceId, deviceName = settings.deviceName)
-        val found = mutableMapOf<LocalDate, T>()
-        var firstError: String? = null
-        try {
+        withModuleNas(context, VitalsModule, folder) { session ->
+            val found = mutableMapOf<LocalDate, T>()
+            var firstError: String? = null
             val listed = runCatching { session.listNames().toSet() }.getOrDefault(emptySet())
             for (date in dates) {
                 val name = nameOf(date)
@@ -150,10 +145,8 @@ private suspend fun <T> downloadMissing(
                     if (firstError == null) firstError = com.myself.app.workout.simpleMessage(error.message)
                 }
             }
-        } finally {
-            runCatching { session.close() }
-        }
-        NasFetch(found, if (found.isEmpty()) firstError else null)
+            NasFetch(found, if (found.isEmpty()) firstError else null)
+        } ?: NasFetch(emptyMap(), null)
     } catch (error: Exception) {
         NasFetch(
             emptyMap(),

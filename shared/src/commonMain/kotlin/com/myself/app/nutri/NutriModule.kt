@@ -27,7 +27,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Nutrition as a module: the next meal on Home, the day's meals in "Your day", its page, its
- * reminders (meals, supper, Sunday prep and the fasting window) and its field in the backup.
+ * reminders (meals, supper, Sunday prep and the fasting window), its field in the backup and its
+ * folder on the NAS ([NutriNas]).
  */
 object NutriModule : AppModule {
     override val id = "nutri"
@@ -37,6 +38,7 @@ object NutriModule : AppModule {
     override val tint = FoodStart
     override val takesShares = false
     override val backup = NutriBackupSection
+    override val nas = NutriNas
     override val reminders = setOf(
         ReminderScheduler.ACTION_MEAL,
         ReminderScheduler.ACTION_SUPPER,

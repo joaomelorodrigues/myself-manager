@@ -16,9 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
 /**
- * Health (the days read from the phone and the NAS) as a module: its card on Home and its page.
- * It keeps nothing of its own, so it has no field in the backup. Sending the health data to the
- * NAS is part of the app itself and goes on with it off.
+ * Health (the days read from the phone and the NAS) as a module: its card on Home, its page and
+ * its side of the NAS ([HealthNas]: the days sent with every sync, past days and all history).
+ * It keeps nothing of its own, so it has no field in the backup. Turned off, its days are no
+ * longer sent: they wait in Health Connect or Apple Health until it is back on.
  */
 object VitalsModule : AppModule {
     override val id = "vitals"
@@ -28,6 +29,7 @@ object VitalsModule : AppModule {
     override val tint = HeartStart
     override val takesShares = false
     override val backup = null
+    override val nas = HealthNas
 
     @Composable
     override fun controller(): ModuleController = vitalsViewModel()

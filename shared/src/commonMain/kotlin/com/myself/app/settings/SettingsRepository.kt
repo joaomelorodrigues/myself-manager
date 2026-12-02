@@ -34,7 +34,7 @@ class SettingsRepository(context: PlatformContext) {
             .putString(KEY_URL, settings.baseUrl.trim())
             .putString(KEY_USER, settings.username.trim())
             .putString(KEY_PASSWORD, settings.password)
-            .putString(KEY_FOLDER, settings.healthFolder())
+            .putString(KEY_FOLDER, settings.destinationFolder)
             .putString(KEY_BASE, settings.baseFolder.trim().ifBlank { NasSettings.DEFAULT_BASE_FOLDER })
             .putString(KEY_DEVICE_NAME, settings.deviceName.trim().ifBlank { NasSettings.DEFAULT_DEVICE_NAME })
             .putBoolean(KEY_TRUST, settings.trustSelfSigned)
