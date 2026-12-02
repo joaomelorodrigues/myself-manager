@@ -2,6 +2,7 @@ package com.myself.app.vitals
 
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthStoreStatus
+import com.myself.app.platform.isIos
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.testing.FakeHealth
 import com.myself.app.testing.FakeNas
@@ -44,7 +45,7 @@ class HealthNasProblemsTest {
         HealthSync(health, profile, store, problem = { problem = it }, connection = { link = it }) { _, _ -> nas.client() }
 
     @Test
-    fun healthConnectMissingIsHealthsProblemNotTheNass() = runTest {
+    fun theHealthAppMissingIsHealthsProblemNotTheNass() = runTest {
         val missing = object : HealthGateway by FakeHealth() {
             override fun status() = HealthStoreStatus.NOT_INSTALLED
             override fun isAvailable() = false
@@ -52,7 +53,8 @@ class HealthNasProblemsTest {
         val outcome = sync(missing, FakeNas()).run("manual", null, now)
         assertFalse(outcome.success)
         assertNotNull(problem)
-        assertEquals("Health Connect isn't available.", problem)
+        val app = if (isIos) "Apple Health" else "Health Connect"
+        assertEquals("$app isn't available.", problem)
         assertNull(store.snapshot().lastError)
         assertEquals("Health", store.log().first().module)
     }

@@ -151,8 +151,8 @@ class CatalogTest {
     @Test
     fun theBundledCatalogueHasEveryExerciseWithAThumbnail() {
         val onDisk = listOf(
-            "src/commonMain/composeResources/files/catalog",
-            "shared/src/commonMain/composeResources/files/catalog",
+            "../core/src/commonMain/composeResources/files/catalog",
+            "core/src/commonMain/composeResources/files/catalog",
         ).map { it.toPath() }.firstOrNull { systemFileSystem.exists(it / "exercises.json") }
         val text = onDisk?.let { dir -> systemFileSystem.read(dir / "exercises.json") { readUtf8() } }
             ?: readBundledTextBlocking(CATALOG_PATH)

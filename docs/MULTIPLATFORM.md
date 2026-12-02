@@ -8,14 +8,20 @@ are replaced, so new code stays portable.
 
 | Path | What lives there |
 | --- | --- |
-| `shared/src/commonMain/kotlin` | Everything that can be shared: export, NAS client, stores, plans, view models, screens. |
-| `shared/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs, the exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and the meal plan (`files/`). |
-| `shared/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
-| `shared/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS, `MainViewController`. |
-| `shared/src/commonTest/kotlin` | Unit tests. They run on the JVM and in the iOS simulator. |
+| `core/src/commonMain/kotlin` | The skeleton every module builds on: platform helpers, the NAS client and connection, settings and the backup, the module interface (`AppModule`, `Modules`), the reminders' scheduler, the stores and syncs, the app shell (Home, Settings, onboarding) and its theme, and the old names it moves (`migration/`). It imports no module. |
+| `core/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs, the exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and the meal plan (`files/`). Their `Res` class (`com.myself.app.resources`) is public, so every module uses it. |
+| `core/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
+| `core/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS. |
+| `shared/src/commonMain/kotlin` | The modules (Workout, Nutrition, Health, Mind, Tasks, Lists, Network, the watch link), each with its own old names (`migration/Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text), and `appModules`, the list of the modules this build has. |
+| `shared/src/androidMain/kotlin`, `shared/src/iosMain/kotlin` | The modules' platform pieces (phone contacts, the watch link) and, on iOS, `MainViewController` and `IosApp`. |
+| `shared/src/commonTest/kotlin` | Unit tests, the skeleton's included. They run on the JVM and in the iOS simulator. |
 | `shared/src/androidHostTest/kotlin` | Robolectric + Compose UI tests and the Roborazzi screenshots (Android only). |
 | `app/` | The Android application: `MainActivity`, `HealthSyncApp`, the manifest, the launcher icon. |
 | `iosApp/` | The Xcode project that embeds the `Shared` framework. |
+
+`:core` and `:shared` are Gradle modules. `:shared` depends on `:core` with `api`, so `app/`,
+`wear/` and the `Shared` framework see both, and the framework carries `:core`'s resources.
+`:core` depends on no module, so the compiler itself refuses an import of one there.
 
 Package names are the same as before the move (`com.myself.app.*`), so WorkManager
 job names, receivers, preference files and files on disk carry over on Android.
@@ -28,9 +34,9 @@ the app that can be turned off in **Settings → Modules** is a module: it imple
 root package) is the one place that does, and `installModules()` puts them in `Modules.all` first
 thing as the app starts (`HealthSyncApp.onCreate` on Android, `IosApp.onLaunch` on iOS; a test
 does it through `TestApp` or an `init` block). `Modules.all` before that is an error, not an empty
-list. Code in the skeleton's packages (`platform`, `nas`, `settings`, `modules`, `ui`, `export`,
-`health`, `backfill`, `store`, `sync`, `notify`) imports no module's package; a module imports the
-skeleton and, for now, a few other modules (see below).
+list. The skeleton's packages (`platform`, `nas`, `settings`, `modules`, `ui`, `export`,
+`health`, `backfill`, `store`, `sync`, `notify`, `migration`) are in `:core`, which cannot import a
+module; a module imports the skeleton and, for now, a few other modules (see below).
 Home shows a card for each module that is on, in that order until another is chosen in
 Settings → Modules (`ModuleOrder`, `inOrder`: a module the saved order does not name goes after
 the placed ones), and ends with "Add module" (`AddModuleItem`, `AddModulePage`) while some are
@@ -98,6 +104,7 @@ and `VitalsLoader.kt` (days the phone no longer has).
 still compile there. Use one of these to catch them:
 
 ```bash
+./gradlew :core:compileCommonMainKotlinMetadata     # fast, the skeleton's common code only
 ./gradlew :shared:compileCommonMainKotlinMetadata   # fast, common code only
 ./gradlew :shared:compileKotlinIosSimulatorArm64    # full iOS compile
 ./gradlew :shared:testAndroidHostTest               # tests on the JVM (+ Robolectric UI tests)

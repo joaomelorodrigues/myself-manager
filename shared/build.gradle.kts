@@ -51,6 +51,8 @@ kotlin {
             languageSettings.optIn("kotlinx.cinterop.BetaInteropApi")
         }
         commonMain.dependencies {
+            // The skeleton the modules are installed in.
+            api(project(":core"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.animation)
@@ -103,10 +105,9 @@ kotlin {
     }
 }
 
+// The resources (icons, fonts, the exercise animations) are :core's, in its public Res.
 compose.resources {
-    packageOfResClass = "com.myself.app.resources"
-    publicResClass = true
-    generateResClass = always
+    generateResClass = never
 }
 
 tasks.withType<Test>().configureEach {

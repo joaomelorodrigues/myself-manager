@@ -69,8 +69,8 @@ class NutriPlanTest {
      */
     private fun bundledPlan(): NutriPlan {
         val onDisk = listOf(
-            "src/commonMain/composeResources/files/nutri/nutrition_plan.json",
-            "shared/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
+            "../core/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
+            "core/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
         ).map { it.toPath() }.firstOrNull { systemFileSystem.exists(it) }
         val text = onDisk?.let { path -> systemFileSystem.read(path) { readUtf8() } }
             ?: readBundledTextBlocking("files/nutri/nutrition_plan.json")

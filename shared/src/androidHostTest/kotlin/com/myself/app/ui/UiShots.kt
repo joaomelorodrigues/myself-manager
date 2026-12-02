@@ -540,8 +540,8 @@ class UiShots {
         editing: Boolean = false,
     ): NutriUi {
         val file = listOf(
-            java.io.File("src/commonMain/composeResources/files/nutri/nutrition_plan.json"),
-            java.io.File("shared/src/commonMain/composeResources/files/nutri/nutrition_plan.json"),
+            java.io.File("../core/src/commonMain/composeResources/files/nutri/nutrition_plan.json"),
+            java.io.File("core/src/commonMain/composeResources/files/nutri/nutrition_plan.json"),
         ).first { it.isFile }
         return NutriUi(
             plan = decodeNutriPlan(file.readText()),

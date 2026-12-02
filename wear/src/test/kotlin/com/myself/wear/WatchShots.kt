@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /** The phone app's bundled animations (the tests run from wear/). */
-private val BUNDLED_GIFS = File("../shared/src/commonMain/composeResources/files/gifs")
+private val BUNDLED_GIFS = File("../core/src/commonMain/composeResources/files/gifs")
 
 /**
  * The watch screens at the Galaxy Watch6 Classic 43 mm's size (432 px at 340 dpi: 203 dp), written

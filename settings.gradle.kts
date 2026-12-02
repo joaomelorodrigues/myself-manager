@@ -15,6 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "health-sync"
+include(":core")
 include(":shared")
 include(":app")
 include(":wearlink")
