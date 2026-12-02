@@ -1,0 +1,48 @@
+package com.myself.app.modules
+
+import com.myself.app.platform.MemoryPrefs
+import com.myself.app.store.SyncLogEntry
+import com.myself.app.store.presentSyncLog
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class NasProblemsTest {
+    @Test
+    fun eachModuleKeepsItsOwnProblemUntilItIsCleared() {
+        val prefs = MemoryPrefs()
+        val problems = NasProblems(prefs)
+        val before = NasProblems.changes.value
+        problems.set("workout", "1 workout isn't on the NAS yet: Permission denied")
+        assertEquals("1 workout isn't on the NAS yet: Permission denied", NasProblems(prefs).of("workout"))
+        assertNull(problems.of("vitals"))
+        assertTrue(NasProblems.changes.value > before)
+        problems.set("workout", null)
+        assertNull(NasProblems(prefs).of("workout"))
+    }
+
+    @Test
+    fun whatTheNasRefusedIsOnePlainSentence() {
+        assertEquals("The NAS is out of space.", nasProblemLine("The NAS is out of disk space or quota (error 415)."))
+        assertEquals("The NAS account can't write to this folder.", nasProblemLine("This Synology session does not have permission to upload (error 105)."))
+        assertEquals(
+            "Its folder on the NAS isn't valid. Check the base folder in Settings.",
+            nasProblemLine("Synology could not find that folder (error 408). DSM response: {\"code\":408}"),
+        )
+        assertEquals("A file with that name already exists and was not overwritten.", nasProblemLine("A file with that name already exists and was not overwritten (error 414)."))
+    }
+
+    @Test
+    fun aLogLineSaysWhichModuleItIsAbout() {
+        val rows = presentSyncLog(
+            listOf(
+                SyncLogEntry("2026-12-02T10:00:00Z", "manual", true, "Workouts uploaded: 2.", module = "Workout"),
+                SyncLogEntry("2026-12-02T10:00:00Z", "manual", true, "Sync finished.", module = "Health"),
+            ),
+            LocalDate(2026, 12, 2),
+        )
+        assertEquals(listOf("Workout", "Health"), rows.map { it.module })
+    }
+}

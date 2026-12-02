@@ -21,6 +21,8 @@ data class SyncLogRow(
     val summary: String,
     val detail: String?,
     val count: Int,
+    /** The module the line is about, when it says. */
+    val module: String? = null,
 )
 
 /** English short month names, as `DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)` printed them. */
@@ -120,6 +122,7 @@ private fun toRow(entry: SyncLogEntry, count: Int, today: LocalDate): SyncLogRow
         summary = summary,
         detail = logDetail(entry, summary),
         count = count,
+        module = entry.module,
     )
 }
 
@@ -127,6 +130,7 @@ private fun sameFailure(left: SyncLogEntry, right: SyncLogEntry): Boolean =
     logStatus(left) == SyncLogStatus.FAILED &&
         logStatus(right) == SyncLogStatus.FAILED &&
         left.kind == right.kind &&
+        left.module == right.module &&
         left.message == right.message
 
 private fun logDetail(entry: SyncLogEntry, summary: String): String? {

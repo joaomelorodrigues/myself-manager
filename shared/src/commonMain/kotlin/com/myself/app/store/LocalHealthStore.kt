@@ -39,6 +39,8 @@ data class SyncLogEntry(
     val message: String,
     val uploaded: List<String> = emptyList(),
     val queued: List<String> = emptyList(),
+    /** The module the line is about ("Health", "Workout"); null for a run with nothing to do, or from older builds. */
+    val module: String? = null,
 )
 
 @Serializable

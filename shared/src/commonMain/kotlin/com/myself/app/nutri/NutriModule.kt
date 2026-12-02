@@ -12,6 +12,7 @@ import com.myself.app.migration.inEnglish
 import com.myself.app.migration.englishEatenKey
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.nasProblem
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.localTimeNow
 import com.myself.app.resources.Res
@@ -69,6 +70,7 @@ object NutriModule : AppModule {
         val now = localTimeNow()
         val choice = state.todayChoice
         val upcoming = plan?.let { nextAgenda(it, today, now, choice, state.tomorrowChoice) }
+        val problem = nasProblem(this)
         if (plan == null || upcoming == null) {
             HomeItem(
                 label = title,
@@ -77,6 +79,7 @@ object NutriModule : AppModule {
                 onClick = open,
                 modifier = Modifier.testTag("home-nutri"),
                 leading = { HomeIcon(icon, tint) },
+                problem = problem,
             )
             return
         }
@@ -97,6 +100,7 @@ object NutriModule : AppModule {
                 model.openRecipe(upcoming.recipeId, upcoming.servings)
                 open()
             },
+            problem = problem,
         )
     }
 
@@ -123,8 +127,9 @@ private fun RefreshOnResume(model: NutriViewModel) {
 /** The next meal on Home. */
 data class NextMeal(val title: String, val meta: String, val image: String?, val fasting: String? = null)
 
+/** The next meal on Home; [problem] is Nutrition's last problem with the NAS. */
 @Composable
-fun NutriHomeCard(meal: NextMeal, onClick: () -> Unit) {
+fun NutriHomeCard(meal: NextMeal, problem: String? = null, onClick: () -> Unit) {
     HomeItem(
         label = "Next meal",
         title = meal.title,
@@ -139,6 +144,7 @@ fun NutriHomeCard(meal: NextMeal, onClick: () -> Unit) {
             }
         },
         trailing = meal.fasting?.let { fasting -> { AccentChip(fasting.substringBefore(" · "), Lilac) } },
+        problem = problem,
     )
 }
 

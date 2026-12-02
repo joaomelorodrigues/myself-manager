@@ -6,6 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.nasProblem
 import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_health
@@ -37,7 +38,7 @@ object VitalsModule : AppModule {
     @Composable
     override fun Screen(onClose: () -> Unit) = VitalsTab(onClose = onClose)
 
-    /** Last night's sleep, today's steps and protein. */
+    /** Last night's sleep, today's steps and protein; under them, what kept its days off the NAS. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by vitalsViewModel().ui.collectAsStateWithLifecycle()
@@ -51,6 +52,7 @@ object VitalsModule : AppModule {
                 protein = formatGrams(now?.food?.proteinG),
             ),
             onClick = open,
+            problem = nasProblem(this),
         )
     }
 }
@@ -59,7 +61,7 @@ object VitalsModule : AppModule {
 data class TodayVitals(val sleep: String, val steps: String, val protein: String)
 
 @Composable
-fun VitalsHomeCard(today: TodayVitals, onClick: () -> Unit) {
+fun VitalsHomeCard(today: TodayVitals, problem: String? = null, onClick: () -> Unit) {
     HomeItem(
         label = "Health",
         title = if (today.sleep == "—" && today.steps == "—") "No data today" else "Sleep ${today.sleep} · ${today.steps} steps",
@@ -67,5 +69,6 @@ fun VitalsHomeCard(today: TodayVitals, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.testTag("home-vitals"),
         leading = { HomeIcon(Res.drawable.ic_health, HeartStart) },
+        problem = problem,
     )
 }

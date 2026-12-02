@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.nasProblem
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
@@ -64,7 +65,10 @@ object WorkoutModule : AppModule {
         }
     }
 
-    /** The next workout, the one under way or the one done today; below it, the week's trained days. */
+    /**
+     * The next workout, the one under way or the one done today, and what kept sessions off the
+     * NAS; below it, the week's trained days.
+     */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
@@ -76,6 +80,7 @@ object WorkoutModule : AppModule {
             onClick = open,
             modifier = Modifier.testTag("home-workout"),
             leading = { HomeIcon(icon, tint) },
+            problem = nasProblem(this),
         )
         val week = weekOnHome(state)
         if (week.isNotEmpty()) WeekMarks(week)

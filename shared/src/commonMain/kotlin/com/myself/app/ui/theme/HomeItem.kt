@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +46,8 @@ fun HomeIcon(icon: DrawableResource, tint: Color) {
 
 /**
  * The one kind of row the home list uses: a picture or icon on the left, a small label,
- * a title and one line of detail, and a chip, button or chevron on the right.
+ * a title and one line of detail, and a chip, button or chevron on the right. A module's
+ * [problem] with the NAS (from [com.myself.app.modules.nasProblem]) shows under it, in red.
  */
 @Composable
 fun HomeItem(
@@ -57,6 +59,7 @@ fun HomeItem(
     leading: @Composable () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
+    problem: String? = null,
 ) {
     AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
@@ -73,6 +76,16 @@ fun HomeItem(
                 Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (detail != null) {
                     Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (problem != null) {
+                    Text(
+                        problem,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("home-nas-problem"),
+                    )
                 }
             }
             if (trailing != null) {

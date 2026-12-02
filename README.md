@@ -89,7 +89,9 @@ The NAS works the same way. The app keeps the connection (address, sign-in, the 
 | Nutrition | `Nutrition` | Takes a newer meal plan put there; sends the day choices (fasting) when they change. |
 | Mind | `Mind` | Sends the day's exercises as they are done. |
 
-Tasks, Lists and Network keep nothing on the NAS (they are in the backup). A module that is off does not touch the NAS: its sync is skipped, and what it has waits on the phone (or, for Health, in Health Connect or Apple Health) until it is back on. With Health off, **Settings → Sync** no longer offers past days, and a sync with nothing to do logs "Nothing to sync."
+Tasks, Lists and Network keep nothing on the NAS (they are in the backup). A module that is off does not touch the NAS: its sync is skipped, and what it has waits on the phone (or, for Health, in Health Connect or Apple Health) until it is back on. With Health off, **Settings → Sync** no longer offers past days, and a sync with nothing to do logs "Nothing to sync." **Sync now** does not need Health Connect: Health checks it as its part of the sync.
+
+Problems are shown where they are fixed. A problem with the connection itself (password, one-time code, address, the NAS out of reach) is the same for every module: it is at the top of **Settings** and in the alert on Today. A problem of one module is on that module's card on Home, in red, in plain words: Health Connect missing or without permission, days the NAS refused ("2 days are on the phone, not on the NAS yet. The NAS account can't write to this folder."), workouts not uploaded, a Mind day or the Nutrition choices that did not go up. The module's next NAS action that works clears it. Each line of the log in **Settings → Sync** says which module it is about ("Health · Done · Manual").
 
 ## Galaxy Watch (Wear OS)
 

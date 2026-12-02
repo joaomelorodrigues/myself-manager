@@ -59,7 +59,13 @@ days it sent, and a run nobody logged gets one from the runner. A module names i
 base folder in its own package (`HEALTH_FOLDER`, `WORKOUT_FOLDER`, `NUTRI_FOLDER`, `MIND_FOLDER`) and
 reads and writes it with `withModuleNas(context, module, folder) { session -> … }`, which opens and
 closes the session, keeps the trusted phone, runs the folder renames first, and does nothing when
-the NAS is not set up or the module is off. Each module's NAS code is in its `*Nas.kt` (Workout's in
+the NAS is not set up or the module is off. It also puts each failure where it is shown: a failed
+connection (`isConnectionProblem`: sign-in, one-time code, out of reach) in the sync status, for
+the top of Settings and Today; anything else as the module's problem (`NasProblems`, one line per
+module, in plain words via `nasProblemLine`). A block that returns clears the module's problem. Each
+module shows its own on its card on Home: `HomeItem(problem = nasProblem(this))`. Health, which has
+its own session, does the same split in `HealthSync` and `HistoryBackfillRunner`. Every line of the
+sync log names its module (`SyncLogEntry.module`). Each module's NAS code is in its `*Nas.kt` (Workout's in
 `WorkoutSync.kt`); Health's is `HealthNas.kt` (the sync), `HistoryBackfillRunner.kt` (all history)
 and `VitalsLoader.kt` (days the phone no longer has).
 

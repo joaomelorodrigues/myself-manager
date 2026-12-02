@@ -17,6 +17,7 @@ import com.myself.app.mind.MindModule
 import com.myself.app.nutri.NutriModule
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.modules.moduleSwitches
+import com.myself.app.modules.nasProblems
 import com.myself.app.modules.remindersOff
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.filesPath
@@ -57,6 +58,7 @@ class ModulesFlowTest {
     fun tearDown() {
         AppEvents.shared.value = null
         AppEvents.openModule.value = null
+        app.nasProblems().set(WorkoutModule.id, null)
     }
 
     @Composable
@@ -108,6 +110,19 @@ class ModulesFlowTest {
 
     /** Each module's card on Home, in the order of Modules.all. */
     private val cards = listOf("home-workout", "home-nutri", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
+
+    @Test
+    fun aModulesNasProblemShowsOnItsOwnCardUntilItIsCleared() {
+        app.nasProblems().set(WorkoutModule.id, "1 workout isn't on the NAS yet. The NAS account can't write to this folder.")
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithText("1 workout isn't on the NAS yet. The NAS account can't write to this folder.").assertExists()
+        shot("home_nas_problem")
+        // A later upload that works clears it, even from a sync in the background.
+        app.nasProblems().set(WorkoutModule.id, null)
+        settle()
+        rule.onNodeWithText("1 workout isn't on the NAS yet", substring = true).assertDoesNotExist()
+    }
 
     @Test
     fun homeIsTheSkeletonWithACardForEveryModule() {

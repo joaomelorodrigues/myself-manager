@@ -10,6 +10,9 @@ import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.modules.ModuleNas
+import com.myself.app.modules.nasProblemLine
+import com.myself.app.modules.nasProblems
+import com.myself.app.workout.simpleMessage
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyAuthFailed
@@ -35,6 +38,7 @@ import com.myself.app.sync.NasProfile
 import com.myself.app.sync.SyncOutcome
 import com.myself.app.sync.asProfile
 import com.myself.app.sync.defaultNasClient
+import com.myself.app.sync.isConnectionProblem
 import kotlinx.datetime.LocalDate
 import okio.Path
 import kotlin.coroutines.cancellation.CancellationException
@@ -56,20 +60,29 @@ const val FOOD_FOLDER = "Food Log"
 object HealthNas : ModuleNas {
     override val sendsPastDays = true
 
-    override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome =
-        HealthSync(healthGateway(context), SettingsRepository(context).asProfile(), LocalHealthStore(context.filesPath))
-            .run(kind, backfillDays, Clock.System.now())
+    override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome {
+        val problems = context.nasProblems()
+        return HealthSync(
+            healthGateway(context),
+            SettingsRepository(context).asProfile(),
+            LocalHealthStore(context.filesPath),
+            problem = { problems.set(VitalsModule.id, it) },
+        ).run(kind, backfillDays, Clock.System.now())
+    }
 }
 
 /**
  * One health sync: read the Lisbon days for this run, write them to the queue, upload
- * them, and keep the ledger, the last success or error, and the log up to date.
+ * them, and keep the ledger and the log up to date. A failed connection goes in the sync
+ * status (top of Settings, Today); anything else that failed (Health Connect, a day the NAS
+ * refused) is Health's [problem], for its card on Home, cleared by a run that works.
  * [HealthNas] runs it as Health's part of a sync; tests drive it directly.
  */
 internal class HealthSync(
     private val gateway: HealthGateway,
     private val profile: NasProfile,
     private val store: LocalHealthStore,
+    private val problem: (String?) -> Unit = {},
     private val client: (baseUrl: String, trustSelfSigned: Boolean) -> SynologyClient = ::defaultNasClient,
 ) {
     suspend fun run(kind: String, backfillDays: Int?, now: Instant): SyncOutcome {
@@ -80,8 +93,8 @@ internal class HealthSync(
             throw e
         } catch (e: Exception) {
             val message = sanitizeNasMessage(e.message)
-            store.recordError(at, message)
-            store.appendLog(SyncLogEntry(at, kind, false, message))
+            problem(healthProblem(message, waiting = 0))
+            store.appendLog(SyncLogEntry(at, kind, false, message, module = MODULE))
             SyncOutcome(success = false, retry = false, message = message, logged = true)
         }
     }
@@ -97,12 +110,13 @@ internal class HealthSync(
             return finish(
                 kind, at, success = false, retry = false,
                 message = "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.",
+                connection = true,
             )
         }
         val baseUrl = try {
             normalizeNasBaseUrl(settings.baseUrl)
         } catch (e: IllegalArgumentException) {
-            return finish(kind, at, false, false, e.message ?: "NAS URL is not valid.")
+            return finish(kind, at, false, false, e.message ?: "NAS URL is not valid.", connection = true)
         }
         if (!gateway.isAvailable()) {
             return finish(kind, at, false, false, storeUnavailableMessage(gateway))
@@ -279,12 +293,10 @@ internal class HealthSync(
             message,
             uploaded,
             queued,
+            connection = batch.stopped?.isConnectionProblem() == true,
         )
         if (success && readFailures.isNotEmpty()) {
-            store.recordError(
-                at,
-                "Uploaded, with some Health Connect types missing: ${readFailures.joinToString("; ")}",
-            )
+            problem("Some ${gateway.storeName} types couldn't be read. The rest is on the NAS.")
         }
         return outcome
     }
@@ -357,6 +369,7 @@ internal class HealthSync(
             retry = e is SynologyUnreachable,
             message = message,
             queued = files.map { it.first.toString() },
+            connection = e.isConnectionProblem(),
         )
     }
 
@@ -377,9 +390,18 @@ internal class HealthSync(
         message: String,
         uploaded: List<String> = emptyList(),
         queued: List<String> = emptyList(),
+        /** It failed because of the connection itself: the skeleton's to show, not Health's. */
+        connection: Boolean = false,
     ): SyncOutcome {
         val clean = sanitizeNasMessage(message)
-        if (success) store.recordSuccess(at) else store.recordError(at, clean)
+        when {
+            success -> {
+                store.recordSuccess(at)
+                problem(null)
+            }
+            connection -> store.recordError(at, clean)
+            else -> problem(healthProblem(clean, queued.size))
+        }
         store.appendLog(
             SyncLogEntry(
                 at = at,
@@ -388,12 +410,26 @@ internal class HealthSync(
                 message = clean,
                 uploaded = uploaded,
                 queued = queued,
+                module = MODULE,
             ),
         )
         return SyncOutcome(success, retry, clean, logged = true)
     }
 }
 
+
+/** Health's name in the sync log. */
+private val MODULE = VitalsModule.title
+
+/**
+ * A failed Health sync on Health's card: the days it kept on the phone and why the NAS refused
+ * them, or (none kept) what Health Connect or Apple Health said, in plain words.
+ */
+internal fun healthProblem(message: String, waiting: Int): String = when {
+    waiting == 1 -> "1 day is on the phone, not on the NAS yet. ${nasProblemLine(message)}"
+    waiting > 1 -> "$waiting days are on the phone, not on the NAS yet. ${nasProblemLine(message)}"
+    else -> simpleMessage(message)
+}
 
 /**
  * Why a sync cannot read health data. The Android text is unchanged; on iOS it names

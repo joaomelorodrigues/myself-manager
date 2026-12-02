@@ -157,7 +157,8 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    fun syncNow() = contactNas("manual", 0, requireHealth = true)
+    /** Every module that is on syncs; Health checks Health Connect itself and says so on its card. */
+    fun syncNow() = contactNas("manual", 0, requireHealth = false)
 
     fun backfill(days: Int) = contactNas("backfill", days, requireHealth = true)
 
@@ -341,11 +342,13 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             _ui.update { it.copy(banner = NAS_NOT_SET_UP) }
             return
         }
-        if (!state.healthAvailable) {
+        // Past days and all history are Health's: they need Health Connect. A sync does not.
+        val pastDays = kind == "backfill" || kind == "history"
+        if (pastDays && !state.healthAvailable) {
             _ui.update { it.copy(banner = state.healthStatus) }
             return
         }
-        if (!state.dataGranted) {
+        if (pastDays && !state.dataGranted) {
             _ui.update { it.copy(banner = readAccessFirst(state.healthStore)) }
             return
         }

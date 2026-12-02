@@ -253,7 +253,7 @@ fun SettingsScreen(
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(row.timeLabel + if (row.count > 1) "  ×${row.count}" else "")
-                            Text("${statusLabel(row.status)} · ${originLabel(row.trigger)}", style = MaterialTheme.typography.labelLarge)
+                            Text(listOfNotNull(row.module, statusLabel(row.status), originLabel(row.trigger)).joinToString(" · "), style = MaterialTheme.typography.labelLarge)
                             Text(simpleMessage(row.summary))
                             if (open && row.detail != null) {
                                 Text("Technical detail", style = MaterialTheme.typography.labelLarge)
@@ -319,7 +319,10 @@ private fun SettingsCard(
     }
 }
 
-/** Top of Settings: whether the NAS is up to date, the last error in plain words, and the main action. */
+/**
+ * Top of Settings: the connection to the NAS (set up, working, or what failed in plain words) and
+ * the main action. A module's own problems are on its card on Home.
+ */
 @Composable
 private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Unit) {
     val error = state.lastError
@@ -327,7 +330,6 @@ private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Uni
         !state.settingsComplete -> Triple("Only on this phone", "No NAS set up. Everything is saved here.", com.myself.app.ui.theme.Lilac)
         error != null -> Triple("The NAS failed", simpleMessage(error), com.myself.app.ui.theme.HeartStart)
         state.syncRunning -> Triple("Syncing", "Your data is going to the NAS.", com.myself.app.ui.theme.Lilac)
-        state.pendingCount > 0 -> Triple("To send", "${state.pendingCount} ${if (state.pendingCount == 1) "day" else "days"} waiting for the NAS.", com.myself.app.ui.theme.FoodStart)
         else -> Triple("All up to date", state.lastSuccess?.let { "Last time: ${formatWhen(it)}" } ?: "Nothing sent yet.", com.myself.app.ui.theme.Lime)
     }
     com.myself.app.ui.theme.AccentCard(color = tint, modifier = Modifier.fillMaxWidth()) {

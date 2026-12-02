@@ -5,10 +5,17 @@ import com.myself.app.migration.NasFolderRename
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyClient
+import com.myself.app.nas.SynologyException
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
 import com.myself.app.settings.SettingsRepository
+import com.myself.app.store.LocalHealthStore
 import com.myself.app.sync.SyncOutcome
+import com.myself.app.sync.asProfile
+import com.myself.app.sync.isConnectionProblem
+import com.myself.app.sync.recordConnectionFailure
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * What a module keeps on the NAS. The skeleton holds the connection (address, sign-in, the trusted
@@ -33,8 +40,14 @@ interface ModuleNas {
 /**
  * Opens a NAS session for [module] at [folder] (a path below the base folder; the base folder
  * itself when null), runs [block] and closes the session, keeping the phone's device id. Null,
- * without touching the NAS, when the NAS is not set up or the module is off. The folders' one-time
- * renames run first. What the NAS refuses is thrown.
+ * without touching the NAS, when the NAS is not set up or the module is off. The folders'
+ * one-time renames run first.
+ *
+ * It keeps each failure where it is shown, then throws it: a failed connection (sign-in, code,
+ * out of reach) in the sync status, for the top of Settings and Today; anything else the NAS
+ * refused as the module's problem, for its card on Home ([NasProblems]). A [block] that returns
+ * clears the module's problem; one that finds a problem without throwing (a file the NAS refused)
+ * sets it after.
  */
 suspend fun <T> withModuleNas(
     context: PlatformContext,
@@ -45,18 +58,42 @@ suspend fun <T> withModuleNas(
     if (!context.moduleSwitches().isOn(module.id)) return null
     val repository = SettingsRepository(context)
     val settings = repository.get()
-    if (!settings.isComplete) return null
+    val problems = context.nasProblems()
+    if (!settings.isComplete) {
+        problems.set(module.id, null)
+        return null
+    }
+    val status = LocalHealthStore(context.filesPath)
+    val profile = repository.asProfile()
     NasFolderMigration.ensure(context, settings)
     val base = normalizeNasBaseUrl(settings.baseUrl)
-    val session = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned)).openSession(
-        username = settings.username,
-        password = settings.password,
-        destinationFolder = folder?.let(settings::folder) ?: settings.baseFolderPath(),
-        deviceId = settings.deviceId,
-        deviceName = settings.deviceName,
-    )
+    val session = try {
+        SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned)).openSession(
+            username = settings.username,
+            password = settings.password,
+            destinationFolder = folder?.let(settings::folder) ?: settings.baseFolderPath(),
+            deviceId = settings.deviceId,
+            deviceName = settings.deviceName,
+        )
+    } catch (e: SynologyException) {
+        if (e.isConnectionProblem()) recordConnectionFailure(profile, status, settings.deviceId, e) else problems.set(module.id, nasProblemLine(e.message))
+        throw e
+    }
+    // Signed in: whatever was wrong with the connection no longer is.
+    status.clearError()
     try {
-        return block(session)
+        val result = block(session)
+        problems.set(module.id, null)
+        return result
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (e is SynologyException && e.isConnectionProblem()) {
+            recordConnectionFailure(profile, status, settings.deviceId, e)
+        } else {
+            problems.set(module.id, nasProblemLine(e.message))
+        }
+        throw e
     } finally {
         runCatching { session.close() }
         session.deviceId?.let { repository.updateSession(it, otpNeeded = false) }

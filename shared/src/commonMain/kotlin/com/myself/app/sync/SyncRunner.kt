@@ -3,6 +3,8 @@ package com.myself.app.sync
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.ModuleNas
 import com.myself.app.modules.modulesOn
+import com.myself.app.modules.NasProblems
+import com.myself.app.nas.SynologyAuthFailed
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.SynologyDeviceTokenRevoked
@@ -33,41 +35,53 @@ data class SyncOutcome(
     val logged: Boolean = false,
 )
 
+/** A module's part in a sync: its name for the log, and what it does. */
+class SyncPart(val module: String, val nas: ModuleNas)
+
 /**
  * One sync with the NAS, for the platform schedulers: each module that is on does its part
- * ([ModuleNas.sync]) and the parts are told as one. A module that writes its own line in the log
- * does so; otherwise the run gets one here, so "Sync now" always shows what happened.
+ * ([ModuleNas.sync]) and the parts are told as one to the scheduler. Each part has its line in the
+ * log, named after its module: Health writes its own (with the days it sent), the runner writes
+ * the others'. What failed for a module's own reasons is on its card on Home ([NasProblems]); a
+ * failed connection is in the sync status, at the top of Settings and on Today.
  */
 class SyncRunner(
     context: PlatformContext,
-    private val parts: () -> List<ModuleNas> = { context.modulesOn().mapNotNull { it.nas } },
+    private val parts: () -> List<SyncPart> = {
+        context.modulesOn().mapNotNull { module -> module.nas?.let { SyncPart(module.title, it) } }
+    },
     private val store: LocalHealthStore = LocalHealthStore(context.filesPath),
 ) {
     private val appContext = context.appContext
 
     suspend fun run(kind: String, backfillDays: Int?): SyncOutcome = withContext(Dispatchers.IO) {
         val outcomes = parts().mapNotNull { part ->
-            try {
-                part.sync(appContext, kind, backfillDays)
+            val outcome = try {
+                part.nas.sync(appContext, kind, backfillDays)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 SyncOutcome(success = false, retry = false, message = sanitizeNasMessage(e.message))
             }
+            outcome?.let { part.module to it }
         }
-        val outcome = mergeSyncOutcomes(outcomes)
-        if (!outcome.logged) {
-            val at = LisbonTime.format(Clock.System.now())
-            if (outcome.success) store.recordSuccess(at) else store.recordError(at, outcome.message)
-            store.appendLog(SyncLogEntry(at, kind, outcome.success, outcome.message))
+        val at = LisbonTime.format(Clock.System.now())
+        val unlogged = outcomes.filterNot { it.second.logged }
+        for ((module, outcome) in unlogged) {
+            store.appendLog(SyncLogEntry(at, kind, outcome.success, outcome.message.trim(), module = module))
         }
+        if (outcomes.isEmpty()) store.appendLog(SyncLogEntry(at, kind, true, NOTHING_TO_SYNC))
+        val outcome = mergeSyncOutcomes(outcomes.map { it.second })
+        // With no part that keeps the status (Health off), a run that worked is the last success.
+        if (unlogged.isNotEmpty() && !outcome.logged && outcome.success) store.recordSuccess(at)
         outcome
     }
 }
 
 /**
- * The modules' parts of one sync as one: it worked when every part did, is tried again when a part
- * asks for it, and tells the logged part (the one with the days it sent) first.
+ * The modules' parts of one sync as one, for the scheduler: it worked when every part did, is
+ * tried again when a part asks for it, and tells the logged part (the one with the days it sent)
+ * first.
  */
 internal fun mergeSyncOutcomes(outcomes: List<SyncOutcome>): SyncOutcome {
     if (outcomes.isEmpty()) return SyncOutcome(success = true, retry = false, message = NOTHING_TO_SYNC)
@@ -79,6 +93,26 @@ internal fun mergeSyncOutcomes(outcomes: List<SyncOutcome>): SyncOutcome {
         message = ordered.joinToString(" ") { it.message.trim() }.trim(),
         logged = outcomes.any { it.logged },
     )
+}
+
+/**
+ * A failure of the connection itself (sign-in, one-time code, out of reach), the same for every
+ * module: the skeleton shows it. Anything else the NAS refuses (a folder, a file) is the module's.
+ */
+fun SynologyException.isConnectionProblem(): Boolean =
+    this is SynologyTwoFactorRequired || this is SynologyOtpRejected || this is SynologyAuthFailed || this is SynologyUnreachable
+
+/**
+ * Keeps a failed connection where the skeleton shows it (top of Settings, Today), and asks for a
+ * one-time code when DSM wants one, as a sync does.
+ */
+internal fun recordConnectionFailure(profile: NasProfile, store: LocalHealthStore, deviceId: String?, e: SynologyException) {
+    when (e) {
+        is SynologyDeviceTokenRevoked, is SynologyOtpRejected -> profile.updateSession(deviceId = null, otpNeeded = true)
+        is SynologyTwoFactorRequired -> profile.updateSession(deviceId = deviceId, otpNeeded = true)
+        else -> Unit
+    }
+    store.recordError(LisbonTime.format(Clock.System.now()), sanitizeNasMessage(e.message))
 }
 
 internal const val NOTHING_TO_SYNC = "Nothing to sync."

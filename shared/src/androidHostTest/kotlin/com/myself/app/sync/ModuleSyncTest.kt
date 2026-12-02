@@ -34,9 +34,12 @@ class ModuleSyncTest {
         app.moduleSwitches().set(VitalsModule.id, on = true)
     }
 
-    private fun part(outcome: () -> SyncOutcome?) = object : ModuleNas {
-        override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
-    }
+    private fun part(module: String = "Workout", outcome: () -> SyncOutcome?) = SyncPart(
+        module,
+        object : ModuleNas {
+            override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
+        },
+    )
 
     @Test
     fun healthTurnedOffHasNoPartInASync() {
@@ -48,17 +51,39 @@ class ModuleSyncTest {
     }
 
     @Test
-    fun aRunNoModuleLoggedWritesItsOwnLine() = runBlocking {
+    fun eachPartNoModuleLoggedHasItsOwnLineNamedAfterItsModule() = runBlocking {
         val store = LocalHealthStore(app.filesPath)
-        val outcome = SyncRunner(app, parts = { listOf(part { SyncOutcome(true, false, "Workouts uploaded: 2.") }) }).run("manual", null)
+        val outcome = SyncRunner(
+            app,
+            parts = {
+                listOf(
+                    part("Workout") { SyncOutcome(true, false, "Workouts uploaded: 2.") },
+                    part("Mind") { null },
+                )
+            },
+        ).run("manual", null)
         assertTrue(outcome.success)
         assertEquals("Workouts uploaded: 2.", store.log().first().message)
+        assertEquals("Workout", store.log().first().module)
         assertEquals(null, store.snapshot().lastError)
+    }
 
-        val failed = SyncRunner(app, parts = { listOf(part { throw IllegalStateException("Synology login failed") }) }).run("manual", null)
+    @Test
+    fun aModulesFailureIsItsLineNotTheConnectionsError() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        val failed = SyncRunner(app, parts = { listOf(part { throw IllegalStateException("Permission denied") }) }).run("manual", null)
         assertFalse(failed.success)
-        assertEquals("Synology login failed", store.snapshot().lastError)
         assertFalse(store.log().first().success)
+        assertEquals("Workout", store.log().first().module)
+        assertEquals(null, store.snapshot().lastError)
+    }
+
+    @Test
+    fun aRunWithNothingToDoSaysSo() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        SyncRunner(app, parts = { listOf(part { null }) }).run("manual", null)
+        assertEquals(NOTHING_TO_SYNC, store.log().first().message)
+        assertEquals(null, store.log().first().module)
     }
 
     @Test

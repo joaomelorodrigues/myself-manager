@@ -9,6 +9,8 @@ import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.modules.moduleSwitches
+import com.myself.app.modules.nasProblems
+import com.myself.app.workout.simpleMessage
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
@@ -62,6 +64,7 @@ data class HistoryProgress(
  */
 class HistoryBackfillRunner(context: PlatformContext) {
     private val switches = context.moduleSwitches()
+    private val problems = context.nasProblems()
     private val gateway: HealthGateway = healthGateway(context)
     private val settingsRepository = SettingsRepository(context)
     private val store = LocalHealthStore(context.filesPath)
@@ -75,8 +78,8 @@ class HistoryBackfillRunner(context: PlatformContext) {
             throw e
         } catch (e: Exception) {
             val message = sanitizeNasMessage(e.message)
-            store.recordError(at, message)
-            store.appendLog(SyncLogEntry(at, KIND, false, message))
+            problems.set(VitalsModule.id, simpleMessage(message))
+            store.appendLog(SyncLogEntry(at, KIND, false, message, module = VitalsModule.title))
             SyncOutcome(success = false, retry = false, message = message)
         }
     }
@@ -88,12 +91,12 @@ class HistoryBackfillRunner(context: PlatformContext) {
         }
         val settings = settingsRepository.get()
         if (!settings.isComplete) {
-            return done(at, false, false, "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.")
+            return done(at, false, false, "NAS settings are incomplete. Open Settings and save the URL, username, password, and folder.", connection = true)
         }
         val baseUrl = try {
             normalizeNasBaseUrl(settings.baseUrl)
         } catch (e: IllegalArgumentException) {
-            return done(at, false, false, e.message ?: "NAS URL is not valid.")
+            return done(at, false, false, e.message ?: "NAS URL is not valid.", connection = true)
         }
         if (!gateway.isAvailable()) {
             return done(
@@ -139,17 +142,17 @@ class HistoryBackfillRunner(context: PlatformContext) {
             )
         } catch (e: SynologyDeviceTokenRevoked) {
             settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            return done(at, false, false, e.message ?: "Synology device token revoked.")
+            return done(at, false, false, e.message ?: "Synology device token revoked.", connection = true)
         } catch (e: SynologyTwoFactorRequired) {
             settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
-            return done(at, false, false, e.message ?: "Synology needs a one-time code.")
+            return done(at, false, false, e.message ?: "Synology needs a one-time code.", connection = true)
         } catch (e: SynologyOtpRejected) {
             settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            return done(at, false, false, e.message ?: "Synology rejected the one-time code.")
+            return done(at, false, false, e.message ?: "Synology rejected the one-time code.", connection = true)
         } catch (e: SynologyAuthFailed) {
-            return done(at, false, false, e.message ?: "Synology login failed.")
+            return done(at, false, false, e.message ?: "Synology login failed.", connection = true)
         } catch (e: SynologyUnreachable) {
-            return done(at, false, true, e.message ?: "NAS unreachable")
+            return done(at, false, true, e.message ?: "NAS unreachable", connection = true)
         } catch (e: SynologyException) {
             return done(at, false, false, sanitizeNasMessage(e.message))
         }
@@ -201,17 +204,25 @@ class HistoryBackfillRunner(context: PlatformContext) {
             val result = backfill.run(scan, yesterday, at)
             val clean = sanitizeNasMessage(listOfNotNull(result.message, listing.note).joinToString(" "))
             val finishedClean = result.success && !result.retry && result.cursor.errorCount == 0
-            if (finishedClean) store.recordSuccess(at) else store.recordError(at, clean)
-            store.appendLog(SyncLogEntry(at, KIND, finishedClean, clean))
+            when {
+                finishedClean -> {
+                    store.recordSuccess(at)
+                    problems.set(VitalsModule.id, null)
+                }
+                // Paused (out of reach, or Health Connect's limit): it carries on by itself.
+                result.retry -> Unit
+                else -> problems.set(VitalsModule.id, "Some days of your history aren't on the NAS. Run All history again.")
+            }
+            store.appendLog(SyncLogEntry(at, KIND, finishedClean, clean, module = VitalsModule.title))
             SyncOutcome(success = result.success && !result.retry, retry = result.retry, message = clean)
         } catch (e: SynologyDeviceTokenRevoked) {
             settingsRepository.updateSession(deviceId = null, otpNeeded = true)
-            done(at, false, false, e.message ?: "Synology device token revoked.")
+            done(at, false, false, e.message ?: "Synology device token revoked.", connection = true)
         } catch (e: SynologyTwoFactorRequired) {
             settingsRepository.updateSession(deviceId = settings.deviceId, otpNeeded = true)
-            done(at, false, false, e.message ?: "Synology needs a one-time code.")
+            done(at, false, false, e.message ?: "Synology needs a one-time code.", connection = true)
         } catch (e: SynologyUnreachable) {
-            done(at, false, true, e.message ?: "NAS unreachable")
+            done(at, false, true, e.message ?: "NAS unreachable", connection = true)
         } catch (e: SynologyException) {
             done(at, false, false, sanitizeNasMessage(e.message))
         } finally {
@@ -224,10 +235,21 @@ class HistoryBackfillRunner(context: PlatformContext) {
         return DayUpload(success = result.success, transient = result.transient, error = result.error)
     }
 
-    private fun done(at: String, success: Boolean, retry: Boolean, message: String): SyncOutcome {
+    /**
+     * Ends the run. A failed [connection] goes in the sync status (top of Settings, Today); any
+     * other failure is Health's problem, on its card on Home.
+     */
+    private fun done(at: String, success: Boolean, retry: Boolean, message: String, connection: Boolean = false): SyncOutcome {
         val clean = sanitizeNasMessage(message)
-        if (success) store.recordSuccess(at) else store.recordError(at, clean)
-        store.appendLog(SyncLogEntry(at, KIND, success, clean))
+        when {
+            success -> {
+                store.recordSuccess(at)
+                problems.set(VitalsModule.id, null)
+            }
+            connection -> store.recordError(at, clean)
+            else -> problems.set(VitalsModule.id, simpleMessage(clean))
+        }
+        store.appendLog(SyncLogEntry(at, KIND, success, clean, module = VitalsModule.title))
         return SyncOutcome(success, retry, clean)
     }
 

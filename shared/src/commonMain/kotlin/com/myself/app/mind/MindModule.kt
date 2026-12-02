@@ -6,6 +6,7 @@ import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.nasProblem
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
@@ -41,7 +42,7 @@ object MindModule : AppModule {
     override fun Screen(onClose: () -> Unit) = MindScreen(onClose = onClose)
 
     @Composable
-    override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open)
+    override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open, problem = nasProblem(this))
 }
 
 /** The Mind model: one for the whole app, so an import reaches the page Mind shows. */
@@ -62,8 +63,9 @@ internal val MindBackup = BackupSection(
     describe = { file -> if (file.attempts.size == 1) "1 Mind entry" else "${file.attempts.size} Mind entries" },
 )
 
+/** Mind on Home; [problem] is its last problem with the NAS (a day that didn't go up). */
 @Composable
-fun MindHomeCard(onClick: () -> Unit) {
+fun MindHomeCard(problem: String? = null, onClick: () -> Unit) {
     HomeItem(
         label = "Mind",
         title = "Today's session",
@@ -71,5 +73,6 @@ fun MindHomeCard(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.testTag("home-mind"),
         leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
+        problem = problem,
     )
 }
