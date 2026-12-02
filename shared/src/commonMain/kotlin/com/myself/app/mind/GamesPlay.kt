@@ -946,9 +946,9 @@ private fun ClockHandDial(round: ClockHandRound, angle: Float, step: Step, turn:
 // ---------------------------------------------------------------------------------------------
 
 fun sampleBests(): Map<String, GameBest> = mapOf(
-    "jogo-tom" to GameBest(points = 412, streak = 3, level = 5, plays = 6),
-    "jogo-intruso" to GameBest(points = 1240, streak = 9, level = 11, plays = 14),
-    "jogo-eco" to GameBest(points = 380, streak = 5, level = 6, plays = 3),
+    "game-tone" to GameBest(points = 412, streak = 3, level = 5, plays = 6),
+    "game-odd-one-out" to GameBest(points = 1240, streak = 9, level = 11, plays = 14),
+    "game-echo" to GameBest(points = 380, streak = 5, level = 6, plays = 3),
 )
 
 @Composable
@@ -964,14 +964,14 @@ private fun PreviewFrame(id: String, run: GameRun, gain: Gain? = null, body: @Co
 fun GameIntroPreview() {
     Column(Modifier.fillMaxSize()) {
         GameTopBar("Tom certo", true, {}, {})
-        GameIntro(game("jogo-tom"), sampleBests()["jogo-tom"]) {}
+        GameIntro(game("game-tone"), sampleBests()["game-tone"]) {}
     }
 }
 
 @Composable
 fun GameOddOneOutPreview() {
     val board = oddOneOutBoard(7, Random(11))
-    PreviewFrame("jogo-intruso", GameRun(points = 486, streak = 6, bestStreak = 6, level = 8, lives = 2, played = 7, hits = 6)) {
+    PreviewFrame("game-odd-one-out", GameRun(points = 486, streak = 6, bestStreak = 6, level = 8, lives = 2, played = 7, hits = 6)) {
         OddOneOutBoardView(
             board = board,
             step = Step.REVEAL,
@@ -988,7 +988,7 @@ fun GameOddOneOutPreview() {
 fun GameTonePreview() {
     val round = tomRound(4, Random(5))
     val guess = Hsv((round.target.h + 18f) % 360f, (round.target.s - 0.12f).coerceIn(0f, 1f), round.target.v)
-    PreviewFrame("jogo-tom", GameRun(points = 251, streak = 1, bestStreak = 2, level = 4, rounds = 5, played = 3, hits = 2)) {
+    PreviewFrame("game-tone", GameRun(points = 251, streak = 1, bestStreak = 2, level = 4, rounds = 5, played = 3, hits = 2)) {
         TomBoard(round, guess, Step.BUILD, null, 0, {}, {}, {})
     }
 }
@@ -996,7 +996,7 @@ fun GameTonePreview() {
 @Composable
 fun GameRainPreview() {
     val round = rainRound(5, Random(3))
-    PreviewFrame("jogo-chuva", GameRun(points = 214, streak = 4, bestStreak = 4, level = 5, lives = 3, played = 4, hits = 4)) {
+    PreviewFrame("game-rain", GameRun(points = 214, streak = 4, bestStreak = 4, level = 5, lives = 3, played = 4, hits = 4)) {
         RainBoardView(round, Step.SHOW, shown = round.drops.size - 2, picked = null, feedback = null, shake = 0, turn = 0) {}
     }
 }
@@ -1004,7 +1004,7 @@ fun GameRainPreview() {
 @Composable
 fun GameEchoPreview() {
     val chain = ecoChain(ecoLength(5), ecoPads(5), Random(8))
-    PreviewFrame("jogo-eco", GameRun(points = 260, streak = 4, bestStreak = 4, level = 5, lives = 1, played = 6, hits = 4)) {
+    PreviewFrame("game-echo", GameRun(points = 260, streak = 4, bestStreak = 4, level = 5, lives = 1, played = 6, hits = 4)) {
         EcoBoardView(chain, ecoPads(5), Step.SHOW, lit = chain[3], progress = 4, wrong = null, expected = null, feedback = null, shake = 0) {}
     }
 }
@@ -1013,7 +1013,7 @@ fun GameEchoPreview() {
 fun GameClockHandPreview() {
     val round = clockHandRound(4, Random(2))
     val guess = (round.target + 6.5f) % 180f
-    PreviewFrame("jogo-ponteiro", GameRun(points = 238, streak = 2, bestStreak = 2, level = 4, rounds = 5, played = 3, hits = 2), Gain(2, 74)) {
+    PreviewFrame("game-clock-hand", GameRun(points = 238, streak = 2, bestStreak = 2, level = 4, rounds = 5, played = 3, hits = 2), Gain(2, 74)) {
         ClockHandBoardView(
             round = round,
             angle = guess,
@@ -1034,9 +1034,9 @@ fun GameResultsPreview() {
         val guess = round.target.copy(h = (round.target.h + listOf(4f, 9f, 2f, 16f, 7f)[index]) % 360f)
         Recap.Colour(round.target, guess, colourAccuracy(round.target, guess))
     }
-    val outcome = GameOutcome("jogo-tom", points = 431, bestStreak = 3, level = 5, played = 5, hits = 3, accuracy = recaps.map { it.accuracy }.average().toInt())
+    val outcome = GameOutcome("game-tone", points = 431, bestStreak = 3, level = 5, played = 5, hits = 3, accuracy = recaps.map { it.accuracy }.average().toInt())
     Column(Modifier.fillMaxSize()) {
         GameTopBar("Tom certo", true, {}, {})
-        GameResults(game("jogo-tom"), outcome, "Novo recorde!", recaps, sampleBests()["jogo-tom"], {}, {})
+        GameResults(game("game-tone"), outcome, "Novo recorde!", recaps, sampleBests()["game-tone"], {}, {})
     }
 }

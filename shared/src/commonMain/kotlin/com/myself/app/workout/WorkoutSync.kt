@@ -1,11 +1,14 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.NasFolderMigration
+import com.myself.app.migration.legacyNasFiles
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
+import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 
 suspend fun uploadPendingWorkouts(context: PlatformContext): Int {
@@ -14,6 +17,7 @@ suspend fun uploadPendingWorkouts(context: PlatformContext): Int {
     val store = WorkoutStore(context.filesPath)
     val pending = store.pending()
     if (pending.isEmpty()) return 0
+    NasFolderMigration.ensure(context, settings)
     val base = normalizeNasBaseUrl(settings.baseUrl)
     val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
     val session = client.openSession(
@@ -39,31 +43,39 @@ suspend fun uploadPendingWorkouts(context: PlatformContext): Int {
     return sent
 }
 
-/** Pulls treino_*.json when this phone has no local sessions yet. */
+/**
+ * Pulls the workouts on the NAS when this phone has no local sessions yet: `workout_*.json`, and
+ * any still under an older name or in the older folder (read first, so the newer copy wins).
+ */
 suspend fun restoreWorkouts(context: PlatformContext): Int {
     val store = WorkoutStore(context.filesPath)
     if (store.list().isNotEmpty()) return 0
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return 0
+    NasFolderMigration.ensure(context, settings)
     val base = normalizeNasBaseUrl(settings.baseUrl)
     val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
     val session = client.openSession(
         username = settings.username,
         password = settings.password,
-        destinationFolder = settings.workoutFolder(),
+        destinationFolder = settings.baseFolderPath(),
         deviceId = settings.deviceId,
         deviceName = settings.deviceName,
     )
-    var restored = 0
+    val restored = mutableSetOf<String>()
     try {
-        val names = session.listNames().filter { it.startsWith("treino_") && it.endsWith(".json") }
-        for (name in names) {
-            val parsed = decodeWorkoutSession(session.download(name)).copy(uploaded = true)
+        val folder = NasSettings.WORKOUT_FOLDER
+        val current = session.listNames(folder)
+            .filter { it.startsWith(WORKOUT_FILE_PREFIX) && it.endsWith(".json") }
+            .map { "$folder/$it" }
+        val paths = legacyNasFiles(session, folder).filter { it.endsWith(".json") } + current
+        for (path in paths) {
+            val parsed = decodeWorkoutSession(session.download(path)).copy(uploaded = true)
             store.save(parsed)
-            restored += 1
+            restored += parsed.fileName()
         }
     } finally {
         session.close()
     }
-    return restored
+    return restored.size
 }

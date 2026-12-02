@@ -186,7 +186,7 @@ private fun DayPlan(
 ) {
     val choice = DayChoice(state.mode, state.windowStart, state.windowEnd)
     val fastMode = plan.fasting.mode(state.mode)
-    val targetType = if (state.mode == "livre") plan.day(state.day)?.targetType else fastMode?.mealSchedules?.firstOrNull { it.day == state.day }?.targetType
+    val targetType = if (state.mode == FREE_MODE) plan.day(state.day)?.targetType else fastMode?.mealSchedules?.firstOrNull { it.day == state.day }?.targetType
     val target = if (targetType == "trainingDay") plan.targets.trainingDay else plan.targets.restDay
     val totals = dayTotalsFor(plan, state.selectedDate, choice)
     val today = state.isToday
@@ -265,8 +265,8 @@ private fun DayPlan(
         if (state.editingWindow) {
             SegmentedTabs(
                 items = listOf("Livre", "14:10", "16:8"),
-                selected = listOf("livre", "14:10", "16:8").indexOf(state.mode).coerceAtLeast(0),
-                onSelect = { onMode(listOf("livre", "14:10", "16:8")[it]) },
+                selected = listOf(FREE_MODE, "14:10", "16:8").indexOf(state.mode).coerceAtLeast(0),
+                onSelect = { onMode(listOf(FREE_MODE, "14:10", "16:8")[it]) },
                 accent = Ink,
                 track = Ink.copy(alpha = 0.08f),
                 selectedText = Lilac,

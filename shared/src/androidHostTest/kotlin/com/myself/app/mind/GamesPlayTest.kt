@@ -55,7 +55,7 @@ class GamesPlayTest {
 
     @Test
     fun oddOneOutScoresHitsCostsLivesAndEndsOnTheResults() {
-        play("jogo-intruso")
+        play("game-odd-one-out")
         repeat(2) {
             clickDesc("Quadrado ${answer()}")
             assertTrue(dump(), existsAny("Relâmpago.", "Certeiro.", "Apanhado.", "Isso mesmo.", "Bem visto."))
@@ -81,7 +81,7 @@ class GamesPlayTest {
 
     @Test
     fun aTimeoutCountsAsAMiss() {
-        play("jogo-intruso")
+        play("game-odd-one-out")
         tick()
         assertTrue(dump(), exists("O tempo voou."))
         assertTrue(descExists("Vidas 2 de 3"))
@@ -89,7 +89,7 @@ class GamesPlayTest {
 
     @Test
     fun tomScoresByHowCloseTheColourIs() {
-        play("jogo-tom")
+        play("game-tone")
         val (h, _, _) = tomAnswer()
         tick()
         setProgress("Tom", h / 360f)
@@ -114,7 +114,7 @@ class GamesPlayTest {
 
     @Test
     fun rainAsksForTheCountAfterTheLastDrop() {
-        play("jogo-chuva")
+        play("game-rain")
         untilTagClickable("Opção ${answer()}")
         clickTag("Opção ${answer()}")
         assertTrue(dump(), existsPart("Eram "))
@@ -140,7 +140,7 @@ class GamesPlayTest {
 
     @Test
     fun ecoRepeatsTheChainAndAWrongKeyEndsTheStreak() {
-        play("jogo-eco")
+        play("game-echo")
         val chain = answer().split(",")
         assertEquals(3, chain.size)
         untilDescClickable("Tecla ${chain.first()}")
@@ -158,7 +158,7 @@ class GamesPlayTest {
 
     @Test
     fun clockHandScoresDegreesOff() {
-        play("jogo-ponteiro")
+        play("game-clock-hand")
         val target = answer().toFloat()
         tick()
         setProgress("Ponteiro", target)
@@ -181,7 +181,7 @@ class GamesPlayTest {
 
     @Test
     fun playAgainStartsAFreshGame() {
-        play("jogo-intruso")
+        play("game-odd-one-out")
         repeat(3) {
             val right = answer().toInt()
             clickDesc("Quadrado ${if (right == 1) 2 else 1}")
@@ -201,15 +201,15 @@ class GamesPlayTest {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         MindStore(app.filesPath).write(MindFile())
         val model = MindViewModel(app)
-        model.playGame("jogo-eco")
+        model.playGame("game-echo")
         model.engage()
-        model.recordGame(GameOutcome("jogo-tom", 50, 1, 1, 1, 1, 90))
+        model.recordGame(GameOutcome("game-tone", 50, 1, 1, 1, 1, 90))
         assertEquals(0, model.ui.value.file.attempts.size)
-        model.recordGame(GameOutcome("jogo-eco", 120, 3, 4, 6, 3, null))
+        model.recordGame(GameOutcome("game-echo", 120, 3, 4, 6, 3, null))
         val file = model.ui.value.file
-        assertEquals("jogo-eco", file.attempts.single().exercise)
+        assertEquals("game-echo", file.attempts.single().exercise)
         assertEquals("120 pontos · série 3 · nível 4", file.attempts.single().detail)
-        assertEquals(GameBest(120, 3, 4, 1), file.games["jogo-eco"])
+        assertEquals(GameBest(120, 3, 4, 1), file.games["game-echo"])
         assertFalse(model.ui.value.engaged)
         assertEquals(file, MindStore(app.filesPath).read())
         model.back()

@@ -94,7 +94,7 @@ class TrainingPlanTest {
         assertTrue(encoded.contains("\"light\": true"))
         val decoded = decodeWorkoutSession(encoded)
         assertEquals(session.exercises, decoded.exercises)
-        assertEquals("treino_2026-11-09_A.json", decoded.fileName())
+        assertEquals("workout_2026-11-09_A.json", decoded.fileName())
         assertEquals(5.5, decoded.sleepHours)
         assertFalse(decoded.uploaded)
     }

@@ -1,5 +1,7 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.inEnglish
+import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.fileSystem
 import com.myself.app.platform.isFile
@@ -36,7 +38,7 @@ import okio.Path
  */
 
 /** Plans of yours have ids that start with this; the library plans never do. */
-const val CUSTOM_PLAN_PREFIX = "meu-"
+const val CUSTOM_PLAN_PREFIX = "my-"
 
 /** "Sem fim": the plan runs for this many weeks, about ten years. */
 const val ENDLESS_WEEKS = 520
@@ -70,7 +72,7 @@ data class CustomItem(
  */
 @Serializable
 data class CustomDay(
-    /** Stable id, also in the session file name (treino_<date>_<id>.json). */
+    /** Stable id, also in the session file name (workout_<date>_<id>.json). */
     val id: String,
     val label: String,
     val items: List<CustomItem> = emptyList(),
@@ -111,7 +113,7 @@ private val customJson = Json {
 
 fun encodeCustomPlans(plans: List<CustomPlan>): String = customJson.encodeToString(CustomPlansFile(plans = plans))
 
-fun decodeCustomPlans(text: String): List<CustomPlan> = customJson.decodeFromString<CustomPlansFile>(text).plans
+fun decodeCustomPlans(text: String): List<CustomPlan> = customJson.decodeFromString<CustomPlansFile>(text).plans.map { it.inEnglish() }
 
 /** Equipment with nothing to load: a plan made only of these counts its sets in reps, like the home plan. */
 private val NO_LOAD_EQUIPMENT = setOf(
@@ -276,8 +278,12 @@ fun CustomPlan.gifs(): List<String> = days.flatMap { day -> day.items.map { it.g
 
 private val storeLock = SynchronizedObject()
 
-/** Your plans, in filesDir/treino-planos.json. Saving also refreshes [CustomPlanRegistry]. */
+/** Your plans, in filesDir/workout-plans.json. Saving also refreshes [CustomPlanRegistry]. */
 class CustomPlanStore(private val root: Path) {
+    init {
+        migrateLegacyFiles(root)
+    }
+
     private val file = root / FILE_NAME
 
     /** Every plan in the file, deleted ones included. */
@@ -339,7 +345,7 @@ class CustomPlanStore(private val root: Path) {
     }
 
     companion object {
-        const val FILE_NAME = "treino-planos.json"
+        const val FILE_NAME = "workout-plans.json"
     }
 }
 
@@ -392,7 +398,7 @@ object CustomPlanRegistry {
     /** A plan of yours that is not deleted. */
     fun isLive(id: String): Boolean = synchronized(lock) { definitions[id]?.deleted == false }
 
-    /** Your plan when treino-active.json does not name it: the first one not deleted, or null. */
+    /** Your plan when workout-active.json does not name it: the first one not deleted, or null. */
     fun firstLive(): CustomPlan? = synchronized(lock) { _plans.value.firstOrNull { !it.deleted } }
 
     /** The plans not deleted, as programs. */

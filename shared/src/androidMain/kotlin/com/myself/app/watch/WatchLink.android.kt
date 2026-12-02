@@ -1,6 +1,7 @@
 package com.myself.app.watch
 
 import android.content.Context
+import android.net.Uri
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.PutDataRequest
@@ -60,6 +61,10 @@ internal object WatchPublisher {
             .setUrgent()
         data.putDataItem(request).await()
         publishGifs(context, plan)
+        // What an older version published at the old paths; the watch reads the new ones.
+        listOf(WearPaths.Legacy.PLAN, WearPaths.Legacy.GIFS).forEach { path ->
+            runCatching { data.deleteDataItems(Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(path).build()).await() }
+        }
     }
 
     /**

@@ -62,7 +62,7 @@ class MindPlayTest {
 
     @Test
     fun fieldAcceptsCenterAndStarAndRejectsAWrongCenter() {
-        showGame("campo")
+        showGame("visual-field")
         click("Começar")
         answerField(correct = true)
         answerField(correct = false)
@@ -171,7 +171,7 @@ class MindPlayTest {
         val saved = AtomicReference<List<RecallCard>?>(null)
         val live = mutableStateOf(emptyList<RecallCard>())
         show {
-            MindGame("recordar", 0, emptyList(), live.value, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
+            MindGame("recall", 0, emptyList(), live.value, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
         }
         val fields = rule.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("Capital")
@@ -201,7 +201,7 @@ class MindPlayTest {
 
     @Test
     fun switchFollowsTheRuleOnScreen() {
-        showGame("troca")
+        showGame("task-switch")
         repeat(3) {
             val parity = exists("Par ou ímpar?")
             val number = tagged("Número").single().removePrefix("Número ").toInt()
@@ -213,7 +213,7 @@ class MindPlayTest {
 
     @Test
     fun rotationTellsMirrorFromTurn() {
-        showGame("rotacao")
+        showGame("rotation")
         repeat(2) { click(answerHint()) }
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("2/2") == true)
     }
@@ -260,7 +260,7 @@ class MindPlayTest {
         val live = mutableStateOf(cards)
         show {
             val current = live.value
-            MindGame("recordar", 0, emptyList(), current, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
+            MindGame("recall", 0, emptyList(), current, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
         }
         rule.onNode(hasSetTextAction()).performTextInput("Porto")
         click("Verificar")
@@ -274,7 +274,7 @@ class MindPlayTest {
 
     @Test
     fun recallCanLeaveAnEmptyDeck() {
-        showGame("recordar")
+        showGame("recall")
         click("Agora não")
         assertEquals("Sem cartões hoje", finished.get()!!.detail)
         assertTrue(finished.get()!!.skipped)
@@ -282,7 +282,7 @@ class MindPlayTest {
 
     @Test
     fun breathFinishes() {
-        showGame("respirar", breath = 3)
+        showGame("breathe", breath = 3)
         click("Começar 3 min")
         ticks(1)
         assertTrue(dump() + " " + finished.get()?.detail, finished.get()?.detail?.contains("3 min") == true)
@@ -290,7 +290,7 @@ class MindPlayTest {
 
     @Test
     fun handsSlowDownAndThenSettle() {
-        showGame("maos", level = 50)
+        showGame("hands", level = 50)
         click("Começar")
         untilTag("Não")
         click("Não")
@@ -304,7 +304,7 @@ class MindPlayTest {
 
     @Test
     fun mentalArithmeticChecksTheTypedAnswerAndMovesLevel() {
-        showGame("contas")
+        showGame("arithmetic")
         click("0")
         click("Ok")
         val prompt = tagged("Conta").single().removePrefix("Conta ")
@@ -329,7 +329,7 @@ class MindPlayTest {
 
     @Test
     fun changeDetectionComparesTheMarkedSquare() {
-        showGame("mudanca", level = 3)
+        showGame("change-detection", level = 3)
         var previous = ""
         repeat(2) {
             untilNode({
@@ -366,7 +366,7 @@ class MindPlayTest {
 
     @Test
     fun reasoningUsesTheVisibleRelation() {
-        showGame("raciocinio", level = 1)
+        showGame("reasoning", level = 1)
         repeat(2) { click(reasoningAnswer()) }
         assertEquals(finished.get()?.detail, 2, finished.get()?.level)
     }
@@ -385,7 +385,7 @@ class MindPlayTest {
 
     @Test
     fun facesMatchTheDrawingThatWasStudied() {
-        showGame("rostos")
+        showGame("faces")
         val names = mutableMapOf<String, String>()
         repeat(4) { index ->
             val seed = tagged("Desenho").single()
@@ -403,7 +403,7 @@ class MindPlayTest {
     @Test
     fun prospectiveMemoryCountsTheCircleOnce() {
         val intention = AtomicReference<String?>(null)
-        show { MindGame("prospetiva", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onIntention = { intention.set(it) }) }
+        show { MindGame("prospective", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onIntention = { intention.set(it) }) }
         rule.onNode(hasSetTextAction()).performTextInput("se aparecer um círculo então tocar em Cumpri")
         click("Começar a ronda")
         assertEquals("se aparecer um círculo então tocar em Cumpri", intention.get())
@@ -418,7 +418,7 @@ class MindPlayTest {
 
     @Test
     fun openMonitoringNotesASound() {
-        showGame("abrir")
+        showGame("open-monitoring")
         click("Começar 3 min")
         click("Som")
         click("Terminar")
@@ -429,14 +429,14 @@ class MindPlayTest {
     @Test
     fun gratitudeAndWritingStayInTheLocalNote() {
         val notes = mutableListOf<String>()
-        show { MindGame("gratidao", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
+        show { MindGame("gratitude", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
         val fields = rule.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("o sol na janela")
         fields[1].performTextInput("o café")
         fields[2].performTextInput("uma mensagem")
         click("5")
         click("Guardar aqui")
-        assertTrue(notes.single().startsWith("gratidao:"))
+        assertTrue(notes.single().startsWith("gratitude:"))
         assertTrue(notes.single().contains("o sol na janela"))
         assertEquals(5, finished.get()!!.level)
     }
@@ -444,7 +444,7 @@ class MindPlayTest {
     @Test
     fun blankGratitudeIsNotSaved() {
         val notes = mutableListOf<String>()
-        show { MindGame("gratidao", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
+        show { MindGame("gratitude", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
         click("Guardar aqui")
         assertTrue(notes.isEmpty())
         assertEquals(null, finished.get())
@@ -452,7 +452,7 @@ class MindPlayTest {
 
     @Test
     fun openMonitoringWithoutStartingIsSkipped() {
-        showGame("abrir")
+        showGame("open-monitoring")
         click("Terminar")
         assertTrue(finished.get()!!.skipped)
     }

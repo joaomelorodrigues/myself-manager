@@ -35,7 +35,7 @@ data class NutriUi(
     val food: FoodView? = null,
     val loading: Boolean = true,
     val selectedDate: LocalDate = LisbonTime.today(),
-    val mode: String = "livre",
+    val mode: String = FREE_MODE,
     val windowStart: String? = null,
     val windowEnd: String? = null,
     val editingWindow: Boolean = false,
@@ -132,8 +132,8 @@ class NutriViewModel(private val app: PlatformContext) : ViewModel() {
     fun setMode(mode: String) {
         val state = _ui.value
         val plan = state.plan ?: return
-        val choice = if (mode == "livre") {
-            DayChoice("livre")
+        val choice = if (mode == FREE_MODE) {
+            DayChoice(FREE_MODE)
         } else {
             val fast = plan.fasting.mode(mode) ?: return
             com.myself.app.nutri.shiftWindow(fast, DayChoice(mode), 0)

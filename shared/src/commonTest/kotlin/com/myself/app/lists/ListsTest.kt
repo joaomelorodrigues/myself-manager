@@ -29,7 +29,7 @@ class ListsTest {
     fun tearDown() = restoreFileSystem()
 
     private val today = "2026-12-01"
-    private val films = UserList("f", "Filmes", kind = "filmes")
+    private val films = UserList("f", "Filmes", kind = "movies")
     private val anime = UserList("a", "Anime", kind = "anime")
     private val shopping = UserList("c", "Compras")
 
@@ -114,9 +114,9 @@ class ListsTest {
         )
         assertEquals(listOf("3", "2", "1"), collection(items, films, null).map { it.id })
         assertEquals(listOf("3", "1"), collection(items, films, STATE_DONE).map { it.id })
-        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "titulo"), null).map { it.id })
-        assertEquals(listOf("2", "1", "3"), collection(items, films.copy(sort = "ano"), null).map { it.id })
-        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "nota"), null).map { it.id })
+        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "title"), null).map { it.id })
+        assertEquals(listOf("2", "1", "3"), collection(items, films.copy(sort = "year"), null).map { it.id })
+        assertEquals(listOf("1", "3", "2"), collection(items, films.copy(sort = "rating"), null).map { it.id })
     }
 
     @Test
@@ -146,14 +146,14 @@ class ListsTest {
         assertEquals("2 vistos · 1 por ver", listSummary(films, items))
         assertEquals("1 visto · 1 a ver", listSummary(anime, items))
         assertEquals("1 por fazer · 1 feito", listSummary(shopping, items))
-        assertEquals("Vazia", listSummary(UserList("x", "X", kind = "livros"), items))
-        assertEquals("2 lidos", listSummary(UserList("l", "Livros", kind = "livros"), listOf(Item("1", "l", "A", status = STATE_DONE), Item("2", "l", "B", status = STATE_DONE))))
+        assertEquals("Vazia", listSummary(UserList("x", "X", kind = "books"), items))
+        assertEquals("2 lidos", listSummary(UserList("l", "Livros", kind = "books"), listOf(Item("1", "l", "A", status = STATE_DONE), Item("2", "l", "B", status = STATE_DONE))))
     }
 
     @Test
     fun aResultAlreadyKeptIsFoundByItsRecordOrItsTitle() {
         val file = ListsFile(
-            lists = listOf(films, anime, UserList("f2", "Para ver com a Ana", kind = "filmes")),
+            lists = listOf(films, anime, UserList("f2", "Para ver com a Ana", kind = "movies")),
             items = listOf(
                 Item("1", "a", "Frieren", status = STATE_DONE, record = SiteRecord(SOURCE_ANILIST, "154587")),
                 Item("2", "f2", "Dune: Part Two", record = SiteRecord(SOURCE_WIKIPEDIA, "pt:1", year = 2024)),
@@ -494,7 +494,7 @@ class ListsTest {
         val parsed = parseBackup(encodeBackup(BackupFile(lists = data)))
         assertEquals(data, parsed.lists)
         assertTrue(importSummary(parsed, needsPassword = false).contains("2 listas"))
-        assertNull(parseBackup("""{"version": 2, "treinos": [], "rede": []}""").lists)
+        assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").lists)
         assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "Uma"}]}}""").lists)
     }
 

@@ -777,7 +777,7 @@ private val MOBILITY_DOSING = Dosing(
 /** The four at-home plans of the first library, as they were. */
 internal val LEGACY_HOME_PROGRAMS: List<TrainingProgram> = listOf(
     TrainingProgram(
-        id = "casa-corpo",
+        id = "home-full-body",
         name = "Corpo inteiro em casa",
         goal = "Condição física",
         level = "Iniciante",
@@ -813,7 +813,7 @@ internal val LEGACY_HOME_PROGRAMS: List<TrainingProgram> = listOf(
         dosing = BASE_DOSING,
     ),
     TrainingProgram(
-        id = "casa-forca",
+        id = "home-strength",
         name = "Força em casa",
         goal = "Força",
         level = "Intermédio",
@@ -859,7 +859,7 @@ internal val LEGACY_HOME_PROGRAMS: List<TrainingProgram> = listOf(
         dosing = STRENGTH_DOSING,
     ),
     TrainingProgram(
-        id = "casa-hiit",
+        id = "home-hiit",
         name = "HIIT em casa",
         goal = "Cardio",
         level = "Intermédio",
@@ -897,7 +897,7 @@ internal val LEGACY_HOME_PROGRAMS: List<TrainingProgram> = listOf(
         dosing = INTERVAL_DOSING,
     ),
     TrainingProgram(
-        id = "casa-core",
+        id = "home-core",
         name = "Core e mobilidade",
         goal = "Core e mobilidade",
         level = "Iniciante",

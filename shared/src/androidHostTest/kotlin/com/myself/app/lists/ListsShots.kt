@@ -56,13 +56,13 @@ private fun cover(name: String) = "https://capas.test/$name.jpg"
 
 /** Films, anime, books and a shopping list: every kind of card on the start page. */
 internal fun sampleLists(): ListsFile {
-    val films = UserList("filmes", "Filmes", kind = "filmes", color = 5, addAs = STATE_DONE)
+    val films = UserList("movies", "Filmes", kind = "movies", color = 5, addAs = STATE_DONE)
     val anime = UserList("anime", "Anime", kind = "anime", color = 2)
-    val books = UserList("livros", "Livros 2026", kind = "livros", color = 4)
+    val books = UserList("books", "Livros 2026", kind = "books", color = 4)
     val shopping = UserList("shopping", "Compras", color = 3)
-    val games = UserList("jogos", "Jogos", kind = "jogos", color = 0)
+    val games = UserList("games", "Jogos", kind = "games", color = 0)
     fun film(id: String, title: String, year: Int, by: String, status: String, rating: Int? = null, added: String) = Item(
-        id, "filmes", title, status = status, rating = rating, addedOn = added, doneOn = if (status == STATE_DONE) added else null,
+        id, "movies", title, status = status, rating = rating, addedOn = added, doneOn = if (status == STATE_DONE) added else null,
         record = SiteRecord(SOURCE_WIKIPEDIA, "pt:$id", image = cover(id), year = year, subtitle = by),
     )
     return ListsFile(
@@ -74,7 +74,7 @@ internal fun sampleLists(): ListsFile {
             film("f4", "Past Lives", 2023, "Celine Song", STATE_DONE, 5, "2026-11-02"),
             film("f5", "O Padrinho", 1972, "Francis Ford Coppola", STATE_DONE, 5, "2026-10-21"),
             film("f6", "Anatomia de uma Queda", 2023, "Justine Triet", STATE_WANTED, added = "2026-10-12"),
-            Item("f7", "filmes", "Aquele filme que a Rita disse", status = STATE_WANTED, addedOn = "2026-10-02"),
+            Item("f7", "movies", "Aquele filme que a Rita disse", status = STATE_WANTED, addedOn = "2026-10-02"),
             Item(
                 "a1", "anime", "Frieren: Beyond Journey’s End", status = STATE_ONGOING, progress = 19, addedOn = "2026-11-25",
                 record = SiteRecord(
@@ -97,8 +97,8 @@ internal fun sampleLists(): ListsFile {
             ),
             Item("c5", "shopping", "Ovos", done = true, doneOn = "2026-11-30"),
             Item("c6", "shopping", "Azeite", done = true, doneOn = "2026-11-29"),
-            Item("l1", "livros", "The Name of the Wind", status = STATE_ONGOING, progress = 212, addedOn = "2026-11-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL8479867W", image = cover("l1"), year = 2007, subtitle = "Patrick Rothfuss", total = 736)),
-            Item("l2", "livros", "Pedro Páramo", status = STATE_DONE, rating = 4, addedOn = "2026-10-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL1W", image = cover("l2"), year = 1955, subtitle = "Juan Rulfo")),
+            Item("l1", "books", "The Name of the Wind", status = STATE_ONGOING, progress = 212, addedOn = "2026-11-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL8479867W", image = cover("l1"), year = 2007, subtitle = "Patrick Rothfuss", total = 736)),
+            Item("l2", "books", "Pedro Páramo", status = STATE_DONE, rating = 4, addedOn = "2026-10-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL1W", image = cover("l2"), year = 1955, subtitle = "Juan Rulfo")),
         ),
     )
 }
@@ -126,13 +126,13 @@ class ListsShots {
     fun start() = shot("lists-start", sampleListsUi())
 
     @Test
-    fun collection() = shot("lists-collection", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("filmes"))))
+    fun collection() = shot("lists-collection", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("movies"))))
 
     @Test
-    fun collectionFiltered() = shot("lists-collection-watched", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("filmes")), filter = STATE_DONE))
+    fun collectionFiltered() = shot("lists-collection-watched", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("movies")), filter = STATE_DONE))
 
     @Test
-    fun collectionEmpty() = shot("lists-collection-empty", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("jogos"))))
+    fun collectionEmpty() = shot("lists-collection-empty", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("games"))))
 
     @Test
     fun searching() = shot(
@@ -147,7 +147,7 @@ class ListsShots {
     fun searchingOffline() = shot(
         "lists-search-error",
         sampleListsUi().copy(
-            stack = listOf(ListsPage.OpenList("filmes")),
+            stack = listOf(ListsPage.OpenList("movies")),
             searchUi = SearchUi(query = "duna", error = "Sem ligação: tenta de novo quando houver internet.", answered = "duna"),
         ),
     )
@@ -159,7 +159,7 @@ class ListsShots {
     fun item() = shot("lists-item", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("anime"), ListsPage.OpenItem("a1"))))
 
     @Test
-    fun itemWithoutRecord() = shot("lists-item-no-record", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("filmes"), ListsPage.OpenItem("f7"))))
+    fun itemWithoutRecord() = shot("lists-item-no-record", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("movies"), ListsPage.OpenItem("f7"))))
 
     @Test
     fun simpleItem() = shot("lists-item-simple", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("shopping"), ListsPage.OpenItem("c4"))))

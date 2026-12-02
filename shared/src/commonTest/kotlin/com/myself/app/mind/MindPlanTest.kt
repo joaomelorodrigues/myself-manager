@@ -9,15 +9,15 @@ class MindPlanTest {
     @Test
     fun wednesdayIsAFullSessionWithProspectiveMemory() {
         val wednesday = LocalDate.parse("2026-11-11")
-        assertEquals(listOf("respirar", "campo", "rotacao", "schulte", "recordar", "prospetiva"), sessionPlan(wednesday))
+        assertEquals(listOf("breathe", "visual-field", "rotation", "schulte", "recall", "prospective"), sessionPlan(wednesday))
         val oddWednesday = LocalDate.parse("2026-11-18")
-        assertEquals(listOf("respirar", "campo", "mudanca", "recordar", "prospetiva"), sessionPlan(oddWednesday))
+        assertEquals(listOf("breathe", "visual-field", "change-detection", "recall", "prospective"), sessionPlan(oddWednesday))
     }
 
     @Test
     fun fridayIsAFullSession() {
         val friday = LocalDate.parse("2026-11-13")
-        assertEquals(listOf("respirar", "campo", "troca", "gono", "recordar"), sessionPlan(friday))
+        assertEquals(listOf("breathe", "visual-field", "task-switch", "gono", "recall"), sessionPlan(friday))
     }
 
     @Test
@@ -32,11 +32,11 @@ class MindPlanTest {
     fun mondayIncludesSpeedAndNBack() {
         val monday = LocalDate.parse("2026-11-09")
         val plan = sessionPlan(monday)
-        assertEquals("respirar", plan.first())
-        assertEquals("campo", plan[1])
+        assertEquals("breathe", plan.first())
+        assertEquals("visual-field", plan[1])
         assertEquals(true, plan.contains("nback"))
         assertEquals(true, plan.contains("loci"))
-        assertFalse(plan.contains("maos"))
+        assertFalse(plan.contains("hands"))
     }
 
     @Test
@@ -61,7 +61,7 @@ class MindPlanTest {
 
     @Test
     fun backFromARunningExerciseAsksAndDoesNotSave() {
-        val playing = MindPlace(page = "play", exerciseId = "campo", engaged = true)
+        val playing = MindPlace(page = "play", exerciseId = "visual-field", engaged = true)
         val asked = mindBack(playing)
         assertEquals(true, (asked as MindBack.Update).place.confirmLeave)
         assertEquals("play", asked.place.page)
@@ -72,7 +72,7 @@ class MindPlanTest {
 
     @Test
     fun backInASessionReturnsToTheList() {
-        val place = MindPlace(page = "play", queue = listOf("respirar", "campo"), step = 1, exerciseId = "campo")
+        val place = MindPlace(page = "play", queue = listOf("breathe", "visual-field"), step = 1, exerciseId = "visual-field")
         val next = (mindBack(place) as MindBack.Update).place
         assertEquals("hub", next.page)
         assertEquals(null, next.exerciseId)
@@ -81,7 +81,7 @@ class MindPlanTest {
 
     @Test
     fun confirmedLeaveInASessionDoesNotReplayTheLastExercise() {
-        val place = MindPlace(page = "play", queue = listOf("respirar", "campo", "nback"), step = 2, exerciseId = "nback", engaged = true)
+        val place = MindPlace(page = "play", queue = listOf("breathe", "visual-field", "nback"), step = 2, exerciseId = "nback", engaged = true)
         val asked = (mindBack(place) as MindBack.Update).place
         assertEquals(true, asked.confirmLeave)
         val left = leaveExercise(asked)

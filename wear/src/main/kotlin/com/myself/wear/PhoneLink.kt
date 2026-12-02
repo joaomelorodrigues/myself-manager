@@ -36,15 +36,19 @@ class PhoneLink(context: Context) {
     private val app = context.applicationContext
     private val data get() = Wearable.getDataClient(app)
 
-    /** The last plan the phone published, as kept on the watch; null before the first one. */
+    /**
+     * The last plan the phone published, as kept on the watch; null before the first one. A phone
+     * app from before December 2026 publishes it at [WearPaths.Legacy.PLAN]; the newest one wins.
+     */
     suspend fun cachedPlan(): WearPlan? = runCatching {
-        val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(WearPaths.PLAN).build()
-        val buffer = data.getDataItems(uri).await()
-        try {
-            buffer.mapNotNull { item -> item.data?.let { decodePlan(it) } }.maxByOrNull { it.generatedAt }
-        } finally {
-            buffer.release()
-        }
+        listOf(WearPaths.PLAN, WearPaths.Legacy.PLAN).flatMap { path ->
+            val buffer = data.getDataItems(wearUri(path)).await()
+            try {
+                buffer.mapNotNull { item -> item.data?.let { decodePlan(it) } }
+            } finally {
+                buffer.release()
+            }
+        }.maxByOrNull { it.generatedAt }
     }.getOrNull()
 
     /** New plans, and workouts the phone took, while collected. */
@@ -53,12 +57,12 @@ class PhoneLink(context: Context) {
             events.forEach { event ->
                 val path = event.dataItem.uri.path.orEmpty()
                 when {
-                    path == WearPaths.PLAN && event.type == DataEvent.TYPE_CHANGED ->
+                    path in PLAN_PATHS && event.type == DataEvent.TYPE_CHANGED ->
                         event.dataItem.data?.let { decodePlan(it) }?.let { trySend(PhoneEvent.Plan(it)) }
-                    path == WearPaths.GIFS && event.type == DataEvent.TYPE_CHANGED ->
+                    path in GIF_PATHS && event.type == DataEvent.TYPE_CHANGED ->
                         trySend(PhoneEvent.Gifs(event.dataItem.freeze()))
-                    path.startsWith(WearPaths.SESSION_PREFIX) && event.type == DataEvent.TYPE_DELETED ->
-                        sessionKey(path)?.let { (date, day) -> trySend(PhoneEvent.Arrived(date, day)) }
+                    event.type == DataEvent.TYPE_DELETED ->
+                        WearPaths.sessionKey(path)?.let { (date, day) -> trySend(PhoneEvent.Arrived(date, day)) }
                 }
             }
         }
@@ -85,16 +89,21 @@ class PhoneLink(context: Context) {
         true
     }.getOrDefault(false)
 
-    /** The workouts still waiting for the phone (their items are still here), or null if unknown. */
+    /**
+     * The workouts still waiting for the phone (their items are still here), or null if unknown.
+     * Workouts queued by the watch app before December 2026 wait at [WearPaths.Legacy.SESSION_PREFIX].
+     */
     suspend fun waiting(): Set<Pair<String, String>>? = runCatching {
         val local = Wearable.getNodeClient(app).localNode.await().id
-        val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).authority(local).path(WearPaths.SESSION_PREFIX).build()
-        val buffer = data.getDataItems(uri, DataClient.FILTER_PREFIX).await()
-        try {
-            buffer.mapNotNull { sessionKey(it.uri.path.orEmpty()) }.toSet()
-        } finally {
-            buffer.release()
-        }
+        listOf(WearPaths.SESSION_PREFIX, WearPaths.Legacy.SESSION_PREFIX).flatMap { prefix ->
+            val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).authority(local).path(prefix).build()
+            val buffer = data.getDataItems(uri, DataClient.FILTER_PREFIX).await()
+            try {
+                buffer.mapNotNull { WearPaths.sessionKey(it.uri.path.orEmpty()) }
+            } finally {
+                buffer.release()
+            }
+        }.toSet()
     }.getOrNull()
 
     /**
@@ -103,12 +112,13 @@ class PhoneLink(context: Context) {
      */
     suspend fun syncGifs(item: DataItem? = null) {
         val items = item?.let { listOf(it) } ?: runCatching {
-            val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(WearPaths.GIFS).build()
-            val buffer = data.getDataItems(uri).await()
-            try {
-                buffer.map { it.freeze() }
-            } finally {
-                buffer.release()
+            GIF_PATHS.flatMap { path ->
+                val buffer = data.getDataItems(wearUri(path)).await()
+                try {
+                    buffer.map { it.freeze() }
+                } finally {
+                    buffer.release()
+                }
             }
         }.getOrDefault(emptyList())
         items.forEach { dataItem ->
@@ -131,12 +141,10 @@ class PhoneLink(context: Context) {
     private fun decodePlan(bytes: ByteArray): WearPlan? = runCatching { WearJson.decodePlan(bytes.decodeToString()) }.getOrNull()
 
     private companion object {
-        /** `/myself/treino/sessao/2026-11-25_U1` → (2026-11-25, U1). */
-        fun sessionKey(path: String): Pair<String, String>? {
-            val key = path.removePrefix(WearPaths.SESSION_PREFIX).takeIf { it != path } ?: return null
-            val date = key.substringBefore('_', "")
-            val day = key.substringAfter('_', "")
-            return if (date.isEmpty() || day.isEmpty()) null else date to day
-        }
+        /** Where the phone puts the plan and the animations, now and before December 2026. */
+        val PLAN_PATHS = setOf(WearPaths.PLAN, WearPaths.Legacy.PLAN)
+        val GIF_PATHS = listOf(WearPaths.GIFS, WearPaths.Legacy.GIFS)
+
+        fun wearUri(path: String): Uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).path(path).build()
     }
 }

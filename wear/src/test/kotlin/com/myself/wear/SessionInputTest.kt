@@ -62,7 +62,7 @@ class SessionInputTest {
     private val bench = WearExercise(id = "0025", name = "Supino com barra", reps = "8–10", restSeconds = 120, sets = List(3) { WearSet(60.0, 10) })
     private val row = WearExercise(id = "0293", name = "Remada com halteres", reps = "10–12", restSeconds = 90, sets = List(3) { WearSet(22.0, 12) })
     private val day = WearDay("UA", "Treino A", exercises = listOf(bench, row))
-    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "meu-1", days = listOf(day))
+    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "my-1", days = listOf(day))
     private var current by mutableStateOf(startWorkout(plan, day, "2026-11-25", "2026-11-25T18:00:00+00:00"))
 
     /** One click of the Galaxy Watch's bezel: one scroll unit. */

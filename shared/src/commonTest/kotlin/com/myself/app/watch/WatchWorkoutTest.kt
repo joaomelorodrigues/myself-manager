@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 /** The plan the watch trains from, and a workout coming back from it. */
 class WatchWorkoutTest {
     private val plan = CustomPlan(
-        id = "meu-relogio1",
+        id = "my-watch1",
         name = "Ginásio",
         weeks = 12,
         days = listOf(
@@ -152,7 +152,7 @@ class WatchWorkoutTest {
     @Test
     fun aWorkoutFromTheWatchIsSavedLikeOneFromThePhone() {
         val saved = assertNotNull(sessionFromWatch(fromWatch(), existing = null, active = active))
-        assertEquals("treino_2026-11-25_UA.json", saved.fileName())
+        assertEquals("workout_2026-11-25_UA.json", saved.fileName())
         assertEquals(3, saved.week, "the week counts from the plan's start, not the watch's copy")
         assertEquals("Ginásio", saved.planName)
         assertEquals(52, saved.durationMinutes)
@@ -180,7 +180,7 @@ class WatchWorkoutTest {
 
     @Test
     fun aPlanThatIsNoLongerActiveKeepsTheWatchsWeekAndName() {
-        val gone = fromWatch().copy(planId = "meu-apagado", planName = "Antigo", week = 5)
+        val gone = fromWatch().copy(planId = "my-deleted", planName = "Antigo", week = 5)
         val saved = assertNotNull(sessionFromWatch(gone, existing = null, active = active))
         assertEquals(5, saved.week)
         assertEquals("Antigo", saved.planName)

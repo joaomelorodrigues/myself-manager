@@ -10,6 +10,7 @@ import com.myself.app.nutri.agenda
 import com.myself.app.nutri.loadNutriPlan
 import com.myself.app.nutri.supperInsideWindow
 import com.myself.app.nutri.windowOf
+import com.myself.app.migration.LEGACY_ALARM_ACTIONS
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.hhmm
@@ -50,8 +51,8 @@ object ReminderScheduler {
     const val ACTION_FAST_CLOSE = "com.myself.app.FAST_CLOSE"
     const val ACTION_FAST_SUMMARY = "com.myself.app.FAST_SUMMARY"
     const val ACTION_MEAL = "com.myself.app.MEAL"
-    const val ACTION_MIND = "com.myself.app.MENTE"
-    const val ACTION_WELLBEING = "com.myself.app.BEMESTAR"
+    const val ACTION_MIND = "com.myself.app.MIND"
+    const val ACTION_WELLBEING = "com.myself.app.WELLBEING"
 
     val kinds: List<ReminderKind> = listOf(
         ReminderKind(ACTION_TRAIN, 11, NoticeChannel.WORKOUT, "Treino daqui a pouco", "Hoje há treino.", openWorkout = true),
@@ -75,6 +76,8 @@ object ReminderScheduler {
     private fun kindOf(action: String): ReminderKind = byAction.getValue(action)
 
     fun reschedule(context: PlatformContext) {
+        // Alarms an older version set under the old action names would fire beside the new ones.
+        LEGACY_ALARM_ACTIONS.forEach { (action, request) -> ReminderAlarms.cancel(context, action, request) }
         if (ReminderPrefs.trainingEnabled(context)) scheduleTraining(context, afternoon = true) else cancel(context, ACTION_TRAIN)
         if (ReminderPrefs.morningEnabled(context)) scheduleTraining(context, afternoon = false) else cancel(context, ACTION_MORNING)
         if (ReminderPrefs.bedtimeEnabled(context)) scheduleBed(context) else cancel(context, ACTION_BED)

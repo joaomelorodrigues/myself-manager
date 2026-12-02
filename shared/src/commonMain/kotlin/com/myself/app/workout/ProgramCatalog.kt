@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.englishPlanId
 import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
 import kotlinx.datetime.LocalDate
@@ -73,8 +74,11 @@ data class TrainingProgram(
     val custom: Boolean = false,
 )
 
-const val GYM_PLAN_ID = "ginasio-12"
-const val HOME_PLAN_ID = "casa-12"
+const val GYM_PLAN_ID = "gym-12"
+const val HOME_PLAN_ID = "home-12"
+
+/** The first 12-week plan; workouts saved before plans had ids were all this one. */
+const val FULL_BODY_PLAN_ID = "full-body-12"
 
 /**
  * The ready-made gym and home plans (`GymPlan.kt`, `HomePrograms.kt`). They left the app: only plans
@@ -95,18 +99,20 @@ fun programById(id: String): TrainingProgram =
     findProgram(id) ?: PROGRAMS.first { it.id == currentPlanId(id) }
 
 /** A plan the app knows by this exact id, or null. Never falls back to another plan. */
-fun findProgram(id: String): TrainingProgram? =
-    ALL_PROGRAMS.firstOrNull { it.id == id } ?: CustomPlanRegistry.program(id)
+fun findProgram(id: String): TrainingProgram? = englishPlanId(id).let { known ->
+    ALL_PROGRAMS.firstOrNull { it.id == known } ?: CustomPlanRegistry.program(known)
+}
 
 /**
  * The library plan for [id]: itself while it is in the library or is one of your plans, otherwise
  * the new plan of the same kind. Every old gym plan becomes the gym plan, every old at-home plan
  * the home plan; a plan of yours that was deleted becomes the gym plan.
  */
-fun currentPlanId(id: String): String {
+fun currentPlanId(savedId: String): String {
+    val id = englishPlanId(savedId)
     if (PROGRAMS.any { it.id == id }) return id
     if (CustomPlanRegistry.isLive(id)) return id
-    val home = LEGACY_PROGRAMS.firstOrNull { it.id == id }?.home ?: id.startsWith("casa")
+    val home = LEGACY_PROGRAMS.firstOrNull { it.id == id }?.home ?: id.startsWith("home")
     return if (home) HOME_PLAN_ID else GYM_PLAN_ID
 }
 

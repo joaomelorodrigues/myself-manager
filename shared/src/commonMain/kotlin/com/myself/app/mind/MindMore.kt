@@ -746,7 +746,7 @@ internal fun GratitudeGame(onFinished: (PlayResult) -> Unit, onNote: (String, St
         BigButton("Guardar aqui", tint = if (written.isEmpty()) SurfaceHigh else MindAccent) {
             val lines = listOf(one, two, three).filter { it.isNotBlank() }
             if (lines.isEmpty()) return@BigButton
-            onNote("gratidao", lines.joinToString("\n"), mood, mood)
+            onNote("gratitude", lines.joinToString("\n"), mood, mood)
             onFinished(PlayResult(1.0, "Humor $mood", mood))
         }
     }
@@ -782,7 +782,7 @@ internal fun WritingGame(onFinished: (PlayResult) -> Unit, onNote: (String, Stri
             }
             BigButton("Guardar aqui", Modifier.weight(1f), tint = if (text.isBlank()) SurfaceHigh else MindAccent) {
                 if (text.isBlank()) return@BigButton
-                onNote("escrita", text, stress, stress)
+                onNote("expressive-writing", text, stress, stress)
                 onFinished(PlayResult(1.0, "Guardado neste telemóvel · stress $stress", stress))
             }
         }

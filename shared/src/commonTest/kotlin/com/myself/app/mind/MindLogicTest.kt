@@ -85,7 +85,7 @@ class MindLogicTest {
     fun theDayFileSentToTheNasHasScoresOnly() {
         val data = MindFile(
             attempts = listOf(MindAttempt("nback", "2026-11-11T10:00:00Z", 2.0, "N 2", 2)),
-            notes = listOf(PrivateNote("1", "gratidao", "2026-11-11T10:00:00Z", "segredo do diário", 3, 4)),
+            notes = listOf(PrivateNote("1", "gratitude", "2026-11-11T10:00:00Z", "segredo do diário", 3, 4)),
             intentions = listOf(Intention("1", "se chegar a casa então beber água", "2026-11-11")),
         )
         val body = mindDayPayload(data, LocalDate.parse("2026-11-11"))
@@ -96,8 +96,8 @@ class MindLogicTest {
 
     @Test
     fun sessionAdvanceStopsAfterTheLastExercise() {
-        assertEquals(1 to "campo", nextSessionStep(listOf("respirar", "campo"), 0))
-        assertEquals(null, nextSessionStep(listOf("respirar", "campo"), 1))
+        assertEquals(1 to "visual-field", nextSessionStep(listOf("breathe", "visual-field"), 0))
+        assertEquals(null, nextSessionStep(listOf("breathe", "visual-field"), 1))
     }
 
     @Test

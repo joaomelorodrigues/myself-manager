@@ -56,7 +56,7 @@ data class Task(
     val nextId: String? = null,
 )
 
-/** `tarefas/tarefas.json`, and `tarefas` in the backup. Tasks are kept in the order they show. */
+/** `tasks/tasks.json`, and `tasks` in the backup. Tasks are kept in the order they show. */
 @Serializable
 data class TasksFile(
     val projects: List<Project> = emptyList(),
@@ -65,17 +65,17 @@ data class TasksFile(
 
 /** How often a task comes back: key to label. */
 val REPEATS: List<Pair<String, String>> = listOf(
-    "dia" to "Todos os dias",
-    "semana" to "Todas as semanas",
-    "mes" to "Todos os meses",
-    "ano" to "Todos os anos",
+    "daily" to "Todos os dias",
+    "weekly" to "Todas as semanas",
+    "monthly" to "Todos os meses",
+    "yearly" to "Todos os anos",
 )
 
 /** Key to label, highest first. */
 val PRIORITIES: List<Pair<String, String>> = listOf(
-    "alta" to "Alta",
-    "media" to "Média",
-    "baixa" to "Baixa",
+    "high" to "Alta",
+    "medium" to "Média",
+    "low" to "Baixa",
 )
 
 /** The sections a new project starts with: enough for a board. */
@@ -119,13 +119,13 @@ fun dueLabel(due: LocalDate, today: LocalDate): String = when (val days = today.
  */
 fun nextDue(due: LocalDate, repeat: String, today: LocalDate): LocalDate? {
     fun step(date: LocalDate): LocalDate? = when (repeat) {
-        "dia" -> date.plusDays(1)
-        "semana" -> date.plusWeeks(1)
-        "mes" -> date.plusMonths(1)
-        "ano" -> date.plusYears(1)
+        "daily" -> date.plusDays(1)
+        "weekly" -> date.plusWeeks(1)
+        "monthly" -> date.plusMonths(1)
+        "yearly" -> date.plusYears(1)
         else -> null
     }
-    if (repeat == "dia") return maxOf(due, today).plusDays(1)
+    if (repeat == "daily") return maxOf(due, today).plusDays(1)
     var next = step(due) ?: return null
     while (next <= today) next = step(next) ?: return null
     return next

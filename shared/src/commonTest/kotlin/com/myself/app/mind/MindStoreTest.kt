@@ -28,8 +28,8 @@ class MindStoreTest {
         store.write(data)
         assertEquals(data, store.read())
         assertEquals(1, store.attempts("nback").size)
-        assertTrue((root / "mente" / "history.json").readText().contains("\"exercise\":\"nback\""))
-        assertFalse((root / "mente" / "history.json.tmp").exists())
+        assertTrue((root / "mind" / "history.json").readText().contains("\"exercise\":\"nback\""))
+        assertFalse((root / "mind" / "history.json.tmp").exists())
     }
 
     @Test

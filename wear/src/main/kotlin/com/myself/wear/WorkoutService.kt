@@ -52,7 +52,7 @@ class WorkoutService : Service() {
     }
 
     companion object {
-        private const val CHANNEL = "treino"
+        private const val CHANNEL = "workout"
         private const val NOTIFICATION_ID = 7
         private var running = false
         /** What the notification says now: kg and reps don't change it, so the bezel doesn't post. */
@@ -88,6 +88,7 @@ class WorkoutService : Service() {
         private fun notification(context: Context, workout: Workout?): Notification {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Treino em curso", NotificationManager.IMPORTANCE_LOW))
+            if (manager.getNotificationChannel(LegacyNames.WORKOUT_CHANNEL) != null) manager.deleteNotificationChannel(LegacyNames.WORKOUT_CHANNEL)
             val open = PendingIntent.getActivity(
                 context,
                 0,

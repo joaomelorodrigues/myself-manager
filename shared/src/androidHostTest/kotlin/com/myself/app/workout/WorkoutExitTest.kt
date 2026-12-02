@@ -101,7 +101,7 @@ class CancelSheetTest {
 
     @Test
     fun cancelButtonConfirmsBeforeItCancels() {
-        val program = programById("corpo-12")
+        val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var cancelled = false
         var left = false
@@ -152,7 +152,7 @@ class CancelSheetTest {
 
     @Test
     fun finishingWithOpenSetsAsksFirst() {
-        val program = programById("corpo-12")
+        val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var finished = 0
         val session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z")

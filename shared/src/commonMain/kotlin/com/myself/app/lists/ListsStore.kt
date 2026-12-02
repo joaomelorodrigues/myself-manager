@@ -1,5 +1,8 @@
 package com.myself.app.lists
 
+import com.myself.app.migration.inEnglish
+import com.myself.app.migration.migrateLegacyFiles
+import com.myself.app.migration.migrateListsPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
@@ -14,16 +17,20 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
 
-/** Lists and items stay in filesDir (`listas/listas.json`). They are not uploaded. */
+/** Lists and items stay in filesDir (`lists/lists.json`). They are not uploaded. */
 class ListsStore(root: Path) {
-    private val folder = root / "listas"
-    private val file = folder / "listas.json"
+    init {
+        migrateLegacyFiles(root)
+    }
+
+    private val folder = root / "lists"
+    private val file = folder / "lists.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = SynchronizedObject()
 
     fun read(): ListsFile = synchronized(lock) {
         if (!file.isFile) return@synchronized ListsFile()
-        runCatching { json.decodeFromString<ListsFile>(file.readText()) }.getOrDefault(ListsFile())
+        runCatching { json.decodeFromString<ListsFile>(file.readText()).inEnglish() }.getOrDefault(ListsFile())
     }
 
     fun write(data: ListsFile): Unit = synchronized(lock) {
@@ -43,16 +50,18 @@ class ListsStore(root: Path) {
  * Portuguese titles. It stays on the phone and out of the backup.
  */
 object ListsPrefs {
-    private const val FILE = "listas"
+    private const val FILE = "lists"
     private const val TMDB = "tmdb"
 
     fun tmdbKey(context: PlatformContext): String? =
-        context.preferences(FILE).getString(TMDB, null)?.trim()?.takeIf { it.isNotEmpty() }
+        prefs(context).getString(TMDB, null)?.trim()?.takeIf { it.isNotEmpty() }
 
     fun setTmdbKey(context: PlatformContext, key: String?) {
         val clean = key?.trim().orEmpty()
-        val editor = context.preferences(FILE).edit()
+        val editor = prefs(context).edit()
         if (clean.isEmpty()) editor.remove(TMDB) else editor.putString(TMDB, clean)
         editor.apply()
     }
+
+    private fun prefs(context: PlatformContext) = context.preferences(FILE).also { migrateListsPrefs(context, FILE, TMDB) }
 }

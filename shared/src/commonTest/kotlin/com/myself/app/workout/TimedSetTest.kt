@@ -28,12 +28,12 @@ class TimedSetTest {
     fun homeSummaryCountsRepsTimeAndRepRecords() {
         val earlier = listOf(
             WorkoutSession(
-                date = "2026-11-09", week = 1, day = "FSA", finishedAt = "x", planId = "casa-forca",
+                date = "2026-11-09", week = 1, day = "FSA", finishedAt = "x", planId = "home-strength",
                 exercises = listOf(LoggedExercise("0662", "Flexão", "push-up", sets = listOf(LoggedSet(reps = 10, done = true)))),
             ),
         )
         val today = WorkoutSession(
-            date = "2026-11-16", week = 2, day = "FSA", finishedAt = "y", planId = "casa-forca",
+            date = "2026-11-16", week = 2, day = "FSA", finishedAt = "y", planId = "home-strength",
             exercises = listOf(
                 LoggedExercise("0662", "Flexão", "push-up", sets = listOf(LoggedSet(reps = 12, done = true), LoggedSet(reps = 9, done = true), LoggedSet(reps = 20, done = false))),
                 LoggedExercise("3165", "Remada com toalha", "row", sets = listOf(LoggedSet(reps = 10, done = true))),

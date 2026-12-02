@@ -168,7 +168,7 @@ class TimedSetPlayerTest {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         // A plan of yours with intervals: the third exercise is done against the clock.
         val plan = CustomPlan(
-            id = "meu-intervalos",
+            id = "my-intervals",
             name = "Intervalos",
             days = listOf(
                 CustomDay("UF", "Força", listOf(CustomItem("0043", "Agachamento"))),

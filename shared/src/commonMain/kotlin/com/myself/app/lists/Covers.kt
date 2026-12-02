@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.delete
@@ -63,7 +64,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /*
- * Covers. Each one is downloaded the first time it shows and kept in filesDir/listas-capas, so a
+ * Covers. Each one is downloaded the first time it shows and kept in filesDir/list-covers, so a
  * collection looks the same without internet and after the site moves its pictures. In memory they
  * are held at most 600 px on the long side: a grid of posters stays light.
  */
@@ -86,7 +87,11 @@ class CoverCache(
     private val memorySize: Int = 48,
     private val now: () -> Long = ::currentTimeMillis,
 ) : CoverLoader {
-    private val folder = root / "listas-capas"
+    init {
+        migrateLegacyFiles(root)
+    }
+
+    private val folder = root / "list-covers"
     private val lock = SynchronizedObject()
     private val memory = LinkedHashMap<String, ImageBitmap>()
 

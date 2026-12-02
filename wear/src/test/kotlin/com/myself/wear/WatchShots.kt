@@ -78,7 +78,7 @@ class WatchShots {
     private val dayB = WearDay("UB", "Treino B", minutes = 48, exercises = listOf(row, plank))
     private val dayC = WearDay("UC", "Cardio leve", easy = true, minutes = 30, exercises = listOf(plank))
     private val plan = WearPlan(
-        generatedAt = "2026-11-25T14:32:00+00:00", date = "2026-11-25", planId = "meu-1", planName = "Ginásio", week = 3,
+        generatedAt = "2026-11-25T14:32:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Ginásio", week = 3,
         suggestedDay = "UB", doneToday = listOf("UA"), days = listOf(dayA, dayB, dayC),
     )
     private val t0 = 1_795_629_600_000L

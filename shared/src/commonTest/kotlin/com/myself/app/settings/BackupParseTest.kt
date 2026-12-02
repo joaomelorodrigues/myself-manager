@@ -25,12 +25,12 @@ class BackupParseTest {
 
     @Test
     fun missingVersionIsRefused() {
-        assertTrue(rejected("""{"treinos": []}""").contains("não é uma cópia"))
+        assertTrue(rejected("""{"workouts": []}""").contains("não é uma cópia"))
     }
 
     @Test
     fun newerVersionAsksForAnUpdate() {
-        assertTrue(rejected("""{"version": 99, "treinos": []}""").contains("Atualiza"))
+        assertTrue(rejected("""{"version": 99, "workouts": []}""").contains("Atualiza"))
     }
 
     @Test
@@ -40,12 +40,12 @@ class BackupParseTest {
 
     @Test
     fun brokenFieldIsRefused() {
-        assertTrue(rejected("""{"version": 2, "treinos": "x"}""").contains("danificada"))
+        assertTrue(rejected("""{"version": 2, "workouts": "x"}""").contains("danificada"))
     }
 
     @Test
     fun versionOneKeepsPlanAndNutritionUntouched() {
-        val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "treinos": []}""")
+        val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "workouts": []}""")
         assertEquals("Alex", file.profile.name)
         assertNull(file.activePlan)
         assertNull(file.nutri)
@@ -53,14 +53,14 @@ class BackupParseTest {
 
     @Test
     fun oldBackupWithTennisDaysStillImports() {
-        val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "treinos": [], "rede": []}""")
+        val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "workouts": [], "network": []}""")
         assertEquals("Alex", file.profile.name)
         assertEquals(0, file.workouts.size)
     }
 
     @Test
     fun summaryCountsWhatCameIn() {
-        val file = parseBackup("""{"version": 2, "treinos": [], "rede": []}""")
+        val file = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         val line = importSummary(file, needsPassword = true)
         assertTrue(line.startsWith("Cópia importada: 0 treinos"))
         assertTrue(line.contains("palavra-passe"))
@@ -68,7 +68,7 @@ class BackupParseTest {
 
     @Test
     fun summaryOnlyAsksForThePasswordWhenItIsMissing() {
-        val file = parseBackup("""{"version": 2, "treinos": []}""")
+        val file = parseBackup("""{"version": 2, "workouts": []}""")
         assertFalse(importSummary(file, needsPassword = false).contains("palavra-passe"))
     }
 

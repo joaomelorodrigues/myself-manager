@@ -33,31 +33,31 @@ data class Game(
 
 val GAMES: List<Game> = listOf(
     Game(
-        "jogo-tom", "Tom certo",
+        "game-tone", "Tom certo",
         "Memoriza uma cor e refá-la de cabeça.",
         "Fixa a cor enquanto está no ecrã. Depois acerta o tom com os controlos: quanto mais perto, mais pontos.",
         lives = null, rounds = 5,
     ),
     Game(
-        "jogo-intruso", "O intruso",
+        "game-odd-one-out", "O intruso",
         "Um quadrado não é igual aos outros.",
         "Toca no quadrado diferente antes de a barra acabar. A cada nível há mais quadrados e a diferença encolhe.",
         lives = 3, rounds = null,
     ),
     Game(
-        "jogo-chuva", "Chuva de pontos",
+        "game-rain", "Chuva de pontos",
         "Os pontos caem um a um. Quantos foram?",
         "Conta os pontos à medida que caem e escolhe o total. Cada nível é mais rápido e as opções ficam mais próximas.",
         lives = 3, rounds = null,
     ),
     Game(
-        "jogo-eco", "Eco",
+        "game-echo", "Eco",
         "As teclas acendem por ordem. Repete-as.",
         "Vê as teclas a acender e toca nelas pela mesma ordem. Cada acerto junta mais uma à cadeia.",
         lives = 3, rounds = null,
     ),
     Game(
-        "jogo-ponteiro", "Ponteiro",
+        "game-clock-hand", "Ponteiro",
         "Fixa uma inclinação e devolve-a de memória.",
         "Vês um ponteiro inclinado durante uns segundos. Depois roda-o até ao mesmo ângulo.",
         lives = null, rounds = 5,

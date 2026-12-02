@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A plan of yours: two strength workouts and one of easy cardio, in that order. */
-internal fun samplePlan(id: String = "meu-teste01"): CustomPlan {
+internal fun samplePlan(id: String = "my-test01"): CustomPlan {
     val catalog = parseCatalog(SAMPLE_CATALOG)
     fun item(exerciseId: String, sets: Int, reps: String, rest: String, note: String = "") =
         catalog.byId(exerciseId)!!.toCustomItem().copy(sets = sets, reps = reps, rest = rest, note = note)
@@ -29,7 +29,7 @@ internal fun samplePlan(id: String = "meu-teste01"): CustomPlan {
 class CustomPlansTest {
     @Test
     fun jsonRoundTripKeepsEverything() {
-        val plans = listOf(samplePlan(), samplePlan("meu-teste02").copy(weeks = null, deleted = true, copiedFrom = GYM_PLAN_ID))
+        val plans = listOf(samplePlan(), samplePlan("my-test02").copy(weeks = null, deleted = true, copiedFrom = GYM_PLAN_ID))
         val text = encodeCustomPlans(plans)
         assertEquals(plans, decodeCustomPlans(text))
         // "deleted" and "copiedFrom" stay out of the file while they say nothing.
@@ -41,7 +41,7 @@ class CustomPlansTest {
     /** Files from before workouts left the weekdays still read: their "weekday" is ignored. */
     @Test
     fun unknownFieldsAreIgnored() {
-        val text = """{"version": 1, "plans": [{"id": "meu-x", "name": "X", "future": 3, "days": [{"id": "U1", "weekday": 2, "label": "A", "items": [{"exerciseId": "0025", "name": "Bench", "extra": true}]}]}]}"""
+        val text = """{"version": 1, "plans": [{"id": "my-x", "name": "X", "future": 3, "days": [{"id": "U1", "weekday": 2, "label": "A", "items": [{"exerciseId": "0025", "name": "Bench", "extra": true}]}]}]}"""
         val plan = decodeCustomPlans(text).single()
         assertEquals(12, plan.weeks)
         assertEquals("10–12", plan.days.single().items.single().reps)
@@ -132,7 +132,7 @@ class CustomPlansTest {
         assertFalse(samplePlan().toProgram().home)
         val catalog = parseCatalog(SAMPLE_CATALOG)
         val bodyWeight = CustomPlan(
-            id = "meu-casa",
+            id = "my-home",
             name = "Casa",
             days = listOf(CustomDay("U1", "A", listOf(catalog.byId("0464")!!.toCustomItem(), catalog.byId("9999")!!.toCustomItem()))),
         )
@@ -147,7 +147,7 @@ class CustomPlansTest {
         assertEquals("Força 2 dias", session.planName)
         assertEquals(listOf(4, 3, 3), session.exercises.map { it.sets.size })
         assertEquals(listOf("0043", "0025", "0464"), session.exercises.map { it.id })
-        assertEquals("treino_2026-11-16_Uaaaaa0.json", session.fileName())
+        assertEquals("workout_2026-11-16_Uaaaaa0.json", session.fileName())
     }
 
     @Test

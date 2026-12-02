@@ -1,5 +1,6 @@
 package com.myself.app.network
 
+import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.mkdirs
@@ -18,7 +19,11 @@ internal data class PeopleFile(val people: List<Person> = emptyList())
 
 /** Contacts stay in filesDir. They are not uploaded. */
 class NetworkStore(root: Path) {
-    private val folder = root / "rede"
+    init {
+        migrateLegacyFiles(root)
+    }
+
+    private val folder = root / "network"
     private val file = folder / "people.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = SynchronizedObject()

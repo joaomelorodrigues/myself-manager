@@ -57,17 +57,17 @@ class TasksTest {
     @Test
     fun theNextOccurrenceIsOnePeriodOnAndNeverInThePast() {
         val due = LocalDate(2026, 11, 13)
-        assertEquals(LocalDate(2026, 11, 14), nextDue(due, "dia", today))
-        assertEquals(LocalDate(2026, 11, 20), nextDue(due, "semana", today))
-        assertEquals(LocalDate(2026, 12, 13), nextDue(due, "mes", today))
-        assertEquals(LocalDate(2027, 11, 13), nextDue(due, "ano", today))
+        assertEquals(LocalDate(2026, 11, 14), nextDue(due, "daily", today))
+        assertEquals(LocalDate(2026, 11, 20), nextDue(due, "weekly", today))
+        assertEquals(LocalDate(2026, 12, 13), nextDue(due, "monthly", today))
+        assertEquals(LocalDate(2027, 11, 13), nextDue(due, "yearly", today))
         // Completed early: still one period after its own day.
-        assertEquals(LocalDate(2026, 11, 27), nextDue(LocalDate(2026, 11, 20), "semana", today))
+        assertEquals(LocalDate(2026, 11, 27), nextDue(LocalDate(2026, 11, 20), "weekly", today))
         // Completed late: the first one after today, on the same weekday or day of the month.
-        assertEquals(LocalDate(2026, 11, 14), nextDue(LocalDate(2026, 11, 2), "dia", today))
-        assertEquals(LocalDate(2026, 11, 16), nextDue(LocalDate(2026, 10, 26), "semana", today))
-        assertEquals(LocalDate(2026, 12, 1), nextDue(LocalDate(2026, 9, 1), "mes", today))
-        assertEquals(LocalDate(2026, 2, 28), nextDue(LocalDate(2026, 1, 31), "mes", LocalDate(2026, 1, 31)))
+        assertEquals(LocalDate(2026, 11, 14), nextDue(LocalDate(2026, 11, 2), "daily", today))
+        assertEquals(LocalDate(2026, 11, 16), nextDue(LocalDate(2026, 10, 26), "weekly", today))
+        assertEquals(LocalDate(2026, 12, 1), nextDue(LocalDate(2026, 9, 1), "monthly", today))
+        assertEquals(LocalDate(2026, 2, 28), nextDue(LocalDate(2026, 1, 31), "monthly", LocalDate(2026, 1, 31)))
         assertNull(nextDue(due, "nunca", today))
     }
 
@@ -142,9 +142,9 @@ class TasksTest {
     @Test
     fun aRepeatingTaskLeavesItsNextOccurrenceRightAfterIt() {
         val weekly = task("lixo", due = "2026-11-13").copy(
-            repeat = "semana",
+            repeat = "weekly",
             notes = "Vidro e papel",
-            priority = "media",
+            priority = "medium",
             subtasks = listOf(Subtask("s1", "Vidro", done = true), Subtask("s2", "Papel")),
         )
         val file = TasksFile(tasks = listOf(weekly, task("outra")))
@@ -155,9 +155,9 @@ class TasksTest {
         assertEquals("new-1", done.nextId)
         assertFalse(next.done)
         assertEquals("2026-11-20", next.due)
-        assertEquals("semana", next.repeat)
+        assertEquals("weekly", next.repeat)
         assertEquals("Vidro e papel", next.notes)
-        assertEquals("media", next.priority)
+        assertEquals("medium", next.priority)
         assertEquals(listOf(false, false), next.subtasks.map { it.done })
         assertNull(next.completedOn)
         // Ticked by mistake: reopening takes the next one back.
@@ -166,7 +166,7 @@ class TasksTest {
 
     @Test
     fun reopeningKeepsANextOccurrenceThatWasAlreadyWorkedOn() {
-        val daily = task("agua", due = "2026-11-13").copy(repeat = "dia", subtasks = listOf(Subtask("s1", "Manhã")))
+        val daily = task("agua", due = "2026-11-13").copy(repeat = "daily", subtasks = listOf(Subtask("s1", "Manhã")))
         val once = TaskEdits.toggle(TasksFile(tasks = listOf(daily)), "agua", today, ::nextId)
         val worked = TaskEdits.updateSubtask(once, "new-1", "s1") { it.copy(done = true) }
         val reopened = TaskEdits.toggle(worked, "agua", today, ::nextId)
@@ -177,7 +177,7 @@ class TasksTest {
 
     @Test
     fun aRepeatWithoutADueDayJustCompletes() {
-        val file = TasksFile(tasks = listOf(task("a").copy(repeat = "dia")))
+        val file = TasksFile(tasks = listOf(task("a").copy(repeat = "daily")))
         val after = TaskEdits.toggle(file, "a", today, ::nextId)
         assertEquals(1, after.tasks.size)
         assertNull(after.tasks.single().nextId)
@@ -356,7 +356,7 @@ class TasksTest {
             projects = listOf(project),
             tasks = listOf(
                 Task(
-                    id = "t1", name = "Pintar a sala", notes = "Branco", due = "2026-11-20", repeat = "ano", priority = "alta",
+                    id = "t1", name = "Pintar a sala", notes = "Branco", due = "2026-11-20", repeat = "yearly", priority = "high",
                     projectId = "p1", sectionId = "s2", subtasks = listOf(Subtask("s", "Tinta", true)), createdOn = "2026-11-13",
                 ),
                 task("t2", done = true),
@@ -364,8 +364,8 @@ class TasksTest {
         )
         store.write(data)
         assertEquals(data, TasksStore(root).read())
-        assertTrue((root / "tarefas" / "tarefas.json").readText().contains("\"name\":\"Pintar a sala\""))
-        assertFalse((root / "tarefas" / "tarefas.json.tmp").exists())
+        assertTrue((root / "tasks" / "tasks.json").readText().contains("\"name\":\"Pintar a sala\""))
+        assertFalse((root / "tasks" / "tasks.json.tmp").exists())
     }
 
     @Test
@@ -376,7 +376,7 @@ class TasksTest {
         assertTrue(importSummary(parsed, needsPassword = false).contains("2 tarefas"))
         assertTrue(importSummary(BackupFile(tasks = TasksFile(tasks = listOf(task("a")))), needsPassword = false).contains("1 tarefa."))
         // A file from before Tasks: nothing to restore, and nothing said about tasks.
-        val old = parseBackup("""{"version": 2, "treinos": [], "rede": []}""")
+        val old = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         assertNull(old.tasks)
         assertFalse(importSummary(old, needsPassword = false).contains("tarefa"))
         // A file with nothing but tasks is a backup too.

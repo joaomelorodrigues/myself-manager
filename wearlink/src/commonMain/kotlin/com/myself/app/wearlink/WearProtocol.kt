@@ -14,19 +14,19 @@ import kotlinx.serialization.json.Json
  */
 object WearPaths {
     /** The plan, published by the phone. */
-    const val PLAN = "/myself/treino/plano"
+    const val PLAN = "/myself/workout/plan"
 
-    /** One finished workout per item, published by the watch: `/myself/treino/sessao/<date>_<day>`. */
-    const val SESSION_PREFIX = "/myself/treino/sessao/"
+    /** One finished workout per item, published by the watch: `/myself/workout/session/<date>_<day>`. */
+    const val SESSION_PREFIX = "/myself/workout/session/"
 
     /**
      * The exercise animations of the plan, published by the phone: one item whose assets are the
      * GIFs, keyed by file name (`0025-EIeI8Vf.gif`). Unchanged GIFs are not sent again.
      */
-    const val GIFS = "/myself/treino/gifs"
+    const val GIFS = "/myself/workout/gifs"
 
     /** Message from the watch: "send me the plan again". */
-    const val REQUEST = "/myself/treino/pedir"
+    const val REQUEST = "/myself/workout/request"
 
     /** Declared by the phone app (`android_wear_capabilities`), so the watch finds it. */
     const val PHONE_CAPABILITY = "myself_phone"
@@ -35,6 +35,29 @@ object WearPaths {
     const val WATCH_CAPABILITY = "myself_watch"
 
     fun session(date: String, day: String): String = "$SESSION_PREFIX${date}_$day"
+
+    /**
+     * The (date, day) of a workout item, at [SESSION_PREFIX] or at the prefix an older version
+     * used ([Legacy.SESSION_PREFIX]); null for any other path.
+     */
+    fun sessionKey(path: String): Pair<String, String>? {
+        val prefix = listOf(SESSION_PREFIX, Legacy.SESSION_PREFIX).firstOrNull { path.startsWith(it) } ?: return null
+        val key = path.removePrefix(prefix)
+        val date = key.substringBefore('_', "")
+        val day = key.substringAfter('_', "")
+        return if (date.isEmpty() || day.isEmpty()) null else date to day
+    }
+
+    /**
+     * The paths of the versions before December 2026. Still read, so a workout or a plan left in
+     * the Data Layer by one of them arrives; never written. They can go once no device has them.
+     */
+    object Legacy {
+        const val PLAN = "/myself/treino/plano"
+        const val SESSION_PREFIX = "/myself/treino/sessao/"
+        const val GIFS = "/myself/treino/gifs"
+        const val REQUEST = "/myself/treino/pedir"
+    }
 }
 
 /** One set as the watch shows and logs it. */

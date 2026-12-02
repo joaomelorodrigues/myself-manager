@@ -49,7 +49,7 @@ private val enge = Citation(
 
 val MIND_EXERCISES: List<MindExercise> = listOf(
     MindExercise(
-        "campo", "Campo visual", "2 min",
+        "visual-field", "Campo visual", "2 min",
         "Velocidade de processamento e atenção periférica.",
         Evidence.MODERATE,
         "Melhora a velocidade e a atenção que treinas. Em pessoas com mais de 65 anos, o ensaio ACTIVE associou este tipo de treino a menos dificuldade nas tarefas diárias; o resultado sobre demência é marginal e não se aplica como promessa. Não transfere para outros testes neuropsicológicos.",
@@ -103,7 +103,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         "Erros (vermelho + verde)", true, group = "attention",
     ),
     MindExercise(
-        "troca", "Troca de tarefas", "2 min",
+        "task-switch", "Troca de tarefas", "2 min",
         "Flexibilidade: mudar de regra depressa.",
         Evidence.MODERATE,
         "Há transferência próxima para tarefas de troca parecidas. Um estudo pequeno também viu transferência mais larga; não chega para o prometer.",
@@ -111,15 +111,15 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
             Citation("Karbach e Kray (2009). How useful is executive control training? Developmental Science.", "https://doi.org/10.1111/j.1467-7687.2009.00846.x"),
             basak,
         ),
-        "Custo de troca (ms)", true, group = "raciocinio",
+        "Custo de troca (ms)", true, group = "reasoning",
     ),
     MindExercise(
-        "rotacao", "Rotação mental", "2 min",
+        "rotation", "Rotação mental", "2 min",
         "Raciocínio espacial.",
         Evidence.STRONG,
         "O treino espacial tem um efeito médio e duradouro e transfere para outras tarefas espaciais. É transferência dentro do espaço, não um ganho geral.",
         listOf(Citation("Uttal et al. (2013). The malleability of spatial skills. Psychological Bulletin.", "https://doi.org/10.1037/a0028446")),
-        "Acerto (%)", false, group = "raciocinio",
+        "Acerto (%)", false, group = "reasoning",
     ),
     MindExercise(
         "loci", "Palácio da memória", "3 min",
@@ -133,7 +133,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         "Itens certos", false, group = "memory",
     ),
     MindExercise(
-        "recordar", "Lembra-te", "1 min",
+        "recall", "Lembra-te", "1 min",
         "Reter o que escolheres: números, nomes, factos.",
         Evidence.STRONG,
         "Testar a memória produz melhor retenção do que reler. O efeito é dos mais sólidos, mas só para o material que praticas.",
@@ -141,7 +141,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         "Certas (%)", false, group = "memory",
     ),
     MindExercise(
-        "respirar", "Respiração focada", "3–10 min",
+        "breathe", "Respiração focada", "3–10 min",
         "Atenção sustentada e notar quando a mente foge.",
         Evidence.MODERATE,
         "O efeito médio é pequeno. Supera quem não faz nada, mas não supera controlos ativos. Vale como hábito de foco.",
@@ -160,7 +160,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         "Tempo (s)", true, group = "attention",
     ),
     MindExercise(
-        "maos", "Paz e polegar", "2 min",
+        "hands", "Paz e polegar", "2 min",
         "Coordenação das duas mãos, ao ritmo.",
         Evidence.MODERATE,
         "O exercício físico que exige coordenação tem suporte moderado para a função executiva. Este gesto em si não foi estudado isoladamente: a evidência do drill é limitada.",
@@ -171,13 +171,13 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         "Ritmo (bpm)", false, group = "coordenacao",
     ),
     MindExercise(
-        "contas", "Cálculo mental", "1 min",
+        "arithmetic", "Cálculo mental", "1 min",
         "Fluência numérica.",
         Evidence.LIMITED,
         "Um ensaio em idosos viu ganhos, sem controlo ativo e sem dados sólidos em adultos jovens. O ganho seguro é ficares mais rápido nas contas que praticas.",
         listOf(Citation("Uchida e Kawashima (2008). Reading and solving arithmetic problems. AGE.", "https://doi.org/10.1007/s11357-007-9044-x")),
         "Certas / min", false,
-        group = "raciocinio",
+        group = "reasoning",
         essential = false,
     ),
     MindExercise(
@@ -194,7 +194,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "mudanca", "Deteção de mudança", "2 min",
+        "change-detection", "Deteção de mudança", "2 min",
         "Memória visual de curto prazo.",
         Evidence.LIMITED,
         "Melhora a deteção de mudanças visuais e tarefas muito parecidas.",
@@ -217,7 +217,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "raciocinio", "Raciocínio relacional", "3 min",
+        "reasoning", "Raciocínio relacional", "3 min",
         "Integrar relações: matrizes e quem é maior do que quem.",
         Evidence.LIMITED,
         "Ficas melhor a resolver este tipo de problemas; o ganho geral no raciocínio é incerto em adultos.",
@@ -227,7 +227,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
             Citation("Baniqued et al. (2015). Working memory, reasoning, and task switching training. PLoS ONE.", "https://doi.org/10.1371/journal.pone.0142169"),
         ),
         "Regras", false,
-        group = "raciocinio",
+        group = "reasoning",
         essential = false,
     ),
     MindExercise(
@@ -240,11 +240,11 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
             Citation("Anguera et al. (2021). Long-term maintenance of multitasking abilities following video game training in older adults. Neurobiology of Aging.", "https://doi.org/10.1016/j.neurobiolaging.2021.02.023"),
         ),
         "Custo (%)", true,
-        group = "raciocinio",
+        group = "reasoning",
         essential = false,
     ),
     MindExercise(
-        "rostos", "Rosto e nome", "3 min",
+        "faces", "Rosto e nome", "3 min",
         "Ligar um rosto a um nome com uma imagem.",
         Evidence.MODERATE,
         "Ajuda a decorar nomes quando usas a técnica; não melhora a memória para tudo.",
@@ -257,7 +257,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "prospetiva", "Lembrar de fazer", "2 min",
+        "prospective", "Lembrar de fazer", "2 min",
         "Cumprir uma intenção mais tarde.",
         Evidence.MODERATE,
         "A técnica «se-então» ajuda a lembrar intenções; os lembretes continuam a ser a ajuda mais eficaz.",
@@ -270,7 +270,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "abrir", "Monitorização aberta", "3–5 min",
+        "open-monitoring", "Monitorização aberta", "3–5 min",
         "Notar o que surge sem te prenderes a isso. É bem-estar, não treino cognitivo.",
         Evidence.LIMITED,
         "Variante de meditação que pode favorecer a geração de ideias; evidência preliminar.",
@@ -283,7 +283,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "gratidao", "Diário de gratidão", "1–2 min",
+        "gratitude", "Diário de gratidão", "1–2 min",
         "Humor e ansiedade. Não é treino cognitivo.",
         Evidence.MODERATE,
         "Pode melhorar o humor e reduzir a ansiedade; não é um treino cognitivo.",
@@ -293,7 +293,7 @@ val MIND_EXERCISES: List<MindExercise> = listOf(
         essential = false,
     ),
     MindExercise(
-        "escrita", "Escrita expressiva", "3 min",
+        "expressive-writing", "Escrita expressiva", "3 min",
         "Descarregar o que preocupa. Não é treino cognitivo.",
         Evidence.MODERATE,
         "Escrever sobre o que te preocupa tem um efeito positivo pequeno na saúde psicológica.",
@@ -322,24 +322,24 @@ internal fun isoWeekOfYear(date: LocalDate): Int {
 
 /** About 10 minutes. Even ISO weeks are the original core; odd weeks use exercises 13–17. */
 fun sessionPlan(date: LocalDate): List<String> {
-    val memory = mutableListOf("recordar")
+    val memory = mutableListOf("recall")
     when (date.dayOfWeek) {
         DayOfWeek.MONDAY, DayOfWeek.THURSDAY -> memory += "loci"
-        DayOfWeek.TUESDAY, DayOfWeek.SATURDAY -> memory += "rostos"
-        DayOfWeek.SUNDAY, DayOfWeek.WEDNESDAY -> memory += "prospetiva"
+        DayOfWeek.TUESDAY, DayOfWeek.SATURDAY -> memory += "faces"
+        DayOfWeek.SUNDAY, DayOfWeek.WEDNESDAY -> memory += "prospective"
         else -> Unit
     }
     val extra = weekB(date)
     val core = when (date.dayOfWeek) {
         DayOfWeek.MONDAY -> listOf(if (extra) "span" else "nback")
-        DayOfWeek.TUESDAY -> if (extra) listOf("multi") else listOf("troca", "stroop")
-        DayOfWeek.WEDNESDAY -> if (extra) listOf("mudanca") else listOf("rotacao", "schulte")
-        DayOfWeek.THURSDAY -> listOf(if (extra) "raciocinio" else "nback")
-        DayOfWeek.FRIDAY -> if (extra) listOf("mot") else listOf("troca", "gono")
-        DayOfWeek.SATURDAY -> listOf(if (extra) "raciocinio" else "rotacao")
+        DayOfWeek.TUESDAY -> if (extra) listOf("multi") else listOf("task-switch", "stroop")
+        DayOfWeek.WEDNESDAY -> if (extra) listOf("change-detection") else listOf("rotation", "schulte")
+        DayOfWeek.THURSDAY -> listOf(if (extra) "reasoning" else "nback")
+        DayOfWeek.FRIDAY -> if (extra) listOf("mot") else listOf("task-switch", "gono")
+        DayOfWeek.SATURDAY -> listOf(if (extra) "reasoning" else "rotation")
         else -> listOf(if (extra) "span" else "corsi")
     }
-    return listOf("respirar", "campo") + core + memory
+    return listOf("breathe", "visual-field") + core + memory
 }
 
 fun breathMinutes(date: LocalDate): Int {

@@ -32,7 +32,7 @@ class NutriPlanTest {
         assertEquals(LocalTime(12, 15), window.first)
         assertEquals(LocalTime(20, 15), window.second)
         assertTrue(!supperInsideWindow(sixteen, LocalTime(20, 0)))
-        assertTrue(supperInsideWindow(DayChoice("livre"), null))
+        assertTrue(supperInsideWindow(DayChoice(FREE_MODE), null))
         assertTrue(plan.fasting.guidance.isNotEmpty())
         assertTrue(plan.disclaimer.contains("nutricionista"))
     }
@@ -40,7 +40,7 @@ class NutriPlanTest {
     @Test
     fun withoutFastingLunchDinnerAndSupperAreAtOneHalfPastSevenAndTen() {
         val monday = LocalDate.parse("2026-11-09")
-        val times = agenda(bundledPlan(), monday, DayChoice("livre")).associate { it.slot to it.time }
+        val times = agenda(bundledPlan(), monday, DayChoice(FREE_MODE)).associate { it.slot to it.time }
         assertEquals(LocalTime(13, 0), times["almoço"])
         assertEquals(LocalTime(19, 30), times["jantar"])
         assertEquals(LocalTime(22, 0), times["ceia"])

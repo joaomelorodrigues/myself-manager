@@ -73,7 +73,7 @@ private val hypertrophyPhases = listOf(
 /** The five gym plans of the first library, as they were. */
 internal val LEGACY_GYM_PROGRAMS: List<TrainingProgram> = listOf(
     TrainingProgram(
-        id = "corpo-12",
+        id = FULL_BODY_PLAN_ID,
         name = "Corpo inteiro 12 semanas",
         goal = "Músculo",
         level = "Iniciante",
@@ -141,7 +141,7 @@ internal val LEGACY_GYM_PROGRAMS: List<TrainingProgram> = listOf(
         phases = hypertrophyPhases,
     ),
     TrainingProgram(
-        id = "forca-5x5",
+        id = "strength-5x5",
         name = "Força 5×5",
         goal = "Força",
         level = "Iniciante",
@@ -164,7 +164,7 @@ internal val LEGACY_GYM_PROGRAMS: List<TrainingProgram> = listOf(
         linear = true,
     ),
     TrainingProgram(
-        id = "semana-ocupada",
+        id = "busy-week",
         name = "Semana ocupada",
         goal = "Músculo",
         level = "Iniciante",

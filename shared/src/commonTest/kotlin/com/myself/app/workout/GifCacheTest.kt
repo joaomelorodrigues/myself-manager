@@ -125,7 +125,7 @@ class GifCacheTest {
     fun aNameOutsideTheCacheFolderIsNeverFetched() = runTest {
         val root = useFakeFileSystem()
         val cache = cache(root) { HttpStatusCode.OK to gif }
-        assertEquals(GifState.Failed(offline = false), cache.fetch("../treino-active.gif"))
+        assertEquals(GifState.Failed(offline = false), cache.fetch("../workout-active.gif"))
         assertEquals(GifSource.Missing, cache.source("../../x.gif"))
         assertEquals(0, calls())
     }
@@ -138,11 +138,11 @@ class GifCacheTest {
         val cache = cache(root) { HttpStatusCode.OK to gif }
         val files = listOf("0043-qXTaZnJ.gif", "0006-aaaaaaa.gif", "0007-bbbbbbb.gif", "0007-bbbbbbb.gif", "")
         assertEquals(GifPrefetch(total = 3, ready = 2), cache.readiness(files))
-        val done = cache.prefetch("meu-x", files)
+        val done = cache.prefetch("my-x", files)
         assertEquals(GifPrefetch(total = 3, ready = 3), done)
         assertTrue(done.complete)
         assertFalse(done.running)
-        assertEquals(done, cache.plans.value["meu-x"])
+        assertEquals(done, cache.plans.value["my-x"])
         // Only the missing one was downloaded.
         assertEquals(listOf("https://example.com/videos/0007-bbbbbbb.gif"), requests)
     }
@@ -151,7 +151,7 @@ class GifCacheTest {
     fun offlinePrefetchCountsWhatIsMissing() = runTest {
         val root = useFakeFileSystem()
         val cache = cache(root) { null }
-        val done = cache.prefetch("meu-y", listOf("0043-qXTaZnJ.gif", "0008-ccccccc.gif", "0009-ddddddd.gif"))
+        val done = cache.prefetch("my-y", listOf("0043-qXTaZnJ.gif", "0008-ccccccc.gif", "0009-ddddddd.gif"))
         assertEquals(GifPrefetch(total = 3, ready = 1, failed = 2), done)
         assertFalse(done.complete)
         assertFalse(done.running)

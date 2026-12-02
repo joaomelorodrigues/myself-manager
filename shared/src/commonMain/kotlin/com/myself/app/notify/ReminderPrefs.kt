@@ -1,5 +1,6 @@
 package com.myself.app.notify
 
+import com.myself.app.migration.migrateReminderPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.preferences
 
@@ -23,12 +24,12 @@ object ReminderPrefs {
     fun fastCloseEnabled(context: PlatformContext) = flag(context, "fastClose", "fastWindow")
     fun fastSummaryEnabled(context: PlatformContext) = prefs(context).getBoolean("fastSummary", false)
     fun nasEnabled(context: PlatformContext) = prefs(context).getBoolean("nas", true)
-    fun mindEnabled(context: PlatformContext) = prefs(context).getBoolean("mente", false)
-    fun mindHour(context: PlatformContext) = prefs(context).getInt("menteHour", 8)
-    fun mindMinute(context: PlatformContext) = prefs(context).getInt("menteMinute", 0)
-    fun wellbeingEnabled(context: PlatformContext) = prefs(context).getBoolean("bemestar", false)
-    fun wellbeingHour(context: PlatformContext) = prefs(context).getInt("bemestarHour", 21)
-    fun wellbeingMinute(context: PlatformContext) = prefs(context).getInt("bemestarMinute", 30)
+    fun mindEnabled(context: PlatformContext) = prefs(context).getBoolean("mind", false)
+    fun mindHour(context: PlatformContext) = prefs(context).getInt("mindHour", 8)
+    fun mindMinute(context: PlatformContext) = prefs(context).getInt("mindMinute", 0)
+    fun wellbeingEnabled(context: PlatformContext) = prefs(context).getBoolean("wellbeing", false)
+    fun wellbeingHour(context: PlatformContext) = prefs(context).getInt("wellbeingHour", 21)
+    fun wellbeingMinute(context: PlatformContext) = prefs(context).getInt("wellbeingMinute", 30)
 
     fun setTraining(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("training", enabled).apply()
     fun setTrainingTime(context: PlatformContext, hour: Int, minute: Int) {
@@ -49,13 +50,13 @@ object ReminderPrefs {
     fun setFastClose(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastClose", enabled).apply()
     fun setFastSummary(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastSummary", enabled).apply()
     fun setNas(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("nas", enabled).apply()
-    fun setMind(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mente", enabled).apply()
+    fun setMind(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mind", enabled).apply()
     fun setMindTime(context: PlatformContext, hour: Int, minute: Int) {
-        prefs(context).edit().putInt("menteHour", hour).putInt("menteMinute", minute).apply()
+        prefs(context).edit().putInt("mindHour", hour).putInt("mindMinute", minute).apply()
     }
-    fun setWellbeing(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("bemestar", enabled).apply()
+    fun setWellbeing(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("wellbeing", enabled).apply()
     fun setWellbeingTime(context: PlatformContext, hour: Int, minute: Int) {
-        prefs(context).edit().putInt("bemestarHour", hour).putInt("bemestarMinute", minute).apply()
+        prefs(context).edit().putInt("wellbeingHour", hour).putInt("wellbeingMinute", minute).apply()
     }
 
     private fun flag(context: PlatformContext, key: String, legacy: String): Boolean {
@@ -63,5 +64,5 @@ object ReminderPrefs {
         return if (store.contains(key)) store.getBoolean(key, false) else store.getBoolean(legacy, false)
     }
 
-    private fun prefs(context: PlatformContext) = context.preferences(FILE)
+    private fun prefs(context: PlatformContext) = context.preferences(FILE).also(::migrateReminderPrefs)
 }

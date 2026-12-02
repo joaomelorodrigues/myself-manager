@@ -47,9 +47,9 @@ data class Finished(
     val status: String = QUEUED,
 ) {
     companion object {
-        const val QUEUED = "fila"
-        const val ARRIVED = "chegou"
-        const val NOT_SENT = "por-enviar"
+        const val QUEUED = "queued"
+        const val ARRIVED = "arrived"
+        const val NOT_SENT = "not-sent"
     }
 }
 
@@ -62,9 +62,13 @@ private data class FinishedFile(val items: List<Finished> = emptyList())
  */
 class WatchStore(private val dir: File) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val currentFile get() = File(dir, "treino-atual.json")
-    private val finishedFile get() = File(dir, "treinos-feitos.json")
+    private val currentFile get() = File(dir, CURRENT_FILE)
+    private val finishedFile get() = File(dir, FINISHED_FILE)
     private val lock = Any()
+
+    init {
+        LegacyNames.migrateFiles(dir)
+    }
 
     fun current(): Workout? = synchronized(lock) {
         if (!currentFile.isFile) return null
@@ -81,7 +85,9 @@ class WatchStore(private val dir: File) {
 
     fun finished(): List<Finished> = synchronized(lock) {
         if (!finishedFile.isFile) return emptyList()
-        runCatching { json.decodeFromString(FinishedFile.serializer(), finishedFile.readText()).items }.getOrDefault(emptyList())
+        runCatching { json.decodeFromString(FinishedFile.serializer(), finishedFile.readText()).items }
+            .getOrDefault(emptyList())
+            .map { it.copy(status = LegacyNames.status(it.status)) }
     }
 
     /** Adds or replaces (same day and workout) one finished workout; the newest 30 are kept. */
@@ -108,7 +114,9 @@ class WatchStore(private val dir: File) {
         }
     }
 
-    private companion object {
-        const val KEEP = 30
+    companion object {
+        const val CURRENT_FILE = "workout-current.json"
+        const val FINISHED_FILE = "workouts-finished.json"
+        private const val KEEP = 30
     }
 }

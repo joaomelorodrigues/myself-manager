@@ -26,17 +26,17 @@ internal fun sampleTasks(): TasksFile {
     return TasksFile(
         projects = listOf(home, site, holidays),
         tasks = listOf(
-            Task("t1", "Enviar o contrato assinado", due = "2026-11-11", projectId = "casa", sectionId = "c2", priority = "alta", createdOn = "2026-11-02"),
+            Task("t1", "Enviar o contrato assinado", due = "2026-11-11", projectId = "casa", sectionId = "c2", priority = "high", createdOn = "2026-11-02"),
             Task(
                 "t2", "Escolher a tinta da sala", due = "2026-11-13", projectId = "casa", sectionId = "c1", createdOn = "2026-11-05",
                 notes = "Branco quente nas paredes, teto mais claro.",
                 subtasks = listOf(Subtask("a", "Pedir amostras", true), Subtask("b", "Testar junto à janela"), Subtask("c", "Comprar rolos e fita")),
             ),
-            Task("t3", "Pagar a conta da luz", due = "2026-11-13", repeat = "mes", createdOn = "2026-10-13"),
-            Task("t4", "Rever os textos da página inicial", due = "2026-11-14", projectId = "site", sectionId = "w2", priority = "media", createdOn = "2026-11-10"),
+            Task("t3", "Pagar a conta da luz", due = "2026-11-13", repeat = "monthly", createdOn = "2026-10-13"),
+            Task("t4", "Rever os textos da página inicial", due = "2026-11-14", projectId = "site", sectionId = "w2", priority = "medium", createdOn = "2026-11-10"),
             Task("t5", "Marcar a vistoria do gás", due = "2026-11-17", projectId = "casa", sectionId = "c1", createdOn = "2026-11-10"),
             Task("t6", "Fotografias dos produtos novos", due = "2026-11-19", projectId = "site", sectionId = "w1", createdOn = "2026-11-10"),
-            Task("t7", "Comprar bilhetes de avião", due = "2026-12-05", projectId = "ferias", sectionId = "f1", priority = "baixa", createdOn = "2026-11-10"),
+            Task("t7", "Comprar bilhetes de avião", due = "2026-12-05", projectId = "ferias", sectionId = "f1", priority = "low", createdOn = "2026-11-10"),
             Task("t8", "Ligar ao canalizador", projectId = "casa", sectionId = "c1", createdOn = "2026-11-12"),
             Task("t9", "Ler o livro que a Marta emprestou", createdOn = "2026-11-12"),
             Task("t10", "Medir a cozinha", done = true, completedOn = "2026-11-12", projectId = "casa", sectionId = "c3", createdOn = "2026-11-01"),

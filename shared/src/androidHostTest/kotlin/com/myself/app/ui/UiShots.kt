@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.myself.app.nutri.FREE_MODE
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -441,7 +442,7 @@ class UiShots {
         section: String,
         recipe: String? = null,
         servings: Double = 1.0,
-        mode: String = "livre",
+        mode: String = FREE_MODE,
         now: LocalTime = LocalTime(8, 0),
         editing: Boolean = false,
     ): NutriUi {

@@ -97,7 +97,7 @@ class GamesLogicTest {
 
     @Test
     fun hitsBuildTheStreakAndAMissCostsALife() {
-        var run = newRun(game("jogo-intruso"))
+        var run = newRun(game("game-odd-one-out"))
         assertEquals(3, run.lives)
         run = run.record(20, good = true)
         run = run.record(20, good = true)
@@ -122,7 +122,7 @@ class GamesLogicTest {
 
     @Test
     fun accuracyRoundsKeepTheStreakFromEightyAndEndAfterTheLastRound() {
-        var run = newRun(game("jogo-tom"))
+        var run = newRun(game("game-tone"))
         assertEquals(null, run.lives)
         run = run.recordAccuracy(92)
         run = run.recordAccuracy(85)
@@ -134,7 +134,7 @@ class GamesLogicTest {
         run = run.recordAccuracy(100).recordAccuracy(40)
         assertTrue(run.over)
         assertEquals(5, run.level)
-        val outcome = run.outcome("jogo-tom", scoredByAccuracy = true)
+        val outcome = run.outcome("game-tone", scoredByAccuracy = true)
         assertEquals((92 + 85 + 70 + 100 + 40) / 5, outcome.accuracy)
         assertEquals(5, outcome.level)
         assertEquals(2, outcome.bestStreak)
@@ -142,10 +142,10 @@ class GamesLogicTest {
 
     @Test
     fun bestsKeepTheHighestOfEachAndCountPlays() {
-        val first = GameOutcome("jogo-eco", 120, 3, 4, 6, 3, null)
+        val first = GameOutcome("game-echo", 120, 3, 4, 6, 3, null)
         val one = null.updatedWith(first)
         assertEquals(GameBest(120, 3, 4, 1), one)
-        val two = one.updatedWith(GameOutcome("jogo-eco", 90, 5, 3, 5, 2, null))
+        val two = one.updatedWith(GameOutcome("game-echo", 90, 5, 3, 5, 2, null))
         assertEquals(GameBest(120, 5, 4, 2), two)
     }
 
@@ -160,15 +160,15 @@ class GamesLogicTest {
 
     @Test
     fun detailAndTitlesReadWell() {
-        val outcome = GameOutcome("jogo-intruso", 1240, 6, 7, 9, 6, null)
+        val outcome = GameOutcome("game-odd-one-out", 1240, 6, 7, 9, 6, null)
         assertEquals("1 240 pontos · série 6 · nível 7", gameDetail(outcome))
-        assertEquals("1 ponto · série 1 · nível 1 · 88 %", gameDetail(GameOutcome("jogo-tom", 1, 1, 1, 1, 1, 88)))
+        assertEquals("1 ponto · série 1 · nível 1 · 88 %", gameDetail(GameOutcome("game-tone", 1, 1, 1, 1, 1, 88)))
         assertEquals("Boa partida.", resultsTitle(outcome))
         assertEquals("Bom aquecimento.", resultsTitle(outcome.copy(level = 2)))
         assertEquals("Que corrida.", resultsTitle(outcome.copy(level = 12)))
-        assertEquals("Precisão de relojoeiro.", resultsTitle(GameOutcome("jogo-tom", 460, 5, 5, 5, 5, 92)))
-        assertEquals("Bela pontaria.", resultsTitle(GameOutcome("jogo-tom", 400, 3, 5, 5, 3, 80)))
-        assertEquals("Amanhã há mais.", resultsTitle(GameOutcome("jogo-tom", 100, 0, 5, 5, 0, 20)))
+        assertEquals("Precisão de relojoeiro.", resultsTitle(GameOutcome("game-tone", 460, 5, 5, 5, 5, 92)))
+        assertEquals("Bela pontaria.", resultsTitle(GameOutcome("game-tone", 400, 3, 5, 5, 3, 80)))
+        assertEquals("Amanhã há mais.", resultsTitle(GameOutcome("game-tone", 100, 0, 5, 5, 0, 20)))
         assertEquals("1 234 567", ptPoints(1234567))
         assertEquals("0", ptPoints(0))
         assertEquals("999", ptPoints(999))
@@ -322,40 +322,40 @@ class GamesLogicTest {
         val root = useFakeFileSystem()
         val store = MindStore(root)
         val data = MindFile(
-            attempts = listOf(MindAttempt("jogo-eco", "2026-11-12T10:00:00Z", 120.0, "120 pontos · série 3 · nível 4", 4)),
-            games = mapOf("jogo-eco" to GameBest(120, 3, 4, 1)),
+            attempts = listOf(MindAttempt("game-echo", "2026-11-12T10:00:00Z", 120.0, "120 pontos · série 3 · nível 4", 4)),
+            games = mapOf("game-echo" to GameBest(120, 3, 4, 1)),
         )
         store.write(data)
         assertEquals(data, store.read())
-        assertTrue((root / "mente" / "history.json").readText().contains("\"games\""))
-        assertFalse((root / "mente" / "history.json.tmp").exists())
+        assertTrue((root / "mind" / "history.json").readText().contains("\"games\""))
+        assertFalse((root / "mind" / "history.json.tmp").exists())
         // A file from before the games has no "games" key.
-        (root / "mente" / "history.json").writeText("{\"attempts\":[],\"places\":[\"porta\"]}")
+        (root / "mind" / "history.json").writeText("{\"attempts\":[],\"places\":[\"porta\"]}")
         assertEquals(MindFile(places = listOf("porta")), store.read())
     }
 
     @Test
     fun theDayUploadKeepsItsShapeWithGames() {
         val data = MindFile(
-            attempts = listOf(MindAttempt("jogo-tom", "2026-11-12T10:00:00Z", 431.0, "431 pontos · série 3 · nível 5 · 86 %", 5)),
-            games = mapOf("jogo-tom" to GameBest(431, 3, 5, 1)),
+            attempts = listOf(MindAttempt("game-tone", "2026-11-12T10:00:00Z", 431.0, "431 pontos · série 3 · nível 5 · 86 %", 5)),
+            games = mapOf("game-tone" to GameBest(431, 3, 5, 1)),
         )
         val body = mindDayPayload(data, kotlinx.datetime.LocalDate(2026, 11, 12))
         assertEquals(
-            "{\"date\":\"2026-11-12\",\"attempts\":[{\"exercise\":\"jogo-tom\",\"at\":\"2026-11-12T10:00:00Z\",\"score\":431.0,\"detail\":\"431 pontos · série 3 · nível 5 · 86 %\",\"level\":5}]}",
+            "{\"date\":\"2026-11-12\",\"attempts\":[{\"exercise\":\"game-tone\",\"at\":\"2026-11-12T10:00:00Z\",\"score\":431.0,\"detail\":\"431 pontos · série 3 · nível 5 · 86 %\",\"level\":5}]}",
             body,
         )
     }
 
     @Test
     fun backDuringAGameAsksAndOtherwiseReturnsToTheList() {
-        val playing = MindPlace("game", exerciseId = "jogo-eco", engaged = true)
+        val playing = MindPlace("game", exerciseId = "game-echo", engaged = true)
         assertEquals(MindBack.Update(playing.copy(confirmLeave = true)), mindBack(playing))
-        val idle = MindPlace("game", exerciseId = "jogo-eco", engaged = false)
+        val idle = MindPlace("game", exerciseId = "game-echo", engaged = false)
         val back = mindBack(idle) as MindBack.Update
         assertEquals("hub", back.place.page)
         assertNull(back.place.exerciseId)
-        assertTrue(isGame("jogo-eco"))
+        assertTrue(isGame("game-echo"))
         assertFalse(isGame("nback"))
         assertFalse(isGame(null))
         assertEquals(5, GAMES.size)

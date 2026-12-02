@@ -11,9 +11,8 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlin.time.Instant
 
-const val NUTRI_FOLDER = "/MyHealth/Nutricao"
-/** The plan's file name on the NAS and in the phone's cache. Kept as it was, so existing files still load. */
-const val NUTRI_FILE = "plano_nutricao.json"
+/** The plan's file name on the NAS (in the nutrition folder) and in the phone's cache. */
+const val NUTRI_FILE = "nutrition_plan.json"
 
 private val nutriJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -190,7 +189,7 @@ fun gymDayCodes(sessions: List<WorkoutSession>, today: LocalDate): Set<String> {
     }.toSet()
 }
 
-/** Meal times without fasting ("livre"), the same as the 14:10 window's lunch and dinner. */
+/** Meal times without fasting ([FREE_MODE]), the same as the 14:10 window's lunch and dinner. */
 val LUNCH_TIME = LocalTime(13, 0)
 val DINNER_TIME = LocalTime(19, 30)
 val SUPPER_TIME = LocalTime(22, 0)

@@ -1,6 +1,8 @@
 package com.myself.app.workout
 
 import com.myself.app.export.LisbonTime
+import com.myself.app.migration.inEnglish
+import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.listFiles
@@ -23,11 +25,11 @@ data class ActivePlan(
     val start: String = "2026-11-09",
 )
 
-/** How "no plan" is written in treino-active.json (an empty id): your plan, if any, takes its place. */
+/** How "no plan" is written in workout-active.json (an empty id): your plan, if any, takes its place. */
 private val NO_PLAN = ActivePlan(planId = "", start = "")
 
 /**
- * The plan in treino-active.json while it is a plan of yours, otherwise null. The ready-made gym
+ * The plan in workout-active.json while it is a plan of yours, otherwise null. The ready-made gym
  * and home plans left the app, so a phone that still had one active (or an older retired plan, or
  * an id the app never had) falls back to your plan; its workouts stay in the history.
  */
@@ -40,14 +42,15 @@ fun ActivePlan.program(): TrainingProgram? = findProgram(planId)
 /** The day the plan started; the library's first Monday when the file has no readable date. */
 fun ActivePlan.startDate(): LocalDate = runCatching { LocalDate.parse(start) }.getOrDefault(PLAN_START)
 
-/** One JSON file per session under filesDir/treinos. Works with no network. */
+/** One JSON file per session under filesDir/workouts. Works with no network. */
 class WorkoutStore(root: Path) {
-    private val dir = root / "treinos"
-    private val activeFile = root / "treino-active.json"
+    private val dir = root / "workouts"
+    private val activeFile = root / "workout-active.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = SynchronizedObject()
 
     init {
+        migrateLegacyFiles(root)
         // The active plan may be one of yours: programById and readActive must know it, also in a
         // reminder or a background job that runs before any screen.
         CustomPlanRegistry.ensureLoaded(root)
@@ -85,7 +88,7 @@ class WorkoutStore(root: Path) {
     }
 
     /**
-     * Your plan, always the current one, or null before you make it. treino-active.json names it
+     * Your plan, always the current one, or null before you make it. workout-active.json names it
      * (and the day it started); when it names none, or a plan that is gone, your plan takes its
      * place from [today] and the file says so from then on.
      */
@@ -108,7 +111,7 @@ class WorkoutStore(root: Path) {
         CustomPlanRegistry.firstLive()?.let { ActivePlan(it.id, today.toString()) }
 
     private fun storedActiveLocked(): ActivePlan? =
-        if (activeFile.isFile) runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()) }.getOrNull() else null
+        if (activeFile.isFile) runCatching { json.decodeFromString<ActivePlan>(activeFile.readText()).inEnglish() }.getOrNull() else null
 
     /** Saves the plan to train; null clears it (your plan, if any, takes its place). */
     fun writeActive(plan: ActivePlan?) {

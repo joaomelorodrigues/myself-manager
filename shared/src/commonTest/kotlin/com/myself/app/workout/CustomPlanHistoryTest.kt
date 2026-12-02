@@ -29,7 +29,7 @@ class CustomPlanHistoryTest {
 
     /** Treino A of the sample plan, finished with every set done. */
     private fun finishedSession(): WorkoutSession {
-        val program = programById("meu-teste01")
+        val program = programById("my-test01")
         val blank = blankSession(monday, 1, "Uaaaaa0", false, program)
         return blank.copy(
             startedAt = "2026-11-16T18:00:00Z",
@@ -68,7 +68,7 @@ class CustomPlanHistoryTest {
             plan.copy(days = plan.days.map { day -> if (day.id == "Uaaaaa0") day.copy(items = day.items.drop(1)) else day })
         }
         store.save(edited)
-        assertEquals(2, programById("meu-teste01").days[0].exercises.size)
+        assertEquals(2, programById("my-test01").days[0].exercises.size)
         assertResolves(session)
     }
 
@@ -79,7 +79,7 @@ class CustomPlanHistoryTest {
         store.save(samplePlan())
         val session = finishedSession()
         WorkoutStore(root).save(session)
-        store.delete("meu-teste01", keepForHistory = true)
+        store.delete("my-test01", keepForHistory = true)
         assertResolves(session)
         // The day keeps its name in the summary.
         assertEquals("Treino A", programById(session.planId).days.first { it.id == session.day }.label)
@@ -91,7 +91,7 @@ class CustomPlanHistoryTest {
         CustomPlanStore(root).save(samplePlan())
         val session = finishedSession()
         // Another phone, restored from the NAS without the plan (or a plan deleted for good).
-        CustomPlanStore(root).delete("meu-teste01", keepForHistory = false)
+        CustomPlanStore(root).delete("my-test01", keepForHistory = false)
         CustomPlanRegistry.clear()
         assertResolves(session)
         val squat = sessionExercise(session, session.exercises[0])

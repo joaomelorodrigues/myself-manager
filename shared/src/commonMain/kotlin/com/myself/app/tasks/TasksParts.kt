@@ -176,8 +176,8 @@ internal fun dueColor(due: LocalDate, today: LocalDate, done: Boolean): Color = 
 }
 
 internal fun priorityColor(key: String?): Color = when (key) {
-    "alta" -> HeartStart
-    "media" -> FoodStart
+    "high" -> HeartStart
+    "medium" -> FoodStart
     else -> TaskStart
 }
 

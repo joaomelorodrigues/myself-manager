@@ -1,5 +1,8 @@
 package com.myself.app.mind
 
+import com.myself.app.migration.NasFolderMigration
+import com.myself.app.migration.inEnglish
+import com.myself.app.migration.migrateLegacyFiles
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.LocalDate
@@ -67,14 +70,18 @@ data class Intention(
 )
 
 class MindStore(root: Path) {
-    private val folder = root / "mente"
+    init {
+        migrateLegacyFiles(root)
+    }
+
+    private val folder = root / "mind"
     private val file = folder / "history.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val lock = SynchronizedObject()
 
     fun read(): MindFile = synchronized(lock) {
         if (!file.isFile) return MindFile()
-        runCatching { json.decodeFromString<MindFile>(file.readText()) }.getOrDefault(MindFile())
+        runCatching { json.decodeFromString<MindFile>(file.readText()).inEnglish() }.getOrDefault(MindFile())
     }
 
     fun write(data: MindFile): Unit = synchronized(lock) {
@@ -87,8 +94,6 @@ class MindStore(root: Path) {
 
     fun attempts(exercise: String): List<MindAttempt> = read().attempts.filter { it.exercise == exercise }
 }
-
-private const val MIND_FOLDER = "/MyHealth/Mente"
 
 @Serializable
 private data class MindDayUpload(val date: String, val attempts: List<MindAttempt>)
@@ -105,9 +110,10 @@ suspend fun uploadMindDay(context: PlatformContext, data: MindFile) {
     val body = mindDayPayload(data, day)
     val base = normalizeNasBaseUrl(settings.baseUrl)
     val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
+    NasFolderMigration.ensure(context, settings)
     val session = client.openSession(settings.username, settings.password, settings.mindFolder(), settings.deviceId, deviceName = settings.deviceName)
     try {
-        session.upload(com.myself.app.nas.NamedBytes("mente_${day}.json", body.encodeToByteArray()))
+        session.upload(com.myself.app.nas.NamedBytes("mind_${day}.json", body.encodeToByteArray()))
     } finally {
         runCatching { session.close() }
     }

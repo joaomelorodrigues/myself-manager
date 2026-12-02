@@ -30,14 +30,14 @@ class CustomPlanRegistryTest {
     fun aSavedPlanIsFoundByIdWithoutAContext() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        val program = programById("meu-teste01")
+        val program = programById("my-test01")
         assertTrue(program.custom)
         assertEquals("Força 2 dias", program.name)
-        assertEquals("meu-teste01", findProgram("meu-teste01")?.id)
-        assertTrue(CustomPlanRegistry.isLive("meu-teste01"))
-        assertEquals("meu-teste01", currentPlanId("meu-teste01"))
-        assertEquals(listOf("meu-teste01"), CustomPlanRegistry.livePrograms().map { it.id })
-        assertEquals(listOf("meu-teste01"), CustomPlanRegistry.plans.value.map { it.id })
+        assertEquals("my-test01", findProgram("my-test01")?.id)
+        assertTrue(CustomPlanRegistry.isLive("my-test01"))
+        assertEquals("my-test01", currentPlanId("my-test01"))
+        assertEquals(listOf("my-test01"), CustomPlanRegistry.livePrograms().map { it.id })
+        assertEquals(listOf("my-test01"), CustomPlanRegistry.plans.value.map { it.id })
     }
 
     @Test
@@ -49,8 +49,8 @@ class CustomPlanRegistryTest {
         assertEquals(GYM_PLAN_ID, programById("nao-existe").id)
         assertEquals(HOME_PLAN_ID, programById("casa-velho").id)
         // A plan of yours the phone does not have falls back like any unknown id.
-        assertEquals(GYM_PLAN_ID, programById("meu-zzzzzzzz").id)
-        assertNull(findProgram("meu-zzzzzzzz"))
+        assertEquals(GYM_PLAN_ID, programById("my-zzzzzzzz").id)
+        assertNull(findProgram("my-zzzzzzzz"))
         assertFalse(programById(GYM_PLAN_ID).custom)
     }
 
@@ -59,9 +59,9 @@ class CustomPlanRegistryTest {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
         CustomPlanRegistry.clear()
-        assertNull(findProgram("meu-teste01"))
+        assertNull(findProgram("my-test01"))
         WorkoutStore(root)
-        assertEquals("meu-teste01", findProgram("meu-teste01")?.id)
+        assertEquals("my-test01", findProgram("my-test01")?.id)
     }
 
     @Test
@@ -69,11 +69,11 @@ class CustomPlanRegistryTest {
         val first = useFakeFileSystem()
         CustomPlanStore(first).save(samplePlan())
         CustomPlanRegistry.ensureLoaded(first)
-        assertNotNull(findProgram("meu-teste01"))
+        assertNotNull(findProgram("my-test01"))
         // A fresh phone (new file system, same path): nothing there.
         val second = useFakeFileSystem()
         CustomPlanRegistry.ensureLoaded(second)
-        assertNull(findProgram("meu-teste01"))
+        assertNull(findProgram("my-test01"))
     }
 
     @Test
@@ -81,9 +81,9 @@ class CustomPlanRegistryTest {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
         val store = WorkoutStore(root)
-        store.writeActive(ActivePlan("meu-teste01", "2026-11-16"))
+        store.writeActive(ActivePlan("my-test01", "2026-11-16"))
         val active = store.readActive(today = LocalDate(2027, 1, 4))
-        assertEquals(ActivePlan("meu-teste01", "2026-11-16"), active)
+        assertEquals(ActivePlan("my-test01", "2026-11-16"), active)
         assertEquals(active, migrateActive(active!!, LocalDate(2027, 1, 4)))
     }
 
@@ -91,14 +91,14 @@ class CustomPlanRegistryTest {
     fun aDeletedActivePlanLeavesNoPlanNotTheGymPlan() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        CustomPlanStore(root).delete("meu-teste01", keepForHistory = true)
-        assertNull(migrateActive(ActivePlan("meu-teste01", "2026-11-16"), LocalDate(2026, 11, 20)))
+        CustomPlanStore(root).delete("my-test01", keepForHistory = true)
+        assertNull(migrateActive(ActivePlan("my-test01", "2026-11-16"), LocalDate(2026, 11, 20)))
         // Also when the file still names it (a backup without your plans): no plan, file left alone.
         val store = WorkoutStore(root)
-        store.writeActive(ActivePlan("meu-teste01", "2026-11-16"))
+        store.writeActive(ActivePlan("my-test01", "2026-11-16"))
         assertNull(store.readActive(LocalDate(2026, 11, 20)))
         CustomPlanStore(root).replaceAll(listOf(samplePlan()))
-        assertEquals("meu-teste01", store.readActive(LocalDate(2026, 11, 20))?.planId)
+        assertEquals("my-test01", store.readActive(LocalDate(2026, 11, 20))?.planId)
     }
 
     @Test
@@ -106,18 +106,18 @@ class CustomPlanRegistryTest {
         val root = useFakeFileSystem()
         val store = CustomPlanStore(root)
         store.save(samplePlan())
-        store.save(samplePlan("meu-teste02").copy(name = "Outro"))
-        store.delete("meu-teste01", keepForHistory = true)
-        assertEquals(listOf("meu-teste02"), store.live().map { it.id })
+        store.save(samplePlan("my-test02").copy(name = "Outro"))
+        store.delete("my-test01", keepForHistory = true)
+        assertEquals(listOf("my-test02"), store.live().map { it.id })
         assertEquals(2, store.all().size)
-        assertTrue(store.find("meu-teste01")!!.deleted)
-        assertFalse(CustomPlanRegistry.isLive("meu-teste01"))
-        assertEquals("Força 2 dias", programById("meu-teste01").name)
-        assertEquals(GYM_PLAN_ID, currentPlanId("meu-teste01"))
-        assertEquals(listOf("meu-teste02"), CustomPlanRegistry.livePrograms().map { it.id })
-        store.delete("meu-teste02", keepForHistory = false)
-        assertNull(store.find("meu-teste02"))
-        assertNull(findProgram("meu-teste02"))
+        assertTrue(store.find("my-test01")!!.deleted)
+        assertFalse(CustomPlanRegistry.isLive("my-test01"))
+        assertEquals("Força 2 dias", programById("my-test01").name)
+        assertEquals(GYM_PLAN_ID, currentPlanId("my-test01"))
+        assertEquals(listOf("my-test02"), CustomPlanRegistry.livePrograms().map { it.id })
+        store.delete("my-test02", keepForHistory = false)
+        assertNull(store.find("my-test02"))
+        assertNull(findProgram("my-test02"))
     }
 
     @Test
@@ -127,7 +127,7 @@ class CustomPlanRegistryTest {
         store.save(samplePlan())
         store.save(samplePlan().copy(name = "Novo nome", weeks = 4))
         assertEquals(1, store.all().size)
-        assertEquals("Novo nome", programById("meu-teste01").name)
-        assertEquals(ENDLESS_WEEKS, programById("meu-teste01").weeks)
+        assertEquals("Novo nome", programById("my-test01").name)
+        assertEquals(ENDLESS_WEEKS, programById("my-test01").weeks)
     }
 }

@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ExerciseCueTest {
-    private val program = programById("corpo-12")
+    private val program = programById("full-body-12")
 
     @Test
     fun readOnlyViewGetsEveryStepAndTheEquipment() {

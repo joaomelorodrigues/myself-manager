@@ -113,7 +113,7 @@ class PlayerTest {
 
     @Test
     fun tickingEverySetCompletesTheExerciseAndAdvances() {
-        val program = programById("corpo-12")
+        val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var state by mutableStateOf(
             WorkoutUi(
@@ -167,7 +167,7 @@ class PlayerTest {
 
     @Test
     fun exercisePillsStayPutWhateverTheNumberOfSets() {
-        val program = programById("corpo-12")
+        val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var state by mutableStateOf(
             WorkoutUi(

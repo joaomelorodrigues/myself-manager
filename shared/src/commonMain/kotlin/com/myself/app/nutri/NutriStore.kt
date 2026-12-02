@@ -2,6 +2,11 @@ package com.myself.app.nutri
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import com.myself.app.migration.NasFolderMigration
+import com.myself.app.migration.legacyNasFiles
+import com.myself.app.migration.migrateLegacyFiles
+import com.myself.app.migration.migrateNutriPrefs
+import com.myself.app.settings.NasSettings
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
@@ -66,7 +71,7 @@ object NutriPrefs {
         prefs(context).edit().putStringSet(field, current).apply()
     }
 
-    private fun prefs(context: PlatformContext) = context.preferences(FILE)
+    private fun prefs(context: PlatformContext) = context.preferences(FILE).also { migrateNutriPrefs(it, "eaten", "choices") }
 }
 
 /** Bundled copy of the plan, under `composeResources/files/nutri/`. */
@@ -77,6 +82,7 @@ private const val BUNDLED_PLAN = "files/nutri/nutrition_plan.json"
  * Synchronous (the reminder scheduler calls it); reads a bundled file, so keep it off busy UI paths.
  */
 fun loadNutriPlan(context: PlatformContext): NutriPlan {
+    migrateLegacyFiles(context.filesPath)
     val cached = context.filesPath / "nutri" / NUTRI_FILE
     val bundled = decodeNutriPlan(readBundledTextBlocking(BUNDLED_PLAN))
     val saved = cached.takeIf { it.isFile }?.let { runCatching { decodeNutriPlan(it.readText()) }.getOrNull() }
@@ -88,12 +94,20 @@ suspend fun refreshNutriPlan(context: PlatformContext): NutriPlan {
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return current
     return try {
+        NasFolderMigration.ensure(context, settings)
         val base = normalizeNasBaseUrl(settings.baseUrl)
         val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
-        val session = client.openSession(settings.username, settings.password, settings.nutriFolder(), settings.deviceId, deviceName = settings.deviceName)
+        // Opened at the base folder, so a plan still written under its old name or folder is found too.
+        val session = client.openSession(settings.username, settings.password, settings.baseFolderPath(), settings.deviceId, deviceName = settings.deviceName)
         try {
-            val text = session.download(NUTRI_FILE)
-            val remote = decodeNutriPlan(text)
+            val paths = listOf("${NasSettings.NUTRI_FOLDER}/$NUTRI_FILE") + legacyNasFiles(session, NasSettings.NUTRI_FOLDER)
+            var newest: Pair<String, NutriPlan>? = null
+            for (path in paths) {
+                val text = runCatching { session.download(path) }.getOrNull() ?: continue
+                val plan = runCatching { decodeNutriPlan(text) }.getOrNull() ?: continue
+                if (newest == null || plan.isNewerThan(newest.second)) newest = text to plan
+            }
+            val (text, remote) = newest ?: return current
             if (remote.isNewerThan(current) && remote.recipes.isNotEmpty()) {
                 val file = context.filesPath / "nutri" / NUTRI_FILE
                 file.parent?.mkdirs()
@@ -116,6 +130,7 @@ fun foodLogFor(context: PlatformContext, date: LocalDate) =
 private suspend fun uploadChoices(context: PlatformContext, body: String) {
     val settings = SettingsRepository(context).get()
     if (!settings.isComplete) return
+    NasFolderMigration.ensure(context, settings)
     val base = normalizeNasBaseUrl(settings.baseUrl)
     val client = SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned))
     val session = client.openSession(settings.username, settings.password, settings.nutriFolder(), settings.deviceId, deviceName = settings.deviceName)

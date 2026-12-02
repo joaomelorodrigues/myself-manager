@@ -244,8 +244,8 @@ class ProgramsTest {
             "notes":"","exercises":[],"uploaded":false}
         """.trimIndent()
         val decoded = decodeWorkoutSession(legacy)
-        assertEquals("corpo-12", decoded.planId)
+        assertEquals(FULL_BODY_PLAN_ID, decoded.planId)
         assertEquals("Corpo inteiro 12 semanas", decoded.planName)
-        assertEquals("treino_2026-11-09_A.json", decoded.fileName())
+        assertEquals("workout_2026-11-09_A.json", decoded.fileName())
     }
 }

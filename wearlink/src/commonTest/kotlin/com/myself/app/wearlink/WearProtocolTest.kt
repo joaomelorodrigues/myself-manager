@@ -10,7 +10,7 @@ class WearProtocolTest {
         val plan = WearPlan(
             generatedAt = "2026-11-25T18:00:00+00:00",
             date = "2026-11-25",
-            planId = "meu-1",
+            planId = "my-1",
             planName = "O meu plano",
             week = 3,
             suggestedDay = "U1",
@@ -43,7 +43,7 @@ class WearProtocolTest {
         val session = WearSession(
             date = "2026-11-25",
             day = "U1",
-            planId = "meu-1",
+            planId = "my-1",
             planName = "O meu plano",
             week = 3,
             startedAt = "2026-11-25T18:00:00+00:00",
@@ -62,6 +62,10 @@ class WearProtocolTest {
 
     @Test
     fun sessionPath() {
-        assertEquals("/myself/treino/sessao/2026-11-25_U1", WearPaths.session("2026-11-25", "U1"))
+        assertEquals("/myself/workout/session/2026-11-25_U1", WearPaths.session("2026-11-25", "U1"))
+        assertEquals("2026-11-25" to "U1", WearPaths.sessionKey(WearPaths.session("2026-11-25", "U1")))
+        // A workout an older watch app queued still reads.
+        assertEquals("2026-11-25" to "U1", WearPaths.sessionKey("/myself/treino/sessao/2026-11-25_U1"))
+        assertEquals(null, WearPaths.sessionKey(WearPaths.PLAN))
     }
 }

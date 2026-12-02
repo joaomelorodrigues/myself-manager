@@ -60,7 +60,7 @@ fun NotificationSettings() {
         // Android 13+ asks for the runtime permission; iOS asks for authorization once.
         if (enable && !notificationsEnabled(context)) ask()
     }
-    /** Which reminder's time is being picked: "train", "morning", "mente" or "bemestar". */
+    /** Which reminder's time is being picked: "train", "morning", "mind" or "wellbeing". */
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var training by rememberSaveable { mutableStateOf(ReminderPrefs.trainingEnabled(context)) }
     var trainHour by rememberSaveable { mutableStateOf(ReminderPrefs.trainingHour(context)) }

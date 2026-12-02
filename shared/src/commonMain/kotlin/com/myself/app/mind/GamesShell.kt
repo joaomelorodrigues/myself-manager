@@ -148,10 +148,10 @@ import kotlin.random.Random
 internal val SpringyEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
 internal fun gameAccent(id: String): Color = when (id) {
-    "jogo-tom" -> Lilac
-    "jogo-intruso" -> Lime
-    "jogo-chuva" -> BodyStart
-    "jogo-eco" -> FoodStart
+    "game-tone" -> Lilac
+    "game-odd-one-out" -> Lime
+    "game-rain" -> BodyStart
+    "game-echo" -> FoodStart
     else -> HeartStart
 }
 
@@ -389,10 +389,10 @@ fun GameScreen(
 @Composable
 internal fun GameBody(id: String, session: GameSession) {
     when (id) {
-        "jogo-tom" -> TomPlay(session)
-        "jogo-intruso" -> OddOneOutPlay(session)
-        "jogo-chuva" -> RainPlay(session)
-        "jogo-eco" -> EcoPlay(session)
+        "game-tone" -> TomPlay(session)
+        "game-odd-one-out" -> OddOneOutPlay(session)
+        "game-rain" -> RainPlay(session)
+        "game-echo" -> EcoPlay(session)
         else -> ClockHandPlay(session)
     }
 }
@@ -1022,13 +1022,13 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
     Canvas(modifier) {
         val s = size.minDimension
         when (id) {
-            "jogo-tom" -> {
+            "game-tone" -> {
                 val hues = List(7) { Color.hsv(it * 60f % 360f, 0.55f, 0.95f) }
                 drawCircle(Brush.sweepGradient(hues), radius = s * 0.44f, style = Stroke(s * 0.11f))
                 drawCircle(Color.hsv(t * 360f % 360f, 0.5f, 0.95f), radius = s * 0.26f)
                 if (onAccent) drawCircle(fg, radius = s * 0.26f, style = Stroke(s * 0.03f))
             }
-            "jogo-intruso" -> {
+            "game-odd-one-out" -> {
                 val gap = s * 0.08f
                 val tile = (s - gap * 2) / 3f
                 for (i in 0 until 9) {
@@ -1039,7 +1039,7 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
                     drawRoundRect(fg.copy(alpha = alpha.coerceIn(0f, 1f)), Offset(x, y), Size(tile, tile), CornerRadius(tile * 0.28f))
                 }
             }
-            "jogo-chuva" -> {
+            "game-rain" -> {
                 val spots = listOf(0.22f to 0.7f, 0.5f to 0.78f, 0.78f to 0.66f, 0.36f to 0.48f, 0.66f to 0.42f)
                 spots.forEach { (x, y) -> drawCircle(fg, radius = s * 0.075f, center = Offset(x * s, y * s)) }
                 val fall = (t * 1.25f).coerceAtMost(1f)
@@ -1050,7 +1050,7 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
                 )
                 if (!onAccent) drawCircle(fg.copy(alpha = 0.6f), radius = s * 0.07f, center = Offset(0.2f * s, 0.3f * s), style = Stroke(s * 0.025f))
             }
-            "jogo-eco" -> {
+            "game-echo" -> {
                 val gap = s * 0.08f
                 val pad = (s - gap) / 2f
                 val lit = (t * 4).toInt().coerceIn(0, 3)

@@ -29,7 +29,7 @@ class ExercisePreviewTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val program = programById("corpo-12")
+    private val program = programById("full-body-12")
     private val start = LocalDate.parse("2026-11-09")
 
     @Composable

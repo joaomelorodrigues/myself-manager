@@ -14,8 +14,6 @@ val PLAN_START: LocalDate = LocalDate(2026, 11, 9)
 
 const val PLAN_WEEKS = 12
 
-const val WORKOUT_FOLDER = "/MyHealth/Treinos"
-
 enum class DayKey { A, B, C, Z }
 
 enum class Role { P, S, A }
@@ -187,7 +185,7 @@ internal fun ex(
 ) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed, fixed)
 
 /**
- * The days of the first 12-week plan ("corpo-12"). That plan left the library; it stays here so
+ * The days of the first 12-week plan ([FULL_BODY_PLAN_ID]). That plan left the library; it stays here so
  * sessions saved with it keep their exercises, animations and doses (LegacyPrograms.kt).
  */
 val PLAN_DAYS: Map<DayKey, PlanDay> = mapOf(
@@ -316,7 +314,6 @@ fun selectionFor(today: LocalDate): Pair<Int, DayKey> {
     return PLAN_WEEKS to DayKey.Z
 }
 
-fun sessionFileName(date: LocalDate, day: DayKey): String = "treino_${date}_${day.name}.json"
 
 data class WeightHint(val keepKg: Double, val addKg: Double?, val message: String)
 

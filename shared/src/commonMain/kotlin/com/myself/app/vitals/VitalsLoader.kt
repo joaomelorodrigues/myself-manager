@@ -5,6 +5,7 @@ import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
 import com.myself.app.health.healthGateway
+import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
 import com.myself.app.nas.normalizeNasBaseUrl
@@ -22,7 +23,11 @@ import kotlinx.datetime.LocalDate
 import okio.Path
 
 class VitalsCache(root: Path) {
-    private val dir = root / "saude-cache"
+    init {
+        migrateLegacyFiles(root)
+    }
+
+    private val dir = root / "vitals-cache"
 
     fun read(name: String): String? = (dir / name).takeIf { it.isFile }?.readText()
 

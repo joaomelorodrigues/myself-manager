@@ -31,7 +31,7 @@ class PlanMigrationTest {
         ids.forEach { id -> assertNull(migrateActive(ActivePlan(id, "2026-11-09"), today), id) }
         // An id the app never had (a newer backup, a typo) and a plan of yours that is gone: no plan either.
         assertNull(migrateActive(ActivePlan("plano-x", "2026-11-09"), today))
-        assertNull(migrateActive(ActivePlan("meu-apagado", "2026-11-09"), today))
+        assertNull(migrateActive(ActivePlan("my-deleted", "2026-11-09"), today))
         // Saved sessions still find a plan for any id (their exercises, their day names).
         assertEquals(GYM_PLAN_ID, programById("plano-x").id)
         assertEquals(HOME_PLAN_ID, programById(HOME_PLAN_ID).id)
@@ -42,13 +42,13 @@ class PlanMigrationTest {
         val root = useFakeFileSystem()
         val store = WorkoutStore(root)
         // As an earlier version wrote it, with the gym plan active after a retired one.
-        (root / "treino-active.json").writeText("""{"planId":"ginasio-12","start":"2026-11-09","replaced":"upper-lower"}""")
+        (root / "workout-active.json").writeText("""{"planId":"ginasio-12","start":"2026-11-09","replaced":"upper-lower"}""")
         assertNull(store.readActive(today))
         // A backup made with a retired plan id imports as no plan too.
         store.writeActive(ActivePlan("casa-forca", "2026-11-09"))
         assertNull(store.readActive(today))
         // Workouts saved with the gym plan, and no file at all: still no plan.
-        (root / "treino-active.json").delete()
+        (root / "workout-active.json").delete()
         store.save(WorkoutSession(date = "2026-11-10", week = 1, day = "GA", planId = GYM_PLAN_ID, finishedAt = "x"))
         assertNull(store.readActive(today))
         assertEquals(1, store.list().size)

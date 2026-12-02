@@ -42,7 +42,7 @@ object CustomPlanFixtures {
      * A plan of yours with the workouts, exercises and week-1 doses of [program] (the gym or home
      * plan that left the app), in the same order, keeping their day ids.
      */
-    fun copyOf(program: TrainingProgram, id: String = "meu-copia"): CustomPlan = CustomPlan(
+    fun copyOf(program: TrainingProgram, id: String = "my-copy"): CustomPlan = CustomPlan(
         id = id,
         name = program.name,
         weeks = program.weeks,
@@ -100,7 +100,7 @@ object CustomPlanFixtures {
 
     /** Three workouts from the catalogue, some animations bundled and some not (goblet squats, swing). */
     fun plan(catalog: ExerciseCatalog = catalog()): CustomPlan = CustomPlan(
-        id = "meu-forca3d",
+        id = "my-strength3d",
         name = "Força 3 dias",
         weeks = 8,
         days = listOf(

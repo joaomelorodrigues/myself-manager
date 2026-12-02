@@ -1,8 +1,10 @@
 package com.myself.app.lists
 
 import com.myself.app.platform.stripAccents
-import kotlinx.serialization.SerialName
+import com.myself.app.migration.LegacyListFields
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /*
  * Lists: simple lists to tick off (like a note with checkboxes) and collections (films, series,
@@ -11,13 +13,13 @@ import kotlinx.serialization.Serializable
  * here, tested on their own; the view model only keeps the state and saves it.
  */
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class UserList(
     val id: String,
     val name: String,
     /** A [ListKind] key. Null: a simple list of things to tick off. */
-    // "modelo" and "ficha" below are the names already in saved lists and backups.
-    @SerialName("modelo")
+    @JsonNames(LegacyListFields.KIND)
     val kind: String? = null,
     /** Index into the list colours; any number is taken (it wraps around). */
     val color: Int = 0,
@@ -31,7 +33,7 @@ data class UserList(
 /** What a public site says about an item. Every field but [source] may be missing. */
 @Serializable
 data class SiteRecord(
-    /** Where it came from: one of the `FONTE_` keys. */
+    /** Where it came from: one of the `SOURCE_` keys. */
     val source: String,
     /** Its id there ("154587"); empty for a plain link. */
     val sourceId: String = "",
@@ -51,6 +53,7 @@ data class SiteRecord(
     val total: Int? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class Item(
     val id: String,
@@ -69,11 +72,11 @@ data class Item(
     val addedOn: String = "",
     /** The day it was ticked off or reached [STATE_DONE], ISO. */
     val doneOn: String? = null,
-    @SerialName("ficha")
+    @JsonNames(LegacyListFields.RECORD)
     val record: SiteRecord? = null,
 )
 
-/** `listas/listas.json`, and `listas` in the backup. Items are kept in the order they were added. */
+/** `lists/lists.json`, and `lists` in the backup. Items are kept in the order they were added. */
 @Serializable
 data class ListsFile(
     val lists: List<UserList> = emptyList(),
@@ -82,8 +85,8 @@ data class ListsFile(
 
 const val SOURCE_ANILIST = "anilist"
 const val SOURCE_TVMAZE = "tvmaze"
-const val SOURCE_TMDB_MOVIE = "tmdb-filme"
-const val SOURCE_TMDB_SERIES = "tmdb-serie"
+const val SOURCE_TMDB_MOVIE = "tmdb-movie"
+const val SOURCE_TMDB_SERIES = "tmdb-series"
 const val SOURCE_WIKIPEDIA = "wikipedia"
 const val SOURCE_OPENLIBRARY = "openlibrary"
 const val SOURCE_DEEZER = "deezer"
@@ -104,10 +107,10 @@ fun sourceLabel(source: String): String = when (source) {
 
 // ---------------------------------------------------------------- Kinds
 
-const val STATE_WANTED = "quero"
-const val STATE_ONGOING = "agora"
-const val STATE_DONE = "feito"
-const val STATE_DROPPED = "parei"
+const val STATE_WANTED = "wanted"
+const val STATE_ONGOING = "ongoing"
+const val STATE_DONE = "done"
+const val STATE_DROPPED = "dropped"
 
 data class ItemState(val key: String, val label: String)
 
@@ -131,7 +134,7 @@ enum class ListKind(
     val pendingLabel: String,
 ) {
     FILMS(
-        "filmes", "Filmes", "Procurar um filme ou colar um link",
+        "movies", "Filmes", "Procurar um filme ou colar um link",
         "Procura pelo nome: capa, ano, realizador e sinopse.",
         listOf(ItemState(STATE_WANTED, "Quero ver"), ItemState(STATE_DONE, "Visto")),
         doneLabel = "vistos", pendingLabel = "por ver",
@@ -149,25 +152,25 @@ enum class ListKind(
         unit = "Episódio", doneLabel = "vistos", pendingLabel = "por ver",
     ),
     BOOKS(
-        "livros", "Livros", "Procurar um livro ou colar um link",
+        "books", "Livros", "Procurar um livro ou colar um link",
         "Capa, autor, ano e a página em que vais.",
         listOf(ItemState(STATE_WANTED, "Quero ler"), ItemState(STATE_ONGOING, "A ler"), ItemState(STATE_DONE, "Lido"), ItemState(STATE_DROPPED, "Desisti")),
         unit = "Página", doneLabel = "lidos", pendingLabel = "por ler",
     ),
     GAMES(
-        "jogos", "Jogos", "Procurar um jogo ou colar um link",
+        "games", "Jogos", "Procurar um jogo ou colar um link",
         "Da Wikipédia e da Steam, com capa e ano.",
         listOf(ItemState(STATE_WANTED, "Quero jogar"), ItemState(STATE_ONGOING, "A jogar"), ItemState(STATE_DONE, "Jogado"), ItemState(STATE_DROPPED, "Desisti")),
         doneLabel = "jogados", pendingLabel = "por jogar",
     ),
     MUSIC(
-        "musica", "Álbuns", "Procurar um álbum ou colar um link",
+        "music", "Álbuns", "Procurar um álbum ou colar um link",
         "Do Deezer: capa, artista e faixas.",
         listOf(ItemState(STATE_WANTED, "Quero ouvir"), ItemState(STATE_DONE, "Ouvido")),
         doneLabel = "ouvidos", pendingLabel = "por ouvir",
     ),
     OTHER(
-        "outro", "Outro", "Procurar na Wikipédia ou colar um link",
+        "other", "Outro", "Procurar na Wikipédia ou colar um link",
         "Qualquer coisa: procura na Wikipédia ou cola um link.",
         listOf(ItemState(STATE_WANTED, "Quero"), ItemState(STATE_ONGOING, "Em curso"), ItemState(STATE_DONE, "Feito")),
         doneLabel = "feitos", pendingLabel = "por fazer",
@@ -191,10 +194,10 @@ fun UserList.newItemState(): String {
 
 /** How a collection can be ordered: key to label. */
 val SORTS: List<Pair<String, String>> = listOf(
-    "recentes" to "Mais recentes",
-    "titulo" to "Título",
-    "ano" to "Ano",
-    "nota" to "A tua nota",
+    "recent" to "Mais recentes",
+    "title" to "Título",
+    "year" to "Ano",
+    "rating" to "A tua nota",
 )
 
 // ---------------------------------------------------------------- Changes
@@ -310,9 +313,9 @@ fun collection(items: List<Item>, list: UserList, filter: String?): List<Item> {
     val shown = items.filter { it.listId == list.id && (filter == null || it.status == filter) }
     val indexed = shown.withIndex()
     val sorted = when (list.sort) {
-        "titulo" -> indexed.sortedBy { normalizeTitle(it.value.title) }
-        "ano" -> indexed.sortedWith(compareByDescending<IndexedValue<Item>> { it.value.record?.year ?: Int.MIN_VALUE }.thenByDescending { it.index })
-        "nota" -> indexed.sortedWith(compareByDescending<IndexedValue<Item>> { it.value.rating ?: 0 }.thenByDescending { it.index })
+        "title" -> indexed.sortedBy { normalizeTitle(it.value.title) }
+        "year" -> indexed.sortedWith(compareByDescending<IndexedValue<Item>> { it.value.record?.year ?: Int.MIN_VALUE }.thenByDescending { it.index })
+        "rating" -> indexed.sortedWith(compareByDescending<IndexedValue<Item>> { it.value.rating ?: 0 }.thenByDescending { it.index })
         else -> indexed.sortedWith(compareByDescending<IndexedValue<Item>> { it.value.addedOn }.thenByDescending { it.index })
     }
     return sorted.map { it.value }

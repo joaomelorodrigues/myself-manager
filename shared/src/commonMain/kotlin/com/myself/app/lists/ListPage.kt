@@ -126,7 +126,7 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
                     if (kind != null) {
                         AppMenuDivider()
                         SORTS.forEach { (key, label) ->
-                            val current = (list.sort ?: "recentes") == key
+                            val current = (list.sort ?: "recent") == key
                             AppMenuItem(
                                 label,
                                 icon = if (current) Res.drawable.ic_check else Res.drawable.ic_sort,
@@ -568,7 +568,7 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
             }
         }
         if (finished.isNotEmpty()) {
-            item(key = "feitos") {
+            item(key = "done-items") {
                 GroupHeader("Feitos", finished.size, showDone, onToggle = { showDone = !showDone }, modifier = Modifier.padding(top = 12.dp))
             }
             if (showDone) {

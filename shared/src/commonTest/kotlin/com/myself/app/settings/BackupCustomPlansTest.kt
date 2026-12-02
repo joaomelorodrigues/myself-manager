@@ -30,11 +30,11 @@ class BackupCustomPlansTest {
 
     @Test
     fun yourPlansGoThereAndBack() {
-        val plans = listOf(samplePlan(), samplePlan("meu-teste02").copy(name = "Apagado", deleted = true))
-        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "meu-teste01", planName = "Força 2 dias")
+        val plans = listOf(samplePlan(), samplePlan("my-test02").copy(name = "Apagado", deleted = true))
+        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "my-test01", planName = "Força 2 dias")
         val file = BackupFile(
             workouts = listOf(session),
-            activePlan = ActivePlan("meu-teste01", "2026-11-16"),
+            activePlan = ActivePlan("my-test01", "2026-11-16"),
             customPlans = plans,
         )
         val parsed = parseBackup(encodeBackup(file))
@@ -45,8 +45,8 @@ class BackupCustomPlansTest {
         restoreWorkout(root, parsed)
         assertEquals(plans, CustomPlanStore(root).all())
         // The active plan of yours is known straight away, and stays active.
-        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
-        assertEquals("Força 2 dias", programById("meu-teste01").name)
+        assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
+        assertEquals("Força 2 dias", programById("my-test01").name)
         assertEquals(listOf(session), WorkoutStore(root).list())
         assertTrue(importSummary(parsed, needsPassword = false).contains("1 plano teu"))
     }
@@ -55,14 +55,14 @@ class BackupCustomPlansTest {
     fun anOldBackupKeepsThePlansOnThePhone() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        val old = parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "meu-teste01", "start": "2026-11-09"}}""")
+        val old = parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "my-test01", "start": "2026-11-09"}}""")
         assertNull(old.customPlans)
         restoreWorkout(root, old)
-        assertEquals(listOf("meu-teste01"), CustomPlanStore(root).all().map { it.id })
-        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
+        assertEquals(listOf("my-test01"), CustomPlanStore(root).all().map { it.id })
+        assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         // One made with the gym plan that left the app: your plan stays the plan.
-        restoreWorkout(root, parseBackup("""{"version": 2, "treinos": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
-        assertEquals("meu-teste01", WorkoutStore(root).readActive()?.planId)
+        restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
+        assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
     }
 

@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 class FreeChoiceTest {
     private val start = LocalDate.parse("2026-11-09") // a Monday
     private val plan = CustomPlan(
-        id = "meu-livre01",
+        id = "my-free01",
         name = "Livre",
         weeks = 4,
         days = listOf(
@@ -52,7 +52,7 @@ class FreeChoiceTest {
             suggestedDay(program, listOf(done("2026-11-11", "UB", at = "2026-11-11T18:00:00+00:00"), done("2026-11-11", "UA", at = "2026-11-11T08:00:00+00:00"))),
         )
         // Workouts of another plan, and one not finished, change nothing.
-        val other = done("2026-11-12", "UB", planId = "meu-outro")
+        val other = done("2026-11-12", "UB", planId = "my-other")
         val open = WorkoutSession(date = "2026-11-12", week = 1, day = "UA", planId = plan.id)
         assertEquals("UB", suggestedDay(program, listOf(done("2026-11-09", "UA"), other, open)))
     }

@@ -23,11 +23,13 @@ import kotlinx.datetime.LocalDate
  * The phone's side of the watch link. Google Play services starts it when the watch sends
  * something, also with the app closed:
  *
- * - a finished workout (`/myself/treino/sessao/…`): saved like one done on the phone, the item
+ * - a finished workout (`/myself/workout/session/…`): saved like one done on the phone, the item
  *   deleted (the watch reads that as "arrived"), the plan sent back (the suggestion moves on, the
  *   loads are the new ones), then the NAS upload. If the NAS is not reachable the 6-hour sync
  *   sends it later, as for a workout done on the phone.
  * - "send me the plan" ([WearPaths.REQUEST]): the plan, fresh.
+ *
+ * Workouts and requests at the paths of an older watch app ([WearPaths.Legacy]) are taken the same way.
  *
  * The callbacks run on a background thread, so the work is done right there.
  */
@@ -36,7 +38,7 @@ class PhoneWearService : WearableListenerService() {
     override fun onDataChanged(events: DataEventBuffer) {
         // The buffer is closed when this returns: copy what is needed first.
         val arrived = events
-            .filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path.orEmpty().startsWith(WearPaths.SESSION_PREFIX) }
+            .filter { it.type == DataEvent.TYPE_CHANGED && WearPaths.sessionKey(it.dataItem.uri.path.orEmpty()) != null }
             .map { it.dataItem.uri to it.dataItem.data?.copyOf() }
         if (arrived.isEmpty()) return
         runBlocking {
@@ -51,7 +53,7 @@ class PhoneWearService : WearableListenerService() {
     }
 
     override fun onMessageReceived(event: MessageEvent) {
-        if (event.path != WearPaths.REQUEST) return
+        if (event.path != WearPaths.REQUEST && event.path != WearPaths.Legacy.REQUEST) return
         runBlocking { runCatching { WatchPublisher.publish(applicationContext) } }
     }
 

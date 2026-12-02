@@ -29,6 +29,7 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import com.myself.app.migration.migrateGamesPrefs
 import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_level
@@ -244,13 +245,13 @@ fun MindScreen(onClose: () -> Unit) {
         if (result is MindBack.Close) onClose() else model.back()
     }
     when (state.page) {
-        "info" -> MindInfo(mindExercise(state.exerciseId ?: "campo"), state.file.attempts, model::back)
+        "info" -> MindInfo(mindExercise(state.exerciseId ?: "visual-field"), state.file.attempts, model::back)
         // Breathing and open monitoring run for minutes with little touching: keep the screen awake while playing.
         "play" -> Column(Modifier.fillMaxSize().keepScreenOn()) {
             Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     buildString {
-                        append(mindExercise(state.exerciseId ?: "respirar").title)
+                        append(mindExercise(state.exerciseId ?: "breathe").title)
                         if (state.queue.isNotEmpty()) append(" · ${state.step + 1}/${state.queue.size}")
                     },
                     color = TextPrimary,
@@ -263,7 +264,7 @@ fun MindScreen(onClose: () -> Unit) {
                 val playing = state.exerciseId
                 val atStep = state.step
                 MindGame(
-                    id = state.exerciseId ?: "respirar",
+                    id = state.exerciseId ?: "breathe",
                     startLevel = state.file.attempts.lastOrNull { it.exercise == state.exerciseId }?.level ?: 0,
                     places = state.file.places,
                     cards = state.file.cards,
@@ -319,11 +320,11 @@ fun MindScreen(onClose: () -> Unit) {
 
 /** Which list filter each arcade game belongs to. */
 private val GAME_GROUPS = mapOf(
-    "jogo-tom" to "memory",
-    "jogo-intruso" to "attention",
-    "jogo-chuva" to "attention",
-    "jogo-eco" to "memory",
-    "jogo-ponteiro" to "memory",
+    "game-tone" to "memory",
+    "game-odd-one-out" to "attention",
+    "game-rain" to "attention",
+    "game-echo" to "memory",
+    "game-clock-hand" to "memory",
 )
 
 private val HUB_FILTERS = listOf(
@@ -331,7 +332,7 @@ private val HUB_FILTERS = listOf(
     "essenciais" to "Essenciais",
     "attention" to "Atenção",
     "memory" to "Memória",
-    "raciocinio" to "Raciocínio",
+    "reasoning" to "Raciocínio",
     "coordenacao" to "Coordenação",
     "wellbeing" to "Bem-estar",
 )
@@ -421,7 +422,7 @@ fun MindHub(
 private fun groupIcon(group: String) = when (group) {
     "attention" -> Res.drawable.ic_target
     "memory" -> Res.drawable.ic_layers
-    "raciocinio" -> Res.drawable.ic_level
+    "reasoning" -> Res.drawable.ic_level
     "coordenacao" -> Res.drawable.ic_fitness
     "wellbeing" -> Res.drawable.ic_health
     else -> Res.drawable.ic_mind
@@ -507,12 +508,15 @@ fun sampleAttempts(): List<MindAttempt> = listOf(
     MindAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80 %", 2),
 )
 
-private const val GAMES_PREFS = "mente_jogos"
+private const val GAMES_PREFS = "mind_games"
+private const val SOUND = "sound"
 
 /** "Som" in Mind → Games: on unless switched off. */
 fun gamesSound(context: PlatformContext): Boolean =
-    runCatching { context.preferences(GAMES_PREFS).getBoolean("som", true) }.getOrDefault(true)
+    runCatching { gamesPrefs(context).getBoolean(SOUND, true) }.getOrDefault(true)
 
 fun setGamesSound(context: PlatformContext, on: Boolean) {
-    runCatching { context.preferences(GAMES_PREFS).edit().putBoolean("som", on).apply() }
+    runCatching { gamesPrefs(context).edit().putBoolean(SOUND, on).apply() }
 }
+
+private fun gamesPrefs(context: PlatformContext) = context.preferences(GAMES_PREFS).also { migrateGamesPrefs(context, GAMES_PREFS, SOUND) }

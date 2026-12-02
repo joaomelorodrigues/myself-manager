@@ -10,10 +10,13 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.serialization.Serializable
 
+/** No fasting window that day: the plan's meal times. */
+const val FREE_MODE = "free"
+
 @Serializable
 data class FastingPlan(
     val enabled: Boolean = false,
-    val defaultMode: String = "livre",
+    val defaultMode: String = FREE_MODE,
     val recommendedStartingMode: String = "14:10",
     val guidance: List<String> = emptyList(),
     val caveats: List<NutriPrinciple> = emptyList(),
@@ -63,7 +66,7 @@ data class MealComponent(
 
 @Serializable
 data class DayChoice(
-    val mode: String = "livre",
+    val mode: String = FREE_MODE,
     val start: String? = null,
     val end: String? = null,
 )
@@ -113,7 +116,7 @@ fun fastingLabel(now: LocalTime, start: LocalTime, end: LocalTime): String = whe
 
 fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem> {
     val code = dayCode(date)
-    if (choice.mode == "livre") {
+    if (choice.mode == FREE_MODE) {
         val day = plan.day(code) ?: return emptyList()
         return timedMeals(day).map { timed ->
             AgendaItem(
@@ -123,7 +126,7 @@ fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem
                 recipeName = timed.meal.recipeName,
                 servings = timed.meal.servings,
                 slot = timed.meal.slot,
-                key = "$date|livre|${timed.index}|${timed.meal.recipeId}",
+                key = "$date|$FREE_MODE|${timed.index}|${timed.meal.recipeId}",
             )
         }
     }
@@ -147,12 +150,12 @@ fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem
 }
 
 fun dayTotalsFor(plan: NutriPlan, date: LocalDate, choice: DayChoice): DayTotals {
-    if (choice.mode == "livre") return plan.day(dayCode(date))?.dayTotals ?: DayTotals()
+    if (choice.mode == FREE_MODE) return plan.day(dayCode(date))?.dayTotals ?: DayTotals()
     return plan.fasting.mode(choice.mode)?.mealSchedules?.firstOrNull { it.day == dayCode(date) }?.dayTotals ?: DayTotals()
 }
 
 fun trainingTip(plan: NutriPlan, date: LocalDate, choice: DayChoice): String? {
-    if (choice.mode == "livre") return null
+    if (choice.mode == FREE_MODE) return null
     val note = plan.fasting.mode(choice.mode)?.mealSchedules?.firstOrNull { it.day == dayCode(date) }?.trainingNote
     return note?.takeIf { it.isNotBlank() }
 }
@@ -171,7 +174,7 @@ fun nextAgenda(
 
 /** The supper reminder ([SUPPER_TIME]) only fires when that time is still inside the eating window. */
 fun supperInsideWindow(choice: DayChoice, windowEnd: LocalTime?): Boolean {
-    if (choice.mode == "livre" || windowEnd == null) return true
+    if (choice.mode == FREE_MODE || windowEnd == null) return true
     return SUPPER_TIME <= windowEnd
 }
 

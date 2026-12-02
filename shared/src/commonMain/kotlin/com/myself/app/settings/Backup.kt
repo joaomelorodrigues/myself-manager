@@ -3,6 +3,8 @@ package com.myself.app.settings
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.lists.ListsFile
+import com.myself.app.migration.LegacyBackupFields
+import com.myself.app.migration.inEnglish
 import com.myself.app.lists.ListsStore
 import com.myself.app.mind.MindFile
 import com.myself.app.mind.MindStore
@@ -17,10 +19,11 @@ import com.myself.app.workout.CustomPlan
 import com.myself.app.workout.CustomPlanStore
 import com.myself.app.workout.WorkoutSession
 import com.myself.app.workout.WorkoutStore
-import kotlinx.serialization.SerialName
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -41,10 +44,12 @@ data class NutriBackup(
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Criar o meu plano" have no `customPlans`; importing one keeps the plans on the phone.
- * Files from before Tasks have no `tarefas`; importing one keeps the projects and tasks on the phone.
- * Files from before Lists have no `listas`; importing one keeps the lists on the phone.
+ * Files from before Tasks have no `tasks`; importing one keeps the projects and tasks on the phone.
+ * Files from before Lists have no `lists`; importing one keeps the lists on the phone.
+ * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BackupFile(
     val version: Int = BACKUP_VERSION,
@@ -55,22 +60,21 @@ data class BackupFile(
     val nasBaseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
     val nasDeviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
     val nasTrustSelfSigned: Boolean = true,
-    // Older names on the wire, kept so every backup already on a NAS still imports.
-    @SerialName("treinos")
+    @JsonNames(LegacyBackupFields.WORKOUTS)
     val workouts: List<WorkoutSession> = emptyList(),
-    @SerialName("mente")
+    @JsonNames(LegacyBackupFields.MIND)
     val mind: MindFile = MindFile(),
-    @SerialName("rede")
+    @JsonNames(LegacyBackupFields.NETWORK)
     val network: List<Person> = emptyList(),
     val activePlan: ActivePlan? = null,
     val nutri: NutriBackup? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in older files. */
     val customPlans: List<CustomPlan>? = null,
     /** Projects and tasks. Null in older files. */
-    @SerialName("tarefas")
+    @JsonNames(LegacyBackupFields.TASKS)
     val tasks: TasksFile? = null,
     /** Lists and collections. Null in older files. */
-    @SerialName("listas")
+    @JsonNames(LegacyBackupFields.LISTS)
     val lists: ListsFile? = null,
 )
 
@@ -118,9 +122,10 @@ fun parseBackup(text: String): BackupFile {
         ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version < 1) throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
     if (version > BACKUP_VERSION) throw BackupRejected("Cópia de uma versão mais recente da app. Atualiza a app primeiro.")
-    val known = setOf("profile", "treinos", "mente", "rede", "activePlan", "nutri", "customPlans", "tarefas", "listas")
+    val known = setOf("profile", "workouts", "mind", "network", "activePlan", "nutri", "customPlans", "tasks", "lists") +
+        LegacyBackupFields.ALL
     if (root.keys.none { it in known }) throw BackupRejected("A cópia está vazia. Nada foi alterado.")
-    return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root) }
+    return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root).inEnglish() }
         .getOrElse { throw BackupRejected("A cópia está danificada. Nada foi alterado.") }
 }
 

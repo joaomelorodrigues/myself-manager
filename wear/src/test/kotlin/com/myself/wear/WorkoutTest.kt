@@ -24,7 +24,7 @@ class WorkoutTest {
     private val plank = WearExercise(id = "0464", name = "Prancha", reps = "30 s por lado", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2, load = false, sets = listOf(WearSet(), WearSet()))
     private val pushUps = WearExercise(id = "0662", name = "Flexões", reps = "12", load = false, sets = listOf(WearSet(reps = 12)))
     private val day = WearDay("UA", "Treino A", exercises = listOf(bench, plank, pushUps))
-    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "meu-1", planName = "Ginásio", week = 3, days = listOf(day))
+    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Ginásio", week = 3, days = listOf(day))
     private val t0 = 1_000_000L
 
     private fun fresh(recent: List<WearSession> = emptyList()) =
@@ -43,7 +43,7 @@ class WorkoutTest {
     @Test
     fun aWorkoutFinishedOnTheWatchAfterTheCopyIsNewer() {
         val later = WearSession(
-            date = "2026-11-25", day = "UA", planId = "meu-1", startedAt = "2026-11-25T09:00:00+00:00", finishedAt = "2026-11-25T10:00:00+00:00",
+            date = "2026-11-25", day = "UA", planId = "my-1", startedAt = "2026-11-25T09:00:00+00:00", finishedAt = "2026-11-25T10:00:00+00:00",
             exercises = listOf(WearLogged("0025", "Supino", sets = listOf(WearSet(62.5, 10, true), WearSet(62.5, 10, true), WearSet(62.5, 7, false)))),
         )
         val older = later.copy(finishedAt = "2026-11-24T10:00:00+00:00", exercises = listOf(WearLogged("0025", "Supino", sets = listOf(WearSet(40.0, 5, true)))))
@@ -202,7 +202,7 @@ class WorkoutTest {
     fun theSessionForThePhone() {
         val session = fresh().completeSet(t0).toSession("2026-11-25T18:50:00+00:00")
         assertEquals("UA", session.day)
-        assertEquals("meu-1", session.planId)
+        assertEquals("my-1", session.planId)
         assertEquals("2026-11-25T18:00:00+00:00", session.startedAt)
         assertEquals(WearSet(60.0, 10, done = true), session.exercises[0].sets[0])
         assertEquals(1, session.doneSets())

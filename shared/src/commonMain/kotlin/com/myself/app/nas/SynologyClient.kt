@@ -17,6 +17,8 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Synology File Station upload: query API info, login for a sid, multipart
@@ -150,23 +152,75 @@ class SynologyClient(
          * years of daily files is far longer than one page, so this keeps asking
          * until `total` is reached or a page comes back empty.
          */
-        override suspend fun listNames(): List<String> {
+        override suspend fun listNames(): List<String> = listAll(folder).names
+
+        override suspend fun listNames(subfolder: String): List<String> = listAll(below(subfolder)).names
+
+        override suspend fun listFolders(): List<String> = listAll(folder).folders
+
+        private suspend fun listAll(path: String): ListedPage {
             check(!closed) { "NAS session is closed." }
             val names = mutableListOf<String>()
+            val folders = mutableListOf<String>()
             var offset = 0
             for (page in 0 until LIST_MAX_PAGES) {
-                val listed = parseListedPage(listPage(offset))
+                val listed = parseListedPage(listPage(path, offset))
                 names += listed.names
+                folders += listed.folders
                 offset += listed.entries
                 val total = listed.total
                 val more = listed.entries > 0 &&
                     if (total != null) offset < total else listed.entries >= LIST_PAGE_SIZE
                 if (!more) break
             }
-            return names
+            return ListedPage(names, entries = offset, total = offset, folders = folders)
         }
 
-        private suspend fun listPage(offset: Int): String {
+        /** [relative] below the session folder, as an absolute NAS path. */
+        private fun below(relative: String): String {
+            val clean = relative.trim('/')
+            return if (clean.isEmpty()) folder else "$folder/$clean"
+        }
+
+        /**
+         * SYNO.FileStation.Rename: one entry, in its own folder. Version 2 takes the path and the
+         * name as JSON arrays; version 1 as plain text. An expired session signs in again once.
+         */
+        override suspend fun rename(path: String, newName: String) {
+            check(!closed) { "NAS session is closed." }
+            var body = renameOnce(below(path), newName)
+            var envelope = parseSynologyEnvelope(body)
+            if (!envelope.success && envelope.errorCode == 119) {
+                auth = relogin(apis, username, password, auth, otpCode, deviceName)
+                body = renameOnce(below(path), newName)
+                envelope = parseSynologyEnvelope(body)
+            }
+            if (!envelope.success) throw uploadFailure(envelope.errorCode ?: -1, body)
+        }
+
+        private suspend fun renameOnce(path: String, newName: String): String {
+            val version = apis.renameVersion
+            fun arg(value: String) = if (version >= 2) JsonArray(listOf(JsonPrimitive(value))).toString() else value
+            return execute(
+                HttpMethod.Post,
+                apis.renamePath,
+                query = listOf(
+                    "api" to "SYNO.FileStation.Rename",
+                    "version" to version.toString(),
+                    "method" to "rename",
+                    "_sid" to auth.sid,
+                ),
+                form = listOf(
+                    "api" to "SYNO.FileStation.Rename",
+                    "version" to version.toString(),
+                    "method" to "rename",
+                    "path" to arg(path),
+                    "name" to arg(newName),
+                ),
+            )
+        }
+
+        private suspend fun listPage(path: String, offset: Int): String {
             val version = apis.listVersion.toString()
             return execute(
                 HttpMethod.Post,
@@ -181,7 +235,7 @@ class SynologyClient(
                     "api" to "SYNO.FileStation.List",
                     "version" to version,
                     "method" to "list",
-                    "folder_path" to folder,
+                    "folder_path" to path,
                     "offset" to offset.toString(),
                     "limit" to LIST_PAGE_SIZE.toString(),
                     "sort_by" to "name",
@@ -256,7 +310,7 @@ class SynologyClient(
                     "api" to "SYNO.API.Info",
                     "version" to "1",
                     "method" to "query",
-                    "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.CreateFolder,SYNO.FileStation.List,SYNO.FileStation.Download",
+                    "query" to "SYNO.API.Auth,SYNO.FileStation.Upload,SYNO.FileStation.CreateFolder,SYNO.FileStation.List,SYNO.FileStation.Download,SYNO.FileStation.Rename",
                 ),
             )
             val envelope = parseSynologyEnvelope(body)

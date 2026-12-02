@@ -1,5 +1,6 @@
 package com.myself.app.watch
 
+import com.myself.app.migration.englishPlanId
 import com.myself.app.platform.PlatformContext
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.LoggedExercise
@@ -101,7 +102,7 @@ fun wearPlanFor(active: ActivePlan?, sessions: List<WorkoutSession>, today: Loca
 }
 
 /**
- * A workout done on the watch, as the phone saves it (`treino_<date>_<day>.json`), or null when
+ * A workout done on the watch, as the phone saves it (`workout_<date>_<day>.json`), or null when
  * the phone already has that workout finished at the same time or later.
  *
  * The week counts from the active plan's start when the workout belongs to it. Notes and the
@@ -110,9 +111,11 @@ fun wearPlanFor(active: ActivePlan?, sessions: List<WorkoutSession>, today: Loca
 fun sessionFromWatch(result: WearSession, existing: WorkoutSession?, active: ActivePlan?): WorkoutSession? {
     val phoneFinished = existing?.finishedAt
     if (phoneFinished != null && phoneFinished >= result.finishedAt) return null
-    val program = findProgram(result.planId)
+    // A watch app from before December 2026 sends the plan's old id.
+    val planId = englishPlanId(result.planId)
+    val program = findProgram(planId)
     val date = runCatching { LocalDate.parse(result.date) }.getOrNull() ?: return null
-    val week = if (program != null && active?.planId == result.planId) {
+    val week = if (program != null && active?.planId == planId) {
         weekOf(active.startDate(), date, program.weeks)
     } else {
         result.week
@@ -140,7 +143,7 @@ fun sessionFromWatch(result: WearSession, existing: WorkoutSession?, active: Act
             )
         },
         uploaded = false,
-        planId = result.planId,
+        planId = planId,
         planName = program?.name ?: result.planName,
     )
 }

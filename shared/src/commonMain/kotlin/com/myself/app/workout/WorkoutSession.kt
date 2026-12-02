@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.inEnglish
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -31,6 +32,9 @@ data class LoggedExercise(
     val sets: List<LoggedSet> = emptyList(),
 )
 
+/** Workout files, on the phone and on the NAS: `workout_<date>_<day>.json`. */
+const val WORKOUT_FILE_PREFIX = "workout_"
+
 @Serializable
 data class WorkoutSession(
     val date: String,
@@ -48,10 +52,10 @@ data class WorkoutSession(
     val exercises: List<LoggedExercise> = emptyList(),
     val uploaded: Boolean = false,
     /** Files written before plans had ids were all the first 12-week plan; new sessions always name their plan. */
-    val planId: String = "corpo-12",
+    val planId: String = FULL_BODY_PLAN_ID,
     val planName: String = "Corpo inteiro 12 semanas",
 ) {
-    fun fileName(): String = "treino_${date}_${day}.json"
+    fun fileName(): String = "$WORKOUT_FILE_PREFIX${date}_${day}.json"
 }
 
 private val sessionJson = Json {
@@ -63,7 +67,8 @@ private val sessionJson = Json {
 
 fun WorkoutSession.encode(): String = sessionJson.encodeToString(this)
 
-fun decodeWorkoutSession(text: String): WorkoutSession = sessionJson.decodeFromString(text)
+/** A saved workout; one saved by an older version names its plan the way the app does now. */
+fun decodeWorkoutSession(text: String): WorkoutSession = sessionJson.decodeFromString<WorkoutSession>(text).inEnglish()
 
 fun blankSession(
     date: LocalDate,

@@ -68,7 +68,7 @@ class GamesShots {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             HealthSyncTheme {
-                GameScreen("jogo-intruso", null, sound = false, onSound = {}, onEngage = {}, onRecord = {}, onClose = {}, seed = 3L)
+                GameScreen("game-odd-one-out", null, sound = false, onSound = {}, onEngage = {}, onRecord = {}, onClose = {}, seed = 3L)
             }
         }
         rule.mainClock.advanceTimeBy(100)
