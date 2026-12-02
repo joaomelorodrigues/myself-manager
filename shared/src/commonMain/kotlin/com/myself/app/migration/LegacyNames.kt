@@ -17,12 +17,12 @@ import com.myself.app.platform.listFiles
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.preferences
 import com.myself.app.platform.renameTo
-import com.myself.app.settings.BackupFile
 import com.myself.app.tasks.TasksFile
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.CustomPlan
 import com.myself.app.workout.WORKOUT_FILE_PREFIX
 import com.myself.app.workout.WORKOUT_FOLDER
+import com.myself.app.workout.WorkoutBackup
 import com.myself.app.workout.WorkoutSession
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -239,10 +239,11 @@ fun CustomPlan.inEnglish(): CustomPlan = copy(id = englishPlanId(id), days = day
 fun DayChoice.inEnglish(): DayChoice = copy(mode = englishFastingMode(mode))
 
 /**
- * Everything in a backup, with the ids of an older version renamed. Field names are read by [BackupFile] itself;
- * a module's field is renamed by its own [com.myself.app.settings.BackupSection].
+ * Workout's part of a backup, with the ids of an older version renamed. Field names are read by
+ * [WorkoutBackup] itself; each other module's field is renamed by its own
+ * [com.myself.app.settings.BackupSection].
  */
-fun BackupFile.inEnglish(): BackupFile = copy(
+fun WorkoutBackup.inEnglish(): WorkoutBackup = copy(
     workouts = workouts.map { it.inEnglish() },
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },

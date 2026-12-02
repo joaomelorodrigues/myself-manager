@@ -15,13 +15,11 @@ import com.myself.app.backfill.BackfillCursor
 import com.myself.app.platform.filesPath
 import com.myself.app.shared.R
 import com.myself.app.store.LocalHealthStore
-import com.myself.app.vitals.HistoryBackfillRunner
-import com.myself.app.vitals.HistoryProgress
 
 /**
  * Foreground history export. Health Connect throttles background reads, so
  * this job posts a progress notification and stays in the foreground while
- * [HistoryBackfillRunner] pages through records and uploads one Lisbon day at a time.
+ * the module with a history (Health) pages through records and uploads one Lisbon day at a time.
  */
 class HistoryBackfillWorker(
     context: Context,
@@ -37,7 +35,7 @@ class HistoryBackfillWorker(
         } catch (_: Exception) {
             // The job still runs. Progress is kept in the cursor either way.
         }
-        val outcome = HistoryBackfillRunner(applicationContext).run { progress -> publish(store, progress) }
+        val outcome = sendHistory(applicationContext) { progress -> publish(store, progress) }
         return when {
             outcome.retry -> Result.retry()
             outcome.success -> Result.success()

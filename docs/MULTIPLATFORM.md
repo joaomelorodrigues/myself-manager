@@ -24,7 +24,13 @@ job names, receivers, preference files and files on disk carry over on Android.
 
 The app is a skeleton (Home, Settings, the NAS connection and its syncs) that modules are installed in. A part of
 the app that can be turned off in **Settings → Modules** is a module: it implements `AppModule`
-(`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names the modules.
+(`com.myself.app.modules`). The skeleton never names one: `appModules` (`AppModules.kt`, in the
+root package) is the one place that does, and `installModules()` puts them in `Modules.all` first
+thing as the app starts (`HealthSyncApp.onCreate` on Android, `IosApp.onLaunch` on iOS; a test
+does it through `TestApp` or an `init` block). `Modules.all` before that is an error, not an empty
+list. Code in the skeleton's packages (`platform`, `nas`, `settings`, `modules`, `ui`, `export`,
+`health`, `backfill`, `store`, `sync`, `notify`) imports no module's package; a module imports the
+skeleton and, for now, a few other modules (see below).
 Home shows a card for each module that is on, in that order until another is chosen in
 Settings → Modules (`ModuleOrder`, `inOrder`: a module the saved order does not name goes after
 the placed ones), and ends with "Add module" (`AddModuleItem`, `AddModulePage`) while some are
@@ -40,9 +46,10 @@ and the backup only go through the interface:
 | `todayRows()` | Its lines in **Your day** (the workout, the meals): null for a module with no part in the day. Home leaves **Your day** out when no module that is on has a part in it. |
 | `note()` | A short note for the toast (the workout's "plan changed"), shown on Home and on its own page; `ModuleController.dismissNote` when dismissed. |
 | `controller()` | Its live side (usually its view model, implementing `ModuleController`): `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import, `dismissNote`. Asked for whether the module is on or off, so an import reaches it either way. |
-| `reminders` | The `ReminderScheduler` actions it owns (Health owns bedtime): shown only on its settings page, and not scheduled while it is off. Settings → Notifications keeps what is the skeleton's: the NAS alerts and the system's notices. |
-| `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
-| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off or keeps no copy), its "Send now" (`sendNow`, by default a manual `sync`), its folder (`folder`, shown in its NAS group) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
+| `reminders` | Its `ModuleReminder`s (`WorkoutReminders`, `NutriReminders`, `MindReminders`, `VitalsReminders` for bedtime): each with its `ReminderKind` (action, notification id, channel), its switch (`enabled`), when it fires next (`next`) and whether it is still wanted when it does (`stillWanted`). `ReminderScheduler.reschedule` plans them all and cancels those of a module that is off; one its module sets itself at the moment (the end of rest: `planned = false`, `quietWhileOpen`) is left to it (`ReminderScheduler.fire`/`cancel`). Shown only on its settings page. Settings → Notifications keeps what is the skeleton's: the NAS alerts and the system's notices. |
+| `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Workout's (`WorkoutBackupSection`) is spread over the file's own `workouts`, `activePlan` and `customPlans` (`alsoKeys`), as in the first backups, and reads the file's `version` (a version 1 file never had a plan). Null for a module that keeps nothing (Health). |
+| `AppEffects(open)` | What it does while the app is open, on or off: the app's events it listens to (Workout: a workout reminder tapped, `AppEvents.openWorkout`, and a workout done on the watch, `AppEvents.workoutFromWatch`). `open` shows its page. |
+| `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off or keeps no copy), its "Send now" (`sendNow`, by default a manual `sync`), its folder (`folder`, shown in its NAS group), its whole history (`sendHistory`, Health's: the long job `SyncScheduler.enqueueHistory` runs, Android's `HistoryBackfillWorker` and iOS's background task, through `sendHistory(context)`) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. `ModuleOrder`
 keeps their order in the same preferences; `modulesOn()` gives the ones that are on in it. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
@@ -52,9 +59,11 @@ modules share (grouped rows, the round tick, chips, the name-and-colour dialog) 
 `rememberReminderAccess`, `ReminderNotices`) in `ui/SettingsParts.kt`, so a module does not import another. The modules are Workout (with
 Progress, opened beside Workout's title), Nutrition, Tasks, Lists, Network, Mind and Health, each
 in its package's `*Module.kt`. Something outside the app that wants a module's page (a workout
-reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on. Workout's
-sessions and plans stay in the backup's own fields, as their restore depends on the file's
-version.
+reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on.
+
+A few modules still use another's code: Nutrition reads Workout's sessions (gym days) and Health's
+food log, Health reads Workout's sessions, Mind reads Network's names, and the watch is Workout's.
+The plain NAS message every part shows (`simpleMessage`) is the skeleton's, in `nas/NasMessages.kt`.
 
 The NAS is split the same way. The skeleton keeps the connection (`SettingsRepository`, `signInToNas`
 and the one-time code), the client (`nas/`), `SyncScheduler` and `SyncRunner`, and the log, status

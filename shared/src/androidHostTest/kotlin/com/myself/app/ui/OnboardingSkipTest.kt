@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class, qualifiers = "w390dp-h844dp")
+@Config(sdk = [33], application = com.myself.app.TestApp::class, qualifiers = "w390dp-h844dp")
 class OnboardingSkipTest {
     @get:Rule
     val rule = createComposeRule()

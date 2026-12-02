@@ -1,5 +1,7 @@
 package com.myself.app.migration
 
+import com.myself.app.installModules
+import com.myself.app.settings.workout
 import com.myself.app.lists.ListsBackup
 import com.myself.app.mind.MindBackup
 import com.myself.app.network.NetworkBackup
@@ -41,6 +43,11 @@ import kotlin.test.assertTrue
 
 /** Data saved by a version from before December 2026, with its Portuguese names, still loads. */
 class LegacyNamesTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @AfterTest
     fun tearDown() {
         restoreFileSystem()
@@ -172,10 +179,10 @@ class LegacyNamesTest {
                 """"listas":{"lists":[{"id":"l1","name":"Livros","modelo":"livros"}]},""" +
                 """"nutri":{"choices":{"2026-11-16":{"mode":"livre"}},"eaten":["2026-11-16|livre|0|r1"]}}""",
         )
-        assertEquals("full-body-12", old.workouts.single().planId)
+        assertEquals("full-body-12", old.workout()?.workouts?.single()?.planId)
         assertEquals("breathe", old.valueOf(MindBackup)?.attempts?.single()?.exercise)
         assertEquals("Ana", old.valueOf(NetworkBackup)?.single()?.name)
-        assertEquals("my-abc", old.activePlan?.planId)
+        assertEquals("my-abc", old.workout()?.activePlan?.planId)
         assertEquals("daily", old.valueOf(TasksBackup)?.tasks?.single()?.repeat)
         assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
         assertEquals(FREE_MODE, old.valueOf(NutriBackupSection)?.choices?.values?.single()?.mode)

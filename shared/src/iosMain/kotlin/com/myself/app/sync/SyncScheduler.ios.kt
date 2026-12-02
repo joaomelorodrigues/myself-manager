@@ -11,7 +11,6 @@ import com.myself.app.platform.onMain
 import com.myself.app.safely
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
-import com.myself.app.vitals.HistoryBackfillRunner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -146,7 +145,7 @@ actual object SyncScheduler {
     private fun startHistory(context: PlatformContext): Deferred<SyncOutcome> {
         val work = withBackgroundTime("Myself history") {
             try {
-                val outcome = HistoryBackfillRunner(context).run()
+                val outcome = sendHistory(context)
                 // Done (or stuck on something the person must fix): nothing to continue later.
                 if (outcome.retry) submitHistory() else cancelHistoryRequest()
                 outcome

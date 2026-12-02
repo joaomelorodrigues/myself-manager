@@ -12,7 +12,7 @@ import com.myself.app.modules.connectionProblemLine
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasCopies
 import com.myself.app.modules.nasProblems
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
@@ -33,23 +33,13 @@ import com.myself.app.platform.minusDays
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
+import com.myself.app.sync.HistoryProgress
 import com.myself.app.sync.SyncOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-
-/** Where the full-history backfill is, for a progress notification or screen. */
-data class HistoryProgress(
-    val currentDate: String?,
-    val doneDays: Int,
-    val totalDays: Int,
-    val uploaded: Int,
-    val emptyDays: Int,
-    /** Days left alone because their file was already on the NAS. */
-    val alreadyOnNas: Int = 0,
-)
 
 /**
  * The full-history export: from the earliest health record through yesterday, one

@@ -1,7 +1,5 @@
 package com.myself.app.workout
 
-import com.myself.app.notify.nextTrainingAlarm
-import com.myself.app.notify.nextTrainingReminder
 import com.myself.app.nutri.gymDayCodes
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.plusWeeks

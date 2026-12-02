@@ -33,7 +33,7 @@ object VitalsModule : AppModule {
     override val takesShares = false
     override val backup = null
     override val nas = HealthNas
-    override val reminders = setOf(ReminderScheduler.ACTION_BED)
+    override val reminders = VitalsReminders.all
     override val hasSettings = true
 
     @Composable

@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Plans and today's session can be looked through without starting a workout. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class ExercisePreviewTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

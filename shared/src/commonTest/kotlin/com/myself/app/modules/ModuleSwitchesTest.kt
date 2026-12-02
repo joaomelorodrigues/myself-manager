@@ -1,8 +1,11 @@
 package com.myself.app.modules
 
+import com.myself.app.installModules
+import com.myself.app.vitals.VitalsReminders
+import com.myself.app.workout.WorkoutReminders
+import com.myself.app.mind.MindReminders
 import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
-import com.myself.app.notify.ReminderScheduler
 import com.myself.app.tasks.TasksModule
 import com.myself.app.nutri.NutriModule
 import com.myself.app.vitals.VitalsModule
@@ -14,6 +17,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ModuleSwitchesTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @Test
     fun everyModuleIsOnUntilItIsTurnedOff() {
         val switches = ModuleSwitches(MemoryPrefs())
@@ -35,21 +43,22 @@ class ModuleSwitchesTest {
     @Test
     fun idsAreUniqueAndEachModuleKeepsItsOwnBackupField() {
         assertEquals(listOf("workout", "nutri", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
-        assertEquals(listOf("nutri", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
+        // Workout's part is the file's own `workouts`, `activePlan` and `customPlans`.
+        assertEquals(listOf("workouts", "nutri", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
         assertTrue(ListsModule.backup in Modules.backupSections)
     }
 
     @Test
     fun aModuleOffTakesItsRemindersWithIt() {
         assertEquals(emptySet(), Modules.remindersOf(emptySet()))
-        assertEquals(setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING), Modules.remindersOf(setOf(MindModule.id)))
+        assertEquals(setOf(MindReminders.ACTION_MIND, MindReminders.ACTION_WELLBEING), Modules.remindersOf(setOf(MindModule.id)))
         assertEquals(emptySet(), Modules.remindersOf(setOf(ListsModule.id, TasksModule.id)))
         assertEquals(
-            setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST),
+            setOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING, WorkoutReminders.ACTION_REST),
             Modules.remindersOf(setOf(WorkoutModule.id)),
         )
         // Bedtime is Health's: it stops while Health is off.
-        assertEquals(setOf(ReminderScheduler.ACTION_BED), Modules.remindersOf(setOf(VitalsModule.id)))
+        assertEquals(setOf(VitalsReminders.ACTION_BED), Modules.remindersOf(setOf(VitalsModule.id)))
         // Nothing is owned twice.
         val owned = Modules.all.flatMap { it.reminders }
         assertEquals(owned.size, owned.toSet().size)

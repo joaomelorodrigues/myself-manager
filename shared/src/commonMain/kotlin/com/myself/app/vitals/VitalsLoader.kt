@@ -142,7 +142,7 @@ private suspend fun <T> downloadMissing(
                     cache.write(name, body)
                     found[date] = parsed
                 } catch (error: Exception) {
-                    if (firstError == null) firstError = com.myself.app.workout.simpleMessage(error.message)
+                    if (firstError == null) firstError = com.myself.app.nas.simpleMessage(error.message)
                 }
             }
             NasFetch(found, if (found.isEmpty()) firstError else null)
@@ -150,7 +150,7 @@ private suspend fun <T> downloadMissing(
     } catch (error: Exception) {
         NasFetch(
             emptyMap(),
-            com.myself.app.workout.simpleMessage(error.message)
+            com.myself.app.nas.simpleMessage(error.message)
                 .ifBlank { "Couldn't read the history on the NAS." },
         )
     }

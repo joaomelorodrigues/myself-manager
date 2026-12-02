@@ -1,5 +1,9 @@
 package com.myself.app.ui
 
+import com.myself.app.vitals.VitalsReminders
+import com.myself.app.nutri.NutriReminders
+import com.myself.app.workout.WorkoutReminders
+import com.myself.app.mind.MindReminders
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
@@ -21,7 +25,6 @@ import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblems
 import com.myself.app.modules.remindersOff
-import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.filesPath
 import com.myself.app.tasks.Task
 import com.myself.app.tasks.TasksFile
@@ -50,7 +53,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class ModulesFlowTest {
     @get:Rule
     val rule = createComposeRule()
@@ -254,7 +257,7 @@ class ModulesFlowTest {
 
         switchModule(MindModule.title)
         assertFalse(app.moduleSwitches().isOn(MindModule.id))
-        assertEquals(setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING), app.remindersOff())
+        assertEquals(setOf(MindReminders.ACTION_MIND, MindReminders.ACTION_WELLBEING), app.remindersOff())
         rule.onNodeWithText("Off: Mind").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-mind").assertDoesNotExist()
@@ -364,9 +367,9 @@ class ModulesFlowTest {
     fun healthTurnedOffTakesTheBedtimeReminder() {
         rule.setContent { Shell() }
         settle()
-        assertFalse(ReminderScheduler.ACTION_BED in app.remindersOff())
+        assertFalse(VitalsReminders.ACTION_BED in app.remindersOff())
         switchModule("Health")
-        assertTrue(ReminderScheduler.ACTION_BED in app.remindersOff())
+        assertTrue(VitalsReminders.ACTION_BED in app.remindersOff())
         rule.onNodeWithContentDescription("Health settings").assertDoesNotExist()
     }
 
@@ -406,9 +409,9 @@ class ModulesFlowTest {
         assertFalse(app.moduleSwitches().isOn(NutriModule.id))
         rule.onNodeWithText("Off: Workout, Nutrition").assertExists()
         val off = app.remindersOff()
-        listOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_MEAL, ReminderScheduler.ACTION_FAST_OPEN)
+        listOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING, NutriReminders.ACTION_MEAL, NutriReminders.ACTION_FAST_OPEN)
             .forEach { assertTrue(it, it in off) }
-        assertFalse(ReminderScheduler.ACTION_BED in off)
+        assertFalse(VitalsReminders.ACTION_BED in off)
 
         // Their settings (and reminders) go with them; the others' stay, and the NAS alerts are the skeleton's.
         rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()

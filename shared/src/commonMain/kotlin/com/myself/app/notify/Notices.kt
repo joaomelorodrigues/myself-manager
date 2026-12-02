@@ -33,7 +33,7 @@ expect object Notifier {
  * background refresh.
  */
 data class ReminderAlarm(
-    /** Stable key (`ReminderScheduler.ACTION_*`). A new alarm with the same key replaces the old one. */
+    /** Stable key (its `ReminderKind.action`). A new alarm with the same key replaces the old one. */
     val action: String,
     /** Notification id / PendingIntent request code. */
     val request: Int,

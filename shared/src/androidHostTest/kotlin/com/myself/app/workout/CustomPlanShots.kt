@@ -40,7 +40,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class CustomPlanShots {
     @get:Rule
     val rule = createComposeRule()
@@ -64,7 +64,7 @@ class CustomPlanShots {
     private fun saved(): CustomPlan = CustomPlanFixtures.plan(catalog).also { CustomPlanStore(app.filesPath).save(it) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1600dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1600dp-xhdpi", application = com.myself.app.TestApp::class)
     fun editor() {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
@@ -132,7 +132,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1000dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1000dp-xhdpi", application = com.myself.app.TestApp::class)
     fun editorNew() {
         CustomPlanFixtures.installGifs(app, online = false)
         val model = PlanBuilderViewModel(app)
@@ -145,7 +145,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = com.myself.app.TestApp::class)
     fun catalogScreen() {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
@@ -163,7 +163,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = com.myself.app.TestApp::class)
     fun catalogSearch() {
         CustomPlanFixtures.installGifs(app, online = false)
         val plan = saved()
@@ -177,7 +177,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1300dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1300dp-xhdpi", application = com.myself.app.TestApp::class)
     fun exerciseScreen() {
         CustomPlanFixtures.installGifs(app, online = true)
         shot("catalog-exercise") {
@@ -186,7 +186,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1300dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1300dp-xhdpi", application = com.myself.app.TestApp::class)
     fun exerciseOffline() {
         CustomPlanFixtures.installGifs(app, online = false)
         val exercise = catalog.byId("0534")!!
@@ -196,7 +196,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerMyPlan() {
         val cache = CustomPlanFixtures.installGifs(app, online = true)
         val plan = saved()
@@ -217,7 +217,7 @@ class CustomPlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun listMyPlan() {
         CustomPlanFixtures.installGifs(app, online = true)
         val plan = saved()

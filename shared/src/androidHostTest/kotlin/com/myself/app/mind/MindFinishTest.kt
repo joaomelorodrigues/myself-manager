@@ -9,7 +9,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class MindFinishTest {
     private fun model(): MindViewModel {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()

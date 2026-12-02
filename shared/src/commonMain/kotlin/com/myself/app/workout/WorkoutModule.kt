@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblem
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
@@ -20,8 +21,8 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
+import com.myself.app.ui.AppEvents
 import com.myself.app.ui.DayRow
-import com.myself.app.ui.WeekMarks
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Lime
@@ -43,8 +44,8 @@ object WorkoutModule : AppModule {
     override val icon = Res.drawable.ic_fitness
     override val tint = Lime
     override val takesShares = false
-    override val backup = null
-    override val reminders = setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST)
+    override val backup = WorkoutBackupSection
+    override val reminders = WorkoutReminders.all
     override val nas = WorkoutNas
     override val hasSettings = true
 
@@ -102,6 +103,24 @@ object WorkoutModule : AppModule {
     override fun note(): String? {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
         return state.banner?.takeIf { state.page != "summary" && state.page != "session" && !state.showSummary }
+    }
+
+    /** A workout done on the watch shows on its page; a workout reminder tapped starts or resumes it. */
+    @Composable
+    override fun AppEffects(open: () -> Unit) {
+        val context = LocalPlatformContext.current
+        val workout = workoutModel()
+        LaunchedEffect(workout) {
+            AppEvents.workoutFromWatch.collect { (date, day) -> workout.fromWatch(date, day) }
+        }
+        LaunchedEffect(workout) {
+            AppEvents.openWorkout.collect {
+                // A reminder from before Workout was turned off opens nothing.
+                if (!context.moduleSwitches().isOn(id)) return@collect
+                if (canResume(workout.ui.value.session)) workout.resumeWorkout() else workout.startWorkout()
+                open()
+            }
+        }
     }
 }
 

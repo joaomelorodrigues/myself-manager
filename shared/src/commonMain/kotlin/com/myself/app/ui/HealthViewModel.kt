@@ -27,7 +27,7 @@ import com.myself.app.store.SyncLogEntry
 import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.SyncScheduler
 import com.myself.app.sync.signInToNas
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 
 /** Product name of the phone's health store before the gateway answers. */
 internal val defaultHealthStoreName: String get() = if (isIos) "Apple Health" else "Health Connect"

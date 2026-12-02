@@ -1,5 +1,6 @@
 package com.myself.app.ui
 
+import com.myself.app.workout.WeekMarks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,7 +70,7 @@ import com.myself.app.resources.ic_nav_home
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class UiShots {
     @get:Rule
     val rule = createComposeRule()
@@ -172,7 +173,7 @@ class UiShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutEffort() = shot("workout-effort") {
         val program = programById(com.myself.app.workout.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
@@ -201,11 +202,11 @@ class UiShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutPlayer() = shot("workout-player") { playerShot(done = false) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutPlayerDone() = shot("workout-player-done") { playerShot(done = true) }
 
     @androidx.compose.runtime.Composable
@@ -300,7 +301,7 @@ class UiShots {
 
     /** The plan's page on a narrow phone, with everything beside its title: Edit plan, Progress, settings and the X. */
     @Test
-    @Config(sdk = [33], qualifiers = "w360dp-h800dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w360dp-h800dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutHeader() = shot("workout-header") {
         val program = programById(com.myself.app.workout.GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
@@ -389,7 +390,7 @@ class UiShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsNotifications() = shot("settings-notifications") {
         Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp)) {
             NotificationSettings()
@@ -397,20 +398,20 @@ class UiShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsWorkout() = shot("settings-workout") { ModuleSettingsPage(com.myself.app.workout.WorkoutModule, onClose = {}) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsNutrition() = shot("settings-nutrition") { ModuleSettingsPage(com.myself.app.nutri.NutriModule, onClose = {}) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsMind() = shot("settings-mind") { ModuleSettingsPage(com.myself.app.mind.MindModule, onClose = {}) }
 
     /** Health's settings with the NAS set up and "All" under way (the model itself needs WorkManager). */
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsHealth() = shot("settings-health") {
         Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
             com.myself.app.vitals.HealthSettingsContent(
@@ -434,7 +435,7 @@ class UiShots {
 
     /** Workout's NAS group with the NAS set up, after it met the NAS out of reach. */
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h700dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h700dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsWorkoutNas() {
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         app.nasProblems().worked(com.myself.app.workout.WorkoutModule.id, "2026-12-01T15:26:55+00:00")

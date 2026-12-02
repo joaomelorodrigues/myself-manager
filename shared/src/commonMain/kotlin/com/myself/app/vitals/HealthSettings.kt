@@ -17,11 +17,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.health.LocalRequestHealthAccess
 import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.modules.rememberNasSettings
 import com.myself.app.notify.ReminderPrefs
@@ -41,13 +41,6 @@ import com.myself.app.ui.historyAccessMessage
 import com.myself.app.ui.rememberReminderAccess
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-
-/**
- * Asks the platform for health read access (Health Connect's permission screens, the HealthKit
- * sheet), then sends [com.myself.app.ui.AppEvents.refresh]. The app provides it; a preview or a
- * test has none.
- */
-val LocalRequestHealthAccess = staticCompositionLocalOf<() -> Unit> { {} }
 
 /**
  * Health's settings: the phone's health store (Health Connect or Apple Health) and its

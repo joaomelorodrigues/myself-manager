@@ -19,11 +19,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
 import com.myself.app.platform.openBatteryOptimizationSettings
 import com.myself.app.settings.ProfileStore
-import com.myself.app.modules.moduleSwitches
-import com.myself.app.vitals.LocalRequestHealthAccess
-import com.myself.app.workout.WorkoutModule
-import com.myself.app.workout.workoutModel
-import com.myself.app.workout.canResume
+import com.myself.app.health.LocalRequestHealthAccess
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -69,8 +65,6 @@ object AppEvents {
 fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     val context = LocalPlatformContext.current
     val model: HealthViewModel = viewModel { HealthViewModel(context.appContext) }
-    // The same model as Workout's page: one per app.
-    val workout = workoutModel()
     val state by model.ui.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -90,25 +84,14 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     LaunchedEffect(model) {
         AppEvents.refresh.collect { model.refresh() }
     }
-    LaunchedEffect(workout) {
-        AppEvents.workoutFromWatch.collect { (date, day) -> workout.fromWatch(date, day) }
-    }
-    LaunchedEffect(workout) {
-        AppEvents.openWorkout.collect {
-            // A reminder from before Workout was turned off opens nothing.
-            if (!context.moduleSwitches().isOn(WorkoutModule.id)) return@collect
-            if (canResume(workout.ui.value.session)) workout.resumeWorkout() else workout.startWorkout()
-            AppEvents.openModule.value = WorkoutModule.id
-        }
-    }
 
     HealthSyncTheme {
         var ready by rememberSaveable { mutableStateOf(ProfileStore(context.filesPath).read().onboarded) }
         if (!ready) {
+            // The modules' models are made in the shell, after it, so they read what it saved.
             OnboardingScreen {
                 ready = true
                 model.refresh()
-                workout.reload()
             }
             return@HealthSyncTheme
         }

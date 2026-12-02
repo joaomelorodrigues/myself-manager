@@ -13,7 +13,7 @@ import com.myself.app.modules.ModuleNas
 import com.myself.app.modules.connectionProblemLine
 import com.myself.app.modules.nasProblemLine
 import com.myself.app.modules.nasProblems
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyAuthFailed
@@ -36,6 +36,7 @@ import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.store.SyncLogEntry
 import com.myself.app.sync.NasProfile
+import com.myself.app.sync.HistoryProgress
 import com.myself.app.sync.SyncOutcome
 import com.myself.app.sync.asProfile
 import com.myself.app.sync.defaultNasClient
@@ -60,6 +61,10 @@ const val FOOD_FOLDER = "Food Log"
  */
 object HealthNas : ModuleNas {
     override val folder = HEALTH_FOLDER
+
+    /** All history, from the earliest record through yesterday ([HistoryBackfillRunner]). */
+    override suspend fun sendHistory(context: PlatformContext, onProgress: suspend (HistoryProgress) -> Unit): SyncOutcome =
+        HistoryBackfillRunner(context).run(onProgress)
 
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome {
         val problems = context.nasProblems()

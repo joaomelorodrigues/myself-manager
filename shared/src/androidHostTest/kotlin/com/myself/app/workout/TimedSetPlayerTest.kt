@@ -33,7 +33,7 @@ import org.robolectric.shadows.ShadowLooper
 /** The player for plans done at home: timed sets count down, rep sets have no kg. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class TimedSetPlayerTest {
     @get:Rule
     val rule = createComposeRule()

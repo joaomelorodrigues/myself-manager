@@ -1,5 +1,7 @@
 package com.myself.app.ui
 
+import com.myself.app.workout.nextTrainingReminder
+import com.myself.app.workout.WorkoutReminders
 import android.app.AlarmManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
@@ -17,7 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.export.LisbonTime
 import com.myself.app.notify.ReminderScheduler
-import com.myself.app.notify.nextTrainingReminder
+import com.myself.app.workout.nextTrainingReminder
 import com.myself.app.nutri.activeGymDays
 import com.myself.app.platform.filesPath
 import com.myself.app.workout.ActivePlan
@@ -60,7 +62,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class NoPlanFlowTest {
     @get:Rule
     val rule = createComposeRule()
@@ -219,12 +221,12 @@ class NoPlanFlowTest {
         assertTrue(activeGymDays(app).isEmpty())
         val now = LocalDateTime(LisbonTime.today(), LocalTime(9, 0))
         assertNull(nextTrainingReminder(WorkoutStore(app.filesPath).readActive(), now, 18, 0))
-        assertFalse(ReminderScheduler.stillWanted(app, ReminderScheduler.ACTION_TRAIN))
-        assertFalse(ReminderScheduler.stillWanted(app, ReminderScheduler.ACTION_MORNING))
+        assertFalse(ReminderScheduler.stillWanted(app, WorkoutReminders.ACTION_TRAIN))
+        assertFalse(ReminderScheduler.stillWanted(app, WorkoutReminders.ACTION_MORNING))
         ReminderScheduler.reschedule(app)
         val alarms = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
             .mapNotNull { shadowOf(it.operation).savedIntent.action }
-        assertFalse(alarms.toString(), ReminderScheduler.ACTION_TRAIN in alarms || ReminderScheduler.ACTION_MORNING in alarms)
+        assertFalse(alarms.toString(), WorkoutReminders.ACTION_TRAIN in alarms || WorkoutReminders.ACTION_MORNING in alarms)
         // A ready-made plan brings none; a plan of yours does.
         WorkoutStore(app.filesPath).writeActive(ActivePlan(GYM_PLAN_ID, LisbonTime.today().toString()))
         assertNull(nextTrainingReminder(WorkoutStore(app.filesPath).readActive(), now, 18, 0))

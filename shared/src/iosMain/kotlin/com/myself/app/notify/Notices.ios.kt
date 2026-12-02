@@ -23,7 +23,7 @@ import platform.darwin.NSObject
 /** `userInfo` key: tapping the notification opens the workout. */
 private const val OPEN_WORKOUT = "open_workout"
 
-/** Identifier prefix of immediate notices; reminders use their `ReminderScheduler.ACTION_*` key. */
+/** Identifier prefix of immediate notices; reminders use their action (`ReminderKind.action`). */
 private const val NOTICE_PREFIX = "notice-"
 
 private val center: UNUserNotificationCenter get() = UNUserNotificationCenter.currentNotificationCenter()
@@ -104,12 +104,13 @@ private class NotificationCenterDelegate : NSObject(), UNUserNotificationCenterD
         withCompletionHandler: (UNNotificationPresentationOptions) -> Unit,
     ) {
         val id = willPresentNotification.request.identifier
-        if (id == ReminderScheduler.ACTION_REST && AppVisibility.visible) {
-            // On screen, the countdown and a short vibration already say it (as on Android).
+        val kind = ReminderScheduler.kind(id)
+        if (kind?.quietWhileOpen == true && AppVisibility.visible) {
+            // On screen, its module already says it: the rest countdown and a short vibration (as on Android).
             withCompletionHandler(0uL)
             return
         }
-        if (!id.startsWith(NOTICE_PREFIX) && id != ReminderScheduler.ACTION_REST) {
+        if (!id.startsWith(NOTICE_PREFIX) && kind?.planned != false) {
             // A reminder just fired: schedule its next occurrence, as Android's ReminderReceiver does.
             safely("reschedule reminders") { ReminderScheduler.reschedule(PlatformContext.INSTANCE) }
         }

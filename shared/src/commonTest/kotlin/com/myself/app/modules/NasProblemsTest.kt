@@ -1,5 +1,6 @@
 package com.myself.app.modules
 
+import com.myself.app.installModules
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.store.SyncLogEntry
 import com.myself.app.store.presentSyncLog
@@ -10,6 +11,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class NasProblemsTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @Test
     fun eachModuleKeepsItsOwnProblemUntilItIsCleared() {
         val prefs = MemoryPrefs()

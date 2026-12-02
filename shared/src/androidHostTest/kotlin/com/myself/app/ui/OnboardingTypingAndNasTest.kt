@@ -17,7 +17,7 @@ import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.sync.NasSignIn
 import com.myself.app.ui.theme.HealthSyncTheme
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -46,7 +46,7 @@ internal class FakeNas(private val reply: suspend (code: String?) -> NasSignIn) 
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class, qualifiers = "w390dp-h844dp")
+@Config(sdk = [33], application = com.myself.app.TestApp::class, qualifiers = "w390dp-h844dp")
 class OnboardingTypingAndNasTest {
     @get:Rule
     val rule = createComposeRule()

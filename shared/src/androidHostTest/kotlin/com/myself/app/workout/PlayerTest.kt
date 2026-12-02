@@ -44,7 +44,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class PlayerTest {
     @get:Rule
     val rule = createComposeRule()
@@ -236,7 +236,7 @@ class PlayerHostActivity : ComponentActivity() {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class PlayerRotationTest {
     @get:Rule
     val rule = createEmptyComposeRule()

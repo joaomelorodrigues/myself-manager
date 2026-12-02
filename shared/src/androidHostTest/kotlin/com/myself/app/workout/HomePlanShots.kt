@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class HomePlanShots {
     @get:Rule
     val rule = createComposeRule()
@@ -47,7 +47,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimed() = shot("workout-player-timed") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "ED", false, program).let { session ->
@@ -72,7 +72,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimedPerSide() = shot("workout-player-timed-side") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "EB", false, program).copy(startedAt = "2026-11-11T18:00:00Z")
@@ -86,7 +86,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerWarmUp() = shot("workout-player-warmup") {
         val program = programById(GYM_PLAN_ID)
         val session = blankSession(start, 1, "GA", false, program).copy(startedAt = "2026-11-09T18:00:00Z")
@@ -100,7 +100,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerReps() = shot("workout-player-home") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "EA", false, program).let { session ->
@@ -124,7 +124,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun listHome() = shot("workout-list-home") {
         val program = programById(HOME_PLAN_ID)
         player(
@@ -149,7 +149,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = android.app.Application::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun progressHome() = shot("progress-home") {
         val program = programById(HOME_PLAN_ID)
         val history = listOf(1 to "EA", 1 to "EB", 1 to "EC", 2 to "EA", 2 to "EB").mapIndexed { index, (week, day) ->

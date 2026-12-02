@@ -3,40 +3,27 @@ package com.myself.app.settings
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.migration.LegacyBackupFields
-import com.myself.app.migration.inEnglish
 import com.myself.app.modules.Modules
-import com.myself.app.workout.ActivePlan
-import com.myself.app.workout.CustomPlan
-import com.myself.app.workout.CustomPlanStore
-import com.myself.app.workout.WorkoutSession
-import com.myself.app.workout.WorkoutStore
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import okio.Path
 
 const val BACKUP_VERSION = 2
 
 /**
  * One JSON file the person keeps. It is not uploaded.
  * The NAS password is left out; type it again after import.
- * Version 1 files have no active plan; importing one keeps the phone's.
- * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
- * Files from before "Create my plan" have no `customPlans`; importing one keeps the plans on the phone.
- * The modules' fields ([Modules]: `nutri`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and
- * written by its module; a file without one (made before that module, or by a build without it)
- * leaves that module's data on the phone alone.
+ * The modules' fields ([Modules]: Workout's `workouts`, `activePlan` and `customPlans`, then
+ * `nutri`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and written by its
+ * module; a file without one (made before that module, or by a build without it) leaves that
+ * module's data on the phone alone. [version] is the file's: Workout reads it too.
  * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class BackupFile(
     val version: Int = BACKUP_VERSION,
@@ -47,12 +34,7 @@ data class BackupFile(
     val nasBaseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
     val nasDeviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
     val nasTrustSelfSigned: Boolean = true,
-    @JsonNames(LegacyBackupFields.WORKOUTS)
-    val workouts: List<WorkoutSession> = emptyList(),
-    val activePlan: ActivePlan? = null,
-    /** Your plans, deleted ones kept for their sessions included. Null in older files. */
-    val customPlans: List<CustomPlan>? = null,
-    /** The modules' fields, one per module that has one, after the fields above. */
+    /** The modules' fields, one part per module that has one, after the fields above. */
     @Transient
     val parts: List<BackupPart<*>> = emptyList(),
 ) {
@@ -76,9 +58,6 @@ fun exportBackup(context: PlatformContext, sections: List<BackupSection<*>> = Mo
         nasBaseFolder = settings.baseFolder,
         nasDeviceName = settings.deviceName,
         nasTrustSelfSigned = settings.trustSelfSigned,
-        workouts = WorkoutStore(context.filesPath).list(),
-        activePlan = WorkoutStore(context.filesPath).readActive(),
-        customPlans = CustomPlanStore(context.filesPath).all(),
         parts = sections.map { it.export(context) },
     )
     return encodeBackup(file)
@@ -86,7 +65,7 @@ fun exportBackup(context: PlatformContext, sections: List<BackupSection<*>> = Mo
 
 internal fun encodeBackup(file: BackupFile): String {
     val core = backupJson.encodeToJsonElement(BackupFile.serializer(), file).jsonObject
-    return backupJson.encodeToString(JsonObject.serializer(), JsonObject(core + file.parts.map { it.encode(backupJson) }))
+    return backupJson.encodeToString(JsonObject.serializer(), JsonObject(core + file.parts.flatMap { it.encode(backupJson) }))
 }
 
 /**
@@ -100,11 +79,10 @@ fun parseBackup(text: String, sections: List<BackupSection<*>> = Modules.backupS
         ?: throw BackupRejected("This file is not a Myself backup.")
     if (version < 1) throw BackupRejected("This file is not a Myself backup.")
     if (version > BACKUP_VERSION) throw BackupRejected("Backup from a newer version of the app. Update the app first.")
-    val known = setOf("profile", "workouts", "activePlan", "customPlans") +
-        LegacyBackupFields.ALL + sections.flatMap { it.oldKeys + it.key }
+    val known = setOf("profile") + LegacyBackupFields.ALL + sections.flatMap { it.keys }
     if (root.keys.none { it in known }) throw BackupRejected("The backup is empty. Nothing was changed.")
     return runCatching {
-        val file = backupJson.decodeFromJsonElement(BackupFile.serializer(), root).inEnglish()
+        val file = backupJson.decodeFromJsonElement(BackupFile.serializer(), root)
         file.copy(parts = sections.mapNotNull { it.parse(backupJson, root) })
     }.getOrElse { throw BackupRejected("The backup is damaged. Nothing was changed.") }
 }
@@ -115,25 +93,8 @@ fun importBackup(context: PlatformContext, text: String, sections: List<BackupSe
     ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
-    restoreWorkout(context.filesPath, file)
     file.parts.forEach { it.restore(context) }
     return file
-}
-
-/**
- * Sessions, your plans and the active plan from a backup. The plans go first, so an active plan of
- * yours is known when it is read back. A file without `customPlans` leaves the phone's plans alone.
- * A copy made with no plan (version 2, no `activePlan`) leaves no plan here either; a version 1
- * file never had one, so the phone keeps its own.
- */
-internal fun restoreWorkout(root: Path, file: BackupFile) {
-    file.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
-    val workouts = WorkoutStore(root)
-    workouts.replaceAll(file.workouts)
-    when {
-        file.activePlan != null -> workouts.writeActive(file.activePlan)
-        file.version >= 2 -> workouts.writeActive(null)
-    }
 }
 
 /**
@@ -165,13 +126,10 @@ private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String
 
 /** [needsPassword]: the NAS from the backup has no password on this phone yet. */
 fun importSummary(file: BackupFile, needsPassword: Boolean): String {
-    val plans = file.customPlans.orEmpty().count { !it.deleted }
-    val parts = listOfNotNull(
-        counted(file.workouts.size, "workout", "workouts"),
-        if (plans > 0) counted(plans, "plan of yours", "plans of yours") else null,
-    ) + file.parts.mapNotNull { it.summary() }
+    val parts = file.parts.mapNotNull { it.summary() }
     val tail = if (needsPassword) " Enter the NAS password again in Settings." else ""
-    return "Backup imported: ${parts.joinToString(", ")}.$tail"
+    return if (parts.isEmpty()) "Backup imported.$tail" else "Backup imported: ${parts.joinToString(", ")}.$tail"
 }
 
-private fun counted(count: Int, one: String, many: String): String = "$count ${if (count == 1) one else many}"
+/** "1 workout", "3 workouts": for a module's line after an import. */
+fun counted(count: Int, one: String, many: String): String = "$count ${if (count == 1) one else many}"

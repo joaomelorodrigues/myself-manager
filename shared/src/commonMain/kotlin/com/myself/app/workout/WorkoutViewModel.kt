@@ -509,7 +509,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val endsAt = elapsedRealtimeMillis() + seconds * 1000L
         _ui.update { it.copy(restLeft = seconds, restPaused = false) }
         if (ReminderPrefs.restEnabled(app)) {
-            ReminderScheduler.scheduleRest(app, seconds)
+            WorkoutReminders.scheduleRest(app, seconds)
         }
         restJob = viewModelScope.launch {
             var left = seconds
@@ -533,7 +533,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
             runRest(left)
         } else {
             restJob?.cancel()
-            ReminderScheduler.cancelRest(app)
+            WorkoutReminders.cancelRest(app)
             _ui.update { it.copy(restPaused = true) }
         }
     }
@@ -547,7 +547,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
 
     fun stopRest() {
         restJob?.cancel()
-        ReminderScheduler.cancelRest(app)
+        WorkoutReminders.cancelRest(app)
         _ui.update { it.copy(restLeft = null, restLabel = null, restPaused = false) }
     }
 

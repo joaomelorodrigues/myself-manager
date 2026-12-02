@@ -31,7 +31,7 @@ private fun android.app.Application.withGymPlan(): android.app.Application = als
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class WorkoutExitTest {
     @Test
     fun cancelDropsTheSessionAndDoesNotCountIt() {
@@ -94,7 +94,7 @@ class WorkoutExitTest {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class CancelSheetTest {
     @get:Rule
     val rule = createComposeRule()

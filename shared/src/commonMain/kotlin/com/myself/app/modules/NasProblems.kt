@@ -9,7 +9,7 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
 import com.myself.app.platform.preferences
 import com.myself.app.nas.sanitizeNasMessage
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /** Adding to a collection through the model, with the sites answered here. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class ListsFlowTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
 

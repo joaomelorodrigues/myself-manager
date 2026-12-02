@@ -1,6 +1,6 @@
 package com.myself.app.sync
 
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 
 /**
  * A NAS problem the person has to act on (code, password, folder, address), in plain words.

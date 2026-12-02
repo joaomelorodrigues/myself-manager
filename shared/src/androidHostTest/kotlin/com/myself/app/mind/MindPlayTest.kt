@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], application = android.app.Application::class, qualifiers = "w360dp-h640dp")
+@Config(sdk = [33], application = com.myself.app.TestApp::class, qualifiers = "w360dp-h640dp")
 class MindPlayTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()

@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  * (Health off) still writes its line, so "Sync now" shows what happened.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class)
+@Config(sdk = [33], application = com.myself.app.TestApp::class)
 class ModuleSyncTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
 

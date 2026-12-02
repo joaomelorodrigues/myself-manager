@@ -73,7 +73,7 @@ import com.myself.app.settings.SettingsRepository
 import com.myself.app.settings.UserProfile
 import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.signInToNas
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Lime

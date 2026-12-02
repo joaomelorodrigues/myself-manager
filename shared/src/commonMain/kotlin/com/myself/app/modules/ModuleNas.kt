@@ -13,6 +13,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.preferences
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
+import com.myself.app.sync.HistoryProgress
 import com.myself.app.sync.SyncOutcome
 import com.myself.app.sync.asProfile
 import com.myself.app.sync.isConnectionProblem
@@ -47,6 +48,13 @@ interface ModuleNas {
      * Null when it had nothing to send.
      */
     suspend fun sendNow(context: PlatformContext): SyncOutcome? = sync(context, "manual", null)
+
+    /**
+     * Sends its whole history, a day at a time, telling [onProgress] how far it is: the long job
+     * the scheduler runs ([com.myself.app.sync.SyncScheduler.enqueueHistory]). Null for a module
+     * with no history to send.
+     */
+    suspend fun sendHistory(context: PlatformContext, onProgress: suspend (HistoryProgress) -> Unit): SyncOutcome? = null
 }
 
 /**

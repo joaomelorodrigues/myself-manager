@@ -6,14 +6,16 @@ import android.content.Intent
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val kind = ReminderScheduler.kind(intent.action)
+        // One its module sets itself (the end of rest) is not planned again after it fires.
+        val planned = kind?.planned != false
         if (!ReminderScheduler.stillWanted(context, intent.action)) {
-            if (intent.action != ReminderScheduler.ACTION_REST) ReminderScheduler.reschedule(context)
+            if (planned) ReminderScheduler.reschedule(context)
             return
         }
-        val kind = ReminderScheduler.kind(intent.action)
         if (kind != null) {
-            // Rest: on screen, the countdown and a short vibration already say it.
-            if (kind.action != ReminderScheduler.ACTION_REST || !AppVisibility.visible) {
+            // On screen, its module already says it (the rest countdown and a short vibration).
+            if (!kind.quietWhileOpen || !AppVisibility.visible) {
                 Notifier.show(
                     context,
                     kind.request,
@@ -24,7 +26,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 )
             }
         }
-        if (intent.action != ReminderScheduler.ACTION_REST) ReminderScheduler.reschedule(context)
+        if (planned) ReminderScheduler.reschedule(context)
     }
 }
 

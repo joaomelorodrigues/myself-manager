@@ -1,5 +1,6 @@
 package com.myself.app.modules
 
+import com.myself.app.notify.ModuleReminder
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.myself.app.settings.BackupSection
@@ -31,8 +32,8 @@ interface AppModule {
     /** Its field in the backup, or null when it keeps nothing worth a backup. */
     val backup: BackupSection<*>?
 
-    /** The reminders it owns ([com.myself.app.notify.ReminderScheduler] actions): none while it is off. */
-    val reminders: Set<String> get() = emptySet()
+    /** The reminders it owns, planned by [com.myself.app.notify.ReminderScheduler]: none while it is off. */
+    val reminders: List<ModuleReminder> get() = emptyList()
 
     /** What it keeps on the NAS and does in a sync, or null for a module that keeps nothing there. */
     val nas: ModuleNas? get() = null
@@ -82,6 +83,13 @@ interface AppModule {
      */
     @Composable
     fun note(): String? = null
+
+    /**
+     * What it does while the app is open, on or off (the app's events it listens to: a workout
+     * reminder tapped, a workout done on the watch). [open] shows its page. Most have nothing.
+     */
+    @Composable
+    fun AppEffects(open: () -> Unit) {}
 }
 
 /** What the app shell asks of a module while the app runs. */

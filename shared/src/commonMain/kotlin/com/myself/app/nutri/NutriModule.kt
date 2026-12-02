@@ -41,14 +41,7 @@ object NutriModule : AppModule {
     override val backup = NutriBackupSection
     override val nas = NutriNas
     override val hasSettings = true
-    override val reminders = setOf(
-        ReminderScheduler.ACTION_MEAL,
-        ReminderScheduler.ACTION_SUPPER,
-        ReminderScheduler.ACTION_BATCH,
-        ReminderScheduler.ACTION_FAST_OPEN,
-        ReminderScheduler.ACTION_FAST_CLOSE,
-        ReminderScheduler.ACTION_FAST_SUMMARY,
-    )
+    override val reminders = NutriReminders.all
 
     @Composable
     override fun controller(): ModuleController = nutriViewModel()

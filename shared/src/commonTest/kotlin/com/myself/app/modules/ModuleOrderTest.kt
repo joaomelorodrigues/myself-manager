@@ -1,5 +1,6 @@
 package com.myself.app.modules
 
+import com.myself.app.installModules
 import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.network.NetworkModule
@@ -12,6 +13,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ModuleOrderTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @Test
     fun untilItIsChangedItIsTheAppsOrder() {
         val order = ModuleOrder(MemoryPrefs())

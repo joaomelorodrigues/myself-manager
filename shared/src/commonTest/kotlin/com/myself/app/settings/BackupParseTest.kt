@@ -1,5 +1,6 @@
 package com.myself.app.settings
 
+import com.myself.app.installModules
 import com.myself.app.nutri.NutriBackupSection
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +10,11 @@ import kotlin.test.fail
 import kotlin.test.Test
 
 class BackupParseTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     private fun rejected(text: String): String {
         try {
             parseBackup(text)
@@ -48,7 +54,7 @@ class BackupParseTest {
     fun versionOneKeepsPlanAndNutritionUntouched() {
         val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "workouts": []}""")
         assertEquals("Alex", file.profile.name)
-        assertNull(file.activePlan)
+        assertNull(file.workout()?.activePlan)
         assertNull(file.valueOf(NutriBackupSection))
     }
 
@@ -56,7 +62,7 @@ class BackupParseTest {
     fun oldBackupWithTennisDaysStillImports() {
         val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "workouts": [], "network": []}""")
         assertEquals("Alex", file.profile.name)
-        assertEquals(0, file.workouts.size)
+        assertEquals(0, file.workout()?.workouts?.size)
     }
 
     @Test

@@ -43,7 +43,6 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_settings
-import com.myself.app.workout.WeekDot
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem

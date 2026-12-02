@@ -1,5 +1,6 @@
 package com.myself.app.tasks
 
+import com.myself.app.installModules
 import com.myself.app.platform.exists
 import com.myself.app.platform.readText
 import com.myself.app.settings.BackupFile
@@ -19,6 +20,11 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TasksTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @AfterTest
     fun tearDown() = restoreFileSystem()
 

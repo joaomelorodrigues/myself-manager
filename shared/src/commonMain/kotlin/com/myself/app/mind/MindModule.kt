@@ -32,7 +32,7 @@ object MindModule : AppModule {
     override val tint = Lilac
     override val takesShares = false
     override val backup = MindBackup
-    override val reminders = setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING)
+    override val reminders = MindReminders.all
     override val nas = MindNas
     override val hasSettings = true
 

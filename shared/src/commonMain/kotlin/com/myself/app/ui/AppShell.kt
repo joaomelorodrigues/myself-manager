@@ -139,6 +139,8 @@ fun AppShell(
         AppEvents.openModule.value = null
         if (modules.any { it.id == id }) openPage(id)
     }
+    // What each module does while the app is open, on or off (it checks its own switch).
+    Modules.all.forEach { module -> key(module.id) { module.AppEffects(open = { AppEvents.openModule.value = module.id }) } }
     PlatformBackHandler(enabled = settingsOf != null || settings || openModule != null || addingOpen) {
         when {
             settingsOf != null -> moduleSettings = null

@@ -43,6 +43,8 @@ object IosApp {
     fun onLaunch() {
         if (launched) return
         launched = true
+        // Everything below asks for the modules.
+        installModules()
         val context = PlatformContext.INSTANCE
         safely("register background tasks") { SyncScheduler.registerBackgroundTasks() }
         NotificationDelegate.install()

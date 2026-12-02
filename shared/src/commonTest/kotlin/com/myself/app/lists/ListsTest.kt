@@ -1,5 +1,7 @@
 package com.myself.app.lists
 
+import com.myself.app.workout.WorkoutBackupSection
+import com.myself.app.installModules
 import com.myself.app.settings.BackupFile
 import com.myself.app.settings.BackupPart
 import com.myself.app.settings.BackupRejected
@@ -27,6 +29,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ListsTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @AfterTest
     fun tearDown() = restoreFileSystem()
 
@@ -497,7 +504,8 @@ class ListsTest {
         assertTrue("\"lists\"" in text)
         val parsed = parseBackup(text)
         assertEquals(data, parsed.valueOf(ListsBackup))
-        assertTrue(importSummary(parsed, needsPassword = false).endsWith("0 workouts, 2 lists."))
+        // Only Lists in this file: the line counts only what it has.
+        assertEquals("Backup imported: 2 lists.", importSummary(parsed, needsPassword = false))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").valueOf(ListsBackup))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "lists": null}""").valueOf(ListsBackup))
         assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "One"}]}}""").valueOf(ListsBackup))
@@ -512,9 +520,9 @@ class ListsTest {
 
     @Test
     fun aBuildWithoutListsKeepsTheRestOfTheBackup() {
-        val parsed = parseBackup("""{"version": 2, "workouts": [], "lists": {"lists": [{"id": "x", "name": "One"}]}}""", sections = emptyList())
-        assertTrue(parsed.parts.isEmpty())
-        assertEquals(emptyList(), parsed.workouts)
+        val parsed = parseBackup("""{"version": 2, "workouts": [], "lists": {"lists": [{"id": "x", "name": "One"}]}}""", sections = listOf(WorkoutBackupSection))
+        assertEquals(listOf(WorkoutBackupSection), parsed.parts.map { it.section })
+        assertNull(parsed.valueOf(ListsBackup))
     }
 
     private companion object {

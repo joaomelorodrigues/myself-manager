@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
  * screen names the modules that keep a copy, and with none of those the app opens right away.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = android.app.Application::class, qualifiers = "w390dp-h844dp")
+@Config(sdk = [33], application = com.myself.app.TestApp::class, qualifiers = "w390dp-h844dp")
 class OnboardingModulesTest {
     @get:Rule
     val rule = createComposeRule()

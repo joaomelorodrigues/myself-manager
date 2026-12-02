@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.nas.simpleMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

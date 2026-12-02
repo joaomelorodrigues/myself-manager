@@ -1,13 +1,14 @@
 package com.myself.app.workout
 
-import com.myself.app.notify.nextTrainingReminder
+import com.myself.app.installModules
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
 import com.myself.app.settings.BackupFile
 import com.myself.app.settings.encodeBackup
 import com.myself.app.settings.parseBackup
-import com.myself.app.settings.restoreWorkout
+import com.myself.app.settings.workout
+import com.myself.app.settings.workoutFile
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import kotlinx.datetime.LocalDate
@@ -29,6 +30,11 @@ import kotlin.test.assertTrue
 private const val MINE = "my-test01"
 
 class NoPlanTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     private val today = LocalDate(2026, 11, 12)
 
     @BeforeTest
@@ -143,8 +149,8 @@ class NoPlanTest {
     @Test
     fun aBackupWithAPlanRestoresIt() {
         val root = useFakeFileSystem()
-        val file = parseBackup(encodeBackup(BackupFile(activePlan = ActivePlan(MINE, "2026-11-16"), customPlans = listOf(samplePlan()))))
-        restoreWorkout(root, file)
+        val file = parseBackup(encodeBackup(workoutFile(WorkoutBackup(activePlan = ActivePlan(MINE, "2026-11-16"), customPlans = listOf(samplePlan())))))
+        restoreWorkout(root, file.workout()!!)
         assertEquals(ActivePlan(MINE, "2026-11-16"), WorkoutStore(root).readActive(today))
     }
 
@@ -153,9 +159,9 @@ class NoPlanTest {
         val root = useFakeFileSystem()
         WorkoutStore(root).writeActive(ActivePlan(GYM_PLAN_ID, "2026-11-09"))
         // Exported from a phone without a plan: "activePlan": null.
-        val text = encodeBackup(BackupFile(workouts = listOf(workout("2026-11-09", GYM_PLAN_ID))))
+        val text = encodeBackup(workoutFile(WorkoutBackup(workouts = listOf(workout("2026-11-09", GYM_PLAN_ID)))))
         assertTrue(text.contains("\"activePlan\": null"))
-        restoreWorkout(root, parseBackup(text))
+        restoreWorkout(root, parseBackup(text).workout()!!)
         assertNull(WorkoutStore(root).readActive(today))
     }
 
@@ -163,7 +169,7 @@ class NoPlanTest {
     fun aVersion1BackupKeepsThePhonesPlan() {
         val root = withPlan()
         WorkoutStore(root).writeActive(ActivePlan(MINE, "2026-11-09"))
-        restoreWorkout(root, parseBackup("""{"version": 1, "workouts": []}"""))
+        restoreWorkout(root, parseBackup("""{"version": 1, "workouts": []}""").workout()!!)
         assertEquals(MINE, WorkoutStore(root).readActive(today)?.planId)
     }
 

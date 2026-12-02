@@ -67,7 +67,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.myself.app.store.SyncLogStatus
 import com.myself.app.store.presentSyncLog
-import com.myself.app.workout.simpleMessage
+import com.myself.app.nas.simpleMessage
 import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.Modules

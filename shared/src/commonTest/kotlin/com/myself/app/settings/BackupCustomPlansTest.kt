@@ -1,5 +1,9 @@
 package com.myself.app.settings
 
+import com.myself.app.installModules
+import com.myself.app.workout.restoreWorkout
+import com.myself.app.workout.WorkoutBackupSection
+import com.myself.app.workout.WorkoutBackup
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import com.myself.app.workout.ActivePlan
@@ -17,6 +21,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BackupCustomPlansTest {
+    // The app installs its modules as it starts; a test without the app does it here.
+    init {
+        installModules()
+    }
+
     @BeforeTest
     fun setUp() {
         CustomPlanRegistry.clear()
@@ -32,17 +41,13 @@ class BackupCustomPlansTest {
     fun yourPlansGoThereAndBack() {
         val plans = listOf(samplePlan(), samplePlan("my-test02").copy(name = "Deleted", deleted = true))
         val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "my-test01", planName = "Strength 2 days")
-        val file = BackupFile(
-            workouts = listOf(session),
-            activePlan = ActivePlan("my-test01", "2026-11-16"),
-            customPlans = plans,
-        )
+        val file = workoutFile(WorkoutBackup(listOf(session), ActivePlan("my-test01", "2026-11-16"), plans))
         val parsed = parseBackup(encodeBackup(file))
-        assertEquals(plans, parsed.customPlans)
+        assertEquals(plans, parsed.workout()?.customPlans)
         assertEquals(file, parsed)
 
         val root = useFakeFileSystem()
-        restoreWorkout(root, parsed)
+        restoreWorkout(root, parsed.workout()!!)
         assertEquals(plans, CustomPlanStore(root).all())
         // The active plan of yours is known straight away, and stays active.
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
@@ -56,12 +61,12 @@ class BackupCustomPlansTest {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
         val old = parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "my-test01", "start": "2026-11-09"}}""")
-        assertNull(old.customPlans)
-        restoreWorkout(root, old)
+        assertNull(old.workout()?.customPlans)
+        restoreWorkout(root, old.workout()!!)
         assertEquals(listOf("my-test01"), CustomPlanStore(root).all().map { it.id })
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         // One made with the gym plan that left the app: your plan stays the plan.
-        restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
+        restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}""").workout()!!)
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         // Mind and Network were not in the file, so the line does not count them.
         assertEquals("Backup imported: 0 workouts.", importSummary(old, needsPassword = false))
@@ -69,21 +74,27 @@ class BackupCustomPlansTest {
 
     @Test
     fun aBackupWithOnlyYourPlansIsAccepted() {
-        val text = encodeBackup(BackupFile(customPlans = listOf(samplePlan()))).let { full ->
+        val text = encodeBackup(workoutFile(WorkoutBackup(customPlans = listOf(samplePlan())))).let { full ->
             // Strip it down to the version and the plans, as a hand-made file would be.
             val plans = full.substringAfter("\"customPlans\":").trim().removeSuffix("}").trim()
             """{"version": 2, "customPlans": $plans}"""
         }
         val parsed = parseBackup(text)
-        assertEquals(listOf(samplePlan()), parsed.customPlans)
+        assertEquals(listOf(samplePlan()), parsed.workout()?.customPlans)
     }
 
     @Test
     fun anEmptyListOfPlansReplacesThePhonesPlans() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
-        restoreWorkout(root, BackupFile(customPlans = emptyList()))
+        restoreWorkout(root, WorkoutBackup(customPlans = emptyList()))
         assertTrue(CustomPlanStore(root).all().isEmpty())
         assertTrue(CustomPlanRegistry.livePrograms().isEmpty())
     }
 }
+
+/** A backup with only Workout's part. */
+internal fun workoutFile(backup: WorkoutBackup) = BackupFile(parts = listOf(BackupPart(WorkoutBackupSection, backup)))
+
+/** Workout's part of a backup, if it has one. */
+internal fun BackupFile.workout(): WorkoutBackup? = valueOf(WorkoutBackupSection)

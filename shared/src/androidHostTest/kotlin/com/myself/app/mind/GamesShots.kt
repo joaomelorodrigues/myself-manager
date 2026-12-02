@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Mind → Games screenshots. Images land in shared/build/outputs/roborazzi. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
 class GamesShots {
     @get:Rule
     val rule = createComposeRule()

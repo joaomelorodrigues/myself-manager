@@ -50,7 +50,7 @@ fun WorkoutSettings() {
         NoticeRow("End of rest", "When the timer reaches zero", rest, {
             rest = it
             access.arm(it) { on -> ReminderPrefs.setRest(context, on) }
-            if (!it) ReminderScheduler.cancelRest(context)
+            if (!it) WorkoutReminders.cancelRest(context)
         })
     }
     ModuleNasSettings(WorkoutModule)
