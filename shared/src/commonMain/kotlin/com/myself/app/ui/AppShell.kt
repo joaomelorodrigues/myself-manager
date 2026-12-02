@@ -39,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.Modules
+import com.myself.app.modules.inOrder
+import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
@@ -53,10 +55,11 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
- * The skeleton the modules are installed in: Home (the greeting, "Your day" and a card for each
- * module that is on, in the order of [Modules.all]), the page of the module a card opened, and
- * Settings. There is no bottom bar: a module's page has its X, and back, to return Home. A module
- * with settings has its own page for them, over its page (its ⚙) or over Settings (Modules).
+ * The skeleton the modules are installed in: Home (the greeting, "Your day", a card for each
+ * module that is on, in the order chosen in Settings → Modules, and "Add module" while some are
+ * off), the page of the module a card opened, the modules to add, and Settings. There is no bottom
+ * bar: a page has its X, and back, to return Home. A module with settings has its own page for
+ * them, over its page (its ⚙) or over Settings (Modules).
  */
 @Composable
 fun AppShell(
@@ -77,6 +80,8 @@ fun AppShell(
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     /** The module whose settings page is open, over its page or over Settings; null when none is. */
     var moduleSettings by rememberSaveable { mutableStateOf<String?>(null) }
+    /** "Add module" is open, over Home. */
+    var adding by rememberSaveable { mutableStateOf(false) }
     // Each page keeps what was typed or opened on it while another one is over it.
     val pages = rememberSaveableStateHolder()
     val ctx = LocalPlatformContext.current
@@ -90,8 +95,14 @@ fun AppShell(
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
     val modulesOff by switches.off.collectAsStateWithLifecycle()
+    val order = remember(ctx) { ctx.moduleOrder() }
+    val placed by order.ids.collectAsStateWithLifecycle()
     val controllers = Modules.all.associate { it.id to it.controller() }
-    val modules = Modules.all.filter { it.id !in modulesOff }
+    val ordered = inOrder(Modules.all, placed)
+    val modules = ordered.filter { it.id !in modulesOff }
+    val offModules = ordered.filter { it.id in modulesOff }
+    // Nothing left to add: back Home.
+    val addingOpen = adding && offModules.isNotEmpty()
     // A module turned off while its page was open is gone with it: back Home.
     val openModule = modules.firstOrNull { it.id == open }
     val settingsOf = modules.firstOrNull { it.id == moduleSettings && it.hasSettings }
@@ -100,9 +111,14 @@ fun AppShell(
     val openPage = { id: String ->
         moduleSettings = null
         settings = false
+        adding = false
         open = id
     }
     val goHome = { open = null }
+    val setModule = { id: String, on: Boolean ->
+        switches.set(id, on)
+        ReminderScheduler.reschedule(ctx)
+    }
     // "Share → Myself" from another app: the module that takes shares opens and asks where it goes.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
@@ -123,10 +139,11 @@ fun AppShell(
         AppEvents.openModule.value = null
         if (modules.any { it.id == id }) openPage(id)
     }
-    PlatformBackHandler(enabled = settingsOf != null || settings || openModule != null) {
+    PlatformBackHandler(enabled = settingsOf != null || settings || openModule != null || addingOpen) {
         when {
             settingsOf != null -> moduleSettings = null
             settings -> settings = false
+            addingOpen -> adding = false
             else -> goHome()
         }
     }
@@ -155,17 +172,25 @@ fun AppShell(
                             onImported()
                             controllers.values.forEach { it.reload() }
                         },
+                        modules = ordered,
                         modulesOff = modulesOff,
-                        onModule = { id, on ->
-                            switches.set(id, on)
-                            ReminderScheduler.reschedule(ctx)
-                        },
+                        onModule = setModule,
+                        onMoveModule = { id, by -> order.move(id, by) },
                         onModuleSettings = { moduleSettings = it },
                     )
                 }
                 openModule != null -> pages.SaveableStateProvider("module:${openModule.id}") {
                     key(openModule.id) { openModule.Screen(onClose = goHome, onSettings = { moduleSettings = openModule.id }) }
                 }
+                addingOpen -> AddModulePage(
+                    off = offModules,
+                    onAdd = { module ->
+                        setModule(module.id, true)
+                        shellNote = "${module.title} is on Home."
+                        if (offModules.size == 1) adding = false
+                    },
+                    onClose = { adding = false },
+                )
                 else -> {
                     // "Your day" holds the lines of the modules that have a part in it; none, and it is left out.
                     val parts = modules.map { module -> key(module.id) { module.todayRows() } }
@@ -178,13 +203,14 @@ fun AppShell(
                             modules.forEach { module ->
                                 key(module.id) { module.HomeCard(open = { openPage(module.id) }) }
                             }
+                            if (offModules.isNotEmpty()) AddModuleItem(offModules, onClick = { adding = true })
                         },
                     )
                 }
             }
             // A module's note (the workout's "plan changed") shows on Home and on its own page.
             val noteFrom = when {
-                settingsOf != null || settings -> emptyList()
+                settingsOf != null || settings || addingOpen -> emptyList()
                 openModule != null -> listOf(openModule)
                 else -> modules
             }

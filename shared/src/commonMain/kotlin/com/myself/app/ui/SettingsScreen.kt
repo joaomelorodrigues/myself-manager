@@ -53,6 +53,7 @@ import com.myself.app.settings.importSummary
 import com.myself.app.settings.BackupRejected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.DismissDialog
@@ -71,6 +72,9 @@ import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.Modules
 import com.myself.app.resources.ic_tune
+import com.myself.app.modules.AppModule
+import com.myself.app.resources.ic_arrow_down
+import com.myself.app.resources.ic_arrow_up
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -89,9 +93,13 @@ fun SettingsScreen(
     onClearLog: () -> Unit,
     onBack: (() -> Unit)? = null,
     onImported: () -> Unit = {},
+    /** Every module, in the order Home shows them. */
+    modules: List<AppModule> = Modules.all,
     /** Ids of the modules that are off. */
     modulesOff: Set<String> = emptySet(),
     onModule: (String, Boolean) -> Unit = { _, _ -> },
+    /** Moves a module (its id) up (−1) or down (1) on Home. */
+    onMoveModule: (String, Int) -> Unit = { _, _ -> },
     /** Opens a module's own settings page (its id). */
     onModuleSettings: (String) -> Unit = {},
 ) {
@@ -118,7 +126,7 @@ fun SettingsScreen(
         }
         SyncStatusCard(state, onSync)
         ProfileCard()
-        ModulesCard(modulesOff, onModule, onModuleSettings)
+        ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
         // Each module's reminders are on its own settings page; here, what is the skeleton's.
         SettingsCard("Notifications", detail = "NAS alerts", icon = Res.drawable.ic_bell) {
             NotificationSettings()
@@ -377,38 +385,90 @@ private fun ProfileCard() {
 }
 
 /**
- * A switch per module. Off, a module leaves the app; what it keeps stays on the phone and in the
- * backup. One that is on and has settings has its ⚙ beside the switch, to its settings page.
+ * A switch per module ([modules], in Home's order). Off, a module leaves the app; what it keeps
+ * stays on the phone and in the backup. One that is on and has settings has its ⚙ beside the
+ * switch, to its settings page. "Change order" swaps the switches for arrows that move each module
+ * up or down on Home.
  */
 @Composable
-private fun ModulesCard(off: Set<String>, onModule: (String, Boolean) -> Unit, onModuleSettings: (String) -> Unit) {
-    if (Modules.all.isEmpty()) return
-    val offTitles = Modules.all.filter { it.id in off }.map { it.title }
+private fun ModulesCard(
+    modules: List<AppModule>,
+    off: Set<String>,
+    onModule: (String, Boolean) -> Unit,
+    onMove: (String, Int) -> Unit,
+    onModuleSettings: (String) -> Unit,
+) {
+    if (modules.isEmpty()) return
+    var ordering by rememberSaveable { mutableStateOf(false) }
+    val offTitles = modules.filter { it.id in off }.map { it.title }
     SettingsCard(
         "Modules",
         detail = if (offTitles.isEmpty()) "All on" else "Off: ${offTitles.joinToString(", ")}",
         icon = Res.drawable.ic_tune,
     ) {
         Text(
-            "A module turned off leaves the app. What it keeps stays on this phone and in the backup, and is there again when you turn it back on.",
+            if (ordering) {
+                "Home shows the modules in this order."
+            } else {
+                "A module turned off leaves the app. What it keeps stays on this phone and in the backup, and is there again when you turn it back on."
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Column {
-            Modules.all.forEach { module ->
+            modules.forEachIndexed { index, module ->
                 val on = module.id !in off
-                NoticeRow(
-                    title = module.title,
-                    subtitle = module.summary,
-                    checked = on,
-                    onChecked = { onModule(module.id, it) },
-                    trailing = if (on && module.hasSettings) {
-                        { SettingsButton(onClick = { onModuleSettings(module.id) }, contentDescription = "${module.title} settings") }
-                    } else {
-                        null
-                    },
-                )
+                if (ordering) {
+                    ModuleOrderRow(
+                        module,
+                        on = on,
+                        onUp = if (index > 0) { { onMove(module.id, -1) } } else null,
+                        onDown = if (index < modules.lastIndex) { { onMove(module.id, 1) } } else null,
+                    )
+                } else {
+                    NoticeRow(
+                        title = module.title,
+                        subtitle = module.summary,
+                        checked = on,
+                        onChecked = { onModule(module.id, it) },
+                        trailing = if (on && module.hasSettings) {
+                            { SettingsButton(onClick = { onModuleSettings(module.id) }, contentDescription = "${module.title} settings") }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
         }
+        OutlinedButton(onClick = { ordering = !ordering }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+            Text(if (ordering) "Done" else "Change order")
+        }
+    }
+}
+
+/** A module in "Change order": its name (and whether it is off) and arrows; an arrow is null at that end. */
+@Composable
+private fun ModuleOrderRow(module: AppModule, on: Boolean, onUp: (() -> Unit)?, onDown: (() -> Unit)?) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(module.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+                if (!on) Text("Off", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+            MoveButton(Res.drawable.ic_arrow_up, "Move ${module.title} up", onUp)
+            MoveButton(Res.drawable.ic_arrow_down, "Move ${module.title} down", onDown)
+        }
+        androidx.compose.material3.HorizontalDivider(color = com.myself.app.ui.theme.Hairline)
+    }
+}
+
+@Composable
+private fun MoveButton(icon: DrawableResource, label: String, onClick: (() -> Unit)?) {
+    androidx.compose.material3.IconButton(onClick = { onClick?.invoke() }, enabled = onClick != null, modifier = Modifier.size(48.dp)) {
+        Icon(org.jetbrains.compose.resources.painterResource(icon), contentDescription = label)
     }
 }
 

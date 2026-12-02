@@ -25,8 +25,10 @@ job names, receivers, preference files and files on disk carry over on Android.
 The app is a skeleton (Home, Settings, the NAS connection and its syncs) that modules are installed in. A part of
 the app that can be turned off in **Settings → Modules** is a module: it implements `AppModule`
 (`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names the modules.
-Home shows a card for each module that is on, in that order; a card opens the module's page, and
-the page's X (or back) returns Home. There is no bottom bar and no More. The app shell, Settings
+Home shows a card for each module that is on, in that order until another is chosen in
+Settings → Modules (`ModuleOrder`, `inOrder`: a module the saved order does not name goes after
+the placed ones), and ends with "Add module" (`AddModuleItem`, `AddModulePage`) while some are
+off; a card opens the module's page, and the page's X (or back) returns Home. There is no bottom bar and no More. The app shell, Settings
 and the backup only go through the interface:
 
 | `AppModule` | What the app does with it |
@@ -42,7 +44,8 @@ and the backup only go through the interface:
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
 | `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off or keeps no copy), its "Send now" (`sendNow`, by default a manual `sync`), its folder (`folder`, shown in its NAS group) and its folders' older names (`renames`, done once per phone). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
-`ModuleSwitches` keeps which modules are off; every module is on until turned off. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
+`ModuleSwitches` keeps which modules are off; every module is on until turned off. `ModuleOrder`
+keeps their order in the same preferences; `modulesOn()` gives the ones that are on in it. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
 `ui/theme/ListParts.kt`, the pieces of a card on Home (`HomeItem`, `HomeIcon`, `HomeTick`) in
 `ui/theme/HomeItem.kt`, and those of a settings page (`NoticeGroup`, `NoticeRow`, `TimeDialog`,

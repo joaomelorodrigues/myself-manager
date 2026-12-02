@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -16,6 +17,7 @@ import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.nutri.NutriModule
 import com.myself.app.workout.WorkoutModule
+import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblems
 import com.myself.app.modules.remindersOff
@@ -181,6 +183,67 @@ class ModulesFlowTest {
         settle()
         rule.onNodeWithTag("lists").assertExists()
     }
+
+    @Test
+    fun aModuleTurnedOffIsAddedBackFromHome() {
+        app.moduleSwitches().set(ListsModule.id, on = false)
+        app.moduleSwitches().set(MindModule.id, on = false)
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-lists").assertDoesNotExist()
+        rule.onNodeWithTag("home-mind").assertDoesNotExist()
+        // Last on Home, with the modules that are off.
+        assertTrue(top("home-add-module") > top("home-vitals"))
+        rule.onNodeWithText("Lists, Mind").assertExists()
+        rule.onNodeWithTag("home-add-module").tap()
+        rule.onNodeWithTag("add-module").assertExists()
+        shot("add-module")
+
+        rule.onNodeWithContentDescription("Add Lists").tap()
+        assertTrue(app.moduleSwitches().isOn(ListsModule.id))
+        rule.onNodeWithText("Lists is on Home.").assertExists()
+        rule.onNodeWithContentDescription("Add Lists").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Add Mind").tap()
+        assertTrue(app.moduleSwitches().isOn(MindModule.id))
+        assertTrue(app.remindersOff().isEmpty())
+        // Nothing left to add: back Home, with both cards and no "Add module".
+        rule.onNodeWithTag("add-module").assertDoesNotExist()
+        rule.onNodeWithTag("home-lists").assertExists()
+        rule.onNodeWithTag("home-mind").assertExists()
+        rule.onNodeWithTag("home-add-module").assertDoesNotExist()
+    }
+
+    @Test
+    fun addModulesXGoesBackHome() {
+        app.moduleSwitches().set(NutriModule.id, on = false)
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-add-module").tap()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("add-module").assertDoesNotExist()
+        rule.onNodeWithTag("home-add-module").assertExists()
+        assertFalse(app.moduleSwitches().isOn(NutriModule.id))
+    }
+
+    @Test
+    fun changeOrderInSettingsMovesACardOnHome() {
+        rule.setContent { Shell() }
+        settle()
+        assertTrue(top("home-tasks") < top("home-lists"))
+        rule.onNodeWithContentDescription("Settings").tap()
+        rule.onNodeWithContentDescription("Modules, closed").tap()
+        rule.onNodeWithText("Change order").tap()
+        rule.onNodeWithContentDescription("Move Workout up").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Move Health down").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Move Lists up").tap()
+        shot("settings-modules-order")
+        rule.onNodeWithText("Done").tap()
+        rule.onNodeWithContentDescription("Close").tap()
+        assertTrue(top("home-lists") < top("home-tasks"))
+        assertEquals(listOf("workout", "nutri", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
+    }
+
+    private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
     @Test
     fun mindTurnedOffLeavesHomeAndItsReminders() {
