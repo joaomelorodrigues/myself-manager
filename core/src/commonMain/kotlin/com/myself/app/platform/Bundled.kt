@@ -5,7 +5,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 /**
- * Files shipped with the app under `shared/src/commonMain/composeResources/files/`.
+ * Files shipped with the app under `core/src/commonMain/composeResources/files/`.
  * Paths are relative to `composeResources`, e.g. `"files/nutri/nutrition_plan.json"`.
  * Replaces Android `context.assets.open(...)`.
  */

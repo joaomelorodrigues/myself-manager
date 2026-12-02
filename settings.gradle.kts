@@ -1,4 +1,6 @@
 pluginManagement {
+    // How the modules are built (the myself.module plugin).
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -17,6 +19,13 @@ dependencyResolutionManagement {
 rootProject.name = "health-sync"
 include(":core")
 include(":shared")
+include(":modules:lists")
+include(":modules:tasks")
+include(":modules:network")
+include(":modules:mind")
+include(":modules:workout")
+include(":modules:vitals")
+include(":modules:nutri")
 include(":app")
 include(":wearlink")
 include(":wear")

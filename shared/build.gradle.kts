@@ -53,6 +53,14 @@ kotlin {
         commonMain.dependencies {
             // The skeleton the modules are installed in.
             api(project(":core"))
+            // The modules, each its own Gradle module (modules/<name>).
+            implementation(project(":modules:lists"))
+            implementation(project(":modules:tasks"))
+            implementation(project(":modules:network"))
+            implementation(project(":modules:mind"))
+            implementation(project(":modules:workout"))
+            implementation(project(":modules:vitals"))
+            implementation(project(":modules:nutri"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.animation)

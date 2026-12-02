@@ -16,7 +16,7 @@ Then, from the repository root:
 
     python3 tools/catalog/build_catalog.py /tmp/exercises-dataset
 
-It writes, under shared/src/commonMain/composeResources/files/catalog/:
+It writes, under core/src/commonMain/composeResources/files/catalog/:
   - exercises.json : one entry per exercise, only what the app reads (English text).
   - thumbs/<media>.jpg : the dataset's 180x180 thumbnail of each exercise, copied as is.
 
@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "shared" / "src" / "commonMain" / "composeResources" / "files" / "catalog"
+OUT = ROOT / "core" / "src" / "commonMain" / "composeResources" / "files" / "catalog"
 MEDIA = re.compile(r"^[0-9A-Za-z_-]+$")
 MAX_SIDE = 180
 

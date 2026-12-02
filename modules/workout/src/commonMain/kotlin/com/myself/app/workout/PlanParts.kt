@@ -1,0 +1,54 @@
+package com.myself.app.workout
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.myself.app.ui.theme.Blue
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+
+/** Every exercise [program] uses, in any phase, once each. */
+fun distinctExercises(program: TrainingProgram): List<PlanExercise> =
+    program.days.flatMap { it.allExercises() }.distinctBy { it.id }
+
+/** Every exercise the at-home plan uses, in any phase, once each. */
+fun distinctHomeExercises(): List<PlanExercise> =
+    PROGRAMS.filter { it.home }.flatMap { distinctExercises(it) }.distinctBy { it.id }
+
+/** A fact about an exercise. Not a button: nothing happens on tap, so it is not announced as one. */
+@Composable
+internal fun MetaChip(
+    icon: DrawableResource,
+    label: String,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    Surface(shape = RoundedCornerShape(50), color = color) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
+        }
+    }
+}
+
+/** "8–12 per leg" fits a row as "8–12/leg"; "30 s per side" as "30 s/side". Other doses stay as they are. */
+fun compactReps(reps: String): String =
+    reps.replace(" per leg", "/leg").replace(" per side", "/side")
+
+/** "Wk 1–3", or "Wk 8" for a single week. */
+fun weeksLabel(weeks: IntRange): String =
+    if (weeks.first == weeks.last) "Wk ${weeks.first}" else "Wk ${weeks.first}–${weeks.last}"

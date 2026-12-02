@@ -12,16 +12,23 @@ are replaced, so new code stays portable.
 | `core/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs, the exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and the meal plan (`files/`). Their `Res` class (`com.myself.app.resources`) is public, so every module uses it. |
 | `core/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
 | `core/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS. |
-| `shared/src/commonMain/kotlin` | The modules (Workout, Nutrition, Health, Mind, Tasks, Lists, Network, the watch link), each with its own old names (`migration/Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text), and `appModules`, the list of the modules this build has. |
-| `shared/src/androidMain/kotlin`, `shared/src/iosMain/kotlin` | The modules' platform pieces (phone contacts, the watch link) and, on iOS, `MainViewController` and `IosApp`. |
-| `shared/src/commonTest/kotlin` | Unit tests, the skeleton's included. They run on the JVM and in the iOS simulator. |
+| `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text). Workout also has the watch link (`watch`, with its Android and iOS pieces); Network has the phone's contacts on Android and iOS. |
+| `build-logic/` | The `myself.module` Gradle plugin (`ModulePlugin`): how every module is built (Android and iOS, on `:core`, with Compose and the libraries they share). |
+| `shared/src/commonMain/kotlin` | `appModules` (`AppModules.kt`), the list of the modules this build has. |
+| `shared/src/iosMain/kotlin` | `MainViewController` and `IosApp`. |
+| `shared/src/commonTest/kotlin` | Unit tests, the skeleton's and every module's. They run on the JVM and in the iOS simulator. |
 | `shared/src/androidHostTest/kotlin` | Robolectric + Compose UI tests and the Roborazzi screenshots (Android only). |
 | `app/` | The Android application: `MainActivity`, `HealthSyncApp`, the manifest, the launcher icon. |
 | `iosApp/` | The Xcode project that embeds the `Shared` framework. |
 
-`:core` and `:shared` are Gradle modules. `:shared` depends on `:core` with `api`, so `app/`,
-`wear/` and the `Shared` framework see both, and the framework carries `:core`'s resources.
-`:core` depends on no module, so the compiler itself refuses an import of one there.
+`:core`, each module (`:modules:<name>`) and `:shared` are Gradle modules. A module depends on
+`:core` (with `api`) and on the modules its build file names (see below); `:shared` depends on
+all of them, so `app/`, `wear/` and the `Shared` framework see every one, and the framework carries
+`:core`'s resources. `:core` depends on no module, and a module only on those it names, so the
+compiler itself refuses any other import. The tests are all `:shared`'s, so what they check in a
+module or in `:core` is public. A new module is a folder under `modules/` with a build file that
+applies `myself.module`, an `include` in `settings.gradle.kts`, a dependency in `:shared` and its
+object in `appModules`.
 
 Package names are the same as before the move (`com.myself.app.*`), so WorkManager
 job names, receivers, preference files and files on disk carry over on Android.
@@ -36,7 +43,7 @@ thing as the app starts (`HealthSyncApp.onCreate` on Android, `IosApp.onLaunch` 
 does it through `TestApp` or an `init` block). `Modules.all` before that is an error, not an empty
 list. The skeleton's packages (`platform`, `nas`, `settings`, `modules`, `ui`, `export`,
 `health`, `backfill`, `store`, `sync`, `notify`, `migration`) are in `:core`, which cannot import a
-module; a module imports the skeleton and, for now, a few other modules (see below).
+module; a module imports the skeleton and the modules its build file names (see below).
 Home shows a card for each module that is on, in that order until another is chosen in
 Settings → Modules (`ModuleOrder`, `inOrder`: a module the saved order does not name goes after
 the placed ones), and ends with "Add module" (`AddModuleItem`, `AddModulePage`) while some are
@@ -67,8 +74,11 @@ Progress, opened beside Workout's title), Nutrition, Tasks, Lists, Network, Mind
 in its package's `*Module.kt`. Something outside the app that wants a module's page (a workout
 reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on.
 
-A few modules still use another's code: Nutrition reads Workout's sessions (gym days) and Health's
+A few modules use another's code: Nutrition reads Workout's sessions (gym days) and Health's
 food log, Health reads Workout's sessions, Mind reads Network's names, and the watch is Workout's.
+Their build files say so: `:modules:nutri` depends on `:modules:workout` and `:modules:vitals`,
+`:modules:vitals` on `:modules:workout`, `:modules:mind` on `:modules:network`, and
+`:modules:workout`, which has the watch link, on `:wearlink`.
 The plain NAS message every part shows (`simpleMessage`) is the skeleton's, in `nas/NasMessages.kt`.
 
 The NAS is split the same way. The skeleton keeps the connection (`SettingsRepository`, `signInToNas`
@@ -105,6 +115,7 @@ still compile there. Use one of these to catch them:
 
 ```bash
 ./gradlew :core:compileCommonMainKotlinMetadata     # fast, the skeleton's common code only
+./gradlew :modules:lists:compileCommonMainKotlinMetadata  # the same, for one module
 ./gradlew :shared:compileCommonMainKotlinMetadata   # fast, common code only
 ./gradlew :shared:compileKotlinIosSimulatorArm64    # full iOS compile
 ./gradlew :shared:testAndroidHostTest               # tests on the JVM (+ Robolectric UI tests)
