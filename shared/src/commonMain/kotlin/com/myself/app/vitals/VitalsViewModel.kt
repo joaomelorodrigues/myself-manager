@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.minusDays
+import com.myself.app.modules.ModuleController
 import kotlinx.datetime.LocalDate
 
 data class VitalsUi(
@@ -24,7 +25,7 @@ data class VitalsUi(
     val note: String? = null,
 )
 
-class VitalsViewModel(private val app: PlatformContext) : ViewModel() {
+class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
     private val _ui = MutableStateFlow(VitalsUi())
     val ui: StateFlow<VitalsUi> = _ui.asStateFlow()
 
@@ -32,6 +33,7 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel() {
         refresh()
     }
 
+    /** Reads the days again: the phone's health store, then the NAS for what is not on the phone. */
     fun refresh() {
         viewModelScope.launch {
             val today = LisbonTime.today()
@@ -52,6 +54,9 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel() {
             }
         }
     }
+
+    /** A backup was imported: the food log and workouts may have changed. */
+    override fun reload() = refresh()
 
     fun select(date: LocalDate) {
         _ui.update { it.copy(selected = date) }

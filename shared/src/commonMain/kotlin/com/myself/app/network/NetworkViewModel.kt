@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.randomUuid
+import com.myself.app.modules.ModuleController
+import kotlinx.datetime.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,13 +41,22 @@ data class NetworkUi(
     val note: String? = null,
 )
 
-class NetworkViewModel(private val app: PlatformContext) : ViewModel() {
+class NetworkViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
     private val store = NetworkStore(app.filesPath)
     private val _ui = MutableStateFlow(NetworkUi(people = store.list()))
     val ui: StateFlow<NetworkUi> = _ui.asStateFlow()
 
     /** Re-reads the list, for example after a backup import. */
-    fun reload() = _ui.update { it.copy(people = store.list()) }
+    override fun reload() = _ui.update { it.copy(people = store.list()) }
+
+    /** Opened from More: back on the list. */
+    override fun openStart() = _ui.update { it.copy(page = "list", personId = null, confirmDelete = false) }
+
+    /** Talked to [id] on [day]: from the card on Home. */
+    fun markContacted(id: String, day: LocalDate) {
+        store.list().firstOrNull { it.id == id }?.let { store.save(it.copy(lastContact = day.toString())) }
+        reload()
+    }
 
     fun search(value: String) = _ui.update { it.copy(query = value) }
     fun mode(value: String) = _ui.update { it.copy(mode = value, page = "list") }

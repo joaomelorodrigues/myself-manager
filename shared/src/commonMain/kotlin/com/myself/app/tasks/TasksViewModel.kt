@@ -6,6 +6,7 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
 import com.myself.app.platform.randomUuid
+import com.myself.app.modules.ModuleController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,7 +116,7 @@ interface TasksActions {
 class TasksViewModel(
     app: PlatformContext,
     private val today: () -> LocalDate = { localDateNow() },
-) : ViewModel(), TasksActions {
+) : ViewModel(), TasksActions, ModuleController {
     private val store = TasksStore(app.filesPath)
     private val _ui = MutableStateFlow(store.read().let { TasksUi(projects = it.projects, tasks = it.tasks) })
     val ui: StateFlow<TasksUi> = _ui.asStateFlow()
@@ -149,7 +150,7 @@ class TasksViewModel(
     }
 
     /** Re-reads the file, for example after a backup import. */
-    fun reload() {
+    override fun reload() {
         pending?.cancel()
         pending = null
         val file = store.read()
@@ -159,7 +160,7 @@ class TasksViewModel(
     // ------------------------------------------------------------------ Where the person is
 
     /** Coming in from More or the home card: the start page, nothing left open from last time. */
-    fun openStart() = _ui.update { it.copy(stack = emptyList(), quickAdd = null, query = "", fromHome = false) }
+    override fun openStart() = _ui.update { it.copy(stack = emptyList(), quickAdd = null, query = "", fromHome = false) }
 
     /** A task tapped on Today: it opens alone, and closing it goes back to Today. */
     fun openFromHome(id: String) = _ui.update {

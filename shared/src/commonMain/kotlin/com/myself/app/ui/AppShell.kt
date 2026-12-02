@@ -45,39 +45,24 @@ import com.myself.app.settings.ProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
 import com.myself.app.platform.localTimeNow
-import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
-import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_layers
-import com.myself.app.resources.ic_mind
 import com.myself.app.resources.ic_nav_chart
 import com.myself.app.resources.ic_nav_home
 import com.myself.app.resources.ic_nutri
-import com.myself.app.resources.ic_network
 import com.myself.app.resources.ic_settings
-import com.myself.app.resources.ic_tasks
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
-import com.myself.app.mind.MindScreen
 import com.myself.app.nutri.NutriTab
-import com.myself.app.network.NetworkTab
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.tasks.TasksTab
-import com.myself.app.tasks.tasksModel
-import com.myself.app.tasks.tasksForToday
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.nutri.NutriViewModel
 import com.myself.app.nutri.nextMeal
 import com.myself.app.nutri.scaled
-import com.myself.app.vitals.VitalsTab
-import com.myself.app.vitals.VitalsViewModel
-import com.myself.app.vitals.formatGrams
-import com.myself.app.vitals.formatHours
-import com.myself.app.vitals.formatSteps
 import com.myself.app.workout.ProgressScreen
 import com.myself.app.workout.simpleMessage
 import com.myself.app.workout.findProgram
@@ -144,18 +129,11 @@ fun AppShell(
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.TODAY) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    var mind by rememberSaveable { mutableStateOf(false) }
+    /** The module page open in More (its id), or null for the list. */
     var more by rememberSaveable { mutableStateOf<String?>(null) }
+    /** That page was opened from a card on Home: closing it goes back there. */
+    var fromHome by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalPlatformContext.current
-    var networkPeople by remember { mutableStateOf<List<com.myself.app.network.Person>>(emptyList()) }
-    var networkPerson by rememberSaveable { mutableStateOf<String?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // Network can change in its own tab, in Settings (backup) or from the home card.
-    LaunchedEffect(destination, more, settings) {
-        if (destination == Destination.TODAY) {
-            networkPeople = withContext(Dispatchers.IO) { com.myself.app.network.NetworkStore(ctx.filesPath).list() }
-        }
-    }
     // Re-read after Settings closes, where the name can change (or a backup be imported).
     var profileName by remember { mutableStateOf("") }
     LaunchedEffect(settings) {
@@ -163,13 +141,8 @@ fun AppShell(
             profileName = withContext(Dispatchers.IO) { ProfileStore(ctx.filesPath).read().name }
         }
     }
-    val vitalsModel: VitalsViewModel = viewModel { VitalsViewModel(ctx.appContext) }
-    val vitals by vitalsModel.ui.collectAsStateWithLifecycle()
     val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
     val nutri by nutriModel.ui.collectAsStateWithLifecycle()
-    // The same model as the Tasks screens, so the home card always shows what they show.
-    val tasksModel = tasksModel()
-    val tasks by tasksModel.ui.collectAsStateWithLifecycle()
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
     val modulesOff by switches.off.collectAsStateWithLifecycle()
@@ -178,6 +151,17 @@ fun AppShell(
     val openModule = if (destination == Destination.MORE) modules.firstOrNull { it.id == more } else null
     var shellNote by remember { mutableStateOf<String?>(null) }
     val clearShellNote = { shellNote = null }
+    val openFromHome = { id: String ->
+        settings = false
+        destination = Destination.MORE
+        more = id
+        fromHome = true
+    }
+    val closeModule = {
+        if (fromHome) destination = Destination.TODAY
+        more = null
+        fromHome = false
+    }
     // "Share → Myself" from another app: the module that takes shares opens and asks where it goes.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
@@ -190,9 +174,9 @@ fun AppShell(
         }
         controllers[taker.id]?.receiveShared(text)
         settings = false
-        mind = false
         destination = Destination.MORE
         more = taker.id
+        fromHome = false
     }
     LaunchedEffect(workout.page) {
         if (workout.page == "session" || workout.page == "plans" || workout.page == "detail" || workout.page == "editor") {
@@ -210,14 +194,13 @@ fun AppShell(
     ) {
         when {
             settings -> settings = false
-            destination == Destination.MORE && more != null -> more = null
+            destination == Destination.MORE && more != null -> closeModule()
             destination == Destination.WORKOUT && workoutSub -> onBackToList()
             else -> destination = Destination.TODAY
         }
     }
-    // Tasks and some modules are typed into all the time: without the bar, the page ends at the keyboard.
-    val typing = (destination == Destination.MORE && more == "tasks") || openModule?.hidesNavBar == true
-    val hideNav = settings || mind || typing || workout.page == "session" || workout.page == "editor"
+    // Some modules are typed into all the time or take the whole screen: without the bar, the page ends at the keyboard.
+    val hideNav = settings || openModule?.hidesNavBar == true || workout.page == "session" || workout.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
@@ -236,9 +219,7 @@ fun AppShell(
         },
     ) { padding ->
         androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
-            if (mind) {
-                MindScreen(onClose = { mind = false })
-            } else if (settings) {
+            if (settings) {
                 SettingsScreen(
                     state = health,
                     onSave = onSave,
@@ -257,19 +238,18 @@ fun AppShell(
                     onImported = {
                         onImported()
                         nutriModel.refresh()
-                        vitalsModel.refresh()
-                        tasksModel.reload()
                         controllers.values.forEach { it.reload() }
                     },
                     modulesOff = modulesOff,
-                    onModule = switches::set,
+                    onModule = { id, on ->
+                        switches.set(id, on)
+                        ReminderScheduler.reschedule(ctx)
+                    },
                 )
             } else when (destination) {
                 Destination.TODAY -> {
                     val program = workout.planId?.let { findProgram(it) }
                     val today = LisbonTime.today()
-                    val todayHealth = vitals.days.find { it.date == today }
-                    val yesterday = vitals.days.find { it.date == today.minusDays(1) }
                     val nutriPlan = nutri.plan
                     val todayChoice = nutri.todayChoice
                     val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, localTimeNow(), todayChoice, nutri.tomorrowChoice)
@@ -287,20 +267,9 @@ fun AppShell(
                         week = week,
                         greeting = greetingFor(profileName),
                         dateLabel = longDate(today),
-                        todayVitals = TodayVitals(
-                            sleep = formatHours(yesterday?.sleep?.hours),
-                            steps = formatSteps(todayHealth?.activity?.steps),
-                            protein = formatGrams(todayHealth?.food?.proteinG),
-                        ),
                         onSettings = { settings = true },
                         nasAlert = health.nasAlert,
-                        onHealth = {
-                            destination = Destination.MORE
-                            more = "vitals"
-                        },
                         dayRows = todayRows(program, workout, nutri, today),
-                        mindNote = "Today's session · about 10 min",
-                        onMind = { mind = true },
                         next = upcoming?.let {
                             NextMeal(
                                 title = it.recipeName,
@@ -313,39 +282,12 @@ fun AppShell(
                             upcoming?.let { nutriModel.openRecipe(it.recipeId, it.servings) }
                             destination = Destination.NUTRI
                         },
-                        network = if (networkPeople.isEmpty()) null else NetworkToday(com.myself.app.network.followUps(networkPeople, today)),
-                        onNetwork = {
-                            destination = Destination.MORE
-                            more = "network"
-                        },
-                        onPerson = { id ->
-                            networkPerson = id
-                            destination = Destination.MORE
-                            more = "network"
-                        },
-                        onContacted = { id ->
-                            scope.launch {
-                                networkPeople = withContext(Dispatchers.IO) {
-                                    val store = com.myself.app.network.NetworkStore(ctx.filesPath)
-                                    store.list().firstOrNull { it.id == id }?.let { store.save(it.copy(lastContact = today.toString())) }
-                                    store.list()
-                                }
+                        // Each module that is on shows its own card, in the order of Modules.all.
+                        cards = {
+                            modules.forEach { module ->
+                                key(module.id) { module.HomeCard(open = { openFromHome(module.id) }) }
                             }
                         },
-                        tasks = tasks.tasks.count { !it.done }.takeIf { it > 0 }?.let { open ->
-                            TasksCard(tasksForToday(tasks.tasks, com.myself.app.platform.localDateNow()), open)
-                        },
-                        onTasks = {
-                            tasksModel.openStart()
-                            destination = Destination.MORE
-                            more = "tasks"
-                        },
-                        onTask = { id ->
-                            tasksModel.openFromHome(id)
-                            destination = Destination.MORE
-                            more = "tasks"
-                        },
-                        onTaskDone = { id -> tasksModel.toggle(id) },
                     )
                 }
                 Destination.WORKOUT -> WorkoutScreen(
@@ -375,37 +317,15 @@ fun AppShell(
                 )
                 Destination.NUTRI -> NutriTab(nutriModel)
                 Destination.MORE -> if (openModule != null) {
-                    key(openModule.id) { openModule.Screen(onClose = { more = null }) }
-                } else when (more) {
-                    "vitals" -> VitalsTab(onClose = { more = null })
-                    "tasks" -> TasksTab(
-                        onClose = { more = null },
-                        // A task opened from the home card closes back to it.
-                        onReturnHome = {
-                            more = null
-                            destination = Destination.TODAY
-                        },
-                    )
-                    "network" -> {
-                        val open = networkPerson
-                        NetworkTab(onClose = { more = null }, openPersonId = open)
-                        // Opened once from the home card; later visits start on the list.
-                        LaunchedEffect(open) { networkPerson = null }
-                    }
-                    else -> MoreScreen(
-                        onTasks = {
-                            tasksModel.openStart()
-                            more = "tasks"
-                        },
-                        tasksNote = tasks.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 task to do" else "$it tasks to do" },
+                    key(openModule.id) { openModule.Screen(onClose = closeModule) }
+                } else {
+                    MoreScreen(
                         modules = modules.map { module -> key(module.id) { module.moreEntry(module.moreNote()) } },
                         onModule = { id ->
                             controllers[id]?.openStart()
+                            fromHome = false
                             more = id
                         },
-                        onVitals = { more = "vitals" },
-                        onNetwork = { more = "network" },
-                        onMind = { mind = true },
                         onSettings = { settings = true },
                         syncNote = syncNote(health),
                         syncError = health.nasAlert != null,
@@ -422,7 +342,7 @@ fun AppShell(
                 )
             }
             // Workout notes (lighter session, plan changed, NAS restore) share the toast; the summary shows its own.
-            val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && !mind && !settings }
+            val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && openModule?.hidesNavBar != true && !settings }
             val healthNote = health.banner
             Toast(
                 message = healthNote ?: shellNote ?: workoutNote,
@@ -451,18 +371,12 @@ fun AppShell(
 
 @Composable
 internal fun MoreScreen(
-    onVitals: () -> Unit,
-    onNetwork: () -> Unit,
-    onMind: () -> Unit,
+    /** The modules that are on, in their order, each with its line. */
+    modules: List<MoreEntry>,
+    onModule: (String) -> Unit,
     onSettings: () -> Unit,
     syncNote: String? = null,
     syncError: Boolean = false,
-    onTasks: () -> Unit = {},
-    /** How many tasks are open, once there are some. */
-    tasksNote: String? = null,
-    /** The modules that are on, in their order, each with its line. */
-    modules: List<MoreEntry> = emptyList(),
-    onModule: (String) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -471,13 +385,9 @@ internal fun MoreScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("More", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        ListRow("Tasks", detail = tasksNote ?: "Projects, deadlines and what's to do", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTasks)
         modules.forEach { entry ->
             ListRow(entry.title, detail = entry.detail, icon = entry.icon, tint = entry.tint, onClick = { onModule(entry.id) })
         }
-        ListRow("Health", detail = "Sleep, activity, heart and body", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onVitals)
-        ListRow("Mind", detail = "Today's session and exercises", icon = Res.drawable.ic_mind, tint = com.myself.app.ui.theme.Lilac, onClick = onMind)
-        ListRow("Network", detail = "People and contacts", icon = Res.drawable.ic_network, tint = com.myself.app.ui.theme.BodyStart, onClick = onNetwork)
         ListRow(
             "Settings",
             detail = syncNote ?: "Profile, NAS, reminders and backup",

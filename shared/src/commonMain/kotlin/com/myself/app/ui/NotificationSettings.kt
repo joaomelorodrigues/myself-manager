@@ -48,8 +48,9 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import androidx.compose.material3.MaterialTheme
 
+/** [off]: reminders of modules that are off, left out here. */
 @Composable
-fun NotificationSettings() {
+fun NotificationSettings(off: Set<String> = emptySet()) {
     val context = LocalPlatformContext.current
     var allowed by remember { mutableStateOf(notificationsEnabled(context)) }
     // Android can have the permission and still have the app's notifications switched off.
@@ -164,21 +165,27 @@ fun NotificationSettings() {
                 arm(it) { on -> ReminderPrefs.setFastSummary(context, on) }
             })
         }
-        NoticeGroup("Mind") {
-            NoticeRow(
-                "Mind session",
-                "${clock(mindHour, mindMinute)} · today's focus",
-                mind,
-                { mind = it; arm(it) { on -> ReminderPrefs.setMind(context, on) } },
-                if (mind) { { picking = "mind" } } else null,
-            )
-            NoticeRow(
-                "Evening wellbeing",
-                "${clock(wellbeingHour, wellbeingMinute)} · gratitude, not training",
-                wellbeing,
-                { wellbeing = it; arm(it) { on -> ReminderPrefs.setWellbeing(context, on) } },
-                if (wellbeing) { { picking = "wellbeing" } } else null,
-            )
+        if (ReminderScheduler.ACTION_MIND !in off || ReminderScheduler.ACTION_WELLBEING !in off) {
+            NoticeGroup("Mind") {
+                if (ReminderScheduler.ACTION_MIND !in off) {
+                    NoticeRow(
+                        "Mind session",
+                        "${clock(mindHour, mindMinute)} · today's focus",
+                        mind,
+                        { mind = it; arm(it) { on -> ReminderPrefs.setMind(context, on) } },
+                        if (mind) { { picking = "mind" } } else null,
+                    )
+                }
+                if (ReminderScheduler.ACTION_WELLBEING !in off) {
+                    NoticeRow(
+                        "Evening wellbeing",
+                        "${clock(wellbeingHour, wellbeingMinute)} · gratitude, not training",
+                        wellbeing,
+                        { wellbeing = it; arm(it) { on -> ReminderPrefs.setWellbeing(context, on) } },
+                        if (wellbeing) { { picking = "wellbeing" } } else null,
+                    )
+                }
+            }
         }
         NoticeGroup("Sleep / general") {
             NoticeRow("Bedtime", "At 23:00", bed, {

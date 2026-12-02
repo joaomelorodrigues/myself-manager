@@ -11,6 +11,7 @@ import com.myself.app.nutri.loadNutriPlan
 import com.myself.app.nutri.supperInsideWindow
 import com.myself.app.nutri.windowOf
 import com.myself.app.migration.LEGACY_ALARM_ACTIONS
+import com.myself.app.modules.remindersOff
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.hhmm
@@ -78,17 +79,19 @@ object ReminderScheduler {
     fun reschedule(context: PlatformContext) {
         // Alarms an older version set under the old action names would fire beside the new ones.
         LEGACY_ALARM_ACTIONS.forEach { (action, request) -> ReminderAlarms.cancel(context, action, request) }
-        if (ReminderPrefs.trainingEnabled(context)) scheduleTraining(context, afternoon = true) else cancel(context, ACTION_TRAIN)
-        if (ReminderPrefs.morningEnabled(context)) scheduleTraining(context, afternoon = false) else cancel(context, ACTION_MORNING)
-        if (ReminderPrefs.bedtimeEnabled(context)) scheduleBed(context) else cancel(context, ACTION_BED)
-        if (ReminderPrefs.supperEnabled(context)) scheduleSupper(context) else cancel(context, ACTION_SUPPER)
-        if (ReminderPrefs.batchEnabled(context)) scheduleBatch(context) else cancel(context, ACTION_BATCH)
-        if (ReminderPrefs.fastOpenEnabled(context)) scheduleFast(context, closing = false) else cancel(context, ACTION_FAST_OPEN)
-        if (ReminderPrefs.fastCloseEnabled(context)) scheduleFast(context, closing = true) else cancel(context, ACTION_FAST_CLOSE)
-        if (ReminderPrefs.fastSummaryEnabled(context)) scheduleSummary(context) else cancel(context, ACTION_FAST_SUMMARY)
-        if (ReminderPrefs.mealEnabled(context)) scheduleMeal(context) else cancel(context, ACTION_MEAL)
-        if (ReminderPrefs.mindEnabled(context)) scheduleMind(context) else cancel(context, ACTION_MIND)
-        if (ReminderPrefs.wellbeingEnabled(context)) scheduleWellbeing(context) else cancel(context, ACTION_WELLBEING)
+        // A module that is off has no reminders: they are cancelled like switched-off ones.
+        val off = context.remindersOff()
+        if (ACTION_TRAIN !in off && ReminderPrefs.trainingEnabled(context)) scheduleTraining(context, afternoon = true) else cancel(context, ACTION_TRAIN)
+        if (ACTION_MORNING !in off && ReminderPrefs.morningEnabled(context)) scheduleTraining(context, afternoon = false) else cancel(context, ACTION_MORNING)
+        if (ACTION_BED !in off && ReminderPrefs.bedtimeEnabled(context)) scheduleBed(context) else cancel(context, ACTION_BED)
+        if (ACTION_SUPPER !in off && ReminderPrefs.supperEnabled(context)) scheduleSupper(context) else cancel(context, ACTION_SUPPER)
+        if (ACTION_BATCH !in off && ReminderPrefs.batchEnabled(context)) scheduleBatch(context) else cancel(context, ACTION_BATCH)
+        if (ACTION_FAST_OPEN !in off && ReminderPrefs.fastOpenEnabled(context)) scheduleFast(context, closing = false) else cancel(context, ACTION_FAST_OPEN)
+        if (ACTION_FAST_CLOSE !in off && ReminderPrefs.fastCloseEnabled(context)) scheduleFast(context, closing = true) else cancel(context, ACTION_FAST_CLOSE)
+        if (ACTION_FAST_SUMMARY !in off && ReminderPrefs.fastSummaryEnabled(context)) scheduleSummary(context) else cancel(context, ACTION_FAST_SUMMARY)
+        if (ACTION_MEAL !in off && ReminderPrefs.mealEnabled(context)) scheduleMeal(context) else cancel(context, ACTION_MEAL)
+        if (ACTION_MIND !in off && ReminderPrefs.mindEnabled(context)) scheduleMind(context) else cancel(context, ACTION_MIND)
+        if (ACTION_WELLBEING !in off && ReminderPrefs.wellbeingEnabled(context)) scheduleWellbeing(context) else cancel(context, ACTION_WELLBEING)
     }
 
     fun scheduleRest(context: PlatformContext, seconds: Int) {

@@ -63,7 +63,8 @@ class BackupCustomPlansTest {
         // One made with the gym plan that left the app: your plan stays the plan.
         restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
-        assertEquals("Backup imported: 0 workouts, 0 Mind entries, 0 contacts.", importSummary(old, needsPassword = false))
+        // Mind and Network were not in the file, so the line does not count them.
+        assertEquals("Backup imported: 0 workouts.", importSummary(old, needsPassword = false))
     }
 
     @Test

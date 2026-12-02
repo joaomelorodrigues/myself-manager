@@ -497,7 +497,7 @@ class ListsTest {
         assertTrue("\"lists\"" in text)
         val parsed = parseBackup(text)
         assertEquals(data, parsed.valueOf(ListsBackup))
-        assertTrue(importSummary(parsed, needsPassword = false).endsWith("0 contacts, 2 lists."))
+        assertTrue(importSummary(parsed, needsPassword = false).endsWith("0 workouts, 2 lists."))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").valueOf(ListsBackup))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "lists": null}""").valueOf(ListsBackup))
         assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "One"}]}}""").valueOf(ListsBackup))

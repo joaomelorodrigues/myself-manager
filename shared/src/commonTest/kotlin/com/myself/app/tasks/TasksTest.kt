@@ -3,6 +3,7 @@ package com.myself.app.tasks
 import com.myself.app.platform.exists
 import com.myself.app.platform.readText
 import com.myself.app.settings.BackupFile
+import com.myself.app.settings.BackupPart
 import com.myself.app.settings.encodeBackup
 import com.myself.app.settings.importSummary
 import com.myself.app.settings.parseBackup
@@ -372,15 +373,15 @@ class TasksTest {
     @Test
     fun tasksGoIntoTheBackupAndAnOldBackupLeavesThemAlone() {
         val data = TasksFile(projects = listOf(project), tasks = listOf(task("a", project = "p1", section = "s1"), task("b")))
-        val parsed = parseBackup(encodeBackup(BackupFile(tasks = data)))
-        assertEquals(data, parsed.tasks)
+        val parsed = parseBackup(encodeBackup(BackupFile(parts = listOf(BackupPart(TasksBackup, data)))))
+        assertEquals(data, parsed.valueOf(TasksBackup))
         assertTrue(importSummary(parsed, needsPassword = false).contains("2 tasks"))
-        assertTrue(importSummary(BackupFile(tasks = TasksFile(tasks = listOf(task("a")))), needsPassword = false).contains("1 task."))
+        assertTrue(importSummary(BackupFile(parts = listOf(BackupPart(TasksBackup, TasksFile(tasks = listOf(task("a")))))), needsPassword = false).contains("1 task."))
         // A file from before Tasks: nothing to restore, and nothing said about tasks.
         val old = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
-        assertNull(old.tasks)
+        assertNull(old.valueOf(TasksBackup))
         assertFalse(importSummary(old, needsPassword = false).contains("task"))
         // A file with nothing but tasks is a backup too.
-        assertEquals(1, parseBackup("""{"version": 2, "tarefas": {"tasks": [{"id": "x", "name": "One"}]}}""").tasks?.tasks?.size)
+        assertEquals(1, parseBackup("""{"version": 2, "tarefas": {"tasks": [{"id": "x", "name": "One"}]}}""").valueOf(TasksBackup)?.tasks?.size)
     }
 }

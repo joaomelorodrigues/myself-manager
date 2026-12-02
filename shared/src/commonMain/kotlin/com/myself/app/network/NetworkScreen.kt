@@ -60,14 +60,10 @@ import com.myself.app.ui.theme.Violet
 import kotlinx.datetime.LocalDate
 
 @Composable
-fun NetworkTab(onClose: (() -> Unit)? = null, openPersonId: String? = null) {
-    val context = LocalPlatformContext.current.appContext
-    val model: NetworkViewModel = viewModel { NetworkViewModel(context) }
+fun NetworkTab(onClose: (() -> Unit)? = null) {
+    val model = networkModel()
     val state by model.ui.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(openPersonId) {
-        model.reload()
-        if (openPersonId != null) model.open(openPersonId)
-    }
+    androidx.compose.runtime.LaunchedEffect(Unit) { model.reload() }
     PlatformBackHandler(enabled = state.page != "list" || state.confirmDelete) {
         if (state.confirmDelete) model.cancelDelete() else model.back()
     }

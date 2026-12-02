@@ -69,6 +69,7 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
+import com.myself.app.modules.ModuleController
 import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Clock
 
@@ -84,7 +85,7 @@ data class MindUi(
     val sound: Boolean = true,
 )
 
-class MindViewModel(app: PlatformContext) : ViewModel() {
+class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
     private val context = app
     private val store = MindStore(app.filesPath)
     private val today get() = LisbonTime.today()
@@ -98,7 +99,7 @@ class MindViewModel(app: PlatformContext) : ViewModel() {
     val ui: StateFlow<MindUi> = _ui.asStateFlow()
 
     /** Called when Mind opens: picks up a new day or an imported backup. */
-    fun reload() {
+    override fun reload() {
         if (_ui.value.page != "hub") return
         _ui.update { it.copy(file = store.read(), breath = breathMinutes(today)) }
     }
@@ -229,8 +230,7 @@ class MindViewModel(app: PlatformContext) : ViewModel() {
 
 @Composable
 fun MindScreen(onClose: () -> Unit) {
-    val context = LocalPlatformContext.current.appContext
-    val model: MindViewModel = viewModel { MindViewModel(context) }
+    val model = mindModel()
     val state by model.ui.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.reload() }
     // Game clocks stop behind the leave dialog and while the app is in the background.

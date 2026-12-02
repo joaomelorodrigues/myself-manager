@@ -29,17 +29,21 @@ the modules. The app shell, Settings and the backup only go through that interfa
 | `AppModule` | What the app does with it |
 | --- | --- |
 | `id`, `title`, `summary`, `icon`, `tint` | Its row in More and its switch in Settings → Modules. Never change `id`: it keys the switch. |
-| `Screen(onClose)` | Its page, opened from More. |
+| `Screen(onClose)` | Its page, opened from More or from its card on Today. `onClose` goes back to where it was opened. |
+| `HomeCard(open)` | Its card on Today, in the order of `Modules.all`; draws nothing when there is nothing for today. `open` opens its page. |
 | `controller()` | Its live side (usually its view model, implementing `ModuleController`): `openStart` from More, `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import. Asked for whether the module is on or off, so an import reaches it either way. |
 | `moreNote()` | Its line in More once there is something to count. |
-| `hidesNavBar` | The bottom bar hides on its page (pages typed into all the time). |
-| `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off. |
+| `hidesNavBar` | The bottom bar (and the workout notes) hide on its page: pages typed into all the time, or that take the whole screen. |
+| `reminders` | The `ReminderScheduler` actions it owns: not scheduled, and not shown in Settings → Notifications, while it is off. |
+| `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
-`ui/theme/ListParts.kt`, so a module does not import another. Lists is the first module; Tasks,
-Network, Mind, Health, Nutrition, Workout and the watch still go straight into `AppShell`, and the
-hooks they need (a card on Today, reminders, work during a sync) join `AppModule` with them.
+`ui/theme/ListParts.kt`, and the pieces of a card on Today (`HomeItem`, `HomeIcon`, `HomeTick`) in
+`ui/theme/HomeItem.kt`, so a module does not import another. The modules are Tasks, Lists, Network,
+Mind and Health, each in its package's `*Module.kt`. Nutrition, Workout (with Progress) and the
+watch still go straight into `AppShell`; the hooks they need (work during a sync, the watch) join
+`AppModule` with them.
 
 ## Checking that common code is really common
 

@@ -1,6 +1,9 @@
 package com.myself.app.modules
 
 import com.myself.app.lists.ListsModule
+import com.myself.app.mind.MindModule
+import com.myself.app.notify.ReminderScheduler
+import com.myself.app.tasks.TasksModule
 import com.myself.app.platform.MemoryPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,9 +30,16 @@ class ModuleSwitchesTest {
     }
 
     @Test
-    fun idsAreUniqueAndListsIsAModule() {
-        assertEquals(Modules.all.size, Modules.all.map { it.id }.toSet().size)
-        assertTrue(ListsModule in Modules.all)
+    fun idsAreUniqueAndEachModuleKeepsItsOwnBackupField() {
+        assertEquals(listOf("tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
+        assertEquals(listOf("tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
         assertTrue(ListsModule.backup in Modules.backupSections)
+    }
+
+    @Test
+    fun aModuleOffTakesItsRemindersWithIt() {
+        assertEquals(emptySet(), Modules.remindersOf(emptySet()))
+        assertEquals(setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING), Modules.remindersOf(setOf(MindModule.id)))
+        assertEquals(emptySet(), Modules.remindersOf(setOf(ListsModule.id, TasksModule.id)))
     }
 }

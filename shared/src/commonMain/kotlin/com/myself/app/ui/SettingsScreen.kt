@@ -126,7 +126,7 @@ fun SettingsScreen(
         ProfileCard()
         ModulesCard(modulesOff, onModule)
         SettingsCard("Reminders", detail = "Workout, meals, fasting, sleep and Mind", icon = Res.drawable.ic_bell) {
-            NotificationSettings()
+            NotificationSettings(off = Modules.remindersOf(modulesOff))
         }
         SettingsCard(state.healthStore, detail = permissionsLabel(state.grantedCount, state.requiredCount), icon = Res.drawable.ic_health) {
             Text(state.healthStatus)

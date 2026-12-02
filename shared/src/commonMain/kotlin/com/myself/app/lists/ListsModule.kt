@@ -34,6 +34,10 @@ object ListsModule : AppModule {
 
     @Composable
     override fun Screen(onClose: () -> Unit) = ListsTab(onClose = onClose)
+
+    /** Lists has nothing for today; Home shows it once Home lists every module. */
+    @Composable
+    override fun HomeCard(open: () -> Unit) {}
 }
 
 /** `lists` in the backup (`listas` in older files). A file without it leaves the phone's lists alone. */

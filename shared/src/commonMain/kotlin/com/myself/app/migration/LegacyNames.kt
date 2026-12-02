@@ -240,10 +240,8 @@ fun DayChoice.inEnglish(): DayChoice = copy(mode = englishFastingMode(mode))
  */
 fun BackupFile.inEnglish(): BackupFile = copy(
     workouts = workouts.map { it.inEnglish() },
-    mind = mind.inEnglish(),
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },
-    tasks = tasks?.inEnglish(),
     nutri = nutri?.let { backup ->
         backup.copy(
             choices = backup.choices.mapValues { it.value.inEnglish() },

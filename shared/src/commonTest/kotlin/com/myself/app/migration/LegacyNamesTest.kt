@@ -1,6 +1,9 @@
 package com.myself.app.migration
 
 import com.myself.app.lists.ListsBackup
+import com.myself.app.mind.MindBackup
+import com.myself.app.network.NetworkBackup
+import com.myself.app.tasks.TasksBackup
 import com.myself.app.lists.ListsStore
 import com.myself.app.lists.SOURCE_TMDB_MOVIE
 import com.myself.app.lists.STATE_DONE
@@ -169,10 +172,10 @@ class LegacyNamesTest {
                 """"nutri":{"choices":{"2026-11-16":{"mode":"livre"}},"eaten":["2026-11-16|livre|0|r1"]}}""",
         )
         assertEquals("full-body-12", old.workouts.single().planId)
-        assertEquals("breathe", old.mind.attempts.single().exercise)
-        assertEquals("Ana", old.network.single().name)
+        assertEquals("breathe", old.valueOf(MindBackup)?.attempts?.single()?.exercise)
+        assertEquals("Ana", old.valueOf(NetworkBackup)?.single()?.name)
         assertEquals("my-abc", old.activePlan?.planId)
-        assertEquals("daily", old.tasks?.tasks?.single()?.repeat)
+        assertEquals("daily", old.valueOf(TasksBackup)?.tasks?.single()?.repeat)
         assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
         assertEquals(FREE_MODE, old.nutri?.choices?.values?.single()?.mode)
         assertEquals(listOf("2026-11-16|free|0|r1"), old.nutri?.eaten)

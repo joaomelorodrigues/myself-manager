@@ -40,20 +40,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
-import com.myself.app.network.sinceLabel
-import com.myself.app.network.FollowUp
-import com.myself.app.ui.theme.Violet
-import com.myself.app.resources.ic_network
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_health
-import com.myself.app.resources.ic_mind
 import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_settings
-import com.myself.app.resources.ic_tasks
-import com.myself.app.tasks.TodayTask
-import com.myself.app.ui.theme.TaskStart
 import com.myself.app.workout.WeekDot
 import com.myself.app.ui.theme.AppCard
+import com.myself.app.ui.theme.HomeIcon
+import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.IconPill
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
@@ -66,30 +59,20 @@ import com.myself.app.ui.theme.TextPrimary
 
 /**
  * Today. The workout lives in Workout; here only the week's trained days show ([week], left out
- * when empty) and the workout joins "Your day" once started.
+ * when empty) and the workout joins "Your day" once started. Below them, [cards]: each module
+ * that is on draws its own (Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules].
  */
 @Composable
 fun HomeScreen(
     week: List<WeekDot>,
     greeting: String,
     dateLabel: String,
-    todayVitals: TodayVitals = TodayVitals("—", "—", "—"),
     onSettings: () -> Unit,
-    onHealth: () -> Unit = {},
     next: NextMeal? = null,
     onMeal: () -> Unit = {},
-    mindNote: String = "Today's session",
-    onMind: () -> Unit = {},
     dayRows: List<DayRow> = emptyList(),
     nasAlert: String? = null,
-    network: NetworkToday? = null,
-    onNetwork: () -> Unit = {},
-    onPerson: (String) -> Unit = {},
-    onContacted: (String) -> Unit = {},
-    tasks: TasksCard? = null,
-    onTasks: () -> Unit = {},
-    onTask: (String) -> Unit = {},
-    onTaskDone: (String) -> Unit = {},
+    cards: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -134,75 +117,8 @@ fun HomeScreen(
                 trailing = meal.fasting?.let { fasting -> { com.myself.app.ui.theme.AccentChip(fasting.substringBefore(" · "), Lilac) } },
             )
         }
-        tasks?.let { TasksItem(it, onTasks, onTask, onTaskDone) }
-        network?.let { NetworkItem(it, onNetwork, onPerson, onContacted) }
-        HomeItem(
-            label = "Mind",
-            title = mindNote.substringBefore(" · "),
-            detail = mindNote.substringAfter(" · ", "").ifBlank { null },
-            onClick = onMind,
-            leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
-        )
-        HomeItem(
-            label = "Health",
-            title = if (todayVitals.sleep == "—" && todayVitals.steps == "—") "No data today" else "Sleep ${todayVitals.sleep} · ${todayVitals.steps} steps",
-            detail = if (todayVitals.protein == "—") "Sleep, steps, heart and body" else "Protein ${todayVitals.protein}",
-            onClick = onHealth,
-            leading = { HomeIcon(Res.drawable.ic_health, com.myself.app.ui.theme.HeartStart) },
-        )
+        cards()
         Spacer(Modifier.height(8.dp))
-    }
-}
-
-private val HOME_ITEM_LEADING = 56.dp
-
-/** Icon on a tinted rounded square, the same size and shape as a photo. */
-@Composable
-private fun HomeIcon(icon: org.jetbrains.compose.resources.DrawableResource, tint: Color) {
-    Box(Modifier.fillMaxSize().background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-    }
-}
-
-/**
- * The one kind of row the home list uses: a picture or icon on the left, a small label,
- * a title and one line of detail, and a chip, button or chevron on the right.
- */
-@Composable
-private fun HomeItem(
-    label: String,
-    title: String,
-    detail: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    leading: @Composable () -> Unit,
-    trailing: (@Composable () -> Unit)? = null,
-    below: (@Composable () -> Unit)? = null,
-) {
-    AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = HOME_ITEM_LEADING),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(HOME_ITEM_LEADING).clip(RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center,
-            ) { leading() }
-            Column(Modifier.weight(1f)) {
-                Text(label, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (detail != null) {
-                    Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (trailing != null) {
-                trailing()
-            } else {
-                Text("›", color = com.myself.app.ui.theme.TextTertiary, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-        below?.invoke()
     }
 }
 
@@ -284,84 +200,7 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
 }
 
 
-data class TodayVitals(val sleep: String, val steps: String, val protein: String)
 
 data class DayRow(val label: String, val done: Boolean)
 
-/** Network on the home screen: who to talk to again. Null hides the card (nobody in Network yet). */
-data class NetworkToday(val due: List<FollowUp>)
-
-@Composable
-private fun NetworkItem(network: NetworkToday, onNetwork: () -> Unit, onPerson: (String) -> Unit, onContacted: (String) -> Unit) {
-    val first = network.due.firstOrNull()
-    val others = network.due.size - 1
-    HomeItem(
-        label = if (first != null) "Network · get back in touch" else "Network",
-        title = first?.name ?: "Up to date with everyone",
-        detail = first?.let {
-            "Last contact ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
-        } ?: "No one left without news for over a month",
-        onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
-        modifier = Modifier.testTag("home-network"),
-        leading = { HomeIcon(Res.drawable.ic_network, Violet) },
-        trailing = first?.let { person ->
-            {
-                Surface(
-                    onClick = { onContacted(person.personId) },
-                    shape = CircleShape,
-                    color = Violet.copy(alpha = 0.18f),
-                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Talked to ${person.name} today" },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Violet, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        },
-    )
-}
-
 data class NextMeal(val title: String, val meta: String, val image: String?, val fasting: String? = null)
-
-/**
- * Tasks on the home screen: what is [due] today or late (the oldest first) and how many tasks are
- * [open] in all. Null hides the card (nothing to do yet).
- */
-data class TasksCard(val due: List<TodayTask>, val open: Int)
-
-/** The first task due, with a tick to complete it there; a tap opens it, or Tasks when nothing is due. */
-@Composable
-private fun TasksItem(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> Unit, onDone: (String) -> Unit) {
-    val first = card.due.firstOrNull()
-    val others = card.due.size - 1
-    HomeItem(
-        label = when {
-            first == null -> "Tasks"
-            first.late -> "Tasks · overdue"
-            else -> "Tasks · for today"
-        },
-        title = first?.let { it.name.ifBlank { "Untitled" } } ?: "Nothing for today",
-        detail = when {
-            first != null && others > 0 -> "$others more for today"
-            card.open == 1 -> "1 task to do"
-            else -> "${card.open} tasks to do"
-        },
-        onClick = { if (first != null) onTask(first.id) else onTasks() },
-        modifier = Modifier.testTag("home-tasks"),
-        leading = { HomeIcon(Res.drawable.ic_tasks, TaskStart) },
-        trailing = first?.let { task ->
-            {
-                Surface(
-                    onClick = { onDone(task.id) },
-                    shape = CircleShape,
-                    color = TaskStart.copy(alpha = 0.18f),
-                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Complete ${task.name}" },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = TaskStart, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        },
-    )
-}

@@ -31,7 +31,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import com.myself.app.lists.ListsModule
+import com.myself.app.mind.MindHomeCard
+import com.myself.app.modules.Modules
+import com.myself.app.network.NetworkHomeCard
+import com.myself.app.vitals.TodayVitals
+import com.myself.app.vitals.VitalsHomeCard
 import com.myself.app.nutri.NutriScreen
 import com.myself.app.nutri.NutriUi
 import com.myself.app.nutri.decodeNutriPlan
@@ -71,7 +75,7 @@ class UiShots {
 
     @Test
     fun more() = shot("more") {
-        MoreScreen(onVitals = {}, onNetwork = {}, onMind = {}, onSettings = {}, modules = listOf(ListsModule.moreEntry()))
+        MoreScreen(modules = Modules.all.map { it.moreEntry() }, onModule = {}, onSettings = {})
     }
 
     @Test
@@ -82,27 +86,31 @@ class UiShots {
             week = weekStrip(today, listOf(monday), hasPlan = true),
             greeting = "Good morning",
             dateLabel = "Monday, 9 November",
-            todayVitals = TodayVitals(sleep = "7h12", steps = "8,420", protein = "142 g"),
             next = NextMeal(
                 "Overnight oats de skyr e frutos vermelhos",
                 "527 kcal · 29 g",
                 "img/overnight-oats-skyr.jpg",
                 fasting = "16:8 · Fasting",
             ),
-            network = NetworkToday(
-                listOf(
-                    com.myself.app.network.FollowUp("1", "Marta Silva", 74),
-                    com.myself.app.network.FollowUp("2", "Pedro Alves", 41),
-                ),
-            ),
             onSettings = {},
-            onHealth = {},
             dayRows = listOf(
                 DayRow("Workout", false),
                 DayRow("Lunch", true),
                 DayRow("Mind", false),
             ),
-        )
+        ) {
+            NetworkHomeCard(
+                listOf(
+                    com.myself.app.network.FollowUp("1", "Marta Silva", 74),
+                    com.myself.app.network.FollowUp("2", "Pedro Alves", 41),
+                ),
+                onNetwork = {},
+                onPerson = {},
+                onContacted = {},
+            )
+            MindHomeCard {}
+            VitalsHomeCard(TodayVitals(sleep = "7h12", steps = "8,420", protein = "142 g")) {}
+        }
     }
 
     /** A fresh install: nothing trained, so no week. The workout lives in the Workout tab. */
