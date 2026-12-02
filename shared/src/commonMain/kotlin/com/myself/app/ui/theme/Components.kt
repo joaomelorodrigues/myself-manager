@@ -192,56 +192,6 @@ fun DismissDialog(
 }
 
 @Composable
-fun NavBar(
-    items: List<Pair<String, DrawableResource>>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    bottomInset: Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .padding(bottom = bottomInset)
-            .shadow(16.dp, RoundedCornerShape(32.dp), clip = false, ambientColor = Color.Black.copy(0.45f), spotColor = Color.Black.copy(0.55f))
-            .clip(RoundedCornerShape(32.dp))
-            .background(Color(0xFF1A1C16))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        items.forEachIndexed { index, (label, icon) ->
-            val on = index == selected
-            val pill by androidx.compose.animation.core.animateDpAsState(if (on) 44.dp else 36.dp, tween(180), label = "nav")
-            val fill by androidx.compose.animation.animateColorAsState(if (on) Lime else Color.Transparent, tween(180), label = "navFill")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .clip(CircleShape)
-                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(pill)
-                        .clip(CircleShape)
-                        .background(fill),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(icon),
-                        contentDescription = label,
-                        tint = if (on) Ink else TextTertiary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun AccentChip(text: String, color: Color, modifier: Modifier = Modifier) {
     val onAccent = if (color == Lime || color == Lilac || color == LilacDeep || color == FoodEnd) Ink else TextPrimary
     Text(

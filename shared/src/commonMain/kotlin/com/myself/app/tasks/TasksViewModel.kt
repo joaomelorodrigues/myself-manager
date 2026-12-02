@@ -159,8 +159,8 @@ class TasksViewModel(
 
     // ------------------------------------------------------------------ Where the person is
 
-    /** Coming in from More or the home card: the start page, nothing left open from last time. */
-    override fun openStart() = _ui.update { it.copy(stack = emptyList(), quickAdd = null, query = "", fromHome = false) }
+    /** Opened from its card on Home: the start page, nothing left open from last time. */
+    fun openStart() = _ui.update { it.copy(stack = emptyList(), quickAdd = null, query = "", fromHome = false) }
 
     /** A task tapped on Today: it opens alone, and closing it goes back to Today. */
     fun openFromHome(id: String) = _ui.update {

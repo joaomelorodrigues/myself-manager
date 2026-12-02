@@ -49,8 +49,8 @@ class NetworkViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
     /** Re-reads the list, for example after a backup import. */
     override fun reload() = _ui.update { it.copy(people = store.list()) }
 
-    /** Opened from More: back on the list. */
-    override fun openStart() = _ui.update { it.copy(page = "list", personId = null, confirmDelete = false) }
+    /** Opened from its card on Home: back on the list. */
+    fun openStart() = _ui.update { it.copy(page = "list", personId = null, confirmDelete = false) }
 
     /** Talked to [id] on [day]: from the card on Home. */
     fun markContacted(id: String, day: LocalDate) {

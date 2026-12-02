@@ -46,6 +46,12 @@ object AppEvents {
     val workoutFromWatch = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 4)
 
     /**
+     * A module's page to open (its id), asked for from outside it: a workout reminder tapped. Kept
+     * until the app takes it, like [shared].
+     */
+    val openModule = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
      * Text or a link shared from another app ("Share → Myself"), waiting for Lists. Unlike the
      * events above it is kept until the app takes it, so a share that starts the app is not lost.
      */
@@ -92,6 +98,7 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             // A reminder from before Workout was turned off opens nothing.
             if (!context.moduleSwitches().isOn(WorkoutModule.id)) return@collect
             if (canResume(workout.ui.value.session)) workout.resumeWorkout() else workout.startWorkout()
+            AppEvents.openModule.value = WorkoutModule.id
         }
     }
 

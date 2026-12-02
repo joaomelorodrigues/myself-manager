@@ -281,6 +281,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         _ui.update { it.copy(page = "list", showSummary = false, banner = if (it.showSummary || it.page == "summary") null else it.banner) }
     }
 
+    override fun dismissNote() = clearBanner()
+
     fun clearBanner() {
         _ui.update { it.copy(banner = null) }
     }

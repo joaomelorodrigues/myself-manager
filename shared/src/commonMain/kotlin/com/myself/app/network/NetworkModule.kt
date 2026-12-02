@@ -24,14 +24,13 @@ import com.myself.app.ui.theme.HomeTick
 import com.myself.app.ui.theme.Violet
 import kotlinx.serialization.builtins.ListSerializer
 
-/** Network as a module: its card on Home, its row in More, its page and its field in the backup. */
+/** Network as a module: its card on Home, its page and its field in the backup. */
 object NetworkModule : AppModule {
     override val id = "network"
     override val title = "Network"
     override val summary = "People and contacts"
     override val icon = Res.drawable.ic_network
     override val tint = BodyStart
-    override val hidesNavBar = false
     override val takesShares = false
     override val backup = NetworkBackup
 
@@ -39,23 +38,34 @@ object NetworkModule : AppModule {
     override fun controller(): ModuleController = networkModel()
 
     @Composable
-    override fun moreNote(): String? = null
-
-    @Composable
     override fun Screen(onClose: () -> Unit) = NetworkTab(onClose = onClose)
 
-    /** Once someone is in Network: who to get back in touch with, ticked off right there. */
+    /** Who to get back in touch with, ticked off right there; no one yet before the first person. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val model = networkModel()
         val state by model.ui.collectAsStateWithLifecycle()
         // People change in Network, in a backup or from this card: read again each time Home shows.
         LaunchedEffect(Unit) { model.reload() }
-        if (state.people.isEmpty()) return
         val today = LisbonTime.today()
+        val toList = {
+            model.openStart()
+            open()
+        }
+        if (state.people.isEmpty()) {
+            HomeItem(
+                label = title,
+                title = "No one yet",
+                detail = summary,
+                onClick = toList,
+                modifier = Modifier.testTag("home-network"),
+                leading = { HomeIcon(icon, Violet) },
+            )
+            return
+        }
         NetworkHomeCard(
             due = followUps(state.people, today),
-            onNetwork = open,
+            onNetwork = toList,
             onPerson = { id ->
                 model.open(id)
                 open()

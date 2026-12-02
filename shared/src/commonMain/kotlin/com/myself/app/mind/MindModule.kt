@@ -16,10 +16,12 @@ import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Lilac
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 
 /**
- * Mind as a module: its card on Home, its row in More, its page, its two reminders (the session
- * and the evening wellbeing) and its field in the backup.
+ * Mind as a module: its card on Home, its page, its two reminders (the session and the evening
+ * wellbeing) and its field in the backup.
  */
 object MindModule : AppModule {
     override val id = "mind"
@@ -27,18 +29,12 @@ object MindModule : AppModule {
     override val summary = "Today's session and exercises"
     override val icon = Res.drawable.ic_mind
     override val tint = Lilac
-
-    /** Exercises and games take the whole screen. */
-    override val hidesNavBar = true
     override val takesShares = false
     override val backup = MindBackup
     override val reminders = setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING)
 
     @Composable
     override fun controller(): ModuleController = mindModel()
-
-    @Composable
-    override fun moreNote(): String? = null
 
     @Composable
     override fun Screen(onClose: () -> Unit) = MindScreen(onClose = onClose)
@@ -72,6 +68,7 @@ fun MindHomeCard(onClick: () -> Unit) {
         title = "Today's session",
         detail = "about 10 min",
         onClick = onClick,
+        modifier = Modifier.testTag("home-mind"),
         leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
     )
 }

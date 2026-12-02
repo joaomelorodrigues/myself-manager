@@ -22,31 +22,33 @@ job names, receivers, preference files and files on disk carry over on Android.
 
 ## Modules
 
-A part of the app that can be turned off in **Settings → Modules** is a module: it implements
-`AppModule` (`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names
-the modules. The app shell, Settings and the backup only go through that interface:
+The app is a skeleton (Home, Settings, the NAS upload) that modules are installed in. A part of
+the app that can be turned off in **Settings → Modules** is a module: it implements `AppModule`
+(`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names the modules.
+Home shows a card for each module that is on, in that order; a card opens the module's page, and
+the page's X (or back) returns Home. There is no bottom bar and no More. The app shell, Settings
+and the backup only go through the interface:
 
 | `AppModule` | What the app does with it |
 | --- | --- |
-| `id`, `title`, `summary`, `icon`, `tint` | Its row in More and its switch in Settings → Modules. Never change `id`: it keys the switch. |
-| `Screen(onClose)` | Its page, opened from More or from its card on Today. `onClose` goes back to where it was opened. |
-| `HomeCard(open)` | Its card on Today, in the order of `Modules.all`; draws nothing when there is nothing for today. `open` opens its page. |
-| `todayRows()` | Its lines in **Your day** (the workout, the meals): null for a module with no part in the day. Today leaves **Your day** out when no module that is on has a part in it. |
-| `controller()` | Its live side (usually its view model, implementing `ModuleController`): `openStart` from More, `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import. Asked for whether the module is on or off, so an import reaches it either way. |
-| `moreNote()` | Its line in More once there is something to count. |
-| `hidesNavBar` | The bottom bar (and the workout notes) hide on its page: pages typed into all the time, or that take the whole screen. |
+| `id`, `title`, `summary`, `icon`, `tint` | Its switch in Settings → Modules, and its card when it has nothing else to say. Never change `id`: it keys the switch. |
+| `HomeCard(open)` | Its card on Home, always there while the module is on: the way into it. `open` shows its page; a card that opens somewhere inside (a task, a person, a recipe) tells its own model first. |
+| `Screen(onClose)` | Its page, with its own X calling `onClose` to go back Home. |
+| `todayRows()` | Its lines in **Your day** (the workout, the meals): null for a module with no part in the day. Home leaves **Your day** out when no module that is on has a part in it. |
+| `note()` | A short note for the toast (the workout's "plan changed"), shown on Home and on its own page; `ModuleController.dismissNote` when dismissed. |
+| `controller()` | Its live side (usually its view model, implementing `ModuleController`): `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import, `dismissNote`. Asked for whether the module is on or off, so an import reaches it either way. |
 | `reminders` | The `ReminderScheduler` actions it owns: not scheduled, and not shown in Settings → Notifications, while it is off. |
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
-`ui/theme/ListParts.kt`, and the pieces of a card on Today (`HomeItem`, `HomeIcon`, `HomeTick`) in
+`ui/theme/ListParts.kt`, and the pieces of a card on Home (`HomeItem`, `HomeIcon`, `HomeTick`) in
 `ui/theme/HomeItem.kt`, so a module does not import another. The modules are Workout (with
-Progress), Nutrition, Tasks, Lists, Network, Mind and Health, each in its package's `*Module.kt`.
-Workout and Nutrition keep their place in the bottom bar (`Destination.module` in `AppShell`), and
-the shell still reads the Workout model for the session, the editor and the workout notes; both go
-when Today holds every module and the bar leaves. Workout's sessions and plans stay in the
-backup's own fields, as their restore depends on the file's version.
+Progress, opened beside Workout's title), Nutrition, Tasks, Lists, Network, Mind and Health, each
+in its package's `*Module.kt`. Something outside the app that wants a module's page (a workout
+reminder tapped) sets `AppEvents.openModule`; the shell opens it if the module is on. Workout's
+sessions and plans stay in the backup's own fields, as their restore depends on the file's
+version.
 
 ## Checking that common code is really common
 

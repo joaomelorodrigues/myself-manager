@@ -93,8 +93,9 @@ fun nutriViewModel(): NutriViewModel {
     return viewModel { NutriViewModel(app) }
 }
 
+/** Nutrition's page. [onExit] leaves it (its X), when it has a way out. */
 @Composable
-fun NutriTab(model: NutriViewModel = nutriViewModel()) {
+fun NutriTab(model: NutriViewModel = nutriViewModel(), onExit: (() -> Unit)? = null) {
     val state by model.ui.collectAsStateWithLifecycle()
     PlatformBackHandler(enabled = state.recipeId != null || state.section != "plan") {
         if (state.recipeId != null) model.closeRecipe() else model.section("plan")
@@ -114,6 +115,7 @@ fun NutriTab(model: NutriViewModel = nutriViewModel()) {
         onMode = model::setMode,
         onEditWindow = model::editWindow,
         onShiftWindow = model::nudgeWindow,
+        onExit = onExit,
     )
 }
 
@@ -135,6 +137,8 @@ fun NutriScreen(
     onMode: (String) -> Unit = {},
     onEditWindow: (Boolean) -> Unit = {},
     onShiftWindow: (Int) -> Unit = {},
+    /** Leaves Nutrition (the X beside its title); none when null. */
+    onExit: (() -> Unit)? = null,
 ) {
     val plan = state.plan
     Column(
@@ -148,7 +152,10 @@ fun NutriScreen(
                 return@Column
             }
         }
-        Text("Nutrition", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Nutrition", style = MaterialTheme.typography.headlineMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+            if (onExit != null) CloseButton(onClick = onExit)
+        }
         SegmentedTabs(
             items = SECTIONS.map { it.second },
             selected = SECTIONS.indexOfFirst { it.first == state.section }.coerceAtLeast(0),

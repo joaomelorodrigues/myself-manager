@@ -59,11 +59,21 @@ import org.jetbrains.compose.resources.painterResource
  * [onStart] starts today's workout, or opens Workout to pick a plan when there is none.
  */
 @Composable
+private fun ProgressTitle(onClose: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Progress", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+        if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
+    }
+}
+
+@Composable
 fun ProgressScreen(
     history: List<WorkoutSession>,
     program: TrainingProgram?,
     start: LocalDate,
     onStart: () -> Unit = {},
+    /** Back to Workout (the X beside the title); none when null. */
+    onClose: (() -> Unit)? = null,
 ) {
     val finished = history.filter { it.finishedAt != null }
     val today = LisbonTime.today()
@@ -71,7 +81,7 @@ fun ProgressScreen(
         Column(
             Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text("Progress", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            ProgressTitle(onClose)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 EmptyProgress(hasPlan = program != null, onStart = onStart)
             }
@@ -86,7 +96,7 @@ fun ProgressScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Progress", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        ProgressTitle(onClose)
         if (program == null) {
             // No plan: what was done, without plan weeks or days to miss.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

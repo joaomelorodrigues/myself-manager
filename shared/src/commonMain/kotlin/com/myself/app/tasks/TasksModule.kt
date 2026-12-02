@@ -19,37 +19,29 @@ import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.HomeTick
 import com.myself.app.ui.theme.TaskStart
 
-/** Tasks as a module: its card on Home, its row in More, its page and its field in the backup. */
+/** Tasks as a module: its card on Home, its page and its field in the backup. */
 object TasksModule : AppModule {
     override val id = "tasks"
     override val title = "Tasks"
     override val summary = "Projects, deadlines and what's to do"
     override val icon = Res.drawable.ic_tasks
     override val tint = TaskStart
-    override val hidesNavBar = true
     override val takesShares = false
     override val backup = TasksBackup
 
     @Composable
     override fun controller(): ModuleController = tasksModel()
 
-    @Composable
-    override fun moreNote(): String? {
-        val state by tasksModel().ui.collectAsStateWithLifecycle()
-        return toDo(state.tasks.count { !it.done })
-    }
-
     /** A task opened from Home closes straight back to Home. */
     @Composable
     override fun Screen(onClose: () -> Unit) = TasksTab(onClose = onClose, onReturnHome = onClose)
 
-    /** Once there is something to do: the first task due, ticked off right there. */
+    /** The first task due, ticked off right there; how many are to do; or nothing to do. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val model = tasksModel()
         val state by model.ui.collectAsStateWithLifecycle()
         val openCount = state.tasks.count { !it.done }
-        if (openCount == 0) return
         TasksHomeCard(
             TasksCard(tasksForToday(state.tasks, localDateNow()), openCount),
             onTasks = {
@@ -76,13 +68,6 @@ internal val TasksBackup = BackupSection(
     describe = { file -> file.tasks.size.takeIf { it > 0 }?.let { if (it == 1) "1 task" else "$it tasks" } },
 )
 
-/** "1 task to do", "3 tasks to do"; null with none. */
-private fun toDo(count: Int): String? = when (count) {
-    0 -> null
-    1 -> "1 task to do"
-    else -> "$count tasks to do"
-}
-
 /**
  * Tasks on the home screen: what is [due] today or late (the oldest first) and how many tasks are
  * [open] in all.
@@ -100,9 +85,10 @@ fun TasksHomeCard(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> Unit
             first.late -> "Tasks · overdue"
             else -> "Tasks · for today"
         },
-        title = first?.let { it.name.ifBlank { "Untitled" } } ?: "Nothing for today",
+        title = first?.let { it.name.ifBlank { "Untitled" } } ?: if (card.open == 0) "Nothing to do" else "Nothing for today",
         detail = when {
             first != null && others > 0 -> "$others more for today"
+            card.open == 0 -> TasksModule.summary
             card.open == 1 -> "1 task to do"
             else -> "${card.open} tasks to do"
         },

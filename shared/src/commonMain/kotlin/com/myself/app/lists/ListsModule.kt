@@ -11,15 +11,18 @@ import com.myself.app.platform.filesPath
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_collections
 import com.myself.app.settings.BackupSection
+import com.myself.app.ui.theme.HomeIcon
+import com.myself.app.ui.theme.HomeItem
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 
-/** Lists as a module: its row in More, its page, the shares it takes and its field in the backup. */
+/** Lists as a module: its card on Home, its page, the shares it takes and its field in the backup. */
 object ListsModule : AppModule {
     override val id = "lists"
     override val title = "Lists"
     override val summary = "Films, series, books and checklists"
     override val icon = Res.drawable.ic_collections
     override val tint = ListsTint
-    override val hidesNavBar = true
     override val takesShares = true
     override val backup = ListsBackup
 
@@ -27,17 +30,25 @@ object ListsModule : AppModule {
     override fun controller(): ModuleController = listsModel()
 
     @Composable
-    override fun moreNote(): String? {
-        val state by listsModel().ui.collectAsStateWithLifecycle()
-        return listCount(state.lists.size)
-    }
-
-    @Composable
     override fun Screen(onClose: () -> Unit) = ListsTab(onClose = onClose)
 
-    /** Lists has nothing for today; Home shows it once Home lists every module. */
+    /** How many lists there are; a tap opens the start page. */
     @Composable
-    override fun HomeCard(open: () -> Unit) {}
+    override fun HomeCard(open: () -> Unit) {
+        val model = listsModel()
+        val state by model.ui.collectAsStateWithLifecycle()
+        HomeItem(
+            label = title,
+            title = listCount(state.lists.size) ?: "No lists yet",
+            detail = summary,
+            onClick = {
+                model.openStart()
+                open()
+            },
+            modifier = Modifier.testTag("home-lists"),
+            leading = { HomeIcon(icon, tint) },
+        )
+    }
 }
 
 /** `lists` in the backup (`listas` in older files). A file without it leaves the phone's lists alone. */

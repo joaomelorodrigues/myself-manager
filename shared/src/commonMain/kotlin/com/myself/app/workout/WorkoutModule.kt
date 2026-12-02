@@ -1,7 +1,13 @@
 package com.myself.app.workout
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.export.LisbonTime
@@ -9,16 +15,20 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.ui.DayRow
 import com.myself.app.ui.WeekMarks
+import com.myself.app.ui.theme.HomeIcon
+import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Lime
 
 /**
- * Workout as a module: the plan, the sessions and Progress, with the week's trained days on Home,
- * the workout in "Your day" and its reminders (training day, next workout, end of rest).
+ * Workout as a module: the plan, the sessions and Progress (opened from Workout's page), with its
+ * card and the week's trained days on Home, the workout in "Your day", its notes ("plan changed")
+ * and its reminders (training day, next workout, end of rest).
  *
  * The sessions, the active plan and your plans stay in the backup's own fields (their restore
  * depends on the file's version), so this module has no [backup] of its own; they are kept with
@@ -31,7 +41,6 @@ object WorkoutModule : AppModule {
     override val summary = "Your plan, sessions and progress"
     override val icon = Res.drawable.ic_fitness
     override val tint = Lime
-    override val hidesNavBar = false
     override val takesShares = false
     override val backup = null
     override val reminders = setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST)
@@ -39,16 +48,34 @@ object WorkoutModule : AppModule {
     @Composable
     override fun controller(): ModuleController = workoutModel()
 
+    /** Workout, or Progress over it; Progress goes back to Workout, Workout back Home. */
     @Composable
-    override fun moreNote(): String? = null
+    override fun Screen(onClose: () -> Unit) {
+        val state by workoutModel().ui.collectAsStateWithLifecycle()
+        var progress by rememberSaveable { mutableStateOf(false) }
+        // A workout started meanwhile (a reminder tapped) shows over Progress.
+        LaunchedEffect(state.page) { if (state.page == "session") progress = false }
+        if (progress) {
+            PlatformBackHandler { progress = false }
+            ProgressTab(onStarted = { progress = false }, onClose = { progress = false })
+        } else {
+            WorkoutTab(onClose = onClose, onProgress = { progress = true })
+        }
+    }
 
-    @Composable
-    override fun Screen(onClose: () -> Unit) = WorkoutTab()
-
-    /** The week's trained days: with a plan, or once something was trained this week. */
+    /** The next workout, the one under way or the one done today; below it, the week's trained days. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
+        val card = workoutCard(state, LisbonTime.today().toString())
+        HomeItem(
+            label = card.label,
+            title = card.title,
+            detail = card.detail,
+            onClick = open,
+            modifier = Modifier.testTag("home-workout"),
+            leading = { HomeIcon(icon, tint) },
+        )
         val week = weekOnHome(state)
         if (week.isNotEmpty()) WeekMarks(week)
     }
@@ -58,6 +85,32 @@ object WorkoutModule : AppModule {
     override fun todayRows(): List<DayRow> {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
         return workoutToday(state, LisbonTime.today().toString())
+    }
+
+    /** The workout's notes (lighter session, plan changed, NAS restore), not over a session or its summary. */
+    @Composable
+    override fun note(): String? {
+        val state by workoutModel().ui.collectAsStateWithLifecycle()
+        return state.banner?.takeIf { state.page != "summary" && state.page != "session" && !state.showSummary }
+    }
+}
+
+/** Workout's card on Home. */
+internal data class WorkoutCard(val label: String, val title: String, val detail: String)
+
+/** The workout under way or done on [day] (ISO), else the next one; a way to make the plan without one. */
+internal fun workoutCard(state: WorkoutUi, day: String): WorkoutCard {
+    val program = state.planId?.let { findProgram(it) }
+        ?: return WorkoutCard("Workout", "No plan yet", "Create your plan and train it here")
+    fun label(id: String) = program.days.firstOrNull { it.id == id }?.label ?: program.name
+    val session = state.session
+    val doneToday = state.history.lastOrNull { it.finishedAt != null && it.date == day }
+        ?: session.takeIf { it.finishedAt != null && it.date == day }
+    return when {
+        session.startedAt != null && session.finishedAt == null && session.date == day ->
+            WorkoutCard("Workout · under way", label(session.day), "Tap to carry on")
+        doneToday != null -> WorkoutCard("Workout · done today", label(doneToday.day), program.name)
+        else -> WorkoutCard("Workout · next", label(state.day), program.name)
     }
 }
 
@@ -85,11 +138,16 @@ internal fun workoutToday(state: WorkoutUi, day: String): List<DayRow> {
     return if (done || started) listOf(DayRow("Workout", done)) else emptyList()
 }
 
-/** The Workout page: the plan's workouts, the session, the summary and the plan editor. */
+/**
+ * The Workout page: the plan's workouts, the session, the summary and the plan editor. [onProgress]
+ * opens Progress and [onClose] leaves, both from beside its title.
+ */
 @Composable
-fun WorkoutTab() {
+fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null) {
     val model = workoutModel()
     val state by model.ui.collectAsStateWithLifecycle()
+    // The summary goes back to the plan's workouts.
+    PlatformBackHandler(enabled = state.page == "summary") { model.backToList() }
     WorkoutScreen(
         state = state,
         onStart = model::startWorkout,
@@ -114,12 +172,17 @@ fun WorkoutTab() {
         onPickWorkout = model::chooseWorkout,
         onOpenEditor = model::openEditor,
         onPlansChanged = model::refreshPlan,
+        onProgress = onProgress,
+        onClose = onClose,
     )
 }
 
-/** Progress: what was trained, against the plan. [onStarted] follows a workout started from here. */
+/**
+ * Progress: what was trained, against the plan. [onStarted] follows a workout started from here;
+ * [onClose] goes back to Workout.
+ */
 @Composable
-fun ProgressTab(onStarted: () -> Unit) {
+fun ProgressTab(onStarted: () -> Unit, onClose: (() -> Unit)? = null) {
     val model = workoutModel()
     val state by model.ui.collectAsStateWithLifecycle()
     ProgressScreen(
@@ -130,5 +193,6 @@ fun ProgressTab(onStarted: () -> Unit) {
             model.startWorkout()
             onStarted()
         },
+        onClose = onClose,
     )
 }

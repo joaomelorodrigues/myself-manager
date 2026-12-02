@@ -61,6 +61,7 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_edit
+import com.myself.app.resources.ic_nav_chart
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_pause
@@ -109,6 +110,10 @@ fun WorkoutScreen(
     onOpenEditor: () -> Unit = {},
     /** The plan was saved: Workout trains it from now on. */
     onPlansChanged: () -> Unit = {},
+    /** Opens Progress (the chart beside the title). */
+    onProgress: (() -> Unit)? = null,
+    /** Leaves Workout (the X beside the title). */
+    onClose: (() -> Unit)? = null,
 ) {
     val pageKey = if (state.showSummary) "summary" else state.page
     AnimatedContent(
@@ -139,7 +144,7 @@ fun WorkoutScreen(
                 },
             )
             // No plan yet: in place of today's session, make it.
-            !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan)
+            !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan, onProgress = onProgress, onClose = onClose)
             page == "summary" -> SummaryPage(state, onBackToList)
             page == "session" && state.session.exercises.isNotEmpty() -> SessionPage(
                 state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
@@ -153,6 +158,8 @@ fun WorkoutScreen(
                 onResume = onResume,
                 onPickWorkout = onPickWorkout,
                 onEditPlan = editPlan,
+                onProgress = onProgress,
+                onClose = onClose,
             )
         }
     }
@@ -167,7 +174,7 @@ internal fun planBuilder(): PlanBuilderViewModel {
 
 /** Workout before there is a plan: a card to make it, under the tab's title. */
 @Composable
-private fun NoPlan(history: Int, onCreate: () -> Unit) {
+private fun NoPlan(history: Int, onCreate: () -> Unit, onProgress: (() -> Unit)?, onClose: (() -> Unit)?) {
     Column(
         Modifier
             .fillMaxSize()
@@ -177,7 +184,10 @@ private fun NoPlan(history: Int, onCreate: () -> Unit) {
             .testTag("workout-no-plan"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Workout", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Workout", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            WorkoutExits(onProgress, onClose)
+        }
         NoPlanCard(onCreate = onCreate)
         if (history > 0) {
             Text(
@@ -199,6 +209,8 @@ private fun UserList(
     onResume: () -> Unit,
     onPickWorkout: (String) -> Unit = {},
     onEditPlan: () -> Unit = {},
+    onProgress: (() -> Unit)? = null,
+    onClose: (() -> Unit)? = null,
 ) {
     val program = programById(state.planId ?: return)
     val planDay = program.days.firstOrNull { it.id == state.day } ?: return
@@ -236,6 +248,7 @@ private fun UserList(
                 modifier = Modifier.weight(1f),
             )
             PlanAction("Edit plan", Res.drawable.ic_edit, onEditPlan, Modifier.testTag("workout-edit"))
+            WorkoutExits(onProgress, onClose)
         }
         // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
         if (program.days.size > 1) {
@@ -372,6 +385,17 @@ private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (Stri
             )
         }
     }
+}
+
+/** Beside Workout's title: Progress, then the X. */
+@Composable
+private fun WorkoutExits(onProgress: (() -> Unit)?, onClose: (() -> Unit)?) {
+    if (onProgress != null) {
+        androidx.compose.material3.IconButton(onClick = onProgress, modifier = Modifier.size(48.dp)) {
+            Icon(painterResource(Res.drawable.ic_nav_chart), contentDescription = "Progress", tint = MaterialTheme.colorScheme.onBackground)
+        }
+    }
+    if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
 }
 
 @Composable

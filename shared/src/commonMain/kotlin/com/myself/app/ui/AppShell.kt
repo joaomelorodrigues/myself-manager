@@ -1,21 +1,12 @@
 package com.myself.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,62 +19,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
-import com.myself.app.platform.LocalPlatformContext
-import com.myself.app.platform.PlatformBackHandler
-import com.myself.app.platform.appContext
-import com.myself.app.platform.filesPath
-import com.myself.app.settings.ProfileStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_fitness
-import com.myself.app.resources.ic_layers
-import com.myself.app.resources.ic_nav_chart
-import com.myself.app.resources.ic_nav_home
-import com.myself.app.resources.ic_nutri
-import com.myself.app.resources.ic_settings
-import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.DrawableResource
-import com.myself.app.modules.AppModule
-import com.myself.app.nutri.NutriModule
-import com.myself.app.workout.ProgressTab
-import com.myself.app.workout.WorkoutModule
-import com.myself.app.workout.workoutModel
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.notify.ReminderScheduler
-import com.myself.app.workout.simpleMessage
-import com.myself.app.ui.theme.Blue
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformBackHandler
+import com.myself.app.platform.filesPath
+import com.myself.app.settings.ProfileStore
 import com.myself.app.ui.theme.DismissDialog
-import com.myself.app.ui.theme.ListRow
 import com.myself.app.ui.theme.Toast
-import androidx.compose.foundation.verticalScroll
-import com.myself.app.ui.theme.Muted
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
+
 /**
- * The bottom bar. Workout (with Progress) and Nutrition are modules with a place of their own in
- * it, held by [module]: off, they leave the bar. The other modules are in More.
+ * The skeleton the modules are installed in: Home (the greeting, "Your day" and a card for each
+ * module that is on, in the order of [Modules.all]), the page of the module a card opened, and
+ * Settings. There is no bottom bar: a module's page has its X, and back, to return Home.
  */
-private enum class Destination(val label: String, val icon: DrawableResource, val module: String? = null) {
-    TODAY("Today", Res.drawable.ic_nav_home),
-    WORKOUT("Workout", Res.drawable.ic_fitness, WorkoutModule.id),
-    NUTRI("Nutrition", Res.drawable.ic_nutri, NutriModule.id),
-    PROGRESS("Progress", Res.drawable.ic_nav_chart, WorkoutModule.id),
-    MORE("More", Res.drawable.ic_layers),
-}
-
-/** Where a module with a place in the bar is opened. */
-private fun barPlace(module: String): Destination? = Destination.entries.firstOrNull { it.module == module }
-
 @Composable
 fun AppShell(
     health: UiState,
@@ -104,12 +62,9 @@ fun AppShell(
     onClearBanner: () -> Unit = {},
     onImported: () -> Unit = {},
 ) {
-    var destination by rememberSaveable { mutableStateOf(Destination.TODAY) }
     var settings by rememberSaveable { mutableStateOf(false) }
-    /** The module page open in More (its id), or null for the list. */
-    var more by rememberSaveable { mutableStateOf<String?>(null) }
-    /** That page was opened from a card on Home: closing it goes back there. */
-    var fromHome by rememberSaveable { mutableStateOf(false) }
+    /** The module whose page is open (its id), or null for Home. */
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     val ctx = LocalPlatformContext.current
     // Re-read after Settings closes, where the name can change (or a backup be imported).
     var profileName by remember { mutableStateOf("") }
@@ -123,31 +78,15 @@ fun AppShell(
     val modulesOff by switches.off.collectAsStateWithLifecycle()
     val controllers = Modules.all.associate { it.id to it.controller() }
     val modules = Modules.all.filter { it.id !in modulesOff }
-    val places = Destination.entries.filter { it.module == null || it.module !in modulesOff }
-    // A place whose module was turned off is gone: back to Today.
-    LaunchedEffect(places) { if (destination !in places) destination = Destination.TODAY }
-    val openModule = if (destination == Destination.MORE) modules.firstOrNull { it.id == more } else null
-    // The session, the editor and the workout notes still steer the shell until Home holds every module.
-    val workoutModel = workoutModel()
-    val workout by workoutModel.ui.collectAsStateWithLifecycle()
+    // A module turned off while its page was open is gone with it: back Home.
+    val openModule = modules.firstOrNull { it.id == open }
     var shellNote by remember { mutableStateOf<String?>(null) }
     val clearShellNote = { shellNote = null }
-    val openFromHome = { id: String ->
+    val openPage = { id: String ->
         settings = false
-        val place = barPlace(id)
-        if (place != null) {
-            destination = place
-        } else {
-            destination = Destination.MORE
-            more = id
-            fromHome = true
-        }
+        open = id
     }
-    val closeModule = {
-        if (fromHome) destination = Destination.TODAY
-        more = null
-        fromHome = false
-    }
+    val goHome = { open = null }
     // "Share → Myself" from another app: the module that takes shares opens and asks where it goes.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
@@ -159,51 +98,26 @@ fun AppShell(
             return@LaunchedEffect
         }
         controllers[taker.id]?.receiveShared(text)
-        settings = false
-        destination = Destination.MORE
-        more = taker.id
-        fromHome = false
+        openPage(taker.id)
     }
-    LaunchedEffect(workout.page) {
-        val open = workout.page == "session" || workout.page == "plans" || workout.page == "detail" || workout.page == "editor"
-        if (open && Destination.WORKOUT in places) {
-            destination = Destination.WORKOUT
-            settings = false
-        }
+    // A module's page asked for from outside (a workout reminder tapped): opened if the module is on.
+    val asked by AppEvents.openModule.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) {
+        val id = asked ?: return@LaunchedEffect
+        AppEvents.openModule.value = null
+        if (modules.any { it.id == id }) openPage(id)
     }
-    val workoutSub = workout.page == "summary"
-    PlatformBackHandler(
-        enabled = settings || (destination == Destination.MORE && more != null) || (destination == Destination.WORKOUT && workoutSub) || destination != Destination.TODAY,
-    ) {
-        when {
-            settings -> settings = false
-            destination == Destination.MORE && more != null -> closeModule()
-            destination == Destination.WORKOUT && workoutSub -> workoutModel.backToList()
-            else -> destination = Destination.TODAY
-        }
+    PlatformBackHandler(enabled = settings || openModule != null) {
+        if (settings) settings = false else goHome()
     }
-    // Some modules are typed into all the time or take the whole screen: without the bar, the page ends at the keyboard.
-    val hideNav = settings || openModule?.hidesNavBar == true || workout.page == "session" || workout.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
-        contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
-        bottomBar = {
-            if (!hideNav) {
-                com.myself.app.ui.theme.NavBar(
-                    items = places.map { it.label to it.icon },
-                    selected = places.indexOf(destination),
-                    onSelect = { index ->
-                        settings = false
-                        more = null
-                        destination = places[index]
-                    },
-                )
-            }
-        },
+        // No bar below: every page ends above the system bars and the keyboard.
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.ime),
     ) { padding ->
         androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
-            if (settings) {
-                SettingsScreen(
+            when {
+                settings -> SettingsScreen(
                     state = health,
                     onSave = onSave,
                     onGrant = onGrant,
@@ -228,8 +142,8 @@ fun AppShell(
                         ReminderScheduler.reschedule(ctx)
                     },
                 )
-            } else when (destination) {
-                Destination.TODAY -> {
+                openModule != null -> key(openModule.id) { openModule.Screen(onClose = goHome) }
+                else -> {
                     // "Your day" holds the lines of the modules that have a part in it; none, and it is left out.
                     val parts = modules.map { module -> key(module.id) { module.todayRows() } }
                     HomeScreen(
@@ -238,42 +152,29 @@ fun AppShell(
                         onSettings = { settings = true },
                         nasAlert = health.nasAlert,
                         dayRows = parts.filterNotNull().takeIf { it.isNotEmpty() }?.flatten(),
-                        // Each module that is on shows its own card, in the order of Modules.all.
                         cards = {
                             modules.forEach { module ->
-                                key(module.id) { module.HomeCard(open = { openFromHome(module.id) }) }
+                                key(module.id) { module.HomeCard(open = { openPage(module.id) }) }
                             }
                         },
                     )
                 }
-                Destination.WORKOUT -> WorkoutModule.Screen(onClose = { destination = Destination.TODAY })
-                Destination.NUTRI -> NutriModule.Screen(onClose = { destination = Destination.TODAY })
-                Destination.MORE -> if (openModule != null) {
-                    key(openModule.id) { openModule.Screen(onClose = closeModule) }
-                } else {
-                    MoreScreen(
-                        modules = modules.filter { barPlace(it.id) == null }.map { module -> key(module.id) { module.moreEntry(module.moreNote()) } },
-                        onModule = { id ->
-                            controllers[id]?.openStart()
-                            fromHome = false
-                            more = id
-                        },
-                        onSettings = { settings = true },
-                        syncNote = syncNote(health),
-                        syncError = health.nasAlert != null,
-                    )
-                }
-                Destination.PROGRESS -> ProgressTab(onStarted = { destination = Destination.WORKOUT })
             }
-            // Workout notes (lighter session, plan changed, NAS restore) share the toast; the summary shows its own.
-            val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && openModule?.hidesNavBar != true && !settings }
+            // A module's note (the workout's "plan changed") shows on Home and on its own page.
+            val noteFrom = when {
+                settings -> emptyList()
+                openModule != null -> listOf(openModule)
+                else -> modules
+            }
+            val moduleNote = noteFrom.firstNotNullOfOrNull { module -> key(module.id) { module.note() }?.let { module.id to it } }
+            val dismissModuleNote: () -> Unit = { moduleNote?.first?.let { controllers[it]?.dismissNote() } }
             val healthNote = health.banner
             Toast(
-                message = healthNote ?: shellNote ?: workoutNote,
+                message = healthNote ?: shellNote ?: moduleNote?.second,
                 onDismiss = when {
                     healthNote != null -> onClearBanner
                     shellNote != null -> clearShellNote
-                    else -> workoutModel::clearBanner
+                    else -> dismissModuleNote
                 },
                 error = healthNote != null && (health.bannerError || health.banner == health.lastError),
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
@@ -291,50 +192,6 @@ fun AppShell(
             dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancel") } },
         ) { ColumnDialog(prompt.message, code) { code = it } }
     }
-}
-
-@Composable
-internal fun MoreScreen(
-    /** The modules that are on, in their order, each with its line. */
-    modules: List<MoreEntry>,
-    onModule: (String) -> Unit,
-    onSettings: () -> Unit,
-    syncNote: String? = null,
-    syncError: Boolean = false,
-) {
-    Column(
-        Modifier
-            .verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("More", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        modules.forEach { entry ->
-            ListRow(entry.title, detail = entry.detail, icon = entry.icon, tint = entry.tint, onClick = { onModule(entry.id) })
-        }
-        ListRow(
-            "Settings",
-            detail = syncNote ?: "Profile, NAS, reminders and backup",
-            icon = Res.drawable.ic_settings,
-            tint = if (syncError) com.myself.app.ui.theme.HeartStart else com.myself.app.ui.theme.Lime,
-            onClick = onSettings,
-        )
-    }
-}
-
-/** A module's row in More. */
-internal data class MoreEntry(val id: String, val title: String, val detail: String, val icon: DrawableResource, val tint: Color)
-
-/** Its row in More, with [note] in place of its summary once there is one. */
-internal fun AppModule.moreEntry(note: String? = null) = MoreEntry(id, title, note ?: summary, icon, tint)
-
-/** One line for More: when the NAS last answered, or why it did not. Null without a NAS. */
-internal fun syncNote(health: UiState): String? = when {
-    !health.settingsComplete -> null
-    health.lastError != null -> "NAS: ${simpleMessage(health.lastError)}"
-    health.pendingCount > 0 -> "NAS: ${health.pendingCount} ${if (health.pendingCount == 1) "day" else "days"} to send"
-    health.lastSuccess != null -> "NAS up to date"
-    else -> null
 }
 
 @Composable

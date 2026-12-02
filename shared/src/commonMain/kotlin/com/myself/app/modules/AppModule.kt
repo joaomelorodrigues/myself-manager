@@ -7,25 +7,23 @@ import com.myself.app.ui.DayRow
 import org.jetbrains.compose.resources.DrawableResource
 
 /**
- * A part of the app that can be turned off in Settings → Modules. The app shell knows a module
- * only through this: one that is off (or that a build leaves out) has no card on Home, no row in
- * More, no page, no reminders and takes no shares. What it keeps stays on the phone and in the
- * backup either way, so turning it back on finds everything where it was.
+ * A part of the app that can be turned off in Settings → Modules. The app is a skeleton (Home,
+ * Settings, the NAS) that knows a module only through this: each one that is on has its card on
+ * Home, which opens its page. One that is off (or that a build leaves out) has no card, no page,
+ * no reminders and takes no shares. What it keeps stays on the phone and in the backup either way,
+ * so turning it back on finds everything where it was.
  *
  * [Modules] lists the modules this build has.
  */
 interface AppModule {
-    /** Stable id: the key of its switch and the name of its page in More. Never change it. */
+    /** Stable id: the key of its switch and the name of its page. Never change it. */
     val id: String
     val title: String
 
-    /** The line under its title in More (until [moreNote] has something) and in Settings → Modules. */
+    /** The line under its title in Settings → Modules, and on its card when it has nothing to say. */
     val summary: String
     val icon: DrawableResource
     val tint: Color
-
-    /** Typed into all the time: the bottom bar hides on its page, so the page ends at the keyboard. */
-    val hidesNavBar: Boolean
 
     /** Takes text and links shared from another app ("Share → Myself"). */
     val takesShares: Boolean
@@ -40,17 +38,13 @@ interface AppModule {
     @Composable
     fun controller(): ModuleController
 
-    /** Replaces [summary] in More once there is something to count ("3 lists"); null until then. */
-    @Composable
-    fun moreNote(): String?
-
-    /** Its page, opened from Home or More. [onClose] goes back to where it was opened from. */
+    /** Its page, opened from its card on Home (or by a share or a reminder). [onClose] goes back Home. */
     @Composable
     fun Screen(onClose: () -> Unit)
 
     /**
-     * Its card on Home, or nothing. [open] shows its page; a card that opens somewhere inside it
-     * (a task, a person) tells its own model first.
+     * Its card on Home, always there while it is on: the way into its page. [open] shows the page;
+     * a card that opens somewhere inside it (a task, a person, a recipe) tells its own model first.
      */
     @Composable
     fun HomeCard(open: () -> Unit)
@@ -62,16 +56,23 @@ interface AppModule {
      */
     @Composable
     fun todayRows(): List<DayRow>? = null
+
+    /**
+     * A short note for the toast (the workout's "plan changed"), shown on Home and on its own page;
+     * null when there is none. Dismissing it calls [ModuleController.dismissNote].
+     */
+    @Composable
+    fun note(): String? = null
 }
 
 /** What the app shell asks of a module while the app runs. */
 interface ModuleController {
-    /** Coming in from More: its start page, or where it was left, as the module prefers. */
-    fun openStart() {}
-
     /** Text or a link shared from another app. Only called on a module that [AppModule.takesShares]. */
     fun receiveShared(text: String) {}
 
     /** Its data changed from outside (a backup was imported): read it again. */
     fun reload() {}
+
+    /** Its [AppModule.note] was dismissed. */
+    fun dismissNote() {}
 }

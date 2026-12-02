@@ -180,8 +180,8 @@ class ListsViewModel(
 
     // ------------------------------------------------------------------ Where the person is
 
-    /** Coming in from More: the start page, nothing left open from last time. */
-    override fun openStart() {
+    /** Opened from its card on Home: the start page, nothing left open from last time. */
+    fun openStart() {
         searching?.cancel()
         _ui.update { it.copy(stack = emptyList(), searchUi = SearchUi(), recordFor = null, filter = null) }
     }

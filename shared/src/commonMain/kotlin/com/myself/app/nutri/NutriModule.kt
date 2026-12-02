@@ -35,7 +35,6 @@ object NutriModule : AppModule {
     override val summary = "Meal plan, recipes and fasting"
     override val icon = Res.drawable.ic_nutri
     override val tint = FoodStart
-    override val hidesNavBar = false
     override val takesShares = false
     override val backup = NutriBackupSection
     override val reminders = setOf(
@@ -51,13 +50,10 @@ object NutriModule : AppModule {
     override fun controller(): ModuleController = nutriViewModel()
 
     @Composable
-    override fun moreNote(): String? = null
-
-    @Composable
     override fun Screen(onClose: () -> Unit) {
         val model = nutriViewModel()
         RefreshOnResume(model)
-        NutriTab(model)
+        NutriTab(model, onExit = onClose)
     }
 
     /** The next meal of the plan, with the fasting window beside it; a tap opens its recipe. */
@@ -66,11 +62,22 @@ object NutriModule : AppModule {
         val model = nutriViewModel()
         RefreshOnResume(model)
         val state by model.ui.collectAsStateWithLifecycle()
-        val plan = state.plan ?: return
+        val plan = state.plan
         val today = LisbonTime.today()
         val now = localTimeNow()
         val choice = state.todayChoice
-        val upcoming = nextAgenda(plan, today, now, choice, state.tomorrowChoice) ?: return
+        val upcoming = plan?.let { nextAgenda(it, today, now, choice, state.tomorrowChoice) }
+        if (plan == null || upcoming == null) {
+            HomeItem(
+                label = title,
+                title = if (plan == null) "No meal plan" else "No more meals today",
+                detail = summary,
+                onClick = open,
+                modifier = Modifier.testTag("home-nutri"),
+                leading = { HomeIcon(icon, tint) },
+            )
+            return
+        }
         val recipe = plan.recipes.firstOrNull { it.id == upcoming.recipeId }
         val macros = recipe?.let { scaled(it, upcoming.servings) }
         val fasting = plan.fasting?.modes?.firstOrNull { it.id == choice.mode }?.let { mode ->
@@ -121,6 +128,7 @@ fun NutriHomeCard(meal: NextMeal, onClick: () -> Unit) {
         title = meal.title,
         detail = meal.meta,
         onClick = onClick,
+        modifier = Modifier.testTag("home-nutri"),
         leading = {
             if (meal.image.isNullOrBlank()) {
                 HomeIcon(Res.drawable.ic_nutri, FoodStart)

@@ -53,9 +53,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * A fresh install has no plan: the Workout tab suggests making it ("Create plan", the editor); no
+ * A fresh install has no plan: Workout's page suggests making it ("Create plan", the editor); no
  * workout reminder, no gym days. Once saved there is one plan, always the one trained, edited from
- * the top of the Workout tab. There are no ready-made plans. The real AppShell is drawn, as after
+ * the top of Workout's page. There are no ready-made plans. The real AppShell is drawn, as after
  * onboarding; the images land in shared/build/outputs/roborazzi.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -133,12 +133,13 @@ class NoPlanFlowTest {
         assertNull(WorkoutStore(app.filesPath).readActive())
         rule.setContent { Shell(model) }
         settle()
-        // Today has no workout card: the workout lives in the Workout tab.
+        // Today has Workout's card, saying there is no plan yet; the workout itself lives on Workout's page.
         rule.onNodeWithTag("no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Start workout").assertDoesNotExist()
+        rule.onNodeWithText("No plan yet").assertExists()
         shot("app-home-no-plan")
 
-        rule.onNodeWithContentDescription("Workout").tap()
+        rule.onNodeWithTag("home-workout").tap()
         rule.onNodeWithTag("workout-no-plan").assertExists()
         rule.onNodeWithText("Create your workout plan").assertExists()
         rule.onNodeWithContentDescription("Start workout").assertDoesNotExist()
@@ -166,7 +167,7 @@ class NoPlanFlowTest {
         assertEquals(plan.id, WorkoutStore(app.filesPath).readActive()?.planId)
         rule.setContent { Shell(model) }
         settle()
-        rule.onNodeWithContentDescription("Workout").tap()
+        rule.onNodeWithTag("home-workout").tap()
         rule.onNodeWithTag("workout-no-plan").assertDoesNotExist()
         rule.onNodeWithContentDescription("Start workout").assertExists()
         // No plan to see, change or start: only "Edit plan".
@@ -186,7 +187,7 @@ class NoPlanFlowTest {
         val model = WorkoutViewModel(app)
         rule.setContent { Shell(model) }
         settle()
-        rule.onNodeWithContentDescription("Workout").tap()
+        rule.onNodeWithTag("home-workout").tap()
         rule.onNodeWithTag("workout-edit").tap()
         assertEquals("editor", model.ui.value.page)
         assertEquals(plan.id, builder!!.ui.value.draft?.id)
@@ -196,7 +197,7 @@ class NoPlanFlowTest {
         rule.onNodeWithContentDescription("Close").tap()
         assertEquals("list", model.ui.value.page)
 
-        // A changed name for a workout: "Save" saves it and the Workout tab shows it at once.
+        // A changed name for a workout: "Save" saves it and Workout's page shows it at once.
         rule.onNodeWithTag("workout-edit").tap()
         builder!!.updateDay(plan.days[0].id, "Push day", easy = false)
         settle()

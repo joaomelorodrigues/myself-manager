@@ -5,7 +5,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlinx.datetime.LocalTime
-import com.myself.app.workout.simpleMessage
 
 class OnboardingAndSyncTest {
     @Test
@@ -35,16 +34,6 @@ class OnboardingAndSyncTest {
         assertEquals("1990-01-31", checked.birthDate)
         assertEquals("", checked.heightCm)
         assertEquals("74.5", checked.weightKg)
-    }
-
-    @Test
-    fun syncNoteShowsErrorsBeforePendingDays() {
-        assertNull(syncNote(UiState(settingsComplete = false, lastError = "x")))
-        // The error in plain words is simpleMessage's (Workout's) wording; only the "NAS: " line is ours.
-        assertEquals("NAS: ${simpleMessage("Nothing to upload.")}", syncNote(UiState(settingsComplete = true, lastError = "Nothing to upload.", pendingCount = 3)))
-        assertEquals("NAS: 3 days to send", syncNote(UiState(settingsComplete = true, pendingCount = 3)))
-        assertEquals("NAS: 1 day to send", syncNote(UiState(settingsComplete = true, pendingCount = 1)))
-        assertEquals("NAS up to date", syncNote(UiState(settingsComplete = true, lastSuccess = "2026-11-09T10:00:00Z")))
     }
 
     @Test

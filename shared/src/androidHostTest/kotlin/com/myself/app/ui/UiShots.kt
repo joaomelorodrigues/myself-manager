@@ -34,9 +34,6 @@ import org.robolectric.annotation.GraphicsMode
 import com.myself.app.mind.MindHomeCard
 import com.myself.app.nutri.NextMeal
 import com.myself.app.nutri.NutriHomeCard
-import com.myself.app.nutri.NutriModule
-import com.myself.app.workout.WorkoutModule
-import com.myself.app.modules.Modules
 import com.myself.app.network.NetworkHomeCard
 import com.myself.app.vitals.TodayVitals
 import com.myself.app.vitals.VitalsHomeCard
@@ -59,7 +56,6 @@ import com.myself.app.workout.prescriptionFor
 import com.myself.app.workout.programById
 import com.myself.app.workout.weekStrip
 import com.myself.app.ui.theme.HealthSyncTheme
-import com.myself.app.ui.theme.NavBar
 import com.myself.app.ui.theme.TextPrimary
 import java.io.File
 import kotlinx.datetime.LocalDate
@@ -76,12 +72,6 @@ import com.myself.app.resources.ic_nav_home
 class UiShots {
     @get:Rule
     val rule = createComposeRule()
-
-    @Test
-    fun more() = shot("more") {
-        // Workout and Nutrition have their place in the bar, not in More.
-        MoreScreen(modules = (Modules.all - WorkoutModule - NutriModule).map { it.moreEntry() }, onModule = {}, onSettings = {})
-    }
 
     @Test
     fun home() = shot("home") {
@@ -479,38 +469,6 @@ class UiShots {
             now = now,
             editingWindow = editing,
         )
-    }
-
-    @Test
-    fun navInset() = shot("nav-inset") {
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                Text(
-                    "Today",
-                    modifier = Modifier.padding(24.dp),
-                    color = TextPrimary,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Spacer(Modifier.weight(1f))
-                NavBar(
-                    items = listOf(
-                        "Today" to Res.drawable.ic_nav_home,
-                        "Workout" to Res.drawable.ic_fitness,
-                        "Health" to Res.drawable.ic_health,
-                        "Progress" to Res.drawable.ic_nav_chart,
-                    ),
-                    selected = 2,
-                    onSelect = {},
-                    bottomInset = 48.dp,
-                )
-            }
-            Box(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp).background(Color(0xE6000000)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("system navigation", color = Color.White)
-            }
-        }
     }
 
     @Test

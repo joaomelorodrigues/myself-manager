@@ -39,11 +39,10 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Modules in the real AppShell. Settings → Modules turns Lists off and on: off, it leaves More and a
- * share from another app says where to turn it on; on again, More and shares find it as before.
- * Mind off leaves Home, More and its reminders; Workout and Nutrition off leave the bar, Home and
- * theirs. A card on Home opens its module, and closing it goes back to Home; opened from More, it
- * goes back to More.
+ * The real AppShell as the skeleton modules are installed in: Home with a card for each module
+ * that is on and no bottom bar or More; a card opens its module and the module's X goes back Home.
+ * Settings → Modules turns modules off and on: off, a module leaves Home, its reminders and (Lists)
+ * the shares, which say where to turn it on.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,6 +56,7 @@ class ModulesFlowTest {
     @After
     fun tearDown() {
         AppEvents.shared.value = null
+        AppEvents.openModule.value = null
     }
 
     @Composable
@@ -99,29 +99,38 @@ class ModulesFlowTest {
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))
     }
 
-    /** From More: Settings → Modules → the module's switch. */
+    /** From Home: Settings (the gear) → Modules → the module's switch. */
     private fun switchModule(title: String) {
-        rule.onNodeWithText("Settings").tap()
+        rule.onNodeWithContentDescription("Settings").tap()
         rule.onNodeWithContentDescription("Modules, closed").tap()
         rule.onNodeWithContentDescription(title).tap()
     }
 
-    private fun switchLists() = switchModule(ListsModule.title)
+    /** Each module's card on Home, in the order of Modules.all. */
+    private val cards = listOf("home-workout", "home-nutri", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
 
     @Test
-    fun listsTurnedOffLeaveMoreAndSharesSayWhereToTurnThemOn() {
+    fun homeIsTheSkeletonWithACardForEveryModule() {
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithContentDescription("More").tap()
-        rule.onNodeWithText("Lists").assertExists()
+        cards.forEach { rule.onNodeWithTag(it).assertExists() }
+        // No bottom bar and no More: every module is on Home.
+        listOf("Today", "Workout", "Nutrition", "Progress", "More").forEach { rule.onNodeWithContentDescription(it).assertDoesNotExist() }
+        shot("home-skeleton")
+    }
 
-        switchLists()
+    @Test
+    fun listsTurnedOffLeaveHomeAndSharesSayWhereToTurnThemOn() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-lists").assertExists()
+
+        switchModule(ListsModule.title)
         assertFalse(app.moduleSwitches().isOn(ListsModule.id))
         rule.onNodeWithText("Off: Lists").assertExists()
         shot("settings-modules-lists-off")
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Lists").assertDoesNotExist()
-        shot("more-lists-off")
+        rule.onNodeWithTag("home-lists").assertDoesNotExist()
 
         AppEvents.shared.value = "https://letterboxd.com/film/dune-part-two/"
         settle()
@@ -135,14 +144,13 @@ class ModulesFlowTest {
         app.moduleSwitches().set(ListsModule.id, on = false)
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithContentDescription("More").tap()
-        rule.onNodeWithText("Lists").assertDoesNotExist()
+        rule.onNodeWithTag("home-lists").assertDoesNotExist()
 
-        switchLists()
+        switchModule(ListsModule.title)
         assertTrue(app.moduleSwitches().isOn(ListsModule.id))
         rule.onNodeWithText("All on").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Lists").assertExists()
+        rule.onNodeWithTag("home-lists").assertExists()
 
         AppEvents.shared.value = "Milk"
         settle()
@@ -150,12 +158,10 @@ class ModulesFlowTest {
     }
 
     @Test
-    fun mindTurnedOffLeavesHomeMoreAndItsReminders() {
+    fun mindTurnedOffLeavesHomeAndItsReminders() {
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithText("Today's session").assertExists()
-        rule.onNodeWithContentDescription("More").tap()
-        rule.onNodeWithText("Mind").assertExists()
+        rule.onNodeWithTag("home-mind").assertExists()
         assertTrue(app.remindersOff().isEmpty())
 
         switchModule(MindModule.title)
@@ -163,54 +169,74 @@ class ModulesFlowTest {
         assertEquals(setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING), app.remindersOff())
         rule.onNodeWithText("Off: Mind").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Mind").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Today").tap()
-        rule.onNodeWithText("Today's session").assertDoesNotExist()
+        rule.onNodeWithTag("home-mind").assertDoesNotExist()
         shot("home-mind-off")
     }
 
     @Test
-    fun aHomeCardOpensItsModuleAndClosingGoesBackHome() {
-        rule.setContent { Shell() }
-        settle()
-        rule.onNodeWithText("Today's session").tap()
-        // Mind takes the whole screen.
-        rule.onNodeWithContentDescription("More").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Today's session").assertExists()
-        rule.onNodeWithContentDescription("More").assertExists()
-    }
-
-    @Test
-    fun tasksCloseBackToWhereTheyWereOpened() {
+    fun aCardOpensItsModuleAndItsXGoesBackHome() {
         TasksStore(app.filesPath).write(TasksFile(tasks = listOf(Task(id = "t1", name = "Call the plumber"))))
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithTag("home-tasks").assertExists()
-        shot("home-module-cards")
-        rule.onNodeWithText("Nothing for today").tap()
+        rule.onNodeWithTag("home-mind").tap()
+        rule.onNodeWithTag("home-mind").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("home-mind").assertExists()
+
+        rule.onNodeWithText("1 task to do").assertExists()
+        rule.onNodeWithTag("home-tasks").tap()
         rule.onNodeWithText("Call the plumber").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-tasks").assertExists()
-
-        rule.onNodeWithContentDescription("More").tap()
-        rule.onNodeWithText("Tasks").tap()
-        rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Settings").assertExists()
-        rule.onNodeWithTag("home-tasks").assertDoesNotExist()
     }
 
     @Test
-    fun workoutAndNutritionTurnedOffLeaveTheBarHomeAndTheirReminders() {
+    fun workoutOpensProgressBesideItsTitle() {
         rule.setContent { Shell() }
         settle()
-        listOf("Workout", "Nutrition", "Progress").forEach { rule.onNodeWithContentDescription(it).assertExists() }
-        rule.onNodeWithText("Next meal").assertExists()
+        rule.onNodeWithText("No plan yet").assertExists()
+        rule.onNodeWithTag("home-workout").tap()
+        rule.onNodeWithTag("workout-no-plan").assertExists()
+        rule.onNodeWithContentDescription("Progress").tap()
+        rule.onNodeWithText("Progress").assertExists()
+        shot("workout-progress")
+        // Progress goes back to Workout, Workout back Home.
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("workout-no-plan").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("home-workout").assertExists()
+    }
+
+    @Test
+    fun aWorkoutReminderOpensWorkoutWhileItIsOn() {
+        rule.setContent { Shell() }
+        settle()
+        AppEvents.openModule.value = WorkoutModule.id
+        settle()
+        assertNull(AppEvents.openModule.value)
+        rule.onNodeWithTag("workout-no-plan").assertExists()
+    }
+
+    @Test
+    fun aWorkoutReminderOpensNothingWithWorkoutOff() {
+        app.moduleSwitches().set(WorkoutModule.id, on = false)
+        rule.setContent { Shell() }
+        settle()
+        AppEvents.openModule.value = WorkoutModule.id
+        settle()
+        assertNull(AppEvents.openModule.value)
+        rule.onNodeWithTag("workout-no-plan").assertDoesNotExist()
+        rule.onNodeWithTag("home-mind").assertExists()
+    }
+
+    @Test
+    fun workoutAndNutritionTurnedOffLeaveHomeAndTheirReminders() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-workout").assertExists()
+        rule.onNodeWithTag("home-nutri").assertExists()
         rule.onNodeWithText("Your day").assertExists()
 
-        rule.onNodeWithContentDescription("More").tap()
-        // They have their place in the bar, not in More.
-        rule.onNodeWithText("Nutrition").assertDoesNotExist()
         switchModule(WorkoutModule.title)
         rule.onNodeWithContentDescription(NutriModule.title).tap()
         assertFalse(app.moduleSwitches().isOn(WorkoutModule.id))
@@ -230,24 +256,24 @@ class ModulesFlowTest {
         rule.onNodeWithText("NAS alerts").assertExists()
 
         rule.onNodeWithContentDescription("Close").tap()
-        listOf("Workout", "Nutrition", "Progress").forEach { rule.onNodeWithContentDescription(it).assertDoesNotExist() }
-        rule.onNodeWithContentDescription("Today").tap()
-        rule.onNodeWithText("Next meal").assertDoesNotExist()
+        rule.onNodeWithTag("home-workout").assertDoesNotExist()
+        rule.onNodeWithTag("home-nutri").assertDoesNotExist()
         // No module that is on has a part in the day.
         rule.onNodeWithText("Your day").assertDoesNotExist()
         shot("home-workout-nutrition-off")
     }
 
     @Test
-    fun theNextMealOnHomeOpensItsRecipeInNutrition() {
+    fun theNextMealOnHomeOpensItsRecipeAndNutritionGoesBackHome() {
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithText("Next meal").tap()
-        rule.onNodeWithText("Your day").assertDoesNotExist()
-        // The recipe, in the Nutrition tab.
+        // The recipe, on Nutrition's page; its X goes back to Nutrition, Nutrition's back Home.
         rule.onNodeWithContentDescription("More servings").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithContentDescription("Nutrition").assertExists()
+        rule.onNodeWithText("Nutrition").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("home-nutri").assertExists()
     }
 
     companion object {

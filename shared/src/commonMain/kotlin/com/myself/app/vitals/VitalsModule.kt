@@ -12,11 +12,13 @@ import com.myself.app.resources.ic_health
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 
 /**
- * Health (the days read from the phone and the NAS) as a module: its card on Home, its row in More
- * and its page. It keeps nothing of its own, so it has no field in the backup. Sending the health
- * data to the NAS is part of the app itself and goes on with it off.
+ * Health (the days read from the phone and the NAS) as a module: its card on Home and its page.
+ * It keeps nothing of its own, so it has no field in the backup. Sending the health data to the
+ * NAS is part of the app itself and goes on with it off.
  */
 object VitalsModule : AppModule {
     override val id = "vitals"
@@ -24,15 +26,11 @@ object VitalsModule : AppModule {
     override val summary = "Sleep, activity, heart and body"
     override val icon = Res.drawable.ic_health
     override val tint = HeartStart
-    override val hidesNavBar = false
     override val takesShares = false
     override val backup = null
 
     @Composable
     override fun controller(): ModuleController = vitalsViewModel()
-
-    @Composable
-    override fun moreNote(): String? = null
 
     @Composable
     override fun Screen(onClose: () -> Unit) = VitalsTab(onClose = onClose)
@@ -65,6 +63,7 @@ fun VitalsHomeCard(today: TodayVitals, onClick: () -> Unit) {
         title = if (today.sleep == "—" && today.steps == "—") "No data today" else "Sleep ${today.sleep} · ${today.steps} steps",
         detail = if (today.protein == "—") "Sleep, steps, heart and body" else "Protein ${today.protein}",
         onClick = onClick,
+        modifier = Modifier.testTag("home-vitals"),
         leading = { HomeIcon(Res.drawable.ic_health, HeartStart) },
     )
 }
