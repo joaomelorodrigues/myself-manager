@@ -10,7 +10,7 @@ import kotlin.math.roundToInt
 
 /** The onboarding screens, one question each, in order. */
 enum class OnboardingStep {
-    Welcome, Name, Sex, Birth, Weight, Height, Goal, Nas;
+    Welcome, Name, Sex, Birth, Weight, Height, Goal, Modules, Nas;
 
     /** Screens with a question that "Skip" can skip (everything between the welcome and the NAS). */
     val skippable: Boolean get() = this != Welcome && this != Nas
@@ -42,7 +42,8 @@ data class OnboardingAnswers(
         OnboardingStep.Weight -> copy(weightKg = "")
         OnboardingStep.Height -> copy(heightCm = "")
         OnboardingStep.Goal -> copy(goal = "")
-        OnboardingStep.Welcome, OnboardingStep.Nas -> this
+        // Skipping the modules keeps every one on: that is in the module switches, not here.
+        OnboardingStep.Welcome, OnboardingStep.Modules, OnboardingStep.Nas -> this
     }
 
     fun toProfile(): UserProfile = onboardingProfile(name, sex, birth, heightCm, weightKg, goal)
@@ -184,4 +185,11 @@ fun goalValue(choice: String, other: String): String = when (choice) {
     GOAL_OTHER -> other.trim()
     in GOAL_OPTIONS -> choice
     else -> ""
+}
+
+/** "Health", "Health and Workout", "Health, Workout and Mind". */
+internal fun joinTitles(titles: List<String>): String = when (titles.size) {
+    0 -> ""
+    1 -> titles[0]
+    else -> titles.dropLast(1).joinToString(", ") + " and " + titles.last()
 }

@@ -605,6 +605,16 @@ class UiShots {
         rule.onRoot().captureRoboImage(File(dir, "onboarding-goal-other.png"))
     }
 
+    /** Which modules to use; Lists and Network turned off. */
+    @Test
+    fun onboardingModules() {
+        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Modules, SHOT_TODAY) } }
+        rule.onNodeWithText("Lists").performClick()
+        rule.onNodeWithText("Network").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "onboarding-modules.png"))
+    }
+
     /** A small phone (iPhone SE size): the cards scroll and the last one fades under the button. */
     @Test
     @Config(qualifiers = "w360dp-h620dp-xhdpi")

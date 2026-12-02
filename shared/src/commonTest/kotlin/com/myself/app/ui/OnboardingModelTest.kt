@@ -165,6 +165,7 @@ class OnboardingModelTest {
         assertEquals(answered.copy(goal = ""), answered.skip(OnboardingStep.Goal))
         assertEquals(answered, answered.skip(OnboardingStep.Welcome))
         assertEquals(answered, answered.skip(OnboardingStep.Nas))
+        assertEquals(answered, answered.skip(OnboardingStep.Modules))
     }
 
     @Test
@@ -185,9 +186,9 @@ class OnboardingModelTest {
 
     @Test
     fun onlyTheQuestionsInTheMiddleCanBeSkipped() {
-        assertEquals(7, OnboardingStep.counted)
+        assertEquals(8, OnboardingStep.counted)
         assertEquals(
-            listOf(OnboardingStep.Name, OnboardingStep.Sex, OnboardingStep.Birth, OnboardingStep.Weight, OnboardingStep.Height, OnboardingStep.Goal),
+            listOf(OnboardingStep.Name, OnboardingStep.Sex, OnboardingStep.Birth, OnboardingStep.Weight, OnboardingStep.Height, OnboardingStep.Goal, OnboardingStep.Modules),
             OnboardingStep.entries.filter { it.skippable },
         )
     }
@@ -199,5 +200,12 @@ class OnboardingModelTest {
         assertEquals(1, title.spanStyles.size)
         assertEquals(12, title.spanStyles[0].start)
         assertEquals(16, title.spanStyles[0].end)
+    }
+
+    @Test
+    fun theNasScreenNamesTheModulesThatKeepACopy() {
+        assertEquals("Health", joinTitles(listOf("Health")))
+        assertEquals("Workout and Health", joinTitles(listOf("Workout", "Health")))
+        assertEquals("Workout, Nutrition and Health", joinTitles(listOf("Workout", "Nutrition", "Health")))
     }
 }

@@ -79,7 +79,7 @@ class OnboardingTypingAndNasTest {
         rule.onNodeWithText("Between 30 and 200 kg").assertExists() // could still be on its way
         tap("Continue")
         rule.onNodeWithText("Weight must be 30 to 200 kg.").assertExists() // so "Continue" says why
-        rule.onNodeWithContentDescription("Step 4 of 7").assertExists()
+        rule.onNodeWithContentDescription("Step 4 of 8").assertExists()
 
         type("Weight in kilograms", "81.5")
         assertEquals("81.5 kg", state("Weight"))
@@ -88,7 +88,7 @@ class OnboardingTypingAndNasTest {
         rule.onNodeWithText("81.5").assertExists()
         tap("Continue")
 
-        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
+        rule.onNodeWithContentDescription("Step 5 of 8").assertExists()
         tap("type your height")
         assertEquals("170", fieldText("Height in centimetres"))
         type("Height in centimetres", "1")
@@ -97,8 +97,9 @@ class OnboardingTypingAndNasTest {
         assertEquals("183 cm", state("Height")) // the wheel turns to it
         tap("Continue") // straight from the field
 
-        rule.onNodeWithContentDescription("Step 6 of 7").assertExists()
+        rule.onNodeWithContentDescription("Step 6 of 8").assertExists()
         tap("Skip")
+        tap("Continue") // modules
         tap("Start")
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -213,7 +214,7 @@ class OnboardingTypingAndNasTest {
         tap("Change the NAS details")
         rule.onNodeWithContentDescription("6-digit code").assertDoesNotExist()
         rule.onNodeWithText("Connect and start").assertIsEnabled()
-        rule.onNodeWithContentDescription("Step 7 of 7").assertExists()
+        rule.onNodeWithContentDescription("Step 8 of 8").assertExists()
     }
 
     private fun state(label: String): String =

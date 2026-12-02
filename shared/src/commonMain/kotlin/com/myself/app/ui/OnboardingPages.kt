@@ -32,6 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import com.myself.app.modules.AppModule
+import com.myself.app.modules.Modules
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -755,8 +758,72 @@ private fun RadioMark(selected: Boolean) {
 }
 
 /**
+ * Which modules to use: every module the app has, with its icon and what it does, all on until
+ * turned off here (or later in Settings → Modules). [off] holds the ids turned off.
+ */
+@Composable
+internal fun ModulesPage(off: Set<String>, onToggle: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(12.dp))
+        QuestionHeader("What will you *use*?", "Each part of Myself is a module. Keep the ones you want; you can change them any time in Settings.")
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val minHeight = maxHeight
+            val scroll = rememberScrollState()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scroll)
+                    .heightIn(min = minHeight)
+                    .padding(vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            ) {
+                Modules.all.forEach { module ->
+                    ModuleChoice(module, on = module.id !in off, onClick = { onToggle(module.id) })
+                }
+            }
+            if (scroll.canScrollForward) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(28.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Background))),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleChoice(module: AppModule, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val border by animateColorAsState(if (on) Lime else Hairline, tween(180), label = "moduleBorder")
+    val fill by animateColorAsState(if (on) Lime.copy(alpha = 0.1f) else Surface, tween(180), label = "moduleFill")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(fill)
+            .border(if (on) 2.dp else 1.dp, border, shape)
+            .heightIn(min = 68.dp)
+            .toggleable(value = on, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        IconPill(module.icon, module.tint, size = 44.dp)
+        Column(Modifier.weight(1f)) {
+            Text(module.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text(module.summary, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        RadioMark(on)
+    }
+}
+
+/**
  * The NAS form, as before: address, DSM user and password, base folder, device name.
  * The fields stay put but cannot be edited while the app signs in ([enabled] false).
+ * [keeps] names the modules that keep a copy there.
  */
 @Composable
 internal fun NasPage(
@@ -771,6 +838,7 @@ internal fun NasPage(
     device: String,
     onDevice: (String) -> Unit,
     enabled: Boolean = true,
+    keeps: List<String> = emptyList(),
 ) {
     var showPassword by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -778,7 +846,14 @@ internal fun NasPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(0.dp))
-        QuestionHeader("Connect your *NAS*", "Optional. Keeps a copy of your data on your Synology NAS. Without a NAS, everything stays on this phone.")
+        QuestionHeader(
+            "Connect your *NAS*",
+            if (keeps.isEmpty()) {
+                "Optional. Keeps a copy of your data on your Synology NAS. Without a NAS, everything stays on this phone."
+            } else {
+                "Optional. ${joinTitles(keeps)} keep${if (keeps.size == 1) "s" else ""} a copy on your Synology NAS. Without a NAS, everything stays on this phone."
+            },
+        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             url, onUrl,

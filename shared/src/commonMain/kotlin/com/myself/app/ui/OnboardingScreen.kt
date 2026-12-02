@@ -56,6 +56,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.myself.app.export.LisbonTime
+import com.myself.app.modules.Modules
+import com.myself.app.modules.moduleSwitches
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
@@ -159,10 +162,12 @@ internal enum class NasStage { Form, Code, Connected }
 private const val CONNECTED_PAUSE_MS = 1200L
 
 /**
- * One question per screen: welcome, name, sex, birth date, weight, height, goal, NAS.
+ * One question per screen: welcome, name, sex, birth date, weight, height, goal, modules, NAS.
  * "Continue" keeps the answer, "Skip" leaves that question blank, the arrow and the
- * system back go one screen back. Only the NAS screen saves; with a NAS it signs in
- * right away (asking for the one-time code when DSM wants one), then [onDone] runs.
+ * system back go one screen back. The modules chosen are switched on and off as the person
+ * leaves their screen ("Skip" keeps them all); when none of them keeps anything on the NAS,
+ * the app opens from there. Otherwise the NAS screen saves; with a NAS it signs in right
+ * away (asking for the one-time code when DSM wants one), then [onDone] runs.
  */
 @Composable
 internal fun OnboardingFlow(
@@ -178,6 +183,10 @@ internal fun OnboardingFlow(
     var stepIndex by rememberSaveable { mutableIntStateOf(start.ordinal) }
     val step = OnboardingStep.entries[stepIndex]
     var answers by rememberSaveable(stateSaver = AnswersSaver) { mutableStateOf(OnboardingAnswers()) }
+    // The modules turned off on the Modules screen (as a list, so it survives a rotation).
+    var modulesOff by rememberSaveable { mutableStateOf(context.moduleSwitches().off.value.sorted()) }
+    val chosen = Modules.all.filter { it.id !in modulesOff }
+    val needsNas = chosen.any { it.nas != null }
 
     // Where each input stands; "Continue" copies it into the answers. A profile left
     // from before (an older version, a restored copy) only sets where the inputs start.
@@ -250,6 +259,20 @@ internal fun OnboardingFlow(
     fun complete() {
         ProfileStore(context.filesPath).write(answers.toProfile())
         onDone()
+    }
+
+    /** The modules as chosen: on or off, with their reminders. */
+    fun applyModules() {
+        val switches = context.moduleSwitches()
+        Modules.all.forEach { switches.set(it.id, it.id !in modulesOff) }
+        runCatching { ReminderScheduler.reschedule(context) }
+    }
+
+    /** Past the Modules screen: on to the NAS, or straight into the app when no module chosen keeps anything there. */
+    fun leaveModules() {
+        applyModules()
+        // Read again: "Skip" has just turned them all on.
+        if (Modules.all.any { it.id !in modulesOff && it.nas != null }) next() else complete()
     }
 
     /** Signs in to the NAS saved a moment ago; [code] is the one-time code, once DSM asked for it. */
@@ -376,6 +399,7 @@ internal fun OnboardingFlow(
                 next()
             }
             OnboardingStep.Goal -> { answers = answers.copy(goal = goalValue(goalPick, goalOther)); next() }
+            OnboardingStep.Modules -> if (chosen.isNotEmpty()) leaveModules()
             OnboardingStep.Nas -> when {
                 nasBusy -> Unit
                 nasStage == NasStage.Code -> if (nasCode.length == NAS_CODE_LENGTH) connect(nasCode)
@@ -386,6 +410,11 @@ internal fun OnboardingFlow(
     }
 
     fun skip() {
+        if (step == OnboardingStep.Modules) {
+            modulesOff = emptyList()
+            leaveModules()
+            return
+        }
         answers = answers.skip(step)
         next()
     }
@@ -478,6 +507,10 @@ internal fun OnboardingFlow(
                     onOther = { goalOther = it },
                     onDone = { if (goalValue(goalPick, goalOther).isNotEmpty()) proceed() },
                 )
+                OnboardingStep.Modules -> ModulesPage(
+                    off = modulesOff.toSet(),
+                    onToggle = { id -> modulesOff = if (id in modulesOff) modulesOff - id else (modulesOff + id).sorted() },
+                )
                 OnboardingStep.Nas -> AnimatedContent(
                     targetState = nasStage,
                     transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
@@ -491,6 +524,7 @@ internal fun OnboardingFlow(
                             base, { base = it; note = null },
                             device, { device = it },
                             enabled = !nasBusy,
+                            keeps = chosen.filter { it.nas != null }.map { it.title },
                         )
                         NasStage.Code -> NasCodePage(
                             code = nasCode,
@@ -524,6 +558,7 @@ internal fun OnboardingFlow(
             val enabled = when (step) {
                 OnboardingStep.Sex -> answers.sex.isNotEmpty()
                 OnboardingStep.Goal -> goalValue(goalPick, goalOther).isNotEmpty()
+                OnboardingStep.Modules -> chosen.isNotEmpty()
                 OnboardingStep.Nas -> !nasBusy && (nasStage != NasStage.Code || nasCode.length == NAS_CODE_LENGTH)
                 else -> true
             }
@@ -539,6 +574,7 @@ internal fun OnboardingFlow(
                 Text(
                     when {
                         step == OnboardingStep.Welcome -> "Let's start"
+                        step == OnboardingStep.Modules && !needsNas -> "Start"
                         !onNas -> "Continue"
                         nasBusy && nasStage == NasStage.Code -> "Checking the code…"
                         nasBusy -> "Connecting to the NAS…"

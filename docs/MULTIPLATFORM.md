@@ -41,7 +41,7 @@ and the backup only go through the interface:
 | `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off; a file without the field leaves the module's data alone. Null for a module that keeps nothing (Health). |
 | `nas` | A `ModuleNas`: its part of every sync (`sync`, skipped while it is off), its folders' older names (`renames`, done once per phone) and whether it sends past days (`sendsPastDays`, Health). Null for a module that keeps nothing on the NAS (Tasks, Lists, Network). |
 
-`ModuleSwitches` keeps which modules are off; every module is on until turned off. Pieces two
+`ModuleSwitches` keeps which modules are off; every module is on until turned off. The onboarding lists `Modules.all` on its Modules step (`ModulesPage`), so a new module shows up there by itself; it skips the NAS step when no chosen module has a `nas`. Pieces two
 modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
 `ui/theme/ListParts.kt`, and the pieces of a card on Home (`HomeItem`, `HomeIcon`, `HomeTick`) in
 `ui/theme/HomeItem.kt`, so a module does not import another. The modules are Workout (with
