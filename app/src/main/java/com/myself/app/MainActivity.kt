@@ -55,6 +55,21 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openWorkoutFrom(intent)
+        takeShare(intent)
+    }
+
+    /**
+     * "Partilhar → Myself": the shared text (a link, often with a title before it) waits in
+     * [AppEvents.shared] until Listas takes it. The extra is consumed so a recreate does not ask again.
+     */
+    private fun takeShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND || intent.type?.startsWith("text/") != true) return
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() }
+            ?: return
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        intent.removeExtra(Intent.EXTRA_SUBJECT)
+        AppEvents.shared.value = text
     }
 
     /** A notification tap opens the workout once; the extra is consumed so a later recreate does not restart it. */
@@ -77,7 +92,10 @@ class MainActivity : ComponentActivity() {
         ) {
             notificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (savedInstanceState == null) openWorkoutFrom(intent)
+        if (savedInstanceState == null) {
+            openWorkoutFrom(intent)
+            takeShare(intent)
+        }
         setContent {
             MyselfApp(onRequestHealthAccess = { dataLauncher.launch(HealthPermissions.dataPermissions()) })
         }

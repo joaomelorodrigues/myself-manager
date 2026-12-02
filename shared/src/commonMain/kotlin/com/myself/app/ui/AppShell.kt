@@ -63,6 +63,10 @@ import org.jetbrains.compose.resources.DrawableResource
 import com.myself.app.mente.MenteScreen
 import com.myself.app.nutri.NutriTab
 import com.myself.app.rede.RedeTab
+import com.myself.app.listas.ListasTab
+import com.myself.app.listas.ListasTint
+import com.myself.app.listas.listasModel
+import com.myself.app.resources.ic_collections
 import com.myself.app.tarefas.TarefasTab
 import com.myself.app.tarefas.tarefasModel
 import com.myself.app.tarefas.tarefasParaHoje
@@ -166,6 +170,19 @@ fun AppShell(
     // The same model as the Tarefas screens, so the home card always shows what they show.
     val tarefasModel = tarefasModel()
     val tarefas by tarefasModel.ui.collectAsStateWithLifecycle()
+    val listasModel = listasModel()
+    val listas by listasModel.ui.collectAsStateWithLifecycle()
+    // "Partilhar → Myself" from another app: Listas opens and asks which list it goes into.
+    val shared by AppEvents.shared.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) {
+        val text = shared ?: return@LaunchedEffect
+        AppEvents.shared.value = null
+        listasModel.receiveShared(text)
+        definicoes = false
+        mente = false
+        destino = Destino.MAIS
+        mais = "listas"
+    }
     LaunchedEffect(treino.page) {
         if (treino.page == "sessao" || treino.page == "planos" || treino.page == "detalhe" || treino.page == "editor") {
             destino = Destino.TREINO
@@ -187,8 +204,8 @@ fun AppShell(
             else -> destino = Destino.HOJE
         }
     }
-    // Tarefas is typed into all the time: without the bar, the page ends at the keyboard.
-    val inTarefas = destino == Destino.MAIS && mais == "tarefas"
+    // Tarefas and Listas are typed into all the time: without the bar, the page ends at the keyboard.
+    val inTarefas = destino == Destino.MAIS && (mais == "tarefas" || mais == "listas")
     val hideNav = definicoes || mente || inTarefas || treino.page == "sessao" || treino.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
@@ -231,6 +248,7 @@ fun AppShell(
                         nutriModel.refresh()
                         saudeModel.refresh()
                         tarefasModel.reload()
+                        listasModel.reload()
                     },
                 )
             } else when (destino) {
@@ -353,6 +371,7 @@ fun AppShell(
                             destino = Destino.HOJE
                         },
                     )
+                    "listas" -> ListasTab(onClose = { mais = null })
                     "rede" -> {
                         val open = redePerson
                         RedeTab(onClose = { mais = null }, openPersonId = open)
@@ -365,6 +384,11 @@ fun AppShell(
                             mais = "tarefas"
                         },
                         tarefasNote = tarefas.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 tarefa por fazer" else "$it tarefas por fazer" },
+                        onListas = {
+                            listasModel.openStart()
+                            mais = "listas"
+                        },
+                        listasNote = listas.lists.size.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" },
                         onSaude = { mais = "saude" },
                         onRede = { mais = "rede" },
                         onMente = { mente = true },
@@ -418,6 +442,9 @@ internal fun MaisScreen(
     onTarefas: () -> Unit = {},
     /** How many tasks are open, once there are some. */
     tarefasNote: String? = null,
+    onListas: () -> Unit = {},
+    /** How many lists there are, once there are some. */
+    listasNote: String? = null,
 ) {
     Column(
         Modifier
@@ -427,6 +454,7 @@ internal fun MaisScreen(
     ) {
         Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         ListRow("Tarefas", detail = tarefasNote ?: "Projetos, prazos e o que há para fazer", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTarefas)
+        ListRow("Listas", detail = listasNote ?: "Filmes, séries, livros e listas para riscar", icon = Res.drawable.ic_collections, tint = ListasTint, onClick = onListas)
         ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onSaude)
         ListRow("Mente", detail = "Sessão do dia e exercícios", icon = Res.drawable.ic_mente, tint = com.myself.app.ui.theme.Lilac, onClick = onMente)
         ListRow("Rede", detail = "Pessoas e contactos", icon = Res.drawable.ic_rede, tint = com.myself.app.ui.theme.BodyStart, onClick = onRede)

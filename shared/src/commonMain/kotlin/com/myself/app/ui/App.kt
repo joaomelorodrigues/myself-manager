@@ -42,6 +42,12 @@ object AppEvents {
 
     /** A workout done on the watch was saved on the phone: its Lisbon date and workout id. */
     val treinoFromWatch = MutableSharedFlow<Pair<String, String>>(extraBufferCapacity = 4)
+
+    /**
+     * Text or a link shared from another app ("Partilhar → Myself"), waiting for Listas. Unlike the
+     * events above it is kept until the app takes it, so a share that starts the app is not lost.
+     */
+    val shared = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }
 
 /**
