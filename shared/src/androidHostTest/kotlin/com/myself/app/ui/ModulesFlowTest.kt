@@ -14,6 +14,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
+import com.myself.app.nutri.NutriModule
+import com.myself.app.workout.WorkoutModule
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.remindersOff
 import com.myself.app.notify.ReminderScheduler
@@ -22,7 +24,6 @@ import com.myself.app.tasks.Task
 import com.myself.app.tasks.TasksFile
 import com.myself.app.tasks.TasksStore
 import com.myself.app.ui.theme.HealthSyncTheme
-import com.myself.app.workout.WorkoutUi
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,8 +41,9 @@ import java.io.File
 /**
  * Modules in the real AppShell. Settings → Modules turns Lists off and on: off, it leaves More and a
  * share from another app says where to turn it on; on again, More and shares find it as before.
- * Mind off leaves Home, More and its reminders. A card on Home opens its module, and closing it goes
- * back to Home; opened from More, it goes back to More.
+ * Mind off leaves Home, More and its reminders; Workout and Nutrition off leave the bar, Home and
+ * theirs. A card on Home opens its module, and closing it goes back to Home; opened from More, it
+ * goes back to More.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,8 +64,6 @@ class ModulesFlowTest {
         HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                workout = WorkoutUi(),
-                onStartWorkout = {},
                 onGrant = {},
                 onHealthSettings = {},
                 onInstall = {},
@@ -78,15 +78,6 @@ class ModulesFlowTest {
                 onSubmitOtp = {},
                 onClearLog = {},
                 onSave = { _, _, _, _, _, _ -> null },
-                onFocus = {},
-                onToggle = { _, _ -> },
-                onBumpKg = { _, _, _ -> },
-                onBumpReps = { _, _, _ -> },
-                onLight = {},
-                onStopRest = {},
-                onPauseRest = {},
-                onFinish = {},
-                onBackToList = {},
             )
         }
     }
@@ -207,6 +198,56 @@ class ModulesFlowTest {
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithText("Settings").assertExists()
         rule.onNodeWithTag("home-tasks").assertDoesNotExist()
+    }
+
+    @Test
+    fun workoutAndNutritionTurnedOffLeaveTheBarHomeAndTheirReminders() {
+        rule.setContent { Shell() }
+        settle()
+        listOf("Workout", "Nutrition", "Progress").forEach { rule.onNodeWithContentDescription(it).assertExists() }
+        rule.onNodeWithText("Next meal").assertExists()
+        rule.onNodeWithText("Your day").assertExists()
+
+        rule.onNodeWithContentDescription("More").tap()
+        // They have their place in the bar, not in More.
+        rule.onNodeWithText("Nutrition").assertDoesNotExist()
+        switchModule(WorkoutModule.title)
+        rule.onNodeWithContentDescription(NutriModule.title).tap()
+        assertFalse(app.moduleSwitches().isOn(WorkoutModule.id))
+        assertFalse(app.moduleSwitches().isOn(NutriModule.id))
+        rule.onNodeWithText("Off: Workout, Nutrition").assertExists()
+        val off = app.remindersOff()
+        listOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_MEAL, ReminderScheduler.ACTION_FAST_OPEN)
+            .forEach { assertTrue(it, it in off) }
+        assertFalse(ReminderScheduler.ACTION_BED in off)
+
+        // Their reminders leave Settings too; bedtime and the NAS alerts stay.
+        rule.onNodeWithContentDescription("Reminders, closed").tap()
+        rule.onNodeWithText("Training day reminder").assertDoesNotExist()
+        rule.onNodeWithText("Next meal").assertDoesNotExist()
+        rule.onNodeWithText("Window opening").assertDoesNotExist()
+        rule.onNodeWithText("Bedtime").assertExists()
+        rule.onNodeWithText("NAS alerts").assertExists()
+
+        rule.onNodeWithContentDescription("Close").tap()
+        listOf("Workout", "Nutrition", "Progress").forEach { rule.onNodeWithContentDescription(it).assertDoesNotExist() }
+        rule.onNodeWithContentDescription("Today").tap()
+        rule.onNodeWithText("Next meal").assertDoesNotExist()
+        // No module that is on has a part in the day.
+        rule.onNodeWithText("Your day").assertDoesNotExist()
+        shot("home-workout-nutrition-off")
+    }
+
+    @Test
+    fun theNextMealOnHomeOpensItsRecipeInNutrition() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithText("Next meal").tap()
+        rule.onNodeWithText("Your day").assertDoesNotExist()
+        // The recipe, in the Nutrition tab.
+        rule.onNodeWithContentDescription("More servings").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithContentDescription("Nutrition").assertExists()
     }
 
     companion object {

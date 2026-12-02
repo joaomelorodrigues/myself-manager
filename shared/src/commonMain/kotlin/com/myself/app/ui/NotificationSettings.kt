@@ -109,61 +109,87 @@ fun NotificationSettings(off: Set<String> = emptySet()) {
                 openExactAlarmSettings(context)
             }
         }
-        NoticeGroup("Workout") {
-            NoticeRow(
-                "Training day reminder",
-                "${clock(trainHour, trainMinute)} · only on days with a session",
-                training,
-                { training = it; arm(it, { on -> ReminderPrefs.setTraining(context, on) }) },
-                if (training) { { picking = "train" } } else null,
-            )
-            NoticeRow(
-                "Next workout",
-                "${clock(morningHour, morningMinute)} · plan and session name",
-                morning,
-                { morning = it; arm(it, { on -> ReminderPrefs.setMorning(context, on) }) },
-                if (morning) { { picking = "morning" } } else null,
-            )
-            NoticeRow("End of rest", "When the timer reaches zero", rest, {
-                rest = it
-                arm(it) { on -> ReminderPrefs.setRest(context, on) }
-                if (!it) ReminderScheduler.cancelRest(context)
-            })
-            NoticeRow("NAS alerts", "Workout sent and uploads that need you", nas, {
-                nas = it
-                arm(it) { on -> ReminderPrefs.setNas(context, on) }
-            })
+        // A module that is off takes its reminders with it (Workout, Nutrition, Mind).
+        val train = ReminderScheduler.ACTION_TRAIN !in off
+        val next = ReminderScheduler.ACTION_MORNING !in off
+        val restEnd = ReminderScheduler.ACTION_REST !in off
+        if (train || next || restEnd) {
+            NoticeGroup("Workout") {
+                if (train) {
+                    NoticeRow(
+                        "Training day reminder",
+                        "${clock(trainHour, trainMinute)} · only on days with a session",
+                        training,
+                        { training = it; arm(it, { on -> ReminderPrefs.setTraining(context, on) }) },
+                        if (training) { { picking = "train" } } else null,
+                    )
+                }
+                if (next) {
+                    NoticeRow(
+                        "Next workout",
+                        "${clock(morningHour, morningMinute)} · plan and session name",
+                        morning,
+                        { morning = it; arm(it, { on -> ReminderPrefs.setMorning(context, on) }) },
+                        if (morning) { { picking = "morning" } } else null,
+                    )
+                }
+                if (restEnd) {
+                    NoticeRow("End of rest", "When the timer reaches zero", rest, {
+                        rest = it
+                        arm(it) { on -> ReminderPrefs.setRest(context, on) }
+                        if (!it) ReminderScheduler.cancelRest(context)
+                    })
+                }
+            }
         }
-        NoticeGroup("Nutrition") {
-            NoticeRow(
-                "Next meal",
-                "$lead min before · skips meals you've already eaten",
-                meal,
-                { meal = it; arm(it, { on -> ReminderPrefs.setMeal(context, on) }) },
-                if (meal) { { leadOpen = true } } else null,
-            )
-            NoticeRow("Supper / quark", "At ${com.myself.app.nutri.SUPPER_TIME.hhmm()}, if it still fits the window", supper, {
-                supper = it
-                arm(it) { on -> ReminderPrefs.setSupper(context, on) }
-            })
-            NoticeRow("Sunday prep", "Sunday at 10:00", batch, {
-                batch = it
-                arm(it) { on -> ReminderPrefs.setBatch(context, on) }
-            })
+        val meals = listOf(ReminderScheduler.ACTION_MEAL, ReminderScheduler.ACTION_SUPPER, ReminderScheduler.ACTION_BATCH).filterNot { it in off }
+        if (meals.isNotEmpty()) {
+            NoticeGroup("Nutrition") {
+                if (ReminderScheduler.ACTION_MEAL in meals) {
+                    NoticeRow(
+                        "Next meal",
+                        "$lead min before · skips meals you've already eaten",
+                        meal,
+                        { meal = it; arm(it, { on -> ReminderPrefs.setMeal(context, on) }) },
+                        if (meal) { { leadOpen = true } } else null,
+                    )
+                }
+                if (ReminderScheduler.ACTION_SUPPER in meals) {
+                    NoticeRow("Supper / quark", "At ${com.myself.app.nutri.SUPPER_TIME.hhmm()}, if it still fits the window", supper, {
+                        supper = it
+                        arm(it) { on -> ReminderPrefs.setSupper(context, on) }
+                    })
+                }
+                if (ReminderScheduler.ACTION_BATCH in meals) {
+                    NoticeRow("Sunday prep", "Sunday at 10:00", batch, {
+                        batch = it
+                        arm(it) { on -> ReminderPrefs.setBatch(context, on) }
+                    })
+                }
+            }
         }
-        NoticeGroup("Fasting") {
-            NoticeRow("Window opening", "5 min before it starts", fastOpen, {
-                fastOpen = it
-                arm(it) { on -> ReminderPrefs.setFastOpen(context, on) }
-            })
-            NoticeRow("Window closing", "30 min before it closes", fastClose, {
-                fastClose = it
-                arm(it) { on -> ReminderPrefs.setFastClose(context, on) }
-            })
-            NoticeRow("Tomorrow's summary", "At 21:30, if the next day has a fast", summary, {
-                summary = it
-                arm(it) { on -> ReminderPrefs.setFastSummary(context, on) }
-            })
+        val fasts = listOf(ReminderScheduler.ACTION_FAST_OPEN, ReminderScheduler.ACTION_FAST_CLOSE, ReminderScheduler.ACTION_FAST_SUMMARY).filterNot { it in off }
+        if (fasts.isNotEmpty()) {
+            NoticeGroup("Fasting") {
+                if (ReminderScheduler.ACTION_FAST_OPEN in fasts) {
+                    NoticeRow("Window opening", "5 min before it starts", fastOpen, {
+                        fastOpen = it
+                        arm(it) { on -> ReminderPrefs.setFastOpen(context, on) }
+                    })
+                }
+                if (ReminderScheduler.ACTION_FAST_CLOSE in fasts) {
+                    NoticeRow("Window closing", "30 min before it closes", fastClose, {
+                        fastClose = it
+                        arm(it) { on -> ReminderPrefs.setFastClose(context, on) }
+                    })
+                }
+                if (ReminderScheduler.ACTION_FAST_SUMMARY in fasts) {
+                    NoticeRow("Tomorrow's summary", "At 21:30, if the next day has a fast", summary, {
+                        summary = it
+                        arm(it) { on -> ReminderPrefs.setFastSummary(context, on) }
+                    })
+                }
+            }
         }
         if (ReminderScheduler.ACTION_MIND !in off || ReminderScheduler.ACTION_WELLBEING !in off) {
             NoticeGroup("Mind") {
@@ -191,6 +217,10 @@ fun NotificationSettings(off: Set<String> = emptySet()) {
             NoticeRow("Bedtime", "At 23:00", bed, {
                 bed = it
                 arm(it) { on -> ReminderPrefs.setBedtime(context, on) }
+            })
+            NoticeRow("NAS alerts", "Workout sent and uploads that need you", nas, {
+                nas = it
+                arm(it) { on -> ReminderPrefs.setNas(context, on) }
             })
         }
     }

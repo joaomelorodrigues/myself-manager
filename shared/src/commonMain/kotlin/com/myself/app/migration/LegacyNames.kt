@@ -242,12 +242,6 @@ fun BackupFile.inEnglish(): BackupFile = copy(
     workouts = workouts.map { it.inEnglish() },
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },
-    nutri = nutri?.let { backup ->
-        backup.copy(
-            choices = backup.choices.mapValues { it.value.inEnglish() },
-            eaten = backup.eaten.map(::englishEatenKey),
-        )
-    },
 )
 
 // ---------------------------------------------------------------- Field names

@@ -2,8 +2,6 @@ package com.myself.app.ui
 
 import android.app.AlarmManager
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -86,14 +84,13 @@ class NoPlanFlowTest {
 
     @Composable
     private fun Shell(model: WorkoutViewModel) {
-        val ui by model.ui.collectAsState()
         val context = app
         builder = viewModel { PlanBuilderViewModel(context) }
+        // This test's Workout model, where the shell's workoutModel() finds it.
+        viewModel { model }
         HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                workout = ui,
-                onStartWorkout = model::startWorkout,
                 onGrant = {},
                 onHealthSettings = {},
                 onInstall = {},
@@ -108,19 +105,6 @@ class NoPlanFlowTest {
                 onSubmitOtp = {},
                 onClearLog = {},
                 onSave = { _, _, _, _, _, _ -> null },
-                onFocus = model::focusExercise,
-                onToggle = model::toggleSet,
-                onBumpKg = model::bumpKg,
-                onBumpReps = model::bumpReps,
-                onLight = model::setLight,
-                onStopRest = model::stopRest,
-                onPauseRest = model::pauseRest,
-                onFinish = model::finish,
-                onBackToList = model::backToList,
-                onPickWorkout = model::chooseWorkout,
-                onClearWorkoutBanner = model::clearBanner,
-                onOpenEditor = model::openEditor,
-                onPlansChanged = model::refreshPlan,
             )
         }
     }

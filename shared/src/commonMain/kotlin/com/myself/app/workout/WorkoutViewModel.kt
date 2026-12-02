@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.modules.ModuleController
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myself.app.export.LisbonTime
@@ -70,7 +71,7 @@ private fun placeholderSession() =
 /** Pages about today's session; without a plan they give way to the list (the "no plan" card). */
 private val TODAY_PAGES = setOf("today", "list", "session", "summary")
 
-class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
+class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
     private val store = WorkoutStore(app.filesPath)
     private val gateway = healthGateway(app)
     private val _ui = MutableStateFlow(WorkoutUi())
@@ -103,7 +104,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     /** Re-reads plan and history from disk, e.g. after onboarding or a backup import. */
-    fun reload() {
+    override fun reload() {
         stopRest()
         stopWork()
         val program = current()?.second ?: run {

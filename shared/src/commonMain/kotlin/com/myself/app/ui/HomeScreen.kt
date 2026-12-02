@@ -58,19 +58,16 @@ import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextPrimary
 
 /**
- * Today. The workout lives in Workout; here only the week's trained days show ([week], left out
- * when empty) and the workout joins "Your day" once started. Below them, [cards]: each module
- * that is on draws its own (Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules].
+ * Today: the greeting, then "Your day" ([dayRows], the lines the modules that are on put in it;
+ * null leaves it out), then [cards]: each module that is on draws its own (the week's workouts,
+ * the next meal, Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules].
  */
 @Composable
 fun HomeScreen(
-    week: List<WeekDot>,
     greeting: String,
     dateLabel: String,
     onSettings: () -> Unit,
-    next: NextMeal? = null,
-    onMeal: () -> Unit = {},
-    dayRows: List<DayRow> = emptyList(),
+    dayRows: List<DayRow>? = emptyList(),
     nasAlert: String? = null,
     cards: @Composable () -> Unit = {},
 ) {
@@ -95,28 +92,7 @@ fun HomeScreen(
             }
         }
         nasAlert?.let { NasAlertPill(it, onSettings) }
-        if (week.isNotEmpty()) WeekMarks(week)
-        YourDay(dayRows)
-        next?.let { meal ->
-            HomeItem(
-                label = "Next meal",
-                title = meal.title,
-                detail = meal.meta,
-                onClick = onMeal,
-                leading = {
-                    if (meal.image.isNullOrBlank()) {
-                        HomeIcon(Res.drawable.ic_nutri, com.myself.app.ui.theme.FoodStart)
-                    } else {
-                        com.myself.app.nutri.RecipePhoto(
-                            meal.image,
-                            meal.title,
-                            Modifier.fillMaxSize().testTag("home-meal-photo"),
-                        )
-                    }
-                },
-                trailing = meal.fasting?.let { fasting -> { com.myself.app.ui.theme.AccentChip(fasting.substringBefore(" · "), Lilac) } },
-            )
-        }
+        dayRows?.let { YourDay(it) }
         cards()
         Spacer(Modifier.height(8.dp))
     }
@@ -201,6 +177,5 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
 
 
 
+/** A line in "Your day", ticked once [done]. */
 data class DayRow(val label: String, val done: Boolean)
-
-data class NextMeal(val title: String, val meta: String, val image: String?, val fasting: String? = null)

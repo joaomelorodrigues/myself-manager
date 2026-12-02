@@ -45,7 +45,6 @@ import com.myself.app.settings.ProfileStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
-import com.myself.app.platform.localTimeNow
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_layers
@@ -55,39 +54,39 @@ import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_settings
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
-import com.myself.app.nutri.NutriTab
 import com.myself.app.modules.AppModule
+import com.myself.app.nutri.NutriModule
+import com.myself.app.workout.ProgressTab
+import com.myself.app.workout.WorkoutModule
+import com.myself.app.workout.workoutModel
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.notify.ReminderScheduler
-import com.myself.app.nutri.NutriViewModel
-import com.myself.app.nutri.nextMeal
-import com.myself.app.nutri.scaled
-import com.myself.app.workout.ProgressScreen
 import com.myself.app.workout.simpleMessage
-import com.myself.app.workout.findProgram
-import com.myself.app.workout.weekStrip
-import com.myself.app.workout.WorkoutScreen
-import com.myself.app.workout.WorkoutUi
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.ListRow
 import com.myself.app.ui.theme.Toast
 import androidx.compose.foundation.verticalScroll
 import com.myself.app.ui.theme.Muted
-private enum class Destination(val label: String, val icon: DrawableResource) {
+/**
+ * The bottom bar. Workout (with Progress) and Nutrition are modules with a place of their own in
+ * it, held by [module]: off, they leave the bar. The other modules are in More.
+ */
+private enum class Destination(val label: String, val icon: DrawableResource, val module: String? = null) {
     TODAY("Today", Res.drawable.ic_nav_home),
-    WORKOUT("Workout", Res.drawable.ic_fitness),
-    NUTRI("Nutrition", Res.drawable.ic_nutri),
-    PROGRESS("Progress", Res.drawable.ic_nav_chart),
+    WORKOUT("Workout", Res.drawable.ic_fitness, WorkoutModule.id),
+    NUTRI("Nutrition", Res.drawable.ic_nutri, NutriModule.id),
+    PROGRESS("Progress", Res.drawable.ic_nav_chart, WorkoutModule.id),
     MORE("More", Res.drawable.ic_layers),
 }
+
+/** Where a module with a place in the bar is opened. */
+private fun barPlace(module: String): Destination? = Destination.entries.firstOrNull { it.module == module }
 
 @Composable
 fun AppShell(
     health: UiState,
-    workout: WorkoutUi,
-    onStartWorkout: () -> Unit,
     onGrant: () -> Unit,
     onHealthSettings: () -> Unit,
     onInstall: () -> Unit,
@@ -102,30 +101,8 @@ fun AppShell(
     onSubmitOtp: (String) -> Unit,
     onClearLog: () -> Unit,
     onSave: (String, String, String, String, Boolean, String) -> String?,
-    onFocus: (Int) -> Unit,
-    onToggle: (Int, Int) -> Unit,
-    onBumpKg: (Int, Int, Double) -> Unit,
-    onBumpReps: (Int, Int, Int) -> Unit,
-    onLight: (Boolean) -> Unit,
-    onStopRest: () -> Unit,
-    onPauseRest: () -> Unit,
-    onFinish: (Boolean) -> Unit,
-    onBackToList: () -> Unit,
-    onPickWorkout: (String) -> Unit = {},
-    onCancelWorkout: () -> Unit = {},
-    onResumeWorkout: () -> Unit = {},
-    onAddSet: (Int) -> Unit = {},
-    onSkip: () -> Unit = {},
-    onAddRest: (Int) -> Unit = {},
-    onNotes: (String) -> Unit = {},
-    onStartWork: (Int, Int) -> Unit = { _, _ -> },
-    onPauseWork: () -> Unit = {},
-    onStopWork: () -> Unit = {},
     onClearBanner: () -> Unit = {},
-    onClearWorkoutBanner: () -> Unit = {},
     onImported: () -> Unit = {},
-    onOpenEditor: () -> Unit = {},
-    onPlansChanged: () -> Unit = {},
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.TODAY) }
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -141,21 +118,30 @@ fun AppShell(
             profileName = withContext(Dispatchers.IO) { ProfileStore(ctx.filesPath).read().name }
         }
     }
-    val nutriModel: NutriViewModel = viewModel { NutriViewModel(ctx.appContext) }
-    val nutri by nutriModel.ui.collectAsStateWithLifecycle()
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
     val modulesOff by switches.off.collectAsStateWithLifecycle()
     val controllers = Modules.all.associate { it.id to it.controller() }
     val modules = Modules.all.filter { it.id !in modulesOff }
+    val places = Destination.entries.filter { it.module == null || it.module !in modulesOff }
+    // A place whose module was turned off is gone: back to Today.
+    LaunchedEffect(places) { if (destination !in places) destination = Destination.TODAY }
     val openModule = if (destination == Destination.MORE) modules.firstOrNull { it.id == more } else null
+    // The session, the editor and the workout notes still steer the shell until Home holds every module.
+    val workoutModel = workoutModel()
+    val workout by workoutModel.ui.collectAsStateWithLifecycle()
     var shellNote by remember { mutableStateOf<String?>(null) }
     val clearShellNote = { shellNote = null }
     val openFromHome = { id: String ->
         settings = false
-        destination = Destination.MORE
-        more = id
-        fromHome = true
+        val place = barPlace(id)
+        if (place != null) {
+            destination = place
+        } else {
+            destination = Destination.MORE
+            more = id
+            fromHome = true
+        }
     }
     val closeModule = {
         if (fromHome) destination = Destination.TODAY
@@ -179,14 +165,11 @@ fun AppShell(
         fromHome = false
     }
     LaunchedEffect(workout.page) {
-        if (workout.page == "session" || workout.page == "plans" || workout.page == "detail" || workout.page == "editor") {
+        val open = workout.page == "session" || workout.page == "plans" || workout.page == "detail" || workout.page == "editor"
+        if (open && Destination.WORKOUT in places) {
             destination = Destination.WORKOUT
             settings = false
         }
-    }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        nutriModel.refresh()
-        onPauseOrDispose { }
     }
     val workoutSub = workout.page == "summary"
     PlatformBackHandler(
@@ -195,7 +178,7 @@ fun AppShell(
         when {
             settings -> settings = false
             destination == Destination.MORE && more != null -> closeModule()
-            destination == Destination.WORKOUT && workoutSub -> onBackToList()
+            destination == Destination.WORKOUT && workoutSub -> workoutModel.backToList()
             else -> destination = Destination.TODAY
         }
     }
@@ -207,12 +190,12 @@ fun AppShell(
         bottomBar = {
             if (!hideNav) {
                 com.myself.app.ui.theme.NavBar(
-                    items = Destination.entries.map { it.label to it.icon },
-                    selected = Destination.entries.indexOf(destination),
+                    items = places.map { it.label to it.icon },
+                    selected = places.indexOf(destination),
                     onSelect = { index ->
                         settings = false
                         more = null
-                        destination = Destination.entries[index]
+                        destination = places[index]
                     },
                 )
             }
@@ -237,7 +220,6 @@ fun AppShell(
                     onBack = { settings = false },
                     onImported = {
                         onImported()
-                        nutriModel.refresh()
                         controllers.values.forEach { it.reload() }
                     },
                     modulesOff = modulesOff,
@@ -248,40 +230,14 @@ fun AppShell(
                 )
             } else when (destination) {
                 Destination.TODAY -> {
-                    val program = workout.planId?.let { findProgram(it) }
-                    val today = LisbonTime.today()
-                    val nutriPlan = nutri.plan
-                    val todayChoice = nutri.todayChoice
-                    val upcoming = if (nutriPlan == null) null else com.myself.app.nutri.nextAgenda(nutriPlan, today, localTimeNow(), todayChoice, nutri.tomorrowChoice)
-                    val upcomingRecipe = upcoming?.let { meal -> nutriPlan?.recipes?.firstOrNull { it.id == meal.recipeId } }
-                    val upcomingMacros = if (upcoming != null && upcomingRecipe != null) scaled(upcomingRecipe, upcoming.servings) else null
-                    val fastingChip = nutriPlan?.fasting?.modes?.firstOrNull { it.id == todayChoice.mode }?.let { mode ->
-                        val window = com.myself.app.nutri.windowOf(mode, todayChoice)
-                        "${todayChoice.mode} · ${com.myself.app.nutri.fastingLabel(localTimeNow(), window.first, window.second).substringBefore(" · ")}"
-                    }
-                    // Without a plan the week shows only once something was trained this week.
-                    val week = weekStrip(today, workout.history, hasPlan = program != null)
-                        .takeIf { dots -> program != null || dots.any { it.state == "done" } }
-                        .orEmpty()
+                    // "Your day" holds the lines of the modules that have a part in it; none, and it is left out.
+                    val parts = modules.map { module -> key(module.id) { module.todayRows() } }
                     HomeScreen(
-                        week = week,
                         greeting = greetingFor(profileName),
-                        dateLabel = longDate(today),
+                        dateLabel = longDate(LisbonTime.today()),
                         onSettings = { settings = true },
                         nasAlert = health.nasAlert,
-                        dayRows = todayRows(program, workout, nutri, today),
-                        next = upcoming?.let {
-                            NextMeal(
-                                title = it.recipeName,
-                                meta = "${upcomingMacros?.kcal?.toInt() ?: "—"} kcal · ${upcomingMacros?.protein_g?.toInt() ?: "—"} g",
-                                image = upcomingRecipe?.imageFile,
-                                fasting = fastingChip,
-                            )
-                        },
-                        onMeal = {
-                            upcoming?.let { nutriModel.openRecipe(it.recipeId, it.servings) }
-                            destination = Destination.NUTRI
-                        },
+                        dayRows = parts.filterNotNull().takeIf { it.isNotEmpty() }?.flatten(),
                         // Each module that is on shows its own card, in the order of Modules.all.
                         cards = {
                             modules.forEach { module ->
@@ -290,37 +246,13 @@ fun AppShell(
                         },
                     )
                 }
-                Destination.WORKOUT -> WorkoutScreen(
-                    state = workout,
-                    onStart = onStartWorkout,
-                    onFocus = onFocus,
-                    onToggle = onToggle,
-                    onBumpKg = onBumpKg,
-                    onBumpReps = onBumpReps,
-                    onLight = onLight,
-                    onStopRest = onStopRest,
-                    onPauseRest = onPauseRest,
-                    onFinish = onFinish,
-                    onCancel = onCancelWorkout,
-                    onResume = onResumeWorkout,
-                    onAddSet = onAddSet,
-                    onSkip = onSkip,
-                    onAddRest = onAddRest,
-                    onNotes = onNotes,
-                    onStartWork = onStartWork,
-                    onPauseWork = onPauseWork,
-                    onStopWork = onStopWork,
-                    onBackToList = onBackToList,
-                    onPickWorkout = onPickWorkout,
-                    onOpenEditor = onOpenEditor,
-                    onPlansChanged = onPlansChanged,
-                )
-                Destination.NUTRI -> NutriTab(nutriModel)
+                Destination.WORKOUT -> WorkoutModule.Screen(onClose = { destination = Destination.TODAY })
+                Destination.NUTRI -> NutriModule.Screen(onClose = { destination = Destination.TODAY })
                 Destination.MORE -> if (openModule != null) {
                     key(openModule.id) { openModule.Screen(onClose = closeModule) }
                 } else {
                     MoreScreen(
-                        modules = modules.map { module -> key(module.id) { module.moreEntry(module.moreNote()) } },
+                        modules = modules.filter { barPlace(it.id) == null }.map { module -> key(module.id) { module.moreEntry(module.moreNote()) } },
                         onModule = { id ->
                             controllers[id]?.openStart()
                             fromHome = false
@@ -331,15 +263,7 @@ fun AppShell(
                         syncError = health.nasAlert != null,
                     )
                 }
-                Destination.PROGRESS -> ProgressScreen(
-                    history = workout.history,
-                    program = workout.planId?.let { findProgram(it) },
-                    start = workout.startDate,
-                    onStart = {
-                        onStartWorkout()
-                        destination = Destination.WORKOUT
-                    },
-                )
+                Destination.PROGRESS -> ProgressTab(onStarted = { destination = Destination.WORKOUT })
             }
             // Workout notes (lighter session, plan changed, NAS restore) share the toast; the summary shows its own.
             val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && openModule?.hidesNavBar != true && !settings }
@@ -349,7 +273,7 @@ fun AppShell(
                 onDismiss = when {
                     healthNote != null -> onClearBanner
                     shellNote != null -> clearShellNote
-                    else -> onClearWorkoutBanner
+                    else -> workoutModel::clearBanner
                 },
                 error = healthNote != null && (health.bannerError || health.banner == health.lastError),
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
@@ -411,29 +335,6 @@ internal fun syncNote(health: UiState): String? = when {
     health.pendingCount > 0 -> "NAS: ${health.pendingCount} ${if (health.pendingCount == 1) "day" else "days"} to send"
     health.lastSuccess != null -> "NAS up to date"
     else -> null
-}
-
-/** Today's to-dos: the workout once one was started or done today, and the meals. */
-private fun todayRows(
-    program: com.myself.app.workout.TrainingProgram?,
-    workout: WorkoutUi,
-    nutri: com.myself.app.nutri.NutriUi,
-    today: LocalDate,
-): List<DayRow> {
-    val lines = mutableListOf<DayRow>()
-    // No weekday is a training day: the workout joins the day when you start one.
-    val day = today.toString()
-    val done = workout.history.any { it.finishedAt != null && it.date == day } ||
-        (workout.session.finishedAt != null && workout.session.date == day)
-    val started = workout.session.startedAt != null && workout.session.date == day
-    if (program != null && (done || started)) lines += DayRow("Workout", done)
-    val plan = nutri.plan
-    if (plan != null) {
-        com.myself.app.nutri.agenda(plan, today, nutri.todayChoice).forEach { meal ->
-            lines += DayRow(meal.title.ifBlank { meal.recipeName }, meal.key in nutri.eaten)
-        }
-    }
-    return lines
 }
 
 @Composable

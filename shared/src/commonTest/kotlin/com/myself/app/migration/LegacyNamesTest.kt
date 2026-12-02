@@ -3,6 +3,7 @@ package com.myself.app.migration
 import com.myself.app.lists.ListsBackup
 import com.myself.app.mind.MindBackup
 import com.myself.app.network.NetworkBackup
+import com.myself.app.nutri.NutriBackupSection
 import com.myself.app.tasks.TasksBackup
 import com.myself.app.lists.ListsStore
 import com.myself.app.lists.SOURCE_TMDB_MOVIE
@@ -177,8 +178,8 @@ class LegacyNamesTest {
         assertEquals("my-abc", old.activePlan?.planId)
         assertEquals("daily", old.valueOf(TasksBackup)?.tasks?.single()?.repeat)
         assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
-        assertEquals(FREE_MODE, old.nutri?.choices?.values?.single()?.mode)
-        assertEquals(listOf("2026-11-16|free|0|r1"), old.nutri?.eaten)
+        assertEquals(FREE_MODE, old.valueOf(NutriBackupSection)?.choices?.values?.single()?.mode)
+        assertEquals(listOf("2026-11-16|free|0|r1"), old.valueOf(NutriBackupSection)?.eaten)
 
         val text = encodeBackup(old)
         listOf("\"workouts\"", "\"mind\"", "\"network\"", "\"tasks\"", "\"lists\"", "\"kind\"").forEach { assertTrue(it in text, it) }

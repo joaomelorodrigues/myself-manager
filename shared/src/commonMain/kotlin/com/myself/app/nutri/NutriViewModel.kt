@@ -1,5 +1,6 @@
 package com.myself.app.nutri
 
+import com.myself.app.modules.ModuleController
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,7 @@ data class NutriUi(
 val NutriUi.selectedChoice: DayChoice get() = DayChoice(mode, windowStart, windowEnd)
 val NutriUi.isToday: Boolean get() = selectedDate == today
 
-class NutriViewModel(private val app: PlatformContext) : ViewModel() {
+class NutriViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
     private val _ui = MutableStateFlow(NutriUi())
     val ui: StateFlow<NutriUi> = _ui.asStateFlow()
 
@@ -82,6 +83,8 @@ class NutriViewModel(private val app: PlatformContext) : ViewModel() {
             }
         }
     }
+
+    override fun reload() = refresh()
 
     /** On resume: the clock, the date (after midnight) and anything changed elsewhere, e.g. a backup import. */
     fun refresh() {

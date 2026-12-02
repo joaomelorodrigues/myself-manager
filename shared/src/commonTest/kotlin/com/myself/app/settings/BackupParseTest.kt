@@ -1,5 +1,6 @@
 package com.myself.app.settings
 
+import com.myself.app.nutri.NutriBackupSection
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -48,7 +49,7 @@ class BackupParseTest {
         val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "workouts": []}""")
         assertEquals("Alex", file.profile.name)
         assertNull(file.activePlan)
-        assertNull(file.nutri)
+        assertNull(file.valueOf(NutriBackupSection))
     }
 
     @Test

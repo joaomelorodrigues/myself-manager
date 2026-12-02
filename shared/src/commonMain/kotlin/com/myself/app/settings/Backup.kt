@@ -5,8 +5,6 @@ import com.myself.app.platform.filesPath
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.Modules
-import com.myself.app.nutri.DayChoice
-import com.myself.app.nutri.NutriPrefs
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.CustomPlan
 import com.myself.app.workout.CustomPlanStore
@@ -26,20 +24,13 @@ import okio.Path
 
 const val BACKUP_VERSION = 2
 
-@Serializable
-data class NutriBackup(
-    val choices: Map<String, DayChoice> = emptyMap(),
-    val eaten: List<String> = emptyList(),
-    val shop: List<String> = emptyList(),
-)
-
 /**
  * One JSON file the person keeps. It is not uploaded.
  * The NAS password is left out; type it again after import.
- * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
+ * Version 1 files have no active plan; importing one keeps the phone's.
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Create my plan" have no `customPlans`; importing one keeps the plans on the phone.
- * The modules' fields ([Modules]: `tasks`, `lists`, `network`, `mind`) are in [parts], each read and
+ * The modules' fields ([Modules]: `nutri`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and
  * written by its module; a file without one (made before that module, or by a build without it)
  * leaves that module's data on the phone alone.
  * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
@@ -59,7 +50,6 @@ data class BackupFile(
     @JsonNames(LegacyBackupFields.WORKOUTS)
     val workouts: List<WorkoutSession> = emptyList(),
     val activePlan: ActivePlan? = null,
-    val nutri: NutriBackup? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in older files. */
     val customPlans: List<CustomPlan>? = null,
     /** The modules' fields, one per module that has one, after the fields above. */
@@ -89,11 +79,6 @@ fun exportBackup(context: PlatformContext, sections: List<BackupSection<*>> = Mo
         workouts = WorkoutStore(context.filesPath).list(),
         activePlan = WorkoutStore(context.filesPath).readActive(),
         customPlans = CustomPlanStore(context.filesPath).all(),
-        nutri = NutriBackup(
-            choices = NutriPrefs.choices(context),
-            eaten = NutriPrefs.eaten(context).sorted(),
-            shop = NutriPrefs.shop(context).sorted(),
-        ),
         parts = sections.map { it.export(context) },
     )
     return encodeBackup(file)
@@ -115,7 +100,7 @@ fun parseBackup(text: String, sections: List<BackupSection<*>> = Modules.backupS
         ?: throw BackupRejected("This file is not a Myself backup.")
     if (version < 1) throw BackupRejected("This file is not a Myself backup.")
     if (version > BACKUP_VERSION) throw BackupRejected("Backup from a newer version of the app. Update the app first.")
-    val known = setOf("profile", "workouts", "activePlan", "nutri", "customPlans") +
+    val known = setOf("profile", "workouts", "activePlan", "customPlans") +
         LegacyBackupFields.ALL + sections.flatMap { it.oldKeys + it.key }
     if (root.keys.none { it in known }) throw BackupRejected("The backup is empty. Nothing was changed.")
     return runCatching {
@@ -131,7 +116,6 @@ fun importBackup(context: PlatformContext, text: String, sections: List<BackupSe
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
     restoreWorkout(context.filesPath, file)
-    file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
     file.parts.forEach { it.restore(context) }
     return file
 }

@@ -4,6 +4,7 @@ import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.tasks.TasksModule
+import com.myself.app.workout.WorkoutModule
 import com.myself.app.platform.MemoryPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,8 +32,8 @@ class ModuleSwitchesTest {
 
     @Test
     fun idsAreUniqueAndEachModuleKeepsItsOwnBackupField() {
-        assertEquals(listOf("tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
-        assertEquals(listOf("tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
+        assertEquals(listOf("workout", "nutri", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
+        assertEquals(listOf("nutri", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
         assertTrue(ListsModule.backup in Modules.backupSections)
     }
 
@@ -41,5 +42,14 @@ class ModuleSwitchesTest {
         assertEquals(emptySet(), Modules.remindersOf(emptySet()))
         assertEquals(setOf(ReminderScheduler.ACTION_MIND, ReminderScheduler.ACTION_WELLBEING), Modules.remindersOf(setOf(MindModule.id)))
         assertEquals(emptySet(), Modules.remindersOf(setOf(ListsModule.id, TasksModule.id)))
+        assertEquals(
+            setOf(ReminderScheduler.ACTION_TRAIN, ReminderScheduler.ACTION_MORNING, ReminderScheduler.ACTION_REST),
+            Modules.remindersOf(setOf(WorkoutModule.id)),
+        )
+        // Bedtime belongs to no module: it stays with every module off.
+        assertFalse(ReminderScheduler.ACTION_BED in Modules.remindersOf(Modules.all.map { it.id }.toSet()))
+        // Nothing is owned twice.
+        val owned = Modules.all.flatMap { it.reminders }
+        assertEquals(owned.size, owned.toSet().size)
     }
 }

@@ -32,6 +32,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import com.myself.app.mind.MindHomeCard
+import com.myself.app.nutri.NextMeal
+import com.myself.app.nutri.NutriHomeCard
+import com.myself.app.nutri.NutriModule
+import com.myself.app.workout.WorkoutModule
 import com.myself.app.modules.Modules
 import com.myself.app.network.NetworkHomeCard
 import com.myself.app.vitals.TodayVitals
@@ -75,7 +79,8 @@ class UiShots {
 
     @Test
     fun more() = shot("more") {
-        MoreScreen(modules = Modules.all.map { it.moreEntry() }, onModule = {}, onSettings = {})
+        // Workout and Nutrition have their place in the bar, not in More.
+        MoreScreen(modules = (Modules.all - WorkoutModule - NutriModule).map { it.moreEntry() }, onModule = {}, onSettings = {})
     }
 
     @Test
@@ -83,22 +88,24 @@ class UiShots {
         val today = LocalDate.parse("2026-11-11")
         val monday = WorkoutSession(date = "2026-11-09", week = 1, day = "UA", finishedAt = "2026-11-09T19:00:00Z")
         HomeScreen(
-            week = weekStrip(today, listOf(monday), hasPlan = true),
             greeting = "Good morning",
             dateLabel = "Monday, 9 November",
-            next = NextMeal(
-                "Overnight oats de skyr e frutos vermelhos",
-                "527 kcal · 29 g",
-                "img/overnight-oats-skyr.jpg",
-                fasting = "16:8 · Fasting",
-            ),
             onSettings = {},
             dayRows = listOf(
                 DayRow("Workout", false),
                 DayRow("Lunch", true),
-                DayRow("Mind", false),
+                DayRow("Dinner", false),
             ),
         ) {
+            WeekMarks(weekStrip(today, listOf(monday), hasPlan = true))
+            NutriHomeCard(
+                NextMeal(
+                    "Overnight oats de skyr e frutos vermelhos",
+                    "527 kcal · 29 g",
+                    "img/overnight-oats-skyr.jpg",
+                    fasting = "16:8 · Fasting",
+                ),
+            ) {}
             NetworkHomeCard(
                 listOf(
                     com.myself.app.network.FollowUp("1", "Marta Silva", 74),
@@ -117,13 +124,13 @@ class UiShots {
     @Test
     fun todayNoPlan() = shot("home-no-plan") {
         HomeScreen(
-            week = emptyList(),
             greeting = "Good afternoon, Ana",
             dateLabel = "Thursday, 12 November",
-            next = NextMeal("Chicken with rice and broccoli", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg"),
             onSettings = {},
             dayRows = listOf(DayRow("Lunch", true), DayRow("Snack", false), DayRow("Dinner", false)),
-        )
+        ) {
+            NutriHomeCard(NextMeal("Chicken with rice and broccoli", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg")) {}
+        }
     }
 
     @Test

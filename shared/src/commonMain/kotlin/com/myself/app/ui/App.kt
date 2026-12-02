@@ -20,7 +20,9 @@ import com.myself.app.platform.openBatteryOptimizationSettings
 import com.myself.app.platform.openHealthInstall
 import com.myself.app.platform.openHealthSettings
 import com.myself.app.settings.ProfileStore
-import com.myself.app.workout.WorkoutViewModel
+import com.myself.app.modules.moduleSwitches
+import com.myself.app.workout.WorkoutModule
+import com.myself.app.workout.workoutModel
 import com.myself.app.workout.canResume
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.Dispatchers
@@ -61,9 +63,9 @@ object AppEvents {
 fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     val context = LocalPlatformContext.current
     val model: HealthViewModel = viewModel { HealthViewModel(context.appContext) }
-    val workout: WorkoutViewModel = viewModel { WorkoutViewModel(context.appContext) }
+    // The same model as Workout's page: one per app.
+    val workout = workoutModel()
     val state by model.ui.collectAsState()
-    val workoutState by workout.ui.collectAsState()
     val scope = rememberCoroutineScope()
 
     LifecycleResumeEffect(model) {
@@ -87,6 +89,8 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
     }
     LaunchedEffect(workout) {
         AppEvents.openWorkout.collect {
+            // A reminder from before Workout was turned off opens nothing.
+            if (!context.moduleSwitches().isOn(WorkoutModule.id)) return@collect
             if (canResume(workout.ui.value.session)) workout.resumeWorkout() else workout.startWorkout()
         }
     }
@@ -103,8 +107,6 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
         }
         AppShell(
             health = state,
-            workout = workoutState,
-            onStartWorkout = { workout.startWorkout() },
             onGrant = onRequestHealthAccess,
             onHealthSettings = { openHealthSettings(context) },
             onInstall = { openHealthInstall(context) },
@@ -121,33 +123,9 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
             onSave = { url, user, password, folder, trust, device ->
                 model.saveSettings(url, user, password, folder, trust, device)
             },
-            onFocus = { workout.focusExercise(it) },
-            onToggle = workout::toggleSet,
-            onBumpKg = workout::bumpKg,
-            onBumpReps = workout::bumpReps,
-            onLight = workout::setLight,
-            onStopRest = workout::stopRest,
-            onPauseRest = workout::pauseRest,
-            onFinish = workout::finish,
-            onBackToList = { workout.backToList() },
-            onPickWorkout = workout::chooseWorkout,
-            onCancelWorkout = { workout.cancelWorkout() },
-            onResumeWorkout = { workout.resumeWorkout() },
-            onAddSet = workout::addSet,
-            onSkip = workout::skipExercise,
-            onAddRest = workout::addRest,
-            onNotes = workout::setNotes,
-            onStartWork = workout::startWork,
-            onPauseWork = workout::pauseWork,
-            onStopWork = workout::stopWork,
             onClearBanner = model::clearBanner,
-            onClearWorkoutBanner = workout::clearBanner,
-            onImported = {
-                model.refresh()
-                workout.reload()
-            },
-            onOpenEditor = { workout.openEditor() },
-            onPlansChanged = { workout.refreshPlan() },
+            // The modules (Workout among them) read their own data again in the shell.
+            onImported = { model.refresh() },
         )
     }
 }

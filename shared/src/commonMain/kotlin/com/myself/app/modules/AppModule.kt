@@ -3,6 +3,7 @@ package com.myself.app.modules
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.myself.app.settings.BackupSection
+import com.myself.app.ui.DayRow
 import org.jetbrains.compose.resources.DrawableResource
 
 /**
@@ -53,6 +54,14 @@ interface AppModule {
      */
     @Composable
     fun HomeCard(open: () -> Unit)
+
+    /**
+     * Its lines in "Your day" on Home (the workout, the meals), each ticked once done: empty on a
+     * day with nothing, null for a module that has no part in the day. Home leaves "Your day" out
+     * when no module that is on has a part in it.
+     */
+    @Composable
+    fun todayRows(): List<DayRow>? = null
 }
 
 /** What the app shell asks of a module while the app runs. */
