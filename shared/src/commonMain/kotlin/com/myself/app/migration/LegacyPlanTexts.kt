@@ -184,7 +184,7 @@ private fun TrainingProgram.allExercises(): List<PlanExercise> =
 /** Each built-in exercise by id, from any built-in plan, as the plans name it now. */
 private val builtInExercises: Map<String, PlanExercise> by lazy {
     buildMap {
-        ALL_PROGRAMS.forEach { program -> program.allExercises().forEach { putIfAbsent(it.id, it) } }
+        ALL_PROGRAMS.forEach { program -> program.allExercises().forEach { getOrPut(it.id) { it } } }
     }
 }
 
@@ -192,8 +192,8 @@ private val builtInTitles: Map<String, String> by lazy {
     buildMap {
         ALL_PROGRAMS.forEach { program ->
             program.allExercises().forEach { exercise ->
-                putIfAbsent(exercise.id, exercise.title)
-                putIfAbsent(exercise.substitute.id, exercise.substitute.title)
+                getOrPut(exercise.id) { exercise.title }
+                getOrPut(exercise.substitute.id) { exercise.substitute.title }
             }
         }
     }
