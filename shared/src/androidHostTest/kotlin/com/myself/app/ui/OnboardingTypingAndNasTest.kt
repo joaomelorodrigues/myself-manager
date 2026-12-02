@@ -17,6 +17,7 @@ import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.sync.NasSignIn
 import com.myself.app.ui.theme.HealthSyncTheme
+import com.myself.app.workout.simpleMessage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -62,43 +63,43 @@ class OnboardingTypingAndNasTest {
     fun weightAndHeightCanBeTypedAndThePickersFollow() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, OnboardingStep.Weight, today, FakeNas { NasSignIn.Success("") }) } }
-        rule.onNodeWithContentDescription("Peso em quilos").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Weight in kilograms").assertDoesNotExist()
 
         // Tapping the big number turns it into a field holding the same value.
         tap("70")
-        assertEquals("70", fieldText("Peso em quilos"))
-        rule.onNodeWithText("Entre 30 e 200 kg").assertExists()
+        assertEquals("70", fieldText("Weight in kilograms"))
+        rule.onNodeWithText("Between 30 and 200 kg").assertExists()
 
-        type("Peso em quilos", "74,3")
-        assertEquals("74,5 kg", state("Peso")) // the ruler moves to the nearest half kilo
-        type("Peso em quilos", "250")
-        rule.onNodeWithText("O peso vai de 30 a 200 kg.").assertExists()
-        assertEquals("74,5 kg", state("Peso")) // a number out of range does not move it
-        type("Peso em quilos", "25")
-        rule.onNodeWithText("Entre 30 e 200 kg").assertExists() // could still be on its way
-        tap("Continuar")
-        rule.onNodeWithText("O peso vai de 30 a 200 kg.").assertExists() // so "Continuar" says why
-        rule.onNodeWithContentDescription("Passo 4 de 7").assertExists()
+        type("Weight in kilograms", "74.3")
+        assertEquals("74.5 kg", state("Weight")) // the ruler moves to the nearest half kilo
+        type("Weight in kilograms", "250")
+        rule.onNodeWithText("Weight must be 30 to 200 kg.").assertExists()
+        assertEquals("74.5 kg", state("Weight")) // a number out of range does not move it
+        type("Weight in kilograms", "25")
+        rule.onNodeWithText("Between 30 and 200 kg").assertExists() // could still be on its way
+        tap("Continue")
+        rule.onNodeWithText("Weight must be 30 to 200 kg.").assertExists() // so "Continue" says why
+        rule.onNodeWithContentDescription("Step 4 of 7").assertExists()
 
-        type("Peso em quilos", "81.5")
-        assertEquals("81,5 kg", state("Peso"))
+        type("Weight in kilograms", "81.5")
+        assertEquals("81.5 kg", state("Weight"))
         tap("OK")
-        rule.onNodeWithContentDescription("Peso em quilos").assertDoesNotExist()
-        rule.onNodeWithText("81,5").assertExists()
-        tap("Continuar")
+        rule.onNodeWithContentDescription("Weight in kilograms").assertDoesNotExist()
+        rule.onNodeWithText("81.5").assertExists()
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Passo 5 de 7").assertExists()
-        tap("escreve a altura")
-        assertEquals("170", fieldText("Altura em centímetros"))
-        type("Altura em centímetros", "1")
-        assertEquals("170 cm", state("Altura"))
-        type("Altura em centímetros", "183")
-        assertEquals("183 cm", state("Altura")) // the wheel turns to it
-        tap("Continuar") // straight from the field
+        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
+        tap("type your height")
+        assertEquals("170", fieldText("Height in centimetres"))
+        type("Height in centimetres", "1")
+        assertEquals("170 cm", state("Height"))
+        type("Height in centimetres", "183")
+        assertEquals("183 cm", state("Height")) // the wheel turns to it
+        tap("Continue") // straight from the field
 
-        rule.onNodeWithContentDescription("Passo 6 de 7").assertExists()
-        tap("Saltar")
-        tap("Começar")
+        rule.onNodeWithContentDescription("Step 6 of 7").assertExists()
+        tap("Skip")
+        tap("Start")
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
         assertEquals("81.5", saved.weightKg)
@@ -108,18 +109,18 @@ class OnboardingTypingAndNasTest {
     @Test
     fun movingTheRulerOrTheWheelByHandClosesTheField() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Weight, today, FakeNas { NasSignIn.Success("") }) } }
-        tap("escreve o peso")
-        type("Peso em quilos", "90")
-        setProgress("Peso", 92.5f)
-        rule.onNodeWithContentDescription("Peso em quilos").assertDoesNotExist()
-        rule.onNodeWithText("92,5").assertExists()
-        tap("Continuar")
+        tap("type your weight")
+        type("Weight in kilograms", "90")
+        setProgress("Weight", 92.5f)
+        rule.onNodeWithContentDescription("Weight in kilograms").assertDoesNotExist()
+        rule.onNodeWithText("92.5").assertExists()
+        tap("Continue")
 
-        tap("escreve a altura")
-        type("Altura em centímetros", "190")
-        setProgress("Altura", 40f) // 160 cm
-        rule.onNodeWithContentDescription("Altura em centímetros").assertDoesNotExist()
-        assertEquals("160 cm", state("Altura"))
+        tap("type your height")
+        type("Height in centimetres", "190")
+        setProgress("Height", 40f) // 160 cm
+        rule.onNodeWithContentDescription("Height in centimetres").assertDoesNotExist()
+        assertEquals("160 cm", state("Height"))
     }
 
     @Test
@@ -134,29 +135,29 @@ class OnboardingTypingAndNasTest {
         }
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, OnboardingStep.Nas, today, nas) } }
         // The keyboard capitalised the first letter: still accepted, stored in lowercase.
-        rule.onNodeWithText("Endereço do NAS").performTextInput("Https://nas.example.com:5001")
-        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
-        rule.onNodeWithText("Palavra-passe DSM").performTextInput("segredo")
-        tap("Ligar e começar")
+        rule.onNodeWithText("NAS address").performTextInput("Https://nas.example.com:5001")
+        rule.onNodeWithText("DSM username").performTextInput("alex")
+        rule.onNodeWithText("DSM password").performTextInput("secret")
+        tap("Connect and start")
 
         assertEquals("https://nas.example.com:5001", nas.saved.baseUrl)
         assertEquals("alex", nas.saved.username)
-        assertEquals("segredo", nas.saved.password)
+        assertEquals("secret", nas.saved.password)
         assertEquals("/MyHealth", nas.saved.baseFolder)
-        rule.onNodeWithText("Escreve o código da app de autenticação", substring = true).assertExists()
-        rule.onNodeWithText("Confirmar código").assertIsNotEnabled()
+        rule.onNodeWithText("Type the code from your authenticator app", substring = true).assertExists()
+        rule.onNodeWithText("Confirm code").assertIsNotEnabled()
         assertFalse(done)
 
         code("111111")
-        rule.onNodeWithText("Confirmar código").assertIsEnabled()
-        tap("Confirmar código")
-        rule.onNodeWithText("Esse código não foi aceite", substring = true).assertExists()
-        assertEquals("", fieldText("Código de 6 dígitos"))
+        rule.onNodeWithText("Confirm code").assertIsEnabled()
+        tap("Confirm code")
+        rule.onNodeWithText("That code wasn't accepted", substring = true).assertExists()
+        assertEquals("", fieldText("6-digit code"))
         assertFalse(done)
 
         code("123456")
-        tap("Confirmar código")
-        rule.onNodeWithText("Ligado ao NAS").assertExists()
+        tap("Confirm code")
+        rule.onNodeWithText("Connected to the NAS").assertExists()
         rule.mainClock.advanceTimeBy(1500)
         rule.waitForIdle()
         assertTrue(done)
@@ -165,7 +166,7 @@ class OnboardingTypingAndNasTest {
     }
 
     @Test
-    fun nasErrorsAreInPlainPortugueseWithTryAgainAndNotNow() {
+    fun nasErrorsAreInPlainWordsWithTryAgainAndNotNow() {
         var done = false
         val gate = CompletableDeferred<NasSignIn>()
         var calls = 0
@@ -174,24 +175,25 @@ class OnboardingTypingAndNasTest {
             if (calls == 1) gate.await() else NasSignIn.Failed("Synology login failed: wrong username or password.")
         }
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, OnboardingStep.Nas, today, nas) } }
-        rule.onNodeWithText("Endereço do NAS").performTextInput("https://nas.example.com:5001")
-        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
-        rule.onNodeWithText("Palavra-passe DSM").performTextInput("errada")
-        tap("Ligar e começar")
+        rule.onNodeWithText("NAS address").performTextInput("https://nas.example.com:5001")
+        rule.onNodeWithText("DSM username").performTextInput("alex")
+        rule.onNodeWithText("DSM password").performTextInput("wrong")
+        tap("Connect and start")
 
-        rule.onNodeWithText("A ligar ao NAS…").assertExists()
-        rule.onNodeWithText("A ligar ao NAS…").assertIsNotEnabled()
+        rule.onNodeWithText("Connecting to the NAS…").assertExists()
+        rule.onNodeWithText("Connecting to the NAS…").assertIsNotEnabled()
         gate.complete(
             NasSignIn.Failed("Could not reach the NAS. It is only available on home Wi-Fi or while OpenVPN is connected.", unreachable = true),
         )
         rule.waitForIdle()
-        rule.onNodeWithText("O NAS não está acessível. Os dados ficam no telemóvel.").assertExists()
+        // The plain wording is simpleMessage's (Workout's); the screen shows it in place of DSM's.
+        rule.onNodeWithText(simpleMessage("Could not reach the NAS. It is only available on home Wi-Fi or while OpenVPN is connected.")).assertExists()
 
-        tap("Tentar outra vez")
-        rule.onNodeWithText("O NAS não aceitou o nome ou a palavra-passe.").assertExists()
+        tap("Try again")
+        rule.onNodeWithText(simpleMessage("Synology login failed: wrong username or password.")).assertExists()
         assertFalse(done)
 
-        tap("Agora não")
+        tap("Not now")
         assertTrue(done)
         assertEquals(listOf<String?>(null, null), nas.codes)
         // What was typed stays saved, for Settings to finish the connection later.
@@ -202,16 +204,16 @@ class OnboardingTypingAndNasTest {
     fun backFromTheCodeShowsTheFormAgain() {
         val nas = FakeNas { NasSignIn.OtpRequired("Synology needs a one-time code.", revoked = false) }
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, today, nas) } }
-        rule.onNodeWithText("Endereço do NAS").performTextInput("https://nas.example.com:5001")
-        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
-        rule.onNodeWithText("Palavra-passe DSM").performTextInput("segredo")
-        tap("Ligar e começar")
-        rule.onNodeWithContentDescription("Código de 6 dígitos").assertExists()
+        rule.onNodeWithText("NAS address").performTextInput("https://nas.example.com:5001")
+        rule.onNodeWithText("DSM username").performTextInput("alex")
+        rule.onNodeWithText("DSM password").performTextInput("secret")
+        tap("Connect and start")
+        rule.onNodeWithContentDescription("6-digit code").assertExists()
 
-        tap("Alterar os dados do NAS")
-        rule.onNodeWithContentDescription("Código de 6 dígitos").assertDoesNotExist()
-        rule.onNodeWithText("Ligar e começar").assertIsEnabled()
-        rule.onNodeWithContentDescription("Passo 7 de 7").assertExists()
+        tap("Change the NAS details")
+        rule.onNodeWithContentDescription("6-digit code").assertDoesNotExist()
+        rule.onNodeWithText("Connect and start").assertIsEnabled()
+        rule.onNodeWithContentDescription("Step 7 of 7").assertExists()
     }
 
     private fun state(label: String): String =
@@ -231,7 +233,7 @@ class OnboardingTypingAndNasTest {
         rule.onNodeWithContentDescription(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     private fun code(digits: String) {
-        rule.onNodeWithContentDescription("Código de 6 dígitos").performTextInput(digits)
+        rule.onNodeWithContentDescription("6-digit code").performTextInput(digits)
         rule.waitForIdle()
     }
 

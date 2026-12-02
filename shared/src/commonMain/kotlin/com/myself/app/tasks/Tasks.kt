@@ -1,12 +1,12 @@
 package com.myself.app.tasks
 
-import com.myself.app.platform.monthValue
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.plusMonths
 import com.myself.app.platform.plusWeeks
 import com.myself.app.platform.plusYears
 import com.myself.app.platform.stripAccents
-import com.myself.app.platform.value
+import com.myself.app.ui.shortDate
+import com.myself.app.ui.weekdayName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.serialization.Serializable
@@ -65,23 +65,23 @@ data class TasksFile(
 
 /** How often a task comes back: key to label. */
 val REPEATS: List<Pair<String, String>> = listOf(
-    "daily" to "Todos os dias",
-    "weekly" to "Todas as semanas",
-    "monthly" to "Todos os meses",
-    "yearly" to "Todos os anos",
+    "daily" to "Every day",
+    "weekly" to "Every week",
+    "monthly" to "Every month",
+    "yearly" to "Every year",
 )
 
 /** Key to label, highest first. */
 val PRIORITIES: List<Pair<String, String>> = listOf(
-    "high" to "Alta",
-    "medium" to "Média",
-    "low" to "Baixa",
+    "high" to "High",
+    "medium" to "Medium",
+    "low" to "Low",
 )
 
 /** The sections a new project starts with: enough for a board. */
-val DEFAULT_SECTIONS: List<String> = listOf("Por fazer", "Em curso", "Feito")
+val DEFAULT_SECTIONS: List<String> = listOf("To do", "In progress", "Done")
 
-fun repeatLabel(key: String?): String = REPEATS.firstOrNull { it.first == key }?.second ?: "Nunca"
+fun repeatLabel(key: String?): String = REPEATS.firstOrNull { it.first == key }?.second ?: "Never"
 
 fun priorityLabel(key: String?): String? = PRIORITIES.firstOrNull { it.first == key }?.second
 
@@ -98,19 +98,13 @@ fun dueTone(due: LocalDate, today: LocalDate): DueTone = when {
     else -> DueTone.LATER
 }
 
-private val SHORT_MONTHS = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
-private val WEEKDAYS = listOf("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
-
-/** "Hoje", "Amanhã", "Ontem", the weekday within the next six days, else "14 nov" (with the year when it is another one). */
-fun dueLabel(due: LocalDate, today: LocalDate): String = when (val days = today.daysUntil(due)) {
-    0 -> "Hoje"
-    1 -> "Amanhã"
-    -1 -> "Ontem"
-    in 2..6 -> WEEKDAYS[due.dayOfWeek.value - 1]
-    else -> {
-        val day = "${due.day} ${SHORT_MONTHS[due.monthValue - 1]}"
-        if (due.year == today.year) day else "$day ${due.year}"
-    }
+/** "Today", "Tomorrow", "Yesterday", the weekday within the next six days, else "14 Nov" (with the year when it is another one). */
+fun dueLabel(due: LocalDate, today: LocalDate): String = when (today.daysUntil(due)) {
+    0 -> "Today"
+    1 -> "Tomorrow"
+    -1 -> "Yesterday"
+    in 2..6 -> weekdayName(due)
+    else -> if (due.year == today.year) shortDate(due).removeSuffix(" ${due.year}") else shortDate(due)
 }
 
 /**
@@ -133,16 +127,16 @@ fun nextDue(due: LocalDate, repeat: String, today: LocalDate): LocalDate? {
 
 // ---------------------------------------------------------------- My tasks
 
-/** The groups of "As minhas tarefas", by due day. */
+/** The groups of "My tasks", by due day. */
 enum class Bucket(val title: String) {
-    TODAY("Fazer hoje"),
-    WEEK("Fazer esta semana"),
-    LATER("Fazer mais tarde"),
-    NO_DATE("Sem prazo"),
-    DONE("Concluídas"),
+    TODAY("Do today"),
+    WEEK("Do this week"),
+    LATER("Do later"),
+    NO_DATE("No due date"),
+    DONE("Completed"),
 }
 
-/** Late tasks stay under "Fazer hoje" (their day shows in coral); "esta semana" is the next seven days. */
+/** Late tasks stay under "Do today" (their day shows in coral); "this week" is the next seven days. */
 fun bucketOf(due: LocalDate?, today: LocalDate): Bucket = when {
     due == null -> Bucket.NO_DATE
     due <= today -> Bucket.TODAY
@@ -155,7 +149,7 @@ data class TaskGroup(val bucket: Bucket, val tasks: List<Task>)
 /**
  * Open tasks grouped by due day, earliest first, and in their own order within a day. Empty groups
  * are left out. [keep] are tasks completed a moment ago on this screen: they stay in place, ticked,
- * so the tick can be seen (and undone). [showDone] adds "Concluídas", latest first.
+ * so the tick can be seen (and undone). [showDone] adds "Completed", latest first.
  */
 fun myTasks(tasks: List<Task>, today: LocalDate, showDone: Boolean = false, keep: Set<String> = emptySet()): List<TaskGroup> {
     val shown = tasks.filter { !it.done || it.id in keep }
@@ -168,7 +162,7 @@ fun myTasks(tasks: List<Task>, today: LocalDate, showDone: Boolean = false, keep
     return if (done.isEmpty()) open else open + TaskGroup(Bucket.DONE, done)
 }
 
-/** "Concluídas" in "As minhas tarefas" shows the latest ones; the rest stay in their projects and in the search. */
+/** "Completed" in "My tasks" shows the latest ones; the rest stay in their projects and in the search. */
 const val DONE_SHOWN = 100
 
 /** A task on the home screen: due today or late. */
@@ -207,15 +201,15 @@ fun openCount(tasks: List<Task>, projectId: String): Int = tasks.count { it.proj
 
 fun doneCount(tasks: List<Task>, projectId: String): Int = tasks.count { it.projectId == projectId && it.done }
 
-/** "3 por fazer · 12 concluídas", for a project's row. */
+/** "3 to do · 12 completed", for a project's row. */
 fun projectSummary(tasks: List<Task>, projectId: String): String {
     val open = openCount(tasks, projectId)
     val done = doneCount(tasks, projectId)
     val left = when (open) {
-        0 -> if (done == 0) "Sem tarefas" else "Tudo feito"
-        else -> "$open por fazer"
+        0 -> if (done == 0) "No tasks" else "All done"
+        else -> "$open to do"
     }
-    return if (done == 0) left else "$left · $done ${if (done == 1) "concluída" else "concluídas"}"
+    return if (done == 0) left else "$left · $done completed"
 }
 
 // ---------------------------------------------------------------- Search

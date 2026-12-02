@@ -79,13 +79,13 @@ private class ProjectAsks(
 )
 
 /**
- * One project: its sections as a list ("Lista") or as columns side by side ("Quadro"). A task is
+ * One project: its sections as a list ("List") or as columns side by side ("Board"). A task is
  * added to a section from the row under it; holding a task moves it up, down or to another section.
  */
 @Composable
 internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on: TasksActions, onBack: () -> Unit) {
     if (project == null) {
-        NotFound("Projeto não encontrado.", onBack)
+        NotFound("Project not found.", onBack)
         return
     }
     var menu by remember { mutableStateOf(false) }
@@ -118,21 +118,21 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
             }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções do projeto", tint = TextPrimary)
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Project options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("project-menu")) {
-                    AppMenuItem("Editar projeto", icon = Res.drawable.ic_edit, detail = "Nome e cor", onClick = {
+                    AppMenuItem("Edit project", icon = Res.drawable.ic_edit, detail = "Name and colour", onClick = {
                         menu = false
                         editing = true
                     })
-                    AppMenuItem("Nova secção", icon = Res.drawable.ic_add, onClick = {
+                    AppMenuItem("New section", icon = Res.drawable.ic_add, onClick = {
                         menu = false
                         newSection = true
                     })
                     AppMenuItem(
-                        if (state.showDone) "Esconder concluídas" else "Mostrar concluídas",
+                        if (state.showDone) "Hide completed" else "Show completed",
                         icon = Res.drawable.ic_check,
-                        detail = if (done == 0) "Ainda nenhuma" else null,
+                        detail = if (done == 0) "None yet" else null,
                         enabled = done > 0 || state.showDone,
                         onClick = {
                             menu = false
@@ -140,7 +140,7 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
                         },
                     )
                     AppMenuDivider()
-                    AppMenuItem("Apagar projeto", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+                    AppMenuItem("Delete project", icon = Res.drawable.ic_delete, destructive = true, onClick = {
                         menu = false
                         deleting = true
                     })
@@ -149,7 +149,7 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
             CloseButton(onClick = onBack)
         }
         SegmentedTabs(
-            items = listOf("Lista", "Quadro"),
+            items = listOf("List", "Board"),
             selected = state.projectView,
             onSelect = on::projectView,
             modifier = Modifier.padding(top = 12.dp),
@@ -160,7 +160,7 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
             } else {
                 ProjectList(state, project, sections, today, on, asks)
                 AddFab(
-                    label = "Nova tarefa",
+                    label = "New task",
                     onClick = { on.startAdd(project.id, project.sections.firstOrNull()?.id) },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag("add-fab"),
                 )
@@ -169,8 +169,8 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
     }
     if (editing) {
         ProjectDialog(
-            title = "Editar projeto",
-            confirm = "Guardar",
+            title = "Edit project",
+            confirm = "Save",
             initialName = project.name,
             initialColor = project.color,
             onDismiss = { editing = false },
@@ -182,9 +182,9 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
     }
     if (newSection) {
         NameDialog(
-            title = "Nova secção",
-            label = "Nome da secção",
-            confirm = "Criar",
+            title = "New section",
+            label = "Section name",
+            confirm = "Create",
             onDismiss = { newSection = false },
             onConfirm = { name ->
                 newSection = false
@@ -194,9 +194,9 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
     }
     renaming?.let { section ->
         NameDialog(
-            title = "Mudar nome",
-            label = "Nome da secção",
-            confirm = "Guardar",
+            title = "Rename",
+            label = "Section name",
+            confirm = "Save",
             initial = section.name,
             onDismiss = { renaming = null },
             onConfirm = { name ->
@@ -209,11 +209,11 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
         val count = state.tasks.count { it.projectId == project.id && sectionOf(it, project) == section.id }
         val heir = project.sections.firstOrNull { it.id != section.id }?.name.orEmpty()
         DeleteDialog(
-            title = "Apagar ${section.name}?",
+            title = "Delete ${section.name}?",
             body = when (count) {
-                0 -> "A secção está vazia."
-                1 -> "A tarefa desta secção passa para $heir."
-                else -> "As $count tarefas desta secção passam para $heir."
+                0 -> "The section is empty."
+                1 -> "Its task moves to $heir."
+                else -> "Its $count tasks move to $heir."
             },
             onDismiss = { droppingSection = null },
             onConfirm = {
@@ -224,8 +224,8 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
     }
     droppingTask?.let { task ->
         DeleteDialog(
-            title = "Apagar esta tarefa?",
-            body = "${task.name.ifBlank { "A tarefa" }} sai deste telemóvel.",
+            title = "Delete this task?",
+            body = "${task.name.ifBlank { "The task" }} is removed from this phone.",
             onDismiss = { droppingTask = null },
             onConfirm = {
                 droppingTask = null
@@ -236,11 +236,11 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
     if (deleting) {
         val count = state.tasks.count { it.projectId == project.id }
         DeleteDialog(
-            title = "Apagar este projeto?",
+            title = "Delete this project?",
             body = when (count) {
-                0 -> "${project.name} sai deste telemóvel."
-                1 -> "${project.name} e a sua tarefa saem deste telemóvel."
-                else -> "${project.name} e as suas $count tarefas saem deste telemóvel."
+                0 -> "${project.name} is removed from this phone."
+                1 -> "${project.name} and its task are removed from this phone."
+                else -> "${project.name} and its $count tasks are removed from this phone."
             },
             onDismiss = { deleting = false },
             onConfirm = {
@@ -269,13 +269,13 @@ private fun ProjectList(
             val section = group.section
             val key = "section-${section.id}"
             val open = key !in state.collapsed
-            item(key = "titulo-$key") {
+            item(key = "title-$key") {
                 GroupHeader(section.name, group.tasks.count { !it.done }, open, { on.toggleGroup(key) }, Modifier.padding(top = 4.dp)) {
-                    SectionMenu(project, section, sectionIndex, before = "Mover para cima", after = "Mover para baixo", on = on, asks = asks)
+                    SectionMenu(project, section, sectionIndex, before = "Move up", after = "Move down", on = on, asks = asks)
                 }
             }
             if (open) {
-                // The last row of the card is "Adicionar tarefa".
+                // The last row of the card is "Add task".
                 val rows = group.tasks.size + 1
                 itemsIndexed(group.tasks, key = { _, task -> "$key-${task.id}" }) { index, task ->
                     GroupSlice(index, rows, Modifier.animateItem()) {
@@ -291,7 +291,7 @@ private fun ProjectList(
                         TaskMenu(menu, { menu = false }, task, project, state.file, on) { asks.deleteTask(task) }
                     }
                 }
-                item(key = "juntar-$key") {
+                item(key = "add-$key") {
                     GroupSlice(rows - 1, rows) {
                         AddTaskRow(Modifier.testTag("add-to-${section.name}")) { on.startAdd(project.id, section.id) }
                     }
@@ -305,20 +305,20 @@ private fun ProjectList(
             ) {
                 Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Nova secção")
+                Text("New section")
             }
         }
         if (done > 0) {
             item(key = "done") {
                 TextButton(onClick = { on.showDone(!state.showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                    Text(if (state.showDone) "Esconder concluídas" else "Mostrar concluídas ($done)", color = Lilac)
+                    Text(if (state.showDone) "Hide completed" else "Show completed ($done)", color = Lilac)
                 }
             }
         }
         if (sections.any { it.tasks.isNotEmpty() }) {
-            item(key = "dica") {
+            item(key = "tip") {
                 Text(
-                    "Mantém o dedo numa tarefa para a mover ou apagar.",
+                    "Press and hold a task to move or delete it.",
                     color = TextTertiary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
@@ -376,7 +376,7 @@ private fun ProjectBoard(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                         Spacer(Modifier.weight(1f))
-                        SectionMenu(project, section, sectionIndex, before = "Mover para a esquerda", after = "Mover para a direita", on = on, asks = asks)
+                        SectionMenu(project, section, sectionIndex, before = "Move left", after = "Move right", on = on, asks = asks)
                     }
                     Column(
                         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -402,7 +402,7 @@ private fun ProjectBoard(
         ) {
             Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Nova secção")
+            Text("New section")
         }
     }
 }
@@ -424,8 +424,8 @@ private fun BoardCard(
                 Modifier
                     .fillMaxWidth()
                     .combinedClickable(
-                        onClickLabel = "Abrir tarefa",
-                        onLongClickLabel = "Mover ou apagar",
+                        onClickLabel = "Open task",
+                        onLongClickLabel = "Move or delete",
                         onLongClick = { held = true },
                         onClick = onOpen,
                     )
@@ -435,7 +435,7 @@ private fun BoardCard(
                 CheckCircle(task.done, tickLabel(task), onToggle, Modifier.padding(top = 2.dp))
                 Column(Modifier.weight(1f).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        task.name.ifBlank { "Sem nome" },
+                        task.name.ifBlank { "Untitled" },
                         color = if (task.done) TextTertiary else TextPrimary,
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 3,
@@ -464,11 +464,11 @@ private fun TaskMenu(
     onDelete: () -> Unit,
 ) {
     AppMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("task-menu"), offset = DpOffset(48.dp, (-8).dp)) {
-        AppMenuItem("Mover para cima", icon = Res.drawable.ic_arrow_up, enabled = TaskEdits.canMove(file, task.id, -1), onClick = {
+        AppMenuItem("Move up", icon = Res.drawable.ic_arrow_up, enabled = TaskEdits.canMove(file, task.id, -1), onClick = {
             onDismiss()
             on.move(task.id, -1)
         })
-        AppMenuItem("Mover para baixo", icon = Res.drawable.ic_arrow_down, enabled = TaskEdits.canMove(file, task.id, 1), onClick = {
+        AppMenuItem("Move down", icon = Res.drawable.ic_arrow_down, enabled = TaskEdits.canMove(file, task.id, 1), onClick = {
             onDismiss()
             on.move(task.id, 1)
         })
@@ -476,13 +476,13 @@ private fun TaskMenu(
         val others = project.sections.filter { it.id != current }
         if (others.isNotEmpty()) AppMenuDivider()
         others.forEach { section ->
-            AppMenuItem("Passar para ${section.name}", onClick = {
+            AppMenuItem("Move to ${section.name}", onClick = {
                 onDismiss()
                 on.section(task.id, section.id)
             })
         }
         AppMenuDivider()
-        AppMenuItem("Apagar", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+        AppMenuItem("Delete", icon = Res.drawable.ic_delete, destructive = true, onClick = {
             onDismiss()
             onDelete()
         })
@@ -503,10 +503,10 @@ private fun SectionMenu(
     var menu by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções de ${section.name}", tint = TextSecondary)
+            Icon(painterResource(Res.drawable.ic_more), contentDescription = "${section.name} options", tint = TextSecondary)
         }
         AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("section-menu")) {
-            AppMenuItem("Mudar nome", icon = Res.drawable.ic_edit, onClick = {
+            AppMenuItem("Rename", icon = Res.drawable.ic_edit, onClick = {
                 menu = false
                 asks.renameSection(section)
             })
@@ -521,9 +521,9 @@ private fun SectionMenu(
             AppMenuDivider()
             val only = project.sections.size < 2
             AppMenuItem(
-                "Apagar secção",
+                "Delete section",
                 icon = Res.drawable.ic_delete,
-                detail = if (only) "Um projeto precisa de uma secção" else null,
+                detail = if (only) "A project needs one section" else null,
                 enabled = !only,
                 destructive = true,
                 onClick = {
@@ -535,7 +535,7 @@ private fun SectionMenu(
     }
 }
 
-/** "Adicionar tarefa", under the tasks of a section. */
+/** "Add task", under the tasks of a section. */
 @Composable
 private fun AddTaskRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
@@ -547,6 +547,6 @@ private fun AddTaskRow(modifier: Modifier = Modifier, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = TextTertiary, modifier = Modifier.size(20.dp))
-        Text("Adicionar tarefa", color = TextSecondary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 14.dp))
+        Text("Add task", color = TextSecondary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 14.dp))
     }
 }

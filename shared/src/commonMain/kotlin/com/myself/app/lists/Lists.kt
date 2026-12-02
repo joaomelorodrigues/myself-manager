@@ -43,7 +43,7 @@ data class SiteRecord(
     /** Tried when [image] does not load. */
     val imageAlt: String? = null,
     val year: Int? = null,
-    /** Who made it or what it is: "Denis Villeneuve", "Daft Punk", "Série · MADHOUSE". */
+    /** Who made it or what it is: "Denis Villeneuve", "Daft Punk", "Series · MADHOUSE". */
     val subtitle: String? = null,
     /** The title in its own language, when the shown one is a translation. */
     val originalTitle: String? = null,
@@ -93,16 +93,16 @@ const val SOURCE_DEEZER = "deezer"
 const val SOURCE_STEAM = "steam"
 const val SOURCE_LINK = "link"
 
-/** The site's name, for "Abrir no …" and the line at the bottom of an item. */
+/** The site's name, for "Open on …" and the line at the bottom of an item. */
 fun sourceLabel(source: String): String = when (source) {
     SOURCE_ANILIST -> "AniList"
     SOURCE_TVMAZE -> "TVmaze"
     SOURCE_TMDB_MOVIE, SOURCE_TMDB_SERIES -> "TMDB"
-    SOURCE_WIKIPEDIA -> "Wikipédia"
+    SOURCE_WIKIPEDIA -> "Wikipedia"
     SOURCE_OPENLIBRARY -> "Open Library"
     SOURCE_DEEZER -> "Deezer"
     SOURCE_STEAM -> "Steam"
-    else -> "site"
+    else -> "the site"
 }
 
 // ---------------------------------------------------------------- Kinds
@@ -115,65 +115,65 @@ const val STATE_DROPPED = "dropped"
 data class ItemState(val key: String, val label: String)
 
 /**
- * What a collection holds. It decides where a search looks, the words of its states ("Quero ver",
- * "Lido") and what its progress counts.
+ * What a collection holds. It decides where a search looks, the words of its states ("Want to watch",
+ * "Read") and what its progress counts.
  */
 enum class ListKind(
     val key: String,
     val label: String,
-    /** "Procurar um filme…": the hint of the search field. */
+    /** "Search for a film…": the hint of the search field. */
     val hint: String,
-    /** One line for the "Nova lista" sheet. */
+    /** One line for the "New list" sheet. */
     val about: String,
     val states: List<ItemState>,
-    /** What [Item.progress] counts ("Episódio"), or null when there is no progress. */
+    /** What [Item.progress] counts ("Episode"), or null when there is no progress. */
     val unit: String? = null,
-    /** "vistos": how a count of finished items reads (plural; the singular drops the last s). */
+    /** "watched": how a count of finished items reads ("12 watched"). */
     val doneLabel: String,
-    /** "por ver": how a count of wanted items reads. */
+    /** "to watch": how a count of wanted items reads. */
     val pendingLabel: String,
 ) {
     FILMS(
-        "movies", "Filmes", "Procurar um filme ou colar um link",
-        "Procura pelo nome: capa, ano, realizador e sinopse.",
-        listOf(ItemState(STATE_WANTED, "Quero ver"), ItemState(STATE_DONE, "Visto")),
-        doneLabel = "vistos", pendingLabel = "por ver",
+        "movies", "Films", "Search for a film or paste a link",
+        "Search by name: cover, year, director and synopsis.",
+        listOf(ItemState(STATE_WANTED, "Want to watch"), ItemState(STATE_DONE, "Watched")),
+        doneLabel = "watched", pendingLabel = "to watch",
     ),
     SERIES(
-        "series", "Séries", "Procurar uma série ou colar um link",
-        "Capa, ano, canal e o episódio em que vais.",
-        listOf(ItemState(STATE_WANTED, "Quero ver"), ItemState(STATE_ONGOING, "A ver"), ItemState(STATE_DONE, "Vista"), ItemState(STATE_DROPPED, "Desisti")),
-        unit = "Episódio", doneLabel = "vistas", pendingLabel = "por ver",
+        "series", "Series", "Search for a series or paste a link",
+        "Cover, year, channel and the episode you're on.",
+        listOf(ItemState(STATE_WANTED, "Want to watch"), ItemState(STATE_ONGOING, "Watching"), ItemState(STATE_DONE, "Watched"), ItemState(STATE_DROPPED, "Dropped")),
+        unit = "Episode", doneLabel = "watched", pendingLabel = "to watch",
     ),
     ANIME(
-        "anime", "Anime", "Procurar um anime ou colar um link",
-        "Do AniList e do MyAnimeList, com os episódios.",
-        listOf(ItemState(STATE_WANTED, "Quero ver"), ItemState(STATE_ONGOING, "A ver"), ItemState(STATE_DONE, "Visto"), ItemState(STATE_DROPPED, "Desisti")),
-        unit = "Episódio", doneLabel = "vistos", pendingLabel = "por ver",
+        "anime", "Anime", "Search for an anime or paste a link",
+        "From AniList and MyAnimeList, with the episodes.",
+        listOf(ItemState(STATE_WANTED, "Want to watch"), ItemState(STATE_ONGOING, "Watching"), ItemState(STATE_DONE, "Watched"), ItemState(STATE_DROPPED, "Dropped")),
+        unit = "Episode", doneLabel = "watched", pendingLabel = "to watch",
     ),
     BOOKS(
-        "books", "Livros", "Procurar um livro ou colar um link",
-        "Capa, autor, ano e a página em que vais.",
-        listOf(ItemState(STATE_WANTED, "Quero ler"), ItemState(STATE_ONGOING, "A ler"), ItemState(STATE_DONE, "Lido"), ItemState(STATE_DROPPED, "Desisti")),
-        unit = "Página", doneLabel = "lidos", pendingLabel = "por ler",
+        "books", "Books", "Search for a book or paste a link",
+        "Cover, author, year and the page you're on.",
+        listOf(ItemState(STATE_WANTED, "Want to read"), ItemState(STATE_ONGOING, "Reading"), ItemState(STATE_DONE, "Read"), ItemState(STATE_DROPPED, "Dropped")),
+        unit = "Page", doneLabel = "read", pendingLabel = "to read",
     ),
     GAMES(
-        "games", "Jogos", "Procurar um jogo ou colar um link",
-        "Da Wikipédia e da Steam, com capa e ano.",
-        listOf(ItemState(STATE_WANTED, "Quero jogar"), ItemState(STATE_ONGOING, "A jogar"), ItemState(STATE_DONE, "Jogado"), ItemState(STATE_DROPPED, "Desisti")),
-        doneLabel = "jogados", pendingLabel = "por jogar",
+        "games", "Games", "Search for a game or paste a link",
+        "From Wikipedia and Steam, with cover and year.",
+        listOf(ItemState(STATE_WANTED, "Want to play"), ItemState(STATE_ONGOING, "Playing"), ItemState(STATE_DONE, "Played"), ItemState(STATE_DROPPED, "Dropped")),
+        doneLabel = "played", pendingLabel = "to play",
     ),
     MUSIC(
-        "music", "Álbuns", "Procurar um álbum ou colar um link",
-        "Do Deezer: capa, artista e faixas.",
-        listOf(ItemState(STATE_WANTED, "Quero ouvir"), ItemState(STATE_DONE, "Ouvido")),
-        doneLabel = "ouvidos", pendingLabel = "por ouvir",
+        "music", "Albums", "Search for an album or paste a link",
+        "From Deezer: cover, artist and tracks.",
+        listOf(ItemState(STATE_WANTED, "Want to listen"), ItemState(STATE_DONE, "Listened")),
+        doneLabel = "listened", pendingLabel = "to listen to",
     ),
     OTHER(
-        "other", "Outro", "Procurar na Wikipédia ou colar um link",
-        "Qualquer coisa: procura na Wikipédia ou cola um link.",
-        listOf(ItemState(STATE_WANTED, "Quero"), ItemState(STATE_ONGOING, "Em curso"), ItemState(STATE_DONE, "Feito")),
-        doneLabel = "feitos", pendingLabel = "por fazer",
+        "other", "Other", "Search Wikipedia or paste a link",
+        "Anything: search Wikipedia or paste a link.",
+        listOf(ItemState(STATE_WANTED, "Want"), ItemState(STATE_ONGOING, "In progress"), ItemState(STATE_DONE, "Done")),
+        doneLabel = "done", pendingLabel = "to do",
     ),
     ;
 
@@ -194,19 +194,19 @@ fun UserList.newItemState(): String {
 
 /** How a collection can be ordered: key to label. */
 val SORTS: List<Pair<String, String>> = listOf(
-    "recent" to "Mais recentes",
-    "title" to "Título",
-    "year" to "Ano",
-    "rating" to "A tua nota",
+    "recent" to "Newest",
+    "title" to "Title",
+    "year" to "Year",
+    "rating" to "Your rating",
 )
 
 // ---------------------------------------------------------------- Changes
 
-/** A new list. A collection without a name takes its kind's ("Filmes"); a simple one is "Lista". */
+/** A new list. A collection without a name takes its kind's ("Films"); a simple one is "List". */
 fun newList(id: String, name: String, kind: ListKind?, color: Int, today: String): UserList =
     UserList(
         id = id,
-        name = name.trim().ifBlank { kind?.label ?: "Lista" },
+        name = name.trim().ifBlank { kind?.label ?: "List" },
         kind = kind?.key,
         color = color,
         createdOn = today,
@@ -252,7 +252,7 @@ fun Item.withStatus(status: String, today: String): Item = when {
 
 /**
  * The episode or page reached, never below 0 nor past the total. Reaching the total finishes it;
- * starting something that was only wanted moves it to "A ver" / "A ler".
+ * starting something that was only wanted moves it to "Watching" / "Reading".
  */
 fun Item.withProgress(value: Int, list: UserList, today: String): Item {
     val total = record?.total
@@ -331,30 +331,30 @@ fun simpleList(items: List<Item>, listId: String): Pair<List<Item>, List<Item>> 
     return open to done
 }
 
-/** "1 visto" / "12 vistos": a count with the word of [kind], singular for one. */
-fun countLabel(n: Int, plural: String): String = if (n == 1) "1 ${plural.removeSuffix("s")}" else "$n $plural"
+/** "1 item" / "12 items". */
+fun itemCount(n: Int): String = if (n == 1) "1 item" else "$n items"
 
-/** The line under a list's name: "12 vistos · 4 por ver", "3 por fazer · 2 feitos", or "Vazia". */
+/** The line under a list's name: "12 watched · 4 to watch", "3 to do · 2 done", or "Empty". */
 fun listSummary(list: UserList, items: List<Item>): String {
     val mine = items.filter { it.listId == list.id }
-    if (mine.isEmpty()) return "Vazia"
+    if (mine.isEmpty()) return "Empty"
     val kind = list.listKind
     if (kind == null) {
         val open = mine.count { !it.done }
         val done = mine.size - open
         return listOfNotNull(
-            if (open > 0) "$open por fazer" else "Tudo feito",
-            if (done > 0) countLabel(done, "feitos") else null,
+            if (open > 0) "$open to do" else "All done",
+            if (done > 0) "$done done" else null,
         ).joinToString(" · ")
     }
     val doneLabel = mine.count { it.status == STATE_DONE }
     val ongoing = mine.count { it.status == STATE_ONGOING }
     val wanted = mine.count { it.status == STATE_WANTED }
     return listOfNotNull(
-        if (doneLabel > 0) countLabel(doneLabel, kind.doneLabel) else null,
+        if (doneLabel > 0) "$doneLabel ${kind.doneLabel}" else null,
         if (ongoing > 0) "$ongoing ${kind.itemState(STATE_ONGOING)?.label?.lowercase()}" else null,
         if (wanted > 0) "$wanted ${kind.pendingLabel}" else null,
-    ).joinToString(" · ").ifBlank { countLabel(mine.size, "itens") }
+    ).joinToString(" · ").ifBlank { itemCount(mine.size) }
 }
 
 /** Lower case, no accents, letters and digits only: "Dune: Part Two" and "dune part two" match. */
@@ -397,7 +397,7 @@ fun isLink(text: String): Boolean {
     return !trimmed.contains(' ') && (firstUrl(trimmed) == trimmed || trimmed.startsWith("www.", ignoreCase = true))
 }
 
-/** "www.x.pt/…" works as "https://www.x.pt/…". */
+/** "www.x.com/…" works as "https://www.x.com/…". */
 fun asUrl(text: String): String {
     val trimmed = text.trim()
     return if (trimmed.startsWith("www.", ignoreCase = true)) "https://$trimmed" else trimmed
@@ -409,7 +409,7 @@ fun hostOf(url: String): String =
 
 /**
  * The kind of collection a shared link belongs in, from its address: Letterboxd and IMDb films go to
- * Filmes, MyAnimeList to Anime… Null when the address does not say.
+ * Films, MyAnimeList to Anime… Null when the address does not say.
  */
 fun kindOfLink(url: String): ListKind? {
     val host = hostOf(url)

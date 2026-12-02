@@ -57,14 +57,14 @@ class GamesPlayTest {
     fun oddOneOutScoresHitsCostsLivesAndEndsOnTheResults() {
         play("game-odd-one-out")
         repeat(2) {
-            clickDesc("Quadrado ${answer()}")
-            assertTrue(dump(), existsAny("Relâmpago.", "Certeiro.", "Apanhado.", "Isso mesmo.", "Bem visto."))
+            clickDesc("Square ${answer()}")
+            assertTrue(dump(), existsAny("Lightning.", "Spot on.", "Got it.", "That's it.", "Well spotted."))
             tick()
         }
         repeat(3) {
             val right = answer().toInt()
-            clickDesc("Quadrado ${if (right == 1) 2 else 1}")
-            assertTrue(dump(), exists("Não era esse."))
+            clickDesc("Square ${if (right == 1) 2 else 1}")
+            assertTrue(dump(), exists("Not that one."))
             tick()
         }
         settle()
@@ -74,8 +74,8 @@ class GamesPlayTest {
         assertEquals(2, outcome.bestStreak)
         assertEquals(3, outcome.level)
         assertTrue(outcome.points >= 2 * (10 + 5))
-        assertTrue(exists("Fim da partida"))
-        assertTrue(exists("Primeiro recorde!"))
+        assertTrue(exists("Game over"))
+        assertTrue(exists("First record!"))
         assertEquals(1, engaged)
     }
 
@@ -83,24 +83,24 @@ class GamesPlayTest {
     fun aTimeoutCountsAsAMiss() {
         play("game-odd-one-out")
         tick()
-        assertTrue(dump(), exists("O tempo voou."))
-        assertTrue(descExists("Vidas 2 de 3"))
+        assertTrue(dump(), exists("Time's up."))
+        assertTrue(descExists("Lives 2 of 3"))
     }
 
     @Test
-    fun tomScoresByHowCloseTheColourIs() {
+    fun toneScoresByHowCloseTheColourIs() {
         play("game-tone")
-        val (h, _, _) = tomAnswer()
+        val (h, _, _) = toneAnswer()
         tick()
-        setProgress("Tom", h / 360f)
-        clickTag("Confirmar")
-        assertTrue(dump(), exists("Na mouche."))
+        setProgress("Hue", h / 360f)
+        clickTag("Confirm")
+        assertTrue(dump(), exists("Bullseye."))
         tick()
-        val second = tomAnswer()
+        val second = toneAnswer()
         tick()
-        setProgress("Tom", ((second.first + 50f) % 360f) / 360f)
-        clickTag("Confirmar")
-        assertFalse(exists("Na mouche."))
+        setProgress("Hue", ((second.first + 50f) % 360f) / 360f)
+        clickTag("Confirm")
+        assertFalse(exists("Bullseye."))
         tick()
         settle()
         val outcome = recorded.get()
@@ -109,26 +109,26 @@ class GamesPlayTest {
         assertEquals(1, outcome.hits)
         assertTrue(outcome.points in 100..199)
         assertTrue(outcome.accuracy!! in 50..99)
-        assertTrue(exists("Ronda a ronda"))
+        assertTrue(exists("Round by round"))
     }
 
     @Test
     fun rainAsksForTheCountAfterTheLastDrop() {
         play("game-rain")
-        untilTagClickable("Opção ${answer()}")
-        clickTag("Opção ${answer()}")
-        assertTrue(dump(), existsPart("Eram "))
+        untilTagClickable("Option ${answer()}")
+        clickTag("Option ${answer()}")
+        assertTrue(dump(), existsPart("There were "))
         tick()
         repeat(3) {
             val right = answer().toInt()
-            untilTagClickable("Opção $right")
-            val wrong = rule.onAllNodes(SemanticsMatcher("opção") { node ->
-                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("Opção") == true
+            untilTagClickable("Option $right")
+            val wrong = rule.onAllNodes(SemanticsMatcher("option") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("Option") == true
             }, useUnmergedTree = true).fetchSemanticsNodes()
                 .map { it.config[SemanticsProperties.TestTag] }
-                .first { it != "Opção $right" }
+                .first { it != "Option $right" }
             clickTag(wrong)
-            assertTrue(dump(), existsAny("Por um triz.", "Não era esse."))
+            assertTrue(dump(), existsAny("So close.", "Not that one."))
             tick()
         }
         settle()
@@ -139,21 +139,21 @@ class GamesPlayTest {
     }
 
     @Test
-    fun ecoRepeatsTheChainAndAWrongKeyEndsTheStreak() {
+    fun echoRepeatsTheChainAndAWrongKeyEndsTheStreak() {
         play("game-echo")
         val chain = answer().split(",")
         assertEquals(3, chain.size)
-        untilDescClickable("Tecla ${chain.first()}")
-        chain.forEach { clickDesc("Tecla $it") }
-        assertTrue(dump(), descExists("Pontos 30"))
+        untilDescClickable("Key ${chain.first()}")
+        chain.forEach { clickDesc("Key $it") }
+        assertTrue(dump(), descExists("Points 30"))
         tick()
         val longer = answer().split(",")
         assertEquals(4, longer.size)
-        untilDescClickable("Tecla ${longer.first()}")
+        untilDescClickable("Key ${longer.first()}")
         val wrong = (1..4).first { it.toString() != longer.first() }
-        clickDesc("Tecla $wrong")
-        assertTrue(dump(), exists("Trocaste a ordem."))
-        assertTrue(descExists("Vidas 2 de 3"))
+        clickDesc("Key $wrong")
+        assertTrue(dump(), exists("Wrong order."))
+        assertTrue(descExists("Lives 2 of 3"))
     }
 
     @Test
@@ -161,16 +161,16 @@ class GamesPlayTest {
         play("game-clock-hand")
         val target = answer().toFloat()
         tick()
-        setProgress("Ponteiro", target)
-        clickTag("Confirmar")
-        assertTrue(dump(), exists("Na mouche."))
+        setProgress("Clock hand", target)
+        clickTag("Confirm")
+        assertTrue(dump(), exists("Bullseye."))
         tick()
         val next = answer().toFloat()
         tick()
-        setProgress("Ponteiro", (next + 8f) % 180f)
-        clickTag("Confirmar")
-        assertTrue(dump(), exists("Bem perto."))
-        assertTrue(existsPart("Desvio de 8,0"))
+        setProgress("Clock hand", (next + 8f) % 180f)
+        clickTag("Confirm")
+        assertTrue(dump(), exists("Very close."))
+        assertTrue(existsPart("Off by 8.0"))
         tick()
         settle()
         val outcome = recorded.get()
@@ -184,15 +184,15 @@ class GamesPlayTest {
         play("game-odd-one-out")
         repeat(3) {
             val right = answer().toInt()
-            clickDesc("Quadrado ${if (right == 1) 2 else 1}")
+            clickDesc("Square ${if (right == 1) 2 else 1}")
             tick()
         }
         settle()
         assertNotNull(recorded.get())
-        clickTag("Jogar outra vez")
+        clickTag("Play again")
         settle()
-        assertTrue(dump(), descExists("Pontos 0"))
-        assertTrue(descExists("Vidas 3 de 3"))
+        assertTrue(dump(), descExists("Points 0"))
+        assertTrue(descExists("Lives 3 of 3"))
         assertEquals(2, engaged)
     }
 
@@ -208,7 +208,7 @@ class GamesPlayTest {
         model.recordGame(GameOutcome("game-echo", 120, 3, 4, 6, 3, null))
         val file = model.ui.value.file
         assertEquals("game-echo", file.attempts.single().exercise)
-        assertEquals("120 pontos · série 3 · nível 4", file.attempts.single().detail)
+        assertEquals("120 points · streak 3 · level 4", file.attempts.single().detail)
         assertEquals(GameBest(120, 3, 4, 1), file.games["game-echo"])
         assertFalse(model.ui.value.engaged)
         assertEquals(file, MindStore(app.filesPath).read())
@@ -223,15 +223,15 @@ class GamesPlayTest {
         rule.mainClock.autoAdvance = true
         rule.setContent { HealthSyncTheme { MindScreen(onClose = {}) } }
         rule.waitForIdle()
-        clickTag("Eco")
-        clickTag("Jogar")
+        clickTag("Echo")
+        clickTag("Play")
         rule.activity.onBackPressedDispatcher.onBackPressed()
         rule.waitForIdle()
-        assertTrue(dump(), exists("Sair do jogo?"))
-        assertTrue(exists("Esta partida não fica gravada."))
-        rule.onAllNodesWithText("Sair")[0].performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(dump(), exists("Leave the game?"))
+        assertTrue(exists("This game won't be saved."))
+        rule.onAllNodesWithText("Leave")[0].performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
-        assertTrue(dump(), exists("O intruso"))
+        assertTrue(dump(), exists("Odd one out"))
         assertTrue(MindStore(app.filesPath).read().attempts.isEmpty())
     }
 
@@ -253,7 +253,7 @@ class GamesPlayTest {
             }
         }
         frame()
-        clickTag("Jogar")
+        clickTag("Play")
         settle()
     }
 
@@ -284,11 +284,11 @@ class GamesPlayTest {
     private fun answer(): String {
         rule.waitForIdle()
         val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(MindAnswerKey), useUnmergedTree = true).fetchSemanticsNodes()
-        if (nodes.isEmpty()) throw AssertionError("sem resposta. ${dump()}")
+        if (nodes.isEmpty()) throw AssertionError("no answer. ${dump()}")
         return nodes.last().config[MindAnswerKey]
     }
 
-    private fun tomAnswer(): Triple<Float, Float, Float> {
+    private fun toneAnswer(): Triple<Float, Float, Float> {
         val parts = answer().split(";").map { it.toFloat() }
         return Triple(parts[0], parts[1], parts[2])
     }
@@ -302,7 +302,7 @@ class GamesPlayTest {
     private fun clickTag(tag: String) {
         val nodes = rule.onAllNodesWithTag(tag, useUnmergedTree = true)
         val index = nodes.fetchSemanticsNodes().indexOfFirst { it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) }
-        if (index < 0) throw AssertionError("sem '$tag' clicável. ${dump()}")
+        if (index < 0) throw AssertionError("no clickable '$tag'. ${dump()}")
         nodes[index].performSemanticsAction(SemanticsActions.OnClick)
         frame()
     }
@@ -310,7 +310,7 @@ class GamesPlayTest {
     private fun clickDesc(description: String) {
         val nodes = rule.onAllNodesWithContentDescription(description, useUnmergedTree = true)
         val index = nodes.fetchSemanticsNodes().indexOfFirst { it.config.contains(SemanticsActions.OnClick) && !it.config.contains(SemanticsProperties.Disabled) }
-        if (index < 0) throw AssertionError("sem '$description' clicável. ${dump()}")
+        if (index < 0) throw AssertionError("no clickable '$description'. ${dump()}")
         nodes[index].performSemanticsAction(SemanticsActions.OnClick)
         frame()
     }
@@ -328,7 +328,7 @@ class GamesPlayTest {
             if (ready()) return
             tick()
         }
-        if (!ready()) throw AssertionError("ainda sem $label. ${dump()}")
+        if (!ready()) throw AssertionError("still no $label. ${dump()}")
     }
 
     private fun exists(text: String) = rule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()

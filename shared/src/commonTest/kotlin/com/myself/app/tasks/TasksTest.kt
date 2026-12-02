@@ -25,9 +25,9 @@ class TasksTest {
     private val today = LocalDate(2026, 11, 13)
 
     private fun task(id: String, due: String? = null, done: Boolean = false, project: String? = null, section: String? = null) =
-        Task(id = id, name = "Tarefa $id", due = due, done = done, projectId = project, sectionId = section, completedOn = if (done) "2026-11-12" else null)
+        Task(id = id, name = "Task $id", due = due, done = done, projectId = project, sectionId = section, completedOn = if (done) "2026-11-12" else null)
 
-    private val project = Project("p1", "Casa", 2, listOf(TaskSection("s1", "Por fazer"), TaskSection("s2", "Em curso"), TaskSection("s3", "Feito")))
+    private val project = Project("p1", "Home", 2, listOf(TaskSection("s1", "To do"), TaskSection("s2", "In progress"), TaskSection("s3", "Done")))
 
     private var ids = 0
     private fun nextId(): String = "new-${++ids}"
@@ -36,14 +36,14 @@ class TasksTest {
 
     @Test
     fun dueDaysReadTheWayTheyAreSaid() {
-        assertEquals("Hoje", dueLabel(today, today))
-        assertEquals("Amanhã", dueLabel(LocalDate(2026, 11, 14), today))
-        assertEquals("Ontem", dueLabel(LocalDate(2026, 11, 12), today))
-        assertEquals("Segunda", dueLabel(LocalDate(2026, 11, 16), today))
-        assertEquals("Quinta", dueLabel(LocalDate(2026, 11, 19), today))
-        assertEquals("20 nov", dueLabel(LocalDate(2026, 11, 20), today))
-        assertEquals("2 nov", dueLabel(LocalDate(2026, 11, 2), today))
-        assertEquals("5 jan 2027", dueLabel(LocalDate(2027, 1, 5), today))
+        assertEquals("Today", dueLabel(today, today))
+        assertEquals("Tomorrow", dueLabel(LocalDate(2026, 11, 14), today))
+        assertEquals("Yesterday", dueLabel(LocalDate(2026, 11, 12), today))
+        assertEquals("Monday", dueLabel(LocalDate(2026, 11, 16), today))
+        assertEquals("Thursday", dueLabel(LocalDate(2026, 11, 19), today))
+        assertEquals("20 Nov", dueLabel(LocalDate(2026, 11, 20), today))
+        assertEquals("2 Nov", dueLabel(LocalDate(2026, 11, 2), today))
+        assertEquals("5 Jan 2027", dueLabel(LocalDate(2027, 1, 5), today))
     }
 
     @Test
@@ -68,7 +68,7 @@ class TasksTest {
         assertEquals(LocalDate(2026, 11, 16), nextDue(LocalDate(2026, 10, 26), "weekly", today))
         assertEquals(LocalDate(2026, 12, 1), nextDue(LocalDate(2026, 9, 1), "monthly", today))
         assertEquals(LocalDate(2026, 2, 28), nextDue(LocalDate(2026, 1, 31), "monthly", LocalDate(2026, 1, 31)))
-        assertNull(nextDue(due, "nunca", today))
+        assertNull(nextDue(due, "never", today))
     }
 
     // ---------------------------------------------------------------- My tasks
@@ -76,21 +76,21 @@ class TasksTest {
     @Test
     fun myTasksAreGroupedByWhenTheyAreDue() {
         val tasks = listOf(
-            task("sem"),
-            task("depois", due = "2026-12-24"),
-            task("semana2", due = "2026-11-20"),
-            task("hoje", due = "2026-11-13"),
-            task("semana1", due = "2026-11-14"),
-            task("atrasada", due = "2026-11-10"),
-            task("feita", due = "2026-11-13", done = true),
+            task("undated"),
+            task("later", due = "2026-12-24"),
+            task("week2", due = "2026-11-20"),
+            task("today", due = "2026-11-13"),
+            task("week1", due = "2026-11-14"),
+            task("late", due = "2026-11-10"),
+            task("done", due = "2026-11-13", done = true),
         )
         val groups = myTasks(tasks, today)
         assertEquals(listOf(Bucket.TODAY, Bucket.WEEK, Bucket.LATER, Bucket.NO_DATE), groups.map { it.bucket })
-        // Late tasks stay under "Fazer hoje", before today's.
-        assertEquals(listOf("atrasada", "hoje"), groups[0].tasks.map { it.id })
-        assertEquals(listOf("semana1", "semana2"), groups[1].tasks.map { it.id })
-        assertEquals(listOf("depois"), groups[2].tasks.map { it.id })
-        assertEquals(listOf("sem"), groups[3].tasks.map { it.id })
+        // Late tasks stay under "Do today", before today's.
+        assertEquals(listOf("late", "today"), groups[0].tasks.map { it.id })
+        assertEquals(listOf("week1", "week2"), groups[1].tasks.map { it.id })
+        assertEquals(listOf("later"), groups[2].tasks.map { it.id })
+        assertEquals(listOf("undated"), groups[3].tasks.map { it.id })
     }
 
     @Test
@@ -115,14 +115,14 @@ class TasksTest {
     @Test
     fun theHomeCardListsWhatIsDueTodayOrLateOldestFirst() {
         val tasks = listOf(
-            task("amanha", due = "2026-11-14"),
-            task("hoje", due = "2026-11-13"),
-            task("atrasada", due = "2026-11-01"),
-            task("feita", due = "2026-11-13", done = true),
-            task("sem"),
+            task("tomorrow", due = "2026-11-14"),
+            task("today", due = "2026-11-13"),
+            task("late", due = "2026-11-01"),
+            task("done", due = "2026-11-13", done = true),
+            task("undated"),
         )
         val due = tasksForToday(tasks, today)
-        assertEquals(listOf("atrasada", "hoje"), due.map { it.id })
+        assertEquals(listOf("late", "today"), due.map { it.id })
         assertEquals(listOf(true, false), due.map { it.late })
     }
 
@@ -136,41 +136,41 @@ class TasksTest {
         assertEquals("2026-11-13", done.tasks.first().completedOn)
         assertEquals(2, done.tasks.size)
         assertEquals(file, TaskEdits.toggle(done, "a", today, ::nextId))
-        assertSame(file, TaskEdits.toggle(file, "nenhuma", today, ::nextId))
+        assertSame(file, TaskEdits.toggle(file, "missing", today, ::nextId))
     }
 
     @Test
     fun aRepeatingTaskLeavesItsNextOccurrenceRightAfterIt() {
-        val weekly = task("lixo", due = "2026-11-13").copy(
+        val weekly = task("bins", due = "2026-11-13").copy(
             repeat = "weekly",
-            notes = "Vidro e papel",
+            notes = "Glass and paper",
             priority = "medium",
-            subtasks = listOf(Subtask("s1", "Vidro", done = true), Subtask("s2", "Papel")),
+            subtasks = listOf(Subtask("s1", "Glass", done = true), Subtask("s2", "Paper")),
         )
-        val file = TasksFile(tasks = listOf(weekly, task("outra")))
-        val after = TaskEdits.toggle(file, "lixo", today, ::nextId)
-        assertEquals(listOf("lixo", "new-1", "outra"), after.tasks.map { it.id })
+        val file = TasksFile(tasks = listOf(weekly, task("other")))
+        val after = TaskEdits.toggle(file, "bins", today, ::nextId)
+        assertEquals(listOf("bins", "new-1", "other"), after.tasks.map { it.id })
         val (done, next) = after.tasks
         assertTrue(done.done)
         assertEquals("new-1", done.nextId)
         assertFalse(next.done)
         assertEquals("2026-11-20", next.due)
         assertEquals("weekly", next.repeat)
-        assertEquals("Vidro e papel", next.notes)
+        assertEquals("Glass and paper", next.notes)
         assertEquals("medium", next.priority)
         assertEquals(listOf(false, false), next.subtasks.map { it.done })
         assertNull(next.completedOn)
         // Ticked by mistake: reopening takes the next one back.
-        assertEquals(file, TaskEdits.toggle(after, "lixo", today, ::nextId))
+        assertEquals(file, TaskEdits.toggle(after, "bins", today, ::nextId))
     }
 
     @Test
     fun reopeningKeepsANextOccurrenceThatWasAlreadyWorkedOn() {
-        val daily = task("agua", due = "2026-11-13").copy(repeat = "daily", subtasks = listOf(Subtask("s1", "Manhã")))
-        val once = TaskEdits.toggle(TasksFile(tasks = listOf(daily)), "agua", today, ::nextId)
+        val daily = task("water", due = "2026-11-13").copy(repeat = "daily", subtasks = listOf(Subtask("s1", "Morning")))
+        val once = TaskEdits.toggle(TasksFile(tasks = listOf(daily)), "water", today, ::nextId)
         val worked = TaskEdits.updateSubtask(once, "new-1", "s1") { it.copy(done = true) }
-        val reopened = TaskEdits.toggle(worked, "agua", today, ::nextId)
-        assertEquals(listOf("agua", "new-1"), reopened.tasks.map { it.id })
+        val reopened = TaskEdits.toggle(worked, "water", today, ::nextId)
+        assertEquals(listOf("water", "new-1"), reopened.tasks.map { it.id })
         assertFalse(reopened.tasks.first().done)
         assertNull(reopened.tasks.first().nextId)
     }
@@ -187,9 +187,10 @@ class TasksTest {
 
     @Test
     fun aNewProjectStartsWithThreeSectionsForABoard() {
-        val file = TaskEdits.addProject(TasksFile(), "  Casa  ", 3, ::nextId)
+        val file = TaskEdits.addProject(TasksFile(), "  Home  ", 3, ::nextId)
         val made = file.projects.single()
-        assertEquals("Casa", made.name)
+        assertEquals("Home", made.name)
+        assertEquals(listOf("To do", "In progress", "Done"), DEFAULT_SECTIONS)
         assertEquals(3, made.color)
         assertEquals(DEFAULT_SECTIONS, made.sections.map { it.name })
         assertEquals(4, (made.sections.map { it.id } + made.id).toSet().size)
@@ -204,12 +205,12 @@ class TasksTest {
             task("c", project = "p1", section = "s1"),
             task("d", project = "p1", section = "s1", done = true),
             // A section that is gone: the task falls to the first one.
-            task("e", project = "p1", section = "apagada"),
-            task("f", project = "outro", section = "s1"),
+            task("e", project = "p1", section = "deleted"),
+            task("f", project = "other", section = "s1"),
             task("g"),
         )
         val open = projectSections(tasks, project)
-        assertEquals(listOf("Por fazer", "Em curso", "Feito"), open.map { it.section.name })
+        assertEquals(listOf("To do", "In progress", "Done"), open.map { it.section.name })
         assertEquals(listOf("a", "c", "e"), open[0].tasks.map { it.id })
         assertEquals(listOf("b"), open[1].tasks.map { it.id })
         assertTrue(open[2].tasks.isEmpty())
@@ -219,9 +220,9 @@ class TasksTest {
         assertEquals(listOf("a", "c", "d", "e"), projectSections(tasks, project, keep = setOf("d"))[0].tasks.map { it.id })
         assertEquals(4, openCount(tasks, "p1"))
         assertEquals(1, doneCount(tasks, "p1"))
-        assertEquals("4 por fazer · 1 concluída", projectSummary(tasks, "p1"))
-        assertEquals("Sem tarefas", projectSummary(tasks, "vazio"))
-        assertEquals("Tudo feito · 1 concluída", projectSummary(listOf(task("x", project = "p1", done = true)), "p1"))
+        assertEquals("4 to do · 1 completed", projectSummary(tasks, "p1"))
+        assertEquals("No tasks", projectSummary(tasks, "empty"))
+        assertEquals("All done · 1 completed", projectSummary(listOf(task("x", project = "p1", done = true)), "p1"))
     }
 
     @Test
@@ -237,7 +238,7 @@ class TasksTest {
         assertNull(out.tasks.single().projectId)
         assertNull(out.tasks.single().sectionId)
         // A project that doesn't exist is no project.
-        assertNull(TaskEdits.setProject(inside, "a", "nenhum").tasks.single().projectId)
+        assertNull(TaskEdits.setProject(inside, "a", "missing").tasks.single().projectId)
     }
 
     @Test
@@ -249,7 +250,7 @@ class TasksTest {
         val moved = TaskEdits.setSection(file, "a", "s2")
         assertEquals(listOf("b", "c", "a"), projectSections(moved.tasks, project)[1].tasks.map { it.id })
         assertSame(file, TaskEdits.setSection(file, "a", "s1"))
-        assertSame(file, TaskEdits.setSection(file, "a", "de-outro-projeto"))
+        assertSame(file, TaskEdits.setSection(file, "a", "of-another-project"))
     }
 
     @Test
@@ -260,7 +261,7 @@ class TasksTest {
                 task("a", project = "p1", section = "s1"),
                 task("x", project = "p1", section = "s2"),
                 task("b", project = "p1", section = "s1"),
-                task("feita", project = "p1", section = "s1", done = true),
+                task("done", project = "p1", section = "s1", done = true),
                 task("c", project = "p1", section = "s1"),
             ),
         )
@@ -284,10 +285,10 @@ class TasksTest {
             projects = listOf(project),
             tasks = listOf(task("a", project = "p1", section = "s1"), task("b", project = "p1", section = "s2"), task("c", project = "p1", section = "s2", done = true)),
         )
-        val added = TaskEdits.addSection(file, "p1", TaskSection("s4", " Mais tarde "))
-        assertEquals(listOf("Por fazer", "Em curso", "Feito", "Mais tarde"), added.projects.single().sections.map { it.name })
+        val added = TaskEdits.addSection(file, "p1", TaskSection("s4", " Later "))
+        assertEquals(listOf("To do", "In progress", "Done", "Later"), added.projects.single().sections.map { it.name })
         assertSame(file, TaskEdits.addSection(file, "p1", TaskSection("s5", " ")))
-        assertEquals("A fazer", TaskEdits.renameSection(file, "p1", "s1", "A fazer").projects.single().sections.first().name)
+        assertEquals("Next", TaskEdits.renameSection(file, "p1", "s1", "Next").projects.single().sections.first().name)
         assertEquals(listOf("s2", "s1", "s3"), TaskEdits.moveSection(file, "p1", "s1", 1).projects.single().sections.map { it.id })
         assertEquals(file, TaskEdits.moveSection(file, "p1", "s1", -1))
         assertEquals(file, TaskEdits.moveSection(file, "p1", "s3", 1))
@@ -306,7 +307,7 @@ class TasksTest {
     @Test
     fun deletingAProjectTakesItsTasksAndLeavesTheOthers() {
         val file = TasksFile(
-            projects = listOf(project, Project("p2", "Trabalho")),
+            projects = listOf(project, Project("p2", "Work")),
             tasks = listOf(task("a", project = "p1", section = "s1"), task("b", project = "p2"), task("c")),
         )
         val after = TaskEdits.deleteProject(file, "p1")
@@ -317,13 +318,13 @@ class TasksTest {
     @Test
     fun subtasksAreAddedTickedRenamedAndRemoved() {
         var file = TasksFile(tasks = listOf(task("a")))
-        file = TaskEdits.addSubtask(file, "a", Subtask("s1", "  Comprar tinta "))
-        file = TaskEdits.addSubtask(file, "a", Subtask("s2", "Pintar"))
+        file = TaskEdits.addSubtask(file, "a", Subtask("s1", "  Buy paint "))
+        file = TaskEdits.addSubtask(file, "a", Subtask("s2", "Paint"))
         assertSame(file, TaskEdits.addSubtask(file, "a", Subtask("s3", "  ")))
-        assertEquals(listOf("Comprar tinta", "Pintar"), file.tasks.single().subtasks.map { it.name })
+        assertEquals(listOf("Buy paint", "Paint"), file.tasks.single().subtasks.map { it.name })
         file = TaskEdits.updateSubtask(file, "a", "s1") { it.copy(done = true) }
-        file = TaskEdits.updateSubtask(file, "a", "s2") { it.copy(name = "Pintar a sala") }
-        assertEquals(listOf(Subtask("s1", "Comprar tinta", true), Subtask("s2", "Pintar a sala")), file.tasks.single().subtasks)
+        file = TaskEdits.updateSubtask(file, "a", "s2") { it.copy(name = "Paint the living room") }
+        assertEquals(listOf(Subtask("s1", "Buy paint", true), Subtask("s2", "Paint the living room")), file.tasks.single().subtasks)
         assertEquals(listOf("s2"), TaskEdits.deleteSubtask(file, "a", "s1").tasks.single().subtasks.map { it.id })
     }
 
@@ -332,17 +333,17 @@ class TasksTest {
     @Test
     fun theSearchLooksAtNamesDescriptionsAndSubtasksWithoutAccents() {
         val tasks = listOf(
-            Task("1", "Marcar reunião com o João"),
-            Task("2", "Pagar a luz", notes = "Referência na fatura de novembro", done = true),
-            Task("3", "Mudança", subtasks = listOf(Subtask("s", "Caixas de cartão"))),
-            Task("4", "Reunião de condomínio", done = true),
+            Task("1", "Book a café meeting with João"),
+            Task("2", "Pay the electricity", notes = "Reference on the November bill", done = true),
+            Task("3", "Moving house", subtasks = listOf(Subtask("s", "Cardboard boxes for the piano"))),
+            Task("4", "Café meeting with the residents", done = true),
         )
-        assertEquals(listOf("1", "4"), searchTasks(tasks, "reuniao").map { it.id })
-        assertEquals(listOf("1"), searchTasks(tasks, "JOAO reuniao").map { it.id })
-        assertEquals(listOf("2"), searchTasks(tasks, "fatura").map { it.id })
-        assertEquals(listOf("3"), searchTasks(tasks, "cartao").map { it.id })
+        assertEquals(listOf("1", "4"), searchTasks(tasks, "cafe meeting").map { it.id })
+        assertEquals(listOf("1"), searchTasks(tasks, "JOAO cafe").map { it.id })
+        assertEquals(listOf("2"), searchTasks(tasks, "bill").map { it.id })
+        assertEquals(listOf("3"), searchTasks(tasks, "piano").map { it.id })
         assertTrue(searchTasks(tasks, "   ").isEmpty())
-        assertTrue(searchTasks(tasks, "nada disto").isEmpty())
+        assertTrue(searchTasks(tasks, "none of this").isEmpty())
     }
 
     // ---------------------------------------------------------------- File and backup
@@ -356,15 +357,15 @@ class TasksTest {
             projects = listOf(project),
             tasks = listOf(
                 Task(
-                    id = "t1", name = "Pintar a sala", notes = "Branco", due = "2026-11-20", repeat = "yearly", priority = "high",
-                    projectId = "p1", sectionId = "s2", subtasks = listOf(Subtask("s", "Tinta", true)), createdOn = "2026-11-13",
+                    id = "t1", name = "Paint the living room", notes = "White", due = "2026-11-20", repeat = "yearly", priority = "high",
+                    projectId = "p1", sectionId = "s2", subtasks = listOf(Subtask("s", "Paint", true)), createdOn = "2026-11-13",
                 ),
                 task("t2", done = true),
             ),
         )
         store.write(data)
         assertEquals(data, TasksStore(root).read())
-        assertTrue((root / "tasks" / "tasks.json").readText().contains("\"name\":\"Pintar a sala\""))
+        assertTrue((root / "tasks" / "tasks.json").readText().contains("\"name\":\"Paint the living room\""))
         assertFalse((root / "tasks" / "tasks.json.tmp").exists())
     }
 
@@ -373,13 +374,13 @@ class TasksTest {
         val data = TasksFile(projects = listOf(project), tasks = listOf(task("a", project = "p1", section = "s1"), task("b")))
         val parsed = parseBackup(encodeBackup(BackupFile(tasks = data)))
         assertEquals(data, parsed.tasks)
-        assertTrue(importSummary(parsed, needsPassword = false).contains("2 tarefas"))
-        assertTrue(importSummary(BackupFile(tasks = TasksFile(tasks = listOf(task("a")))), needsPassword = false).contains("1 tarefa."))
+        assertTrue(importSummary(parsed, needsPassword = false).contains("2 tasks"))
+        assertTrue(importSummary(BackupFile(tasks = TasksFile(tasks = listOf(task("a")))), needsPassword = false).contains("1 task."))
         // A file from before Tasks: nothing to restore, and nothing said about tasks.
         val old = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         assertNull(old.tasks)
-        assertFalse(importSummary(old, needsPassword = false).contains("tarefa"))
+        assertFalse(importSummary(old, needsPassword = false).contains("task"))
         // A file with nothing but tasks is a backup too.
-        assertEquals(1, parseBackup("""{"version": 2, "tarefas": {"tasks": [{"id": "x", "name": "Uma"}]}}""").tasks?.tasks?.size)
+        assertEquals(1, parseBackup("""{"version": 2, "tarefas": {"tasks": [{"id": "x", "name": "One"}]}}""").tasks?.tasks?.size)
     }
 }

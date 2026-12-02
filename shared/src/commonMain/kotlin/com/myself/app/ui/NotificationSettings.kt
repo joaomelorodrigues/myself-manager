@@ -97,98 +97,98 @@ fun NotificationSettings() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Notificações", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Notifications", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         if (!allowed) {
-            val device = if (isIos) "O iPhone" else "O Android"
-            SystemNotice("$device tem as notificações desta app desligadas. Nenhum lembrete aparece.", "Ligar") {
+            val device = if (isIos) "The iPhone" else "Android"
+            SystemNotice("$device has this app's notifications turned off. No reminders will show.", "Turn on") {
                 openNotificationSettings(context)
             }
         } else if (!exact && hasExactAlarmSetting) {
-            SystemNotice("Sem hora exata, os lembretes e o fim do descanso podem chegar atrasados.", "Permitir") {
+            SystemNotice("Without exact timing, reminders and the end of rest may arrive late.", "Allow") {
                 openExactAlarmSettings(context)
             }
         }
-        NoticeGroup("Treino") {
+        NoticeGroup("Workout") {
             NoticeRow(
-                "Lembrete de dia de treino",
-                "${clock(trainHour, trainMinute)} · só nos dias com sessão",
+                "Training day reminder",
+                "${clock(trainHour, trainMinute)} · only on days with a session",
                 training,
                 { training = it; arm(it, { on -> ReminderPrefs.setTraining(context, on) }) },
                 if (training) { { picking = "train" } } else null,
             )
             NoticeRow(
-                "Próximo treino",
-                "${clock(morningHour, morningMinute)} · nome do plano e da sessão",
+                "Next workout",
+                "${clock(morningHour, morningMinute)} · plan and session name",
                 morning,
                 { morning = it; arm(it, { on -> ReminderPrefs.setMorning(context, on) }) },
                 if (morning) { { picking = "morning" } } else null,
             )
-            NoticeRow("Fim do descanso", "Quando o temporizador chega a zero", rest, {
+            NoticeRow("End of rest", "When the timer reaches zero", rest, {
                 rest = it
                 arm(it) { on -> ReminderPrefs.setRest(context, on) }
                 if (!it) ReminderScheduler.cancelRest(context)
             })
-            NoticeRow("Avisos do NAS", "Treino enviado e envios que precisam de ti", nas, {
+            NoticeRow("NAS alerts", "Workout sent and uploads that need you", nas, {
                 nas = it
                 arm(it) { on -> ReminderPrefs.setNas(context, on) }
             })
         }
-        NoticeGroup("Nutrição") {
+        NoticeGroup("Nutrition") {
             NoticeRow(
-                "Próxima refeição",
-                "$lead min antes · salta as que já comeste",
+                "Next meal",
+                "$lead min before · skips meals you've already eaten",
                 meal,
                 { meal = it; arm(it, { on -> ReminderPrefs.setMeal(context, on) }) },
                 if (meal) { { leadOpen = true } } else null,
             )
-            NoticeRow("Ceia / quark", "Às ${com.myself.app.nutri.SUPPER_TIME.hhmm()}, se ainda couber na janela", supper, {
+            NoticeRow("Supper / quark", "At ${com.myself.app.nutri.SUPPER_TIME.hhmm()}, if it still fits the window", supper, {
                 supper = it
                 arm(it) { on -> ReminderPrefs.setSupper(context, on) }
             })
-            NoticeRow("Preparação de domingo", "Domingo às 10:00", batch, {
+            NoticeRow("Sunday prep", "Sunday at 10:00", batch, {
                 batch = it
                 arm(it) { on -> ReminderPrefs.setBatch(context, on) }
             })
         }
-        NoticeGroup("Jejum") {
-            NoticeRow("Janela a abrir", "5 min antes de começar", fastOpen, {
+        NoticeGroup("Fasting") {
+            NoticeRow("Window opening", "5 min before it starts", fastOpen, {
                 fastOpen = it
                 arm(it) { on -> ReminderPrefs.setFastOpen(context, on) }
             })
-            NoticeRow("Janela a fechar", "30 min antes de fechar", fastClose, {
+            NoticeRow("Window closing", "30 min before it closes", fastClose, {
                 fastClose = it
                 arm(it) { on -> ReminderPrefs.setFastClose(context, on) }
             })
-            NoticeRow("Resumo de amanhã", "Às 21:30, se o dia seguinte tiver jejum", summary, {
+            NoticeRow("Tomorrow's summary", "At 21:30, if the next day has a fast", summary, {
                 summary = it
                 arm(it) { on -> ReminderPrefs.setFastSummary(context, on) }
             })
         }
-        NoticeGroup("Mente") {
+        NoticeGroup("Mind") {
             NoticeRow(
-                "Sessão Mente",
-                "${clock(mindHour, mindMinute)} · foco do dia",
+                "Mind session",
+                "${clock(mindHour, mindMinute)} · today's focus",
                 mind,
                 { mind = it; arm(it) { on -> ReminderPrefs.setMind(context, on) } },
                 if (mind) { { picking = "mind" } } else null,
             )
             NoticeRow(
-                "Bem-estar à noite",
-                "${clock(wellbeingHour, wellbeingMinute)} · gratidão, não é treino",
+                "Evening wellbeing",
+                "${clock(wellbeingHour, wellbeingMinute)} · gratitude, not training",
                 wellbeing,
                 { wellbeing = it; arm(it) { on -> ReminderPrefs.setWellbeing(context, on) } },
                 if (wellbeing) { { picking = "wellbeing" } } else null,
             )
         }
-        NoticeGroup("Sono / geral") {
-            NoticeRow("Hora de deitar", "Às 23:00", bed, {
+        NoticeGroup("Sleep / general") {
+            NoticeRow("Bedtime", "At 23:00", bed, {
                 bed = it
                 arm(it) { on -> ReminderPrefs.setBedtime(context, on) }
             })
         }
     }
     if (leadOpen) {
-        DismissDialog(onDismiss = { leadOpen = false }, title = "Antecedência") {
+        DismissDialog(onDismiss = { leadOpen = false }, title = "How early") {
             Column {
                 listOf(5, 10, 15, 30).forEach { minutes ->
                     TextButton(onClick = {
@@ -202,25 +202,25 @@ fun NotificationSettings() {
         }
     }
     when (picking) {
-        "train" -> TimeDialog("Lembrete de dia de treino", trainHour, trainMinute, onDismiss = { picking = null }) { h, m ->
+        "train" -> TimeDialog("Training day reminder", trainHour, trainMinute, onDismiss = { picking = null }) { h, m ->
             trainHour = h
             trainMinute = m
             ReminderPrefs.setTrainingTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
-        "morning" -> TimeDialog("Próximo treino", morningHour, morningMinute, onDismiss = { picking = null }) { h, m ->
+        "morning" -> TimeDialog("Next workout", morningHour, morningMinute, onDismiss = { picking = null }) { h, m ->
             morningHour = h
             morningMinute = m
             ReminderPrefs.setMorningTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
-        "mind" -> TimeDialog("Sessão Mente", mindHour, mindMinute, onDismiss = { picking = null }) { h, m ->
+        "mind" -> TimeDialog("Mind session", mindHour, mindMinute, onDismiss = { picking = null }) { h, m ->
             mindHour = h
             mindMinute = m
             ReminderPrefs.setMindTime(context, h, m)
             ReminderScheduler.reschedule(context)
         }
-        "wellbeing" -> TimeDialog("Bem-estar à noite", wellbeingHour, wellbeingMinute, onDismiss = { picking = null }) { h, m ->
+        "wellbeing" -> TimeDialog("Evening wellbeing", wellbeingHour, wellbeingMinute, onDismiss = { picking = null }) { h, m ->
             wellbeingHour = h
             wellbeingMinute = m
             ReminderPrefs.setWellbeingTime(context, h, m)
@@ -249,7 +249,7 @@ private fun TimeDialog(
                 onDismiss()
             }) { Text("OK", color = Primary) }
         },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar", color = TextPrimary) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextPrimary) } },
     ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             TimePicker(state = state)
@@ -285,7 +285,7 @@ private fun NoticeRow(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .then(if (onAdjust != null) Modifier.clickable(onClickLabel = "Mudar a hora", onClick = onAdjust) else Modifier),
+                    .then(if (onAdjust != null) Modifier.clickable(onClickLabel = "Change the time", onClick = onAdjust) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 Text(title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)

@@ -91,11 +91,11 @@ import com.myself.app.ui.theme.Toast
 import androidx.compose.foundation.verticalScroll
 import com.myself.app.ui.theme.Muted
 private enum class Destination(val label: String, val icon: DrawableResource) {
-    TODAY("Hoje", Res.drawable.ic_nav_home),
-    WORKOUT("Treino", Res.drawable.ic_fitness),
-    NUTRI("Nutrição", Res.drawable.ic_nutri),
-    PROGRESS("Progresso", Res.drawable.ic_nav_chart),
-    MORE("Mais", Res.drawable.ic_layers),
+    TODAY("Today", Res.drawable.ic_nav_home),
+    WORKOUT("Workout", Res.drawable.ic_fitness),
+    NUTRI("Nutrition", Res.drawable.ic_nutri),
+    PROGRESS("Progress", Res.drawable.ic_nav_chart),
+    MORE("More", Res.drawable.ic_layers),
 }
 
 @Composable
@@ -172,7 +172,7 @@ fun AppShell(
     val tasks by tasksModel.ui.collectAsStateWithLifecycle()
     val listsModel = listsModel()
     val lists by listsModel.ui.collectAsStateWithLifecycle()
-    // "Partilhar → Myself" from another app: Lists opens and asks which list it goes into.
+    // "Share → Myself" from another app: Lists opens and asks which list it goes into.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
         val text = shared ?: return@LaunchedEffect
@@ -268,12 +268,12 @@ fun AppShell(
                     }
                     // Without a plan the week shows only once something was trained this week.
                     val week = weekStrip(today, workout.history, hasPlan = program != null)
-                        .takeIf { dots -> program != null || dots.any { it.state == "feito" } }
+                        .takeIf { dots -> program != null || dots.any { it.state == "done" } }
                         .orEmpty()
                     HomeScreen(
                         week = week,
                         greeting = greetingFor(profileName),
-                        dateLabel = ptLongDate(today),
+                        dateLabel = longDate(today),
                         todayVitals = TodayVitals(
                             sleep = formatHours(yesterday?.sleep?.hours),
                             steps = formatSteps(todayHealth?.activity?.steps),
@@ -286,7 +286,7 @@ fun AppShell(
                             more = "vitals"
                         },
                         dayRows = todayRows(program, workout, nutri, today),
-                        mindNote = "Sessão do dia · cerca de 10 min",
+                        mindNote = "Today's session · about 10 min",
                         onMind = { mind = true },
                         next = upcoming?.let {
                             NextMeal(
@@ -383,12 +383,12 @@ fun AppShell(
                             tasksModel.openStart()
                             more = "tasks"
                         },
-                        tasksNote = tasks.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 tarefa por fazer" else "$it tarefas por fazer" },
+                        tasksNote = tasks.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 task to do" else "$it tasks to do" },
                         onLists = {
                             listsModel.openStart()
                             more = "lists"
                         },
-                        listsNote = lists.lists.size.takeIf { it > 0 }?.let { if (it == 1) "1 lista" else "$it listas" },
+                        listsNote = lists.lists.size.takeIf { it > 0 }?.let { if (it == 1) "1 list" else "$it lists" },
                         onVitals = { more = "vitals" },
                         onNetwork = { more = "network" },
                         onMind = { mind = true },
@@ -409,7 +409,7 @@ fun AppShell(
             }
             // Workout notes (lighter session, plan changed, NAS restore) share the toast; the summary shows its own.
             val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && !mind && !settings }
-            val healthNote = health.banner?.let { simpleMessage(it) }
+            val healthNote = health.banner
             Toast(
                 message = healthNote ?: workoutNote,
                 onDismiss = if (healthNote != null) onClearBanner else onClearWorkoutBanner,
@@ -422,12 +422,12 @@ fun AppShell(
         var code by rememberSaveable { mutableStateOf("") }
         DismissDialog(
             onDismiss = onDismissOtp,
-            title = "Código do NAS",
+            title = "NAS code",
             confirm = {
-                Button(onClick = { onSubmitOtp(code) }, enabled = code.length >= 6) { Text("Entrar") }
+                Button(onClick = { onSubmitOtp(code) }, enabled = code.length >= 6) { Text("Sign in") }
             },
-            dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancelar") } },
-        ) { ColumnDialog(simpleMessage(prompt.message), code) { code = it } }
+            dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancel") } },
+        ) { ColumnDialog(prompt.message, code) { code = it } }
     }
 }
 
@@ -452,15 +452,15 @@ internal fun MoreScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Mais", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-        ListRow("Tarefas", detail = tasksNote ?: "Projetos, prazos e o que há para fazer", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTasks)
-        ListRow("Listas", detail = listsNote ?: "Filmes, séries, livros e listas para riscar", icon = Res.drawable.ic_collections, tint = ListsTint, onClick = onLists)
-        ListRow("Saúde", detail = "Sono, atividade, coração e corpo", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onVitals)
-        ListRow("Mente", detail = "Sessão do dia e exercícios", icon = Res.drawable.ic_mind, tint = com.myself.app.ui.theme.Lilac, onClick = onMind)
-        ListRow("Rede", detail = "Pessoas e contactos", icon = Res.drawable.ic_network, tint = com.myself.app.ui.theme.BodyStart, onClick = onNetwork)
+        Text("More", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        ListRow("Tasks", detail = tasksNote ?: "Projects, deadlines and what's to do", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTasks)
+        ListRow("Lists", detail = listsNote ?: "Films, series, books and checklists", icon = Res.drawable.ic_collections, tint = ListsTint, onClick = onLists)
+        ListRow("Health", detail = "Sleep, activity, heart and body", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onVitals)
+        ListRow("Mind", detail = "Today's session and exercises", icon = Res.drawable.ic_mind, tint = com.myself.app.ui.theme.Lilac, onClick = onMind)
+        ListRow("Network", detail = "People and contacts", icon = Res.drawable.ic_network, tint = com.myself.app.ui.theme.BodyStart, onClick = onNetwork)
         ListRow(
-            "Definições",
-            detail = syncNote ?: "Perfil, NAS, lembretes e cópia",
+            "Settings",
+            detail = syncNote ?: "Profile, NAS, reminders and backup",
             icon = Res.drawable.ic_settings,
             tint = if (syncError) com.myself.app.ui.theme.HeartStart else com.myself.app.ui.theme.Lime,
             onClick = onSettings,
@@ -472,8 +472,8 @@ internal fun MoreScreen(
 internal fun syncNote(health: UiState): String? = when {
     !health.settingsComplete -> null
     health.lastError != null -> "NAS: ${simpleMessage(health.lastError)}"
-    health.pendingCount > 0 -> "NAS: ${health.pendingCount} dias por enviar"
-    health.lastSuccess != null -> "NAS em dia"
+    health.pendingCount > 0 -> "NAS: ${health.pendingCount} ${if (health.pendingCount == 1) "day" else "days"} to send"
+    health.lastSuccess != null -> "NAS up to date"
     else -> null
 }
 
@@ -490,7 +490,7 @@ private fun todayRows(
     val done = workout.history.any { it.finishedAt != null && it.date == day } ||
         (workout.session.finishedAt != null && workout.session.date == day)
     val started = workout.session.startedAt != null && workout.session.date == day
-    if (program != null && (done || started)) lines += DayRow("Treino", done)
+    if (program != null && (done || started)) lines += DayRow("Workout", done)
     val plan = nutri.plan
     if (plan != null) {
         com.myself.app.nutri.agenda(plan, today, nutri.todayChoice).forEach { meal ->
@@ -507,7 +507,7 @@ private fun ColumnDialog(message: String, code: String, onCode: (String) -> Unit
         OutlinedTextField(
             value = code,
             onValueChange = { onCode(it.filter { ch -> !ch.isWhitespace() }.take(12)) },
-            label = { Text("Código") },
+            label = { Text("Code") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         )

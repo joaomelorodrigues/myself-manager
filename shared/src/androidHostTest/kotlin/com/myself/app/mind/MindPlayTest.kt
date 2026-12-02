@@ -63,7 +63,7 @@ class MindPlayTest {
     @Test
     fun fieldAcceptsCenterAndStarAndRejectsAWrongCenter() {
         showGame("visual-field")
-        click("Começar")
+        click("Start")
         answerField(correct = true)
         answerField(correct = false)
         val result = finished.get()
@@ -76,21 +76,21 @@ class MindPlayTest {
         showGame("nback", level = 1)
         val seen = mutableListOf<Pair<Int, Char>>()
         repeat(4) {
-            val desc = tagged("Casa").single()
-            val parts = desc.removePrefix("Casa ").split(" ")
+            val desc = tagged("Square").single()
+            val parts = desc.removePrefix("Square ").split(" ")
             val item = parts[0].toInt() to parts[1].single()
             val same = seen.size >= 1 && seen[seen.lastIndex] == item
             seen += item
-            click(if (same) "Igual" else "Diferente")
+            click(if (same) "Same" else "Different")
         }
-        assertTrue(finished.get()!!.detail.contains("100 %"))
+        assertTrue(finished.get()!!.detail.contains("100%"))
     }
 
     @Test
     fun nBackWrongAnswerIsNotCountedRight() {
         showGame("nback", level = 1)
-        repeat(4) { click("Igual") }
-        assertFalse(finished.get()!!.detail.contains("100 %"))
+        repeat(4) { click("Same") }
+        assertFalse(finished.get()!!.detail.contains("100%"))
     }
 
     @Test
@@ -113,16 +113,16 @@ class MindPlayTest {
     @Test
     fun stroopUsesInkAndATimeoutCountsAsWrong() {
         showGame("stroop")
-        click(tagged("Tinta").single().removePrefix("Tinta "))
-        click(tagged("Tinta").single().removePrefix("Tinta "))
+        click(tagged("Ink").single().removePrefix("Ink "))
+        click(tagged("Ink").single().removePrefix("Ink "))
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("2/2") == true)
     }
 
     @Test
     fun stroopTimeoutCountsAsWrong() {
         showGame("stroop")
-        val ink = tagged("Tinta").single().removePrefix("Tinta ")
-        click(listOf("Vermelho", "Verde", "Azul", "Amarelo").first { it != ink })
+        val ink = tagged("Ink").single().removePrefix("Ink ")
+        click(listOf("Red", "Green", "Blue", "Yellow").first { it != ink })
         ticks(1)
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("0/2") == true)
     }
@@ -132,15 +132,15 @@ class MindPlayTest {
         showGame("gono")
         var reds = 0
         repeat(4) {
-            val stop = rule.onAllNodesWithTag("Para", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            val stop = rule.onAllNodesWithTag("Stop", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             if (stop) {
-                click("Para")
+                click("Stop")
                 reds++
-            } else click("Toca")
+            } else click("Tap")
             ticks(1)
         }
         val detail = finished.get()!!.detail
-        assertTrue(detail, detail.contains("Erros no vermelho") && detail.contains("certos"))
+        assertTrue(detail, detail.contains("Red taps") && detail.contains("right"))
     }
 
     @Test
@@ -148,7 +148,7 @@ class MindPlayTest {
         showGame("gono")
         repeat(4) { ticks(1) }
         val result = finished.get() ?: throw AssertionError(dump())
-        val greens = Regex("certos 0/(\\d+)").find(result.detail)!!.groupValues[1].toInt()
+        val greens = Regex("right 0/(\\d+)").find(result.detail)!!.groupValues[1].toInt()
         assertEquals(result.detail, greens.toDouble(), result.score, 0.01)
     }
 
@@ -175,27 +175,27 @@ class MindPlayTest {
         }
         val fields = rule.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("Capital")
-        fields[1].performTextInput("Lisboa")
-        click("Guardar cartão")
-        rule.onNodeWithText("Pergunto-te amanhã", substring = true).assertExists()
-        assertTrue(rule.onAllNodesWithText("Verificar").fetchSemanticsNodes().isEmpty())
+        fields[1].performTextInput("Lisbon")
+        click("Save card")
+        rule.onNodeWithText("I'll ask you tomorrow", substring = true).assertExists()
+        assertTrue(rule.onAllNodesWithText("Check").fetchSemanticsNodes().isEmpty())
         val today = com.myself.app.export.LisbonTime.today().toString()
         assertTrue(saved.get()!!.single().due > today)
-        click("Terminar")
+        click("Finish")
         assertTrue(finished.get()!!.skipped)
     }
 
     @Test
     fun lociIgnoresBlankLines() {
-        showGame("loci", places = listOf("cozinha", "rua", "praça"))
+        showGame("loci", places = listOf("kitchen", "street", "square"))
         val words = mutableListOf<String>()
         repeat(3) {
-            words += tagged("Palavra").single().removePrefix("Palavra ")
+            words += tagged("Word").single().removePrefix("Word ")
             ticks(1)
         }
-        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "campo de resposta")
+        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "answer field")
         rule.onNode(hasSetTextAction()).performTextInput("\n" + words.joinToString("\n\n"))
-        click("Corrigir")
+        click("Check")
         assertTrue(finished.get()!!.detail, finished.get()!!.detail.startsWith("3/3"))
     }
 
@@ -203,10 +203,10 @@ class MindPlayTest {
     fun switchFollowsTheRuleOnScreen() {
         showGame("task-switch")
         repeat(3) {
-            val parity = exists("Par ou ímpar?")
-            val number = tagged("Número").single().removePrefix("Número ").toInt()
+            val parity = exists("Even or odd?")
+            val number = tagged("Number").single().removePrefix("Number ").toInt()
             val left = if (parity) number % 2 == 0 else number < 5
-            click(if (parity) if (left) "Par" else "Ímpar" else if (left) "≤ 4" else "≥ 6")
+            click(if (parity) if (left) "Even" else "Odd" else if (left) "≤ 4" else "≥ 6")
         }
         assertTrue(finished.get()?.detail ?: dump(), finished.get()?.detail?.startsWith("3/3") == true)
     }
@@ -223,7 +223,7 @@ class MindPlayTest {
         showGame("schulte")
         click("2")
         (1..9).forEach { click("$it") }
-        assertTrue(finished.get()!!.detail.contains("1 erro"))
+        assertTrue(finished.get()!!.detail.contains("1 error"))
     }
 
     @Test
@@ -236,16 +236,16 @@ class MindPlayTest {
 
     @Test
     fun lociRecallsTheWordsThatWereShown() {
-        val places = listOf("cozinha", "rua", "praça")
+        val places = listOf("kitchen", "street", "square")
         showGame("loci", places = places)
         val words = mutableListOf<String>()
         repeat(3) {
-            words += tagged("Palavra").single().removePrefix("Palavra ")
+            words += tagged("Word").single().removePrefix("Word ")
             ticks(1)
         }
-        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "campo de resposta")
+        untilNode({ rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }, "answer field")
         rule.onNode(hasSetTextAction()).performTextInput(words.joinToString("\n"))
-        click("Corrigir")
+        click("Check")
         assertTrue(finished.get()!!.detail.startsWith("3/3"))
     }
 
@@ -253,8 +253,8 @@ class MindPlayTest {
     fun recallKeepsTheNextCardWhenTheFirstIsRescheduled() {
         val today = java.time.LocalDate.now().toString()
         val cards = listOf(
-            RecallCard("a", "Capital", "Lisboa", 0, today),
-            RecallCard("b", "Rio", "Tejo", 0, today),
+            RecallCard("a", "Capital", "Lisbon", 0, today),
+            RecallCard("b", "River", "Tagus", 0, today),
         )
         val saved = AtomicReference<List<RecallCard>?>(null)
         val live = mutableStateOf(cards)
@@ -263,11 +263,11 @@ class MindPlayTest {
             MindGame("recall", 0, emptyList(), current, 3, {}, { live.value = it; saved.set(it) }, { finished.set(it) })
         }
         rule.onNode(hasSetTextAction()).performTextInput("Porto")
-        click("Verificar")
-        rule.onNodeWithText("Rio").assertExists()
-        rule.onNode(hasSetTextAction()).performTextInput("Tejo")
-        click("Verificar")
-        click("Terminar")
+        click("Check")
+        rule.onNodeWithText("River").assertExists()
+        rule.onNode(hasSetTextAction()).performTextInput("Tagus")
+        click("Check")
+        click("Finish")
         assertEquals("1/2", finished.get()!!.detail)
         assertTrue(saved.get()!!.first { it.id == "a" }.due > today)
     }
@@ -275,15 +275,15 @@ class MindPlayTest {
     @Test
     fun recallCanLeaveAnEmptyDeck() {
         showGame("recall")
-        click("Agora não")
-        assertEquals("Sem cartões hoje", finished.get()!!.detail)
+        click("Not now")
+        assertEquals("No cards today", finished.get()!!.detail)
         assertTrue(finished.get()!!.skipped)
     }
 
     @Test
     fun breathFinishes() {
         showGame("breathe", breath = 3)
-        click("Começar 3 min")
+        click("Start 3 min")
         ticks(1)
         assertTrue(dump() + " " + finished.get()?.detail, finished.get()?.detail?.contains("3 min") == true)
     }
@@ -291,14 +291,14 @@ class MindPlayTest {
     @Test
     fun handsSlowDownAndThenSettle() {
         showGame("hands", level = 50)
-        click("Começar")
-        untilTag("Não")
-        click("Não")
+        click("Start")
+        untilTag("No")
+        click("No")
         rule.onNodeWithText("40 bpm", substring = true).assertExists()
         ticks(2)
-        click("Sim")
+        click("Yes")
         ticks(2)
-        click("Sim")
+        click("Yes")
         assertEquals(50, finished.get()!!.level)
     }
 
@@ -306,11 +306,11 @@ class MindPlayTest {
     fun mentalArithmeticChecksTheTypedAnswerAndMovesLevel() {
         showGame("arithmetic")
         click("0")
-        click("Ok")
-        val prompt = tagged("Conta").single().removePrefix("Conta ")
+        click("OK")
+        val prompt = tagged("Sum").single().removePrefix("Sum ")
         val expected = prompt.split(" + ").let { it[0].trim().toInt() + it[1].trim().toInt() }
         expected.toString().forEach { click("$it") }
-        click("Ok")
+        click("OK")
         ticks(1)
         assertEquals(1.0, finished.get()!!.score, 0.01)
         assertEquals(1, finished.get()!!.level)
@@ -319,12 +319,12 @@ class MindPlayTest {
     @Test
     fun trackingHighlightsThenAsksForThoseBalls() {
         showGame("mot", level = 2)
-        val targets = tagged("Bola").filter { it.endsWith("acesa") }.map { it.removePrefix("Bola ").substringBefore(" ") }
+        val targets = tagged("Ball").filter { it.endsWith("lit") }.map { it.removePrefix("Ball ").substringBefore(" ") }
         assertEquals(2, targets.size)
         ticks(1)
         ticks(2)
-        targets.forEach { clickDesc("Bola $it") }
-        assertTrue(finished.get()!!.detail.contains("alvos"))
+        targets.forEach { clickDesc("Ball $it") }
+        assertTrue(finished.get()!!.detail.contains("targets"))
     }
 
     @Test
@@ -333,17 +333,17 @@ class MindPlayTest {
         var previous = ""
         repeat(2) {
             untilNode({
-                tagged("Quadrado").none { it.contains("marcado") } && trialHeading() != previous
-            }, "mostragem")
-            val before = tagged("Quadrado")
-            untilNode({ tagged("Quadrado").any { it.contains("marcado") } }, "sondagem")
-            val after = tagged("Quadrado")
-            val marked = after.first { it.contains("marcado") }
-            val index = marked.removePrefix("Quadrado ").substringBefore(" ")
-            val earlier = before.first { it.startsWith("Quadrado $index ") }.split(" ")[2]
+                tagged("Square").none { it.contains("marked") } && trialHeading() != previous
+            }, "study display")
+            val before = tagged("Square")
+            untilNode({ tagged("Square").any { it.contains("marked") } }, "probe")
+            val after = tagged("Square")
+            val marked = after.first { it.contains("marked") }
+            val index = marked.removePrefix("Square ").substringBefore(" ")
+            val earlier = before.first { it.startsWith("Square $index ") }.split(" ")[2]
             val later = marked.split(" ")[2]
             previous = trialHeading()
-            click(if (earlier == later) "Igual" else "Mudou")
+            click(if (earlier == later) "Same" else "Changed")
         }
         assertEquals(finished.get()?.detail ?: dump(), 4, finished.get()?.level)
     }
@@ -353,12 +353,12 @@ class MindPlayTest {
         showGame("span", level = 3)
         val letters = mutableListOf<Char>()
         repeat(3) {
-            letters += tagged("Letra").single().removePrefix("Letra ").single()
+            letters += tagged("Letter").single().removePrefix("Letter ").single()
             val equation = rule.onNode(hasText("×", substring = true)).fetchSemanticsNode()
                 .config[SemanticsProperties.Text].first().text
             val parts = equation.split(" ")
             val truth = parts[0].toInt() * parts[2].toInt() == parts[4].toInt()
-            click(if (truth) "Certa" else "Errada")
+            click(if (truth) "True" else "False")
         }
         letters.forEach { click("$it") }
         assertEquals(4, finished.get()!!.level)
@@ -377,10 +377,10 @@ class MindPlayTest {
         for (step in 0 until 12) {
             if (finished.get() != null) break
             ticks(1)
-            if (exists("Sinal verde") && rule.onAllNodesWithTag("Sinal", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) click("Sinal")
+            if (exists("Green signal") && rule.onAllNodesWithTag("Signal", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) click("Signal")
         }
         assertNotNull(finished.get())
-        assertTrue(finished.get()!!.detail.startsWith("Custo"))
+        assertTrue(finished.get()!!.detail.startsWith("Cost"))
     }
 
     @Test
@@ -388,14 +388,14 @@ class MindPlayTest {
         showGame("faces")
         val names = mutableMapOf<String, String>()
         repeat(4) { index ->
-            val seed = tagged("Desenho").single()
-            val name = listOf("Rosa", "Duarte", "Lia", "Nuno").first { exists(it) }
+            val seed = tagged("Drawing").single()
+            val name = listOf("Rose", "Oliver", "Lily", "Ben").first { exists(it) }
             names[seed] = name
-            click(if (index == 3) "Pausa" else "Seguinte")
+            click(if (index == 3) "Pause" else "Next")
         }
         ticks(1)
         repeat(4) {
-            click(names.getValue(tagged("Desenho").single()))
+            click(names.getValue(tagged("Drawing").single()))
         }
         assertTrue(finished.get()!!.detail.startsWith("4/4"))
     }
@@ -404,25 +404,25 @@ class MindPlayTest {
     fun prospectiveMemoryCountsTheCircleOnce() {
         val intention = AtomicReference<String?>(null)
         show { MindGame("prospective", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onIntention = { intention.set(it) }) }
-        rule.onNode(hasSetTextAction()).performTextInput("se aparecer um círculo então tocar em Cumpri")
-        click("Começar a ronda")
-        assertEquals("se aparecer um círculo então tocar em Cumpri", intention.get())
+        rule.onNode(hasSetTextAction()).performTextInput("if a circle appears then tap Did it")
+        click("Start the round")
+        assertEquals("if a circle appears then tap Did it", intention.get())
         repeat(2) {
-            assertTrue(hasDesc("Neutro"))
-            click("Seguinte")
+            assertTrue(hasDesc("Neutral"))
+            click("Next")
         }
-        assertTrue(hasDesc("Pista"))
-        click("Seguinte")
-        assertEquals("0/1 no jogo", finished.get()!!.detail)
+        assertTrue(hasDesc("Cue"))
+        click("Next")
+        assertEquals("0/1 in the game", finished.get()!!.detail)
     }
 
     @Test
     fun openMonitoringNotesASound() {
         showGame("open-monitoring")
-        click("Começar 3 min")
-        click("Som")
-        click("Terminar")
-        assertTrue(finished.get()!!.detail, finished.get()!!.detail.contains("1 nota ·"))
+        click("Start 3 min")
+        click("Sound")
+        click("Finish")
+        assertTrue(finished.get()!!.detail, finished.get()!!.detail.contains("1 note ·"))
         assertFalse(finished.get()!!.skipped)
     }
 
@@ -431,13 +431,13 @@ class MindPlayTest {
         val notes = mutableListOf<String>()
         show { MindGame("gratitude", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
         val fields = rule.onAllNodes(hasSetTextAction())
-        fields[0].performTextInput("o sol na janela")
-        fields[1].performTextInput("o café")
-        fields[2].performTextInput("uma mensagem")
+        fields[0].performTextInput("sun at the window")
+        fields[1].performTextInput("the coffee")
+        fields[2].performTextInput("a message")
         click("5")
-        click("Guardar aqui")
+        click("Save here")
         assertTrue(notes.single().startsWith("gratitude:"))
-        assertTrue(notes.single().contains("o sol na janela"))
+        assertTrue(notes.single().contains("sun at the window"))
         assertEquals(5, finished.get()!!.level)
     }
 
@@ -445,7 +445,7 @@ class MindPlayTest {
     fun blankGratitudeIsNotSaved() {
         val notes = mutableListOf<String>()
         show { MindGame("gratitude", 0, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }, onNote = { kind, body, _, _ -> notes += "$kind:$body" }) }
-        click("Guardar aqui")
+        click("Save here")
         assertTrue(notes.isEmpty())
         assertEquals(null, finished.get())
     }
@@ -453,7 +453,7 @@ class MindPlayTest {
     @Test
     fun openMonitoringWithoutStartingIsSkipped() {
         showGame("open-monitoring")
-        click("Terminar")
+        click("Finish")
         assertTrue(finished.get()!!.skipped)
     }
 
@@ -462,14 +462,14 @@ class MindPlayTest {
         // 3 minutes on weekdays, 10 at the weekend; the fast pace ends either in one tick.
         val breath = breathMinutes(com.myself.app.export.LisbonTime.today())
         rule.setContent { HealthSyncTheme { MindScreen(onClose = {}) } }
-        untilNode({ exists("Sessão do dia") }, "Sessão do dia")
-        click("Começar")
-        click("Começar $breath min")
-        untilNode({ existsPart("Campo visual · 2/") }, "exercício seguinte")
-        rule.onNodeWithText("Campo visual · 2/", substring = true).assertExists()
-        clickDesc("Fechar")
-        untilNode({ exists("Sessão do dia") }, "lista da Mente")
-        rule.onNodeWithText("$breath min · 0 distrações notadas", substring = true).assertExists()
+        untilNode({ exists("Today's session") }, "Today's session")
+        click("Start")
+        click("Start $breath min")
+        untilNode({ existsPart("Visual field · 2/") }, "next exercise")
+        rule.onNodeWithText("Visual field · 2/", substring = true).assertExists()
+        clickDesc("Close")
+        untilNode({ exists("Today's session") }, "Mind list")
+        rule.onNodeWithText("$breath min · 0 distractions noticed", substring = true).assertExists()
     }
 
     @Test
@@ -477,16 +477,16 @@ class MindPlayTest {
     fun aSavedExerciseCanBeOpenedAgainEmpty() {
         rule.setContent { HealthSyncTheme { MindScreen(onClose = {}) } }
         frame()
-        openWellbeing("Diário de gratidão")
-        rule.onAllNodes(hasText("Diário de gratidão", substring = true))[0].performClick()
+        openWellbeing("Gratitude journal")
+        rule.onAllNodes(hasText("Gratitude journal", substring = true))[0].performClick()
         frame()
-        rule.onAllNodes(hasSetTextAction())[0].performTextInput("o sol na janela")
-        click("Guardar aqui")
-        openWellbeing("Diário de gratidão")
-        rule.onNodeWithText("Humor 3", substring = true).assertExists()
-        rule.onAllNodes(hasText("Diário de gratidão", substring = true))[0].performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("sun at the window")
+        click("Save here")
+        openWellbeing("Gratitude journal")
+        rule.onNodeWithText("Mood 3", substring = true).assertExists()
+        rule.onAllNodes(hasText("Gratitude journal", substring = true))[0].performClick()
         frame()
-        assertTrue(rule.onAllNodesWithText("o sol na janela").fetchSemanticsNodes().isEmpty())
+        assertTrue(rule.onAllNodesWithText("sun at the window").fetchSemanticsNodes().isEmpty())
     }
 
     private fun showGame(
@@ -511,14 +511,14 @@ class MindPlayTest {
     }
 
     private fun openWellbeing(title: String) {
-        rule.onNodeWithText("Essenciais").performTouchInput { swipeLeft() }
+        rule.onNodeWithText("Essentials").performTouchInput { swipeLeft() }
         frame()
-        rule.onNode(hasText("Bem-estar") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNode(hasText("Wellbeing") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         frame()
         if (rule.onAllNodes(hasText(title, substring = true)).fetchSemanticsNodes().isEmpty()) throw AssertionError(dump())
     }
 
-    private fun trialHeading(): String = rule.onAllNodes(hasText("mudou?", substring = true)).fetchSemanticsNodes()
+    private fun trialHeading(): String = rule.onAllNodes(hasText("change?", substring = true)).fetchSemanticsNodes()
         .firstOrNull()?.config?.get(SemanticsProperties.Text)?.firstOrNull()?.text.orEmpty()
 
     private fun untilTag(text: String) = untilNode({
@@ -530,7 +530,7 @@ class MindPlayTest {
             if (ready()) return
             ticks(1)
         }
-        if (!ready()) throw AssertionError("ainda sem $label. ${dump()}")
+        if (!ready()) throw AssertionError("still no $label. ${dump()}")
     }
 
     private fun ticks(count: Int) {
@@ -600,30 +600,30 @@ class MindPlayTest {
     private fun answerHint(): String {
         rule.waitForIdle()
         val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(MindAnswerKey), useUnmergedTree = true).fetchSemanticsNodes()
-        if (nodes.isEmpty()) throw AssertionError("sem resposta. ${dump()}")
+        if (nodes.isEmpty()) throw AssertionError("no answer. ${dump()}")
         return nodes.single().config[MindAnswerKey]
     }
 
     private fun answerField(correct: Boolean) {
-        val centers = tagged("Centro")
+        val centers = tagged("Centre")
         if (centers.isEmpty()) throw AssertionError(dump())
         val center = centers.single()
-        val star = tagged("Estrela").single().removePrefix("Estrela ")
+        val star = tagged("Star").single().removePrefix("Star ")
         ticks(1)
-        val vehicle = if (center.endsWith("Carro")) "Carro" else "Camião"
-        click(if (correct) vehicle else if (vehicle == "Carro") "Camião" else "Carro")
+        val vehicle = if (center.endsWith("Car")) "Car" else "Lorry"
+        click(if (correct) vehicle else if (vehicle == "Car") "Lorry" else "Car")
         click(star)
     }
 
     private fun playCorsi(correct: Boolean) {
-        untilNode({ exists("Repete a sequência") && !exists("Vê a sequência") }, "repetir")
+        untilNode({ exists("Repeat the sequence") && !exists("Watch the sequence") }, "repeat")
         val seq = answerHint().split(",")
-        if (correct) seq.forEach { clickDesc("Casa ${it.trim()}") } else repeat(seq.size) { clickDesc("Casa 1") }
+        if (correct) seq.forEach { clickDesc("Square ${it.trim()}") } else repeat(seq.size) { clickDesc("Square 1") }
     }
 
     private fun reasoningAnswer(): String {
         frame()
-        val text = rule.onAllNodes(hasText("Quem é o maior?", substring = true) or hasText("círculos", substring = true))
+        val text = rule.onAllNodes(hasText("Who is the biggest?", substring = true) or hasText("circles", substring = true))
             .fetchSemanticsNodes().first().config[SemanticsProperties.Text].joinToString("\n") { it.text }
         if (text.contains(">")) {
             val lines = text.lines().filter { it.contains(">") }

@@ -43,7 +43,7 @@ data class NutriBackup(
  * The NAS password is left out; type it again after import.
  * Version 1 files have no active plan or nutrition; importing one keeps what the phone already has.
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
- * Files from before "Criar o meu plano" have no `customPlans`; importing one keeps the plans on the phone.
+ * Files from before "Create my plan" have no `customPlans`; importing one keeps the plans on the phone.
  * Files from before Tasks have no `tasks`; importing one keeps the projects and tasks on the phone.
  * Files from before Lists have no `lists`; importing one keeps the lists on the phone.
  * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
@@ -117,16 +117,16 @@ internal fun encodeBackup(file: BackupFile): String = backupJson.encodeToString(
  */
 fun parseBackup(text: String): BackupFile {
     val root = runCatching { backupJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
-        ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
+        ?: throw BackupRejected("This file is not a Myself backup.")
     val version = root["version"]?.jsonPrimitive?.intOrNull
-        ?: throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
-    if (version < 1) throw BackupRejected("Este ficheiro não é uma cópia do Myself.")
-    if (version > BACKUP_VERSION) throw BackupRejected("Cópia de uma versão mais recente da app. Atualiza a app primeiro.")
+        ?: throw BackupRejected("This file is not a Myself backup.")
+    if (version < 1) throw BackupRejected("This file is not a Myself backup.")
+    if (version > BACKUP_VERSION) throw BackupRejected("Backup from a newer version of the app. Update the app first.")
     val known = setOf("profile", "workouts", "mind", "network", "activePlan", "nutri", "customPlans", "tasks", "lists") +
         LegacyBackupFields.ALL
-    if (root.keys.none { it in known }) throw BackupRejected("A cópia está vazia. Nada foi alterado.")
+    if (root.keys.none { it in known }) throw BackupRejected("The backup is empty. Nothing was changed.")
     return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root).inEnglish() }
-        .getOrElse { throw BackupRejected("A cópia está danificada. Nada foi alterado.") }
+        .getOrElse { throw BackupRejected("The backup is damaged. Nothing was changed.") }
 }
 
 /** Returns what was restored, for the confirmation line. Throws [BackupRejected] and changes nothing on a bad file. */
@@ -193,13 +193,15 @@ fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val tasks = file.tasks?.tasks.orEmpty().size
     val lists = file.lists?.lists.orEmpty().size
     val parts = listOfNotNull(
-        "${file.workouts.size} treinos",
-        "${file.mind.attempts.size} registos da Mente",
-        "${file.network.size} contactos",
-        if (plans > 0) "$plans ${if (plans == 1) "plano teu" else "planos teus"}" else null,
-        if (tasks > 0) "$tasks ${if (tasks == 1) "tarefa" else "tarefas"}" else null,
-        if (lists > 0) "$lists ${if (lists == 1) "lista" else "listas"}" else null,
+        counted(file.workouts.size, "workout", "workouts"),
+        counted(file.mind.attempts.size, "Mind entry", "Mind entries"),
+        counted(file.network.size, "contact", "contacts"),
+        if (plans > 0) counted(plans, "plan of yours", "plans of yours") else null,
+        if (tasks > 0) counted(tasks, "task", "tasks") else null,
+        if (lists > 0) counted(lists, "list", "lists") else null,
     )
-    val tail = if (needsPassword) " Volta a escrever a palavra-passe do NAS em Definições." else ""
-    return "Cópia importada: ${parts.joinToString(", ")}.$tail"
+    val tail = if (needsPassword) " Enter the NAS password again in Settings." else ""
+    return "Backup imported: ${parts.joinToString(", ")}.$tail"
 }
+
+private fun counted(count: Int, one: String, many: String): String = "$count ${if (count == 1) one else many}"

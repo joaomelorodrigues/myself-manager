@@ -46,13 +46,13 @@ class GamesShots {
     fun oddOneOut() = shot("mind-game-odd-one-out") { GameOddOneOutPreview() }
 
     @Test
-    fun tom() = shot("mind-game-tone") { GameTonePreview() }
+    fun tone() = shot("mind-game-tone") { GameTonePreview() }
 
     @Test
     fun rain() = shot("mind-game-rain") { GameRainPreview() }
 
     @Test
-    fun eco() = shot("mind-game-echo") { GameEchoPreview() }
+    fun echo() = shot("mind-game-echo") { GameEchoPreview() }
 
     @Test
     fun clockHand() = shot("mind-game-clock-hand") { GameClockHandPreview() }
@@ -72,12 +72,12 @@ class GamesShots {
             }
         }
         rule.mainClock.advanceTimeBy(100)
-        clickTag("Jogar")
+        clickTag("Play")
         rule.mainClock.advanceTimeBy(4000)
         capture("mind-game-live-1")
         val answer = rule.onAllNodes(SemanticsMatcher.keyIsDefined(MindAnswerKey), useUnmergedTree = true)
             .fetchSemanticsNodes().last().config[MindAnswerKey]
-        val tiles = rule.onAllNodesWithContentDescription("Quadrado $answer", useUnmergedTree = true)
+        val tiles = rule.onAllNodesWithContentDescription("Square $answer", useUnmergedTree = true)
         tiles[tiles.fetchSemanticsNodes().indexOfFirst { it.config.contains(SemanticsActions.OnClick) }]
             .performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(150)

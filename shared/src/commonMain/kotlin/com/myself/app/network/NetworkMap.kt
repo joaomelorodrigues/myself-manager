@@ -44,6 +44,10 @@ data class MapNode(
     val color: Color,
 )
 
+/** [MapNode.kind]: you, in the middle, and the people around you. */
+const val NODE_ME = "me"
+const val NODE_PERSON = "person"
+
 data class MapLink(val from: Int, val to: Int, val strong: Boolean)
 
 data class NetworkLayout(val nodes: List<MapNode>, val links: List<MapLink>)
@@ -54,11 +58,11 @@ fun groupKey(person: Person): String = when {
     person.met.isNotBlank() -> person.met.trim()
     person.tags.isNotEmpty() -> person.tags.first()
     person.role.isNotBlank() -> person.role.trim()
-    else -> "Outros"
+    else -> "Other"
 }
 
 fun layoutNetwork(people: List<Person>): NetworkLayout {
-    val nodes = mutableListOf(MapNode(null, "Eu", "", "eu", 0f, 0f, Primary))
+    val nodes = mutableListOf(MapNode(null, "Me", "", NODE_ME, 0f, 0f, Primary))
     val links = mutableListOf<MapLink>()
     val groups = people.groupBy(::groupKey).entries.sortedBy { it.key.lowercase() }
     groups.forEachIndexed { groupIndex, (key, members) ->
@@ -75,7 +79,7 @@ fun layoutNetwork(people: List<Person>): NetworkLayout {
                 person.id,
                 person.name,
                 key,
-                "pessoa",
+                NODE_PERSON,
                 (cos(at) * 0.78f).toFloat(),
                 (sin(at) * 0.78f).toFloat(),
                 color,
@@ -84,7 +88,7 @@ fun layoutNetwork(people: List<Person>): NetworkLayout {
         }
         for (index in firstPerson until nodes.lastIndex) links += MapLink(index, index + 1, true)
     }
-    val peopleNodes = nodes.mapIndexedNotNull { index, node -> if (node.kind == "pessoa") index to node.id else null }
+    val peopleNodes = nodes.mapIndexedNotNull { index, node -> if (node.kind == NODE_PERSON) index to node.id else null }
     for (left in peopleNodes.indices) {
         for (right in left + 1 until peopleNodes.size) {
             val a = people.first { it.id == peopleNodes[left].second }
@@ -143,7 +147,7 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
                         val origin = Offset(size.width / 2f + pan.x, size.height / 2f + pan.y)
                         val hit = layout.nodes
                             .mapIndexedNotNull { index, node ->
-                                if (node.kind != "pessoa" || node.id == null) return@mapIndexedNotNull null
+                                if (node.kind != NODE_PERSON || node.id == null) return@mapIndexedNotNull null
                                 val at = origin + Offset(node.x * unit, node.y * unit)
                                 index to (at - down.position).getDistance()
                             }
@@ -168,10 +172,10 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
             }
             layout.nodes.forEach { node ->
                 val center = at(node)
-                val radius = if (node.kind == "eu") 28.dp.toPx() else 16.dp.toPx()
+                val radius = if (node.kind == NODE_ME) 28.dp.toPx() else 16.dp.toPx()
                 drawCircle(node.color, radius, center)
-                if (node.kind == "eu") {
-                    drawLabel(measurer, "Eu", center.x, center.y + 5.dp.toPx(), LabelAlign.CENTER, Color.White, 13.dp)
+                if (node.kind == NODE_ME) {
+                    drawLabel(measurer, "Me", center.x, center.y + 5.dp.toPx(), LabelAlign.CENTER, Color.White, 13.dp)
                 } else {
                     val label = if (node.title.length > 18) node.title.take(17) + "…" else node.title
                     val gap = radius + 8.dp.toPx()

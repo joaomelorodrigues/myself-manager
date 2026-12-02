@@ -66,11 +66,11 @@ class HistoryBackfillWorker(
         val uploaded = progress?.uploaded ?: cursor?.uploaded ?: 0
         val current = progress?.currentDate ?: cursor?.currentDate
         val onNas = progress?.alreadyOnNas ?: cursor?.alreadyOnNas ?: 0
-        val onNasText = if (onNas > 0) " · $onNas já no NAS" else ""
+        val onNasText = if (onNas > 0) " · $onNas already on the NAS" else ""
         val text = when {
-            current != null && total > 0 -> "$current · $doneDays de $total dias · $uploaded enviados$onNasText"
-            total > 0 -> "$doneDays de $total dias · $uploaded enviados$onNasText"
-            else -> "À procura do registo mais antigo"
+            current != null && total > 0 -> "$current · $doneDays of $total days · $uploaded sent$onNasText"
+            total > 0 -> "$doneDays of $total days · $uploaded sent$onNasText"
+            else -> "Looking for the oldest record"
         }
         val notification = notification(text, doneDays, total)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -88,7 +88,7 @@ class HistoryBackfillWorker(
                 "Myself",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Aparece enquanto o histórico de saúde vai para o NAS."
+            channel.description = "Shows while your health history goes to the NAS."
             manager.createNotificationChannel(channel)
         }
         val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)

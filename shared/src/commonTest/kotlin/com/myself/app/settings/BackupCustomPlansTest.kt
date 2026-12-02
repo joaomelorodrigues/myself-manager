@@ -30,8 +30,8 @@ class BackupCustomPlansTest {
 
     @Test
     fun yourPlansGoThereAndBack() {
-        val plans = listOf(samplePlan(), samplePlan("my-test02").copy(name = "Apagado", deleted = true))
-        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "my-test01", planName = "Força 2 dias")
+        val plans = listOf(samplePlan(), samplePlan("my-test02").copy(name = "Deleted", deleted = true))
+        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "my-test01", planName = "Strength 2 days")
         val file = BackupFile(
             workouts = listOf(session),
             activePlan = ActivePlan("my-test01", "2026-11-16"),
@@ -46,9 +46,9 @@ class BackupCustomPlansTest {
         assertEquals(plans, CustomPlanStore(root).all())
         // The active plan of yours is known straight away, and stays active.
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
-        assertEquals("Força 2 dias", programById("my-test01").name)
+        assertEquals("Strength 2 days", programById("my-test01").name)
         assertEquals(listOf(session), WorkoutStore(root).list())
-        assertTrue(importSummary(parsed, needsPassword = false).contains("1 plano teu"))
+        assertTrue(importSummary(parsed, needsPassword = false).contains("1 plan of yours"))
     }
 
     @Test
@@ -63,7 +63,7 @@ class BackupCustomPlansTest {
         // One made with the gym plan that left the app: your plan stays the plan.
         restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}"""))
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
-        assertEquals("Cópia importada: 0 treinos, 0 registos da Mente, 0 contactos.", importSummary(old, needsPassword = false))
+        assertEquals("Backup imported: 0 workouts, 0 Mind entries, 0 contacts.", importSummary(old, needsPassword = false))
     }
 
     @Test

@@ -15,7 +15,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** "Testar ligação" and the one-time code: a sign-in that works clears the old NAS error. */
+/** "Test connection" and the one-time code: a sign-in that works clears the old NAS error. */
 class NasSignInTest {
     private lateinit var store: LocalHealthStore
 
@@ -67,7 +67,7 @@ class NasSignInTest {
         // A real failure afterwards is shown again.
         store.recordError("2026-11-12T12:00:00+00:00", "Synology rejected the username or password (error 400).")
         assertEquals(
-            "O NAS não aceitou o nome ou a palavra-passe.",
+            "The NAS didn't accept the username or password.",
             nasAlert(true, store.snapshot().lastError, profile.settings.otpNeeded),
         )
     }
@@ -93,7 +93,7 @@ class NasSignInTest {
         assertTrue(result is NasSignIn.OtpRequired, result.toString())
         assertTrue(profile.settings.otpNeeded)
         assertNotNull(store.snapshot().lastError)
-        assertEquals("O NAS pediu o código do autenticador.", nasAlert(true, store.snapshot().lastError, true))
+        assertEquals("The NAS asked for the authenticator code.", nasAlert(true, store.snapshot().lastError, true))
     }
 
     private companion object {

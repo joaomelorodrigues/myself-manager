@@ -42,10 +42,10 @@ fun NoPlanCard(onCreate: () -> Unit, modifier: Modifier = Modifier) {
     AccentCard(color = Lime, modifier = modifier.fillMaxWidth().testTag("no-plan")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Ainda sem plano", style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f))
-                Text("Cria o teu plano de treino", style = MaterialTheme.typography.headlineSmall, color = Ink)
+                Text("No plan yet", style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f))
+                Text("Create your workout plan", style = MaterialTheme.typography.headlineSmall, color = Ink)
                 Text(
-                    "Junta os treinos e os exercícios. Na hora escolhes qual fazer.",
+                    "Add your workouts and exercises. Pick which one to do on the day.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink.copy(alpha = 0.72f),
                 )
@@ -65,12 +65,12 @@ fun NoPlanCard(onCreate: () -> Unit, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .height(56.dp)
                 .testTag("no-plan-create")
-                .semantics { contentDescription = "Criar plano"; role = Role.Button },
+                .semantics { contentDescription = "Create plan"; role = Role.Button },
         ) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Criar plano", color = Lime, style = MaterialTheme.typography.titleMedium)
+                Text("Create plan", color = Lime, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

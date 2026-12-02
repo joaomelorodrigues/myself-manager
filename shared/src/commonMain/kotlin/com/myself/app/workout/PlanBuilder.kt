@@ -29,10 +29,10 @@ data class BuilderUi(
     val stored: Boolean = false,
     /** Changed since it was opened or last saved. */
     val dirty: Boolean = false,
-    /** Shown after "Guardar" while something is missing. */
+    /** Shown after "Save" while something is missing. */
     val problems: List<String> = emptyList(),
     val picker: PickerUi? = null,
-    /** A short line after an action ("2 exercícios juntados ao Treino A."). */
+    /** A short line after an action ("2 exercises added to Workout A."). */
     val message: String? = null,
 )
 
@@ -84,7 +84,7 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    /** A new, empty workout at the end ("Treino C"). Returns its id. */
+    /** A new, empty workout at the end ("Workout C"). Returns its id. */
     fun addDay(): String? {
         var added: String? = null
         change { plan ->
@@ -154,12 +154,12 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         _ui.update {
             it.copy(
                 picker = null,
-                message = day?.let { d -> "${exercises.size} ${if (exercises.size == 1) "exercício juntado" else "exercícios juntados"} ao ${d.label}." },
+                message = day?.let { d -> "${exercises.size} ${if (exercises.size == 1) "exercise" else "exercises"} added to ${d.label}." },
             )
         }
     }
 
-    /** "Adicionar ao Treino A" in the detail view: adds that one exercise and goes back to the list. */
+    /** "Add to Workout A" in the detail view: adds that one exercise and goes back to the list. */
     fun addFromDetail(id: String) {
         val state = _ui.value.picker ?: return
         val exercise = _catalog.value?.byId(id) ?: return
@@ -203,7 +203,7 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
 
 /** The editor's changes to a plan, as plain functions. */
 object PlanEdits {
-    /** A new, empty workout at the end, with the next free name ("Treino C"). */
+    /** A new, empty workout at the end, with the next free name ("Workout C"). */
     fun addDay(plan: CustomPlan): CustomPlan =
         plan.copy(days = plan.days + CustomDay(id = newCustomDayId(), label = nextDayLabel(plan.days)))
 

@@ -29,9 +29,6 @@ fun formatFixed(value: Double, decimals: Int): String {
 
 fun formatFixed(value: Float, decimals: Int): String = formatFixed(value.toDouble(), decimals)
 
-/** [formatFixed] with a Portuguese decimal comma. */
-fun formatFixedPt(value: Double, decimals: Int): String = formatFixed(value, decimals).replace('.', ',')
-
 /** Two digits with a leading zero, like `"%02d".format(n)`. */
 fun pad2(value: Int): String = if (value in 0..9) "0$value" else value.toString()
 

@@ -87,7 +87,7 @@ class WorkoutService : Service() {
 
         private fun notification(context: Context, workout: Workout?): Notification {
             val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Treino em curso", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Workout in progress", NotificationManager.IMPORTANCE_LOW))
             if (manager.getNotificationChannel(LegacyNames.WORKOUT_CHANNEL) != null) manager.deleteNotificationChannel(LegacyNames.WORKOUT_CHANNEL)
             val open = PendingIntent.getActivity(
                 context,
@@ -95,8 +95,8 @@ class WorkoutService : Service() {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val title = workout?.dayLabel ?: "Treino"
-            val text = workout?.statusLine() ?: "Treino em curso"
+            val title = workout?.dayLabel ?: "Workout"
+            val text = workout?.statusLine() ?: "Workout in progress"
             val builder = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_nav_workout)
                 .setContentTitle(title)
@@ -122,11 +122,11 @@ class WorkoutService : Service() {
     }
 }
 
-/** "Supino com barra · 2/3", "Descanso", "Tudo feito". */
+/** "Bench press · 2/3", "Rest", "All done". */
 fun Workout.statusLine(): String {
-    if (allDone) return "Tudo feito"
-    if (rest != null) return "Descanso"
-    val exercise = exercise ?: return "Treino"
+    if (allDone) return "All done"
+    if (rest != null) return "Rest"
+    val exercise = exercise ?: return "Workout"
     val set = (exercise.nextSet ?: exercise.sets.lastIndex) + 1
     return "${exercise.info.name} · $set/${exercise.sets.size}"
 }

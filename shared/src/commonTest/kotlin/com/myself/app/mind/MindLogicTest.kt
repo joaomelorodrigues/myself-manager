@@ -85,13 +85,13 @@ class MindLogicTest {
     fun theDayFileSentToTheNasHasScoresOnly() {
         val data = MindFile(
             attempts = listOf(MindAttempt("nback", "2026-11-11T10:00:00Z", 2.0, "N 2", 2)),
-            notes = listOf(PrivateNote("1", "gratitude", "2026-11-11T10:00:00Z", "segredo do diário", 3, 4)),
-            intentions = listOf(Intention("1", "se chegar a casa então beber água", "2026-11-11")),
+            notes = listOf(PrivateNote("1", "gratitude", "2026-11-11T10:00:00Z", "journal secret", 3, 4)),
+            intentions = listOf(Intention("1", "if I get home then drink water", "2026-11-11")),
         )
         val body = mindDayPayload(data, LocalDate.parse("2026-11-11"))
         assertTrue(body.contains("nback"))
-        assertFalse(body.contains("segredo"))
-        assertFalse(body.contains("beber água"))
+        assertFalse(body.contains("secret"))
+        assertFalse(body.contains("drink water"))
     }
 
     @Test
@@ -102,12 +102,12 @@ class MindLogicTest {
 
     @Test
     fun stroopChecksTheInkNotTheWord() {
-        assertTrue(stroopIsInk("Verde", "Verde"))
-        assertFalse(stroopIsInk("Verde", "Vermelho"))
+        assertTrue(stroopIsInk("Green", "Green"))
+        assertFalse(stroopIsInk("Green", "Red"))
     }
 
     @Test
     fun theGreatestNameIsTheFirstOfTheChain() {
-        assertEquals("Ana", greatestName(listOf("Ana", "Rui", "Lia")))
+        assertEquals("Amy", greatestName(listOf("Amy", "Ben", "Lily")))
     }
 }

@@ -48,7 +48,7 @@ import com.myself.app.platform.toEpochDay
 import com.myself.app.platform.uriEncode
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_network
-import com.myself.app.ui.ptShortDate
+import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -171,11 +171,11 @@ private fun PersonList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Rede", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text("Network", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             if (onClose != null) CloseButton(onClick = onClose)
         }
         com.myself.app.ui.theme.SegmentedTabs(
-            items = listOf("Lista", "Mapa"),
+            items = listOf("List", "Map"),
             selected = if (mode == "map") 1 else 0,
             onSelect = { onMode(if (it == 1) "map" else "list") },
             accent = Violet,
@@ -183,10 +183,10 @@ private fun PersonList(
         if (people.isEmpty()) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 com.myself.app.ui.theme.EmptyState(
-                    "Ainda não há ninguém",
-                    "Guarda quem conheces, como se conheceram e quando falaram pela última vez. Fica só neste telemóvel.",
+                    "No one here yet",
+                    "Keep track of who you know, how you met and when you last talked. It stays on this phone.",
                     icon = Res.drawable.ic_network,
-                    action = "Importar dos contactos",
+                    action = "Import from contacts",
                     onAction = onOpenImport,
                 )
             }
@@ -201,7 +201,7 @@ private fun PersonList(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
-                label = { Text("Procurar") },
+                label = { Text("Search") },
                 trailingIcon = if (query.isNotEmpty()) {
                     { CloseButton(onClick = { onQuery("") }) }
                 } else {
@@ -213,7 +213,7 @@ private fun PersonList(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (shown.isEmpty()) {
-                    com.myself.app.ui.theme.EmptyState("Ninguém encontrado", "Experimenta outro nome, empresa ou etiqueta.")
+                    com.myself.app.ui.theme.EmptyState("No one found", "Try another name, company or tag.")
                 }
                 shown.forEach { person ->
                     AppCard(onClick = { onOpen(person.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
@@ -225,7 +225,7 @@ private fun PersonList(
                                 if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             contactDate(person.lastContact)?.let {
-                                Text(ptShortDate(it), color = Muted, style = MaterialTheme.typography.labelSmall)
+                                Text(shortDate(it), color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -238,10 +238,10 @@ private fun PersonList(
                 modifier = Modifier.weight(1f).height(52.dp),
                 shape = RoundedCornerShape(50),
             ) {
-                Text("Importar", color = Violet, style = MaterialTheme.typography.titleMedium)
+                Text("Import", color = Violet, style = MaterialTheme.typography.titleMedium)
             }
             GlowButton(onClick = onAdd, modifier = Modifier.weight(1f).height(52.dp)) {
-                Text("Adicionar", style = MaterialTheme.typography.titleMedium)
+                Text("Add", style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -261,7 +261,7 @@ private fun PersonDetail(
     val context = LocalPlatformContext.current
     if (person == null) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Pessoa não encontrada.", color = TextPrimary, modifier = Modifier.weight(1f))
+            Text("Person not found.", color = TextPrimary, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
         return
@@ -279,7 +279,7 @@ private fun PersonDetail(
             if (person.role.isNotBlank()) Text(person.role, style = MaterialTheme.typography.bodyMedium)
             if (person.phone.isNotBlank() || person.email.isNotBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (person.phone.isNotBlank()) ContactButton("Ligar", Modifier.weight(1f)) { dial(context, person.phone) }
+                    if (person.phone.isNotBlank()) ContactButton("Call", Modifier.weight(1f)) { dial(context, person.phone) }
                     whatsAppNumber(person.phone)?.let { number ->
                         ContactButton("WhatsApp", Modifier.weight(1f)) { openUri(context, "https://wa.me/$number") }
                     }
@@ -287,31 +287,31 @@ private fun PersonDetail(
                 }
             }
         }
-        if (person.phone.isNotBlank()) Field("Telefone", person.phone)
+        if (person.phone.isNotBlank()) Field("Phone", person.phone)
         if (person.email.isNotBlank()) Field("Email", person.email)
-        if (person.met.isNotBlank()) Field("Como nos conhecemos", person.met)
-        contactDate(person.lastContact)?.let { date -> Field("Último contacto", ptShortDate(date)) }
+        if (person.met.isNotBlank()) Field("How we met", person.met)
+        contactDate(person.lastContact)?.let { date -> Field("Last contact", shortDate(date)) }
         if (person.tags.isNotEmpty()) {
-            Text("Etiquetas", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text("Tags", color = Muted, style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 person.tags.forEach { tag ->
                     com.myself.app.ui.theme.AccentChip(tag, com.myself.app.ui.theme.SurfaceHigh)
                 }
             }
         }
-        if (person.notes.isNotBlank()) Field("Notas", person.notes)
+        if (person.notes.isNotBlank()) Field("Notes", person.notes)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).height(48.dp)) { Text("Editar") }
-            TextButton(onClick = onAskDelete, modifier = Modifier.weight(1f).height(48.dp)) { Text("Apagar", color = com.myself.app.ui.theme.HeartStart) }
+            androidx.compose.material3.OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f).height(48.dp)) { Text("Edit") }
+            TextButton(onClick = onAskDelete, modifier = Modifier.weight(1f).height(48.dp)) { Text("Delete", color = com.myself.app.ui.theme.HeartStart) }
         }
     }
     if (confirmDelete) {
         DismissDialog(
             onDismiss = onCancelDelete,
-            title = "Apagar esta pessoa?",
-            confirm = { TextButton(onClick = onConfirmDelete) { Text("Sim, apagar") } },
-            dismiss = { TextButton(onClick = onCancelDelete) { Text("Cancelar") } },
-        ) { Text("O nome e as notas saem deste telemóvel.", color = TextSecondary) }
+            title = "Delete this person?",
+            confirm = { TextButton(onClick = onConfirmDelete) { Text("Yes, delete") } },
+            dismiss = { TextButton(onClick = onCancelDelete) { Text("Cancel") } },
+        ) { Text("Their name and notes are removed from this phone.", color = TextSecondary) }
     }
 }
 
@@ -338,40 +338,40 @@ private fun PersonForm(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (draft.id == null) "Nova pessoa" else "Editar",
+                if (draft.id == null) "New person" else "Edit",
                 color = TextPrimary,
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f),
             )
             CloseButton(onClick = onBack)
         }
-        FieldInput("Nome", draft.name, nameError) { onDraft(draft.copy(name = it)) }
-        if (nameError) Text("O nome é obrigatório.", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.bodySmall)
-        FieldInput("Empresa ou cargo", draft.role) { onDraft(draft.copy(role = it)) }
-        FieldInput("Telefone", draft.phone, keyboard = KeyboardType.Phone) { onDraft(draft.copy(phone = it)) }
+        FieldInput("Name", draft.name, nameError) { onDraft(draft.copy(name = it)) }
+        if (nameError) Text("A name is required.", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.bodySmall)
+        FieldInput("Company or role", draft.role) { onDraft(draft.copy(role = it)) }
+        FieldInput("Phone", draft.phone, keyboard = KeyboardType.Phone) { onDraft(draft.copy(phone = it)) }
         FieldInput("Email", draft.email, keyboard = KeyboardType.Email) { onDraft(draft.copy(email = it)) }
-        FieldInput("Como nos conhecemos", draft.met) { onDraft(draft.copy(met = it)) }
-        FieldInput("Etiquetas", draft.tags) { onDraft(draft.copy(tags = it)) }
-        Text("Separa as etiquetas com vírgulas.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        FieldInput("How we met", draft.met) { onDraft(draft.copy(met = it)) }
+        FieldInput("Tags", draft.tags) { onDraft(draft.copy(tags = it)) }
+        Text("Separate tags with commas.", color = Muted, style = MaterialTheme.typography.bodySmall)
         AppCard(
             onClick = { picking = true },
             accent = Violet,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Último contacto", color = Muted, style = MaterialTheme.typography.labelMedium)
-            Text(picked?.let(::ptShortDate) ?: "Escolher data", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            Text("Last contact", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(picked?.let(::shortDate) ?: "Choose a date", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         }
         if (draft.lastContact != null) {
-            TextButton(onClick = { onDraft(draft.copy(lastContact = null)) }) { Text("Limpar data") }
+            TextButton(onClick = { onDraft(draft.copy(lastContact = null)) }) { Text("Clear date") }
         }
         OutlinedTextField(
             value = draft.notes,
             onValueChange = { onDraft(draft.copy(notes = it)) },
             modifier = Modifier.fillMaxWidth().height(140.dp),
-            label = { Text("Notas") },
+            label = { Text("Notes") },
         )
         GlowButton(onClick = onSave, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text("Guardar", style = MaterialTheme.typography.titleMedium)
+            Text("Save", style = MaterialTheme.typography.titleMedium)
         }
         Box(Modifier.height(24.dp))
     }
@@ -421,7 +421,7 @@ private fun FieldInput(
     )
 }
 
-/** Picks the "Último contacto" day. Material dates are UTC midnights, so the day number carries over unchanged. */
+/** Picks the "Last contact" day. Material dates are UTC midnights, so the day number carries over unchanged. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ContactDatePicker(start: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
@@ -434,7 +434,7 @@ private fun ContactDatePicker(start: LocalDate, onPick: (LocalDate) -> Unit, onD
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         DatePicker(state = state)
     }

@@ -5,6 +5,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 import kotlinx.datetime.LocalTime
+import com.myself.app.workout.simpleMessage
 
 class OnboardingAndSyncTest {
     @Test
@@ -15,20 +16,20 @@ class OnboardingAndSyncTest {
 
     @Test
     fun profileRejectsBadValues() {
-        assertEquals("Escolhe a data de nascimento no calendário.", profileProblem("31/01/1990", "", ""))
-        assertEquals("A altura vai de 100 a 250 cm.", profileProblem("", "1.78", ""))
-        assertEquals("O peso vai de 30 a 300 kg.", profileProblem("", "", "abc"))
+        assertEquals("Pick your date of birth on the calendar.", profileProblem("31/01/1990", "", ""))
+        assertEquals("Height must be 100 to 250 cm.", profileProblem("", "1.78", ""))
+        assertEquals("Weight must be 30 to 300 kg.", profileProblem("", "", "abc"))
     }
 
     @Test
     fun skippedProfileKeepsWhatIsValidAndDropsTheRest() {
-        val skipped = onboardingProfile(" Ana ", "F", "31/01/1990", "178", "abc", " correr ")
+        val skipped = onboardingProfile(" Ana ", "F", "31/01/1990", "178", "abc", " running ")
         assertEquals("Ana", skipped.name)
         assertEquals("F", skipped.sex)
         assertEquals("", skipped.birthDate)
         assertEquals("178", skipped.heightCm)
         assertEquals("", skipped.weightKg)
-        assertEquals("correr", skipped.goal)
+        assertEquals("running", skipped.goal)
         assertTrue(skipped.onboarded)
         val checked = onboardingProfile("", "", "1990-01-31", "1,78", "74,5", "")
         assertEquals("1990-01-31", checked.birthDate)
@@ -39,15 +40,17 @@ class OnboardingAndSyncTest {
     @Test
     fun syncNoteShowsErrorsBeforePendingDays() {
         assertNull(syncNote(UiState(settingsComplete = false, lastError = "x")))
-        assertEquals("NAS: Nada novo para enviar.", syncNote(UiState(settingsComplete = true, lastError = "Nothing to upload.", pendingCount = 3)))
-        assertEquals("NAS: 3 dias por enviar", syncNote(UiState(settingsComplete = true, pendingCount = 3)))
-        assertEquals("NAS em dia", syncNote(UiState(settingsComplete = true, lastSuccess = "2026-11-09T10:00:00Z")))
+        // The error in plain words is simpleMessage's (Workout's) wording; only the "NAS: " line is ours.
+        assertEquals("NAS: ${simpleMessage("Nothing to upload.")}", syncNote(UiState(settingsComplete = true, lastError = "Nothing to upload.", pendingCount = 3)))
+        assertEquals("NAS: 3 days to send", syncNote(UiState(settingsComplete = true, pendingCount = 3)))
+        assertEquals("NAS: 1 day to send", syncNote(UiState(settingsComplete = true, pendingCount = 1)))
+        assertEquals("NAS up to date", syncNote(UiState(settingsComplete = true, lastSuccess = "2026-11-09T10:00:00Z")))
     }
 
     @Test
     fun greetingUsesTheFirstNameWhenThereIsOne() {
-        assertEquals("Boa tarde, João", greetingFor("  João Rodrigues ", LocalTime(15, 0)))
-        assertEquals("Bom dia", greetingFor("", LocalTime(8, 0)))
-        assertEquals("Boa noite, Ana", greetingFor("Ana", LocalTime(22, 30)))
+        assertEquals("Good afternoon, João", greetingFor("  João Rodrigues ", LocalTime(15, 0)))
+        assertEquals("Good morning", greetingFor("", LocalTime(8, 0)))
+        assertEquals("Good evening, Ana", greetingFor("Ana", LocalTime(22, 30)))
     }
 }

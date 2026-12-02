@@ -24,7 +24,7 @@ class MindFinishTest {
         model.finish("nback", 0, PlayResult(1.0, "N 1", 1))
         assertEquals("play", model.ui.value.page)
         assertEquals(0, model.ui.value.file.attempts.size)
-        model.finish("stroop", 0, PlayResult(120.0, "18/20 · efeito 120 ms", 1500))
+        model.finish("stroop", 0, PlayResult(120.0, "18/20 · effect 120 ms", 1500))
         assertEquals("hub", model.ui.value.page)
         assertEquals("stroop", model.ui.value.file.attempts.single().exercise)
     }
@@ -36,7 +36,7 @@ class MindFinishTest {
         model.engage()
         model.back()
         assertEquals(true, model.ui.value.confirmLeave)
-        model.finish("gono", 0, PlayResult(0.0, "Erros no vermelho 0", 900))
+        model.finish("gono", 0, PlayResult(0.0, "Red taps 0", 900))
         assertEquals(0, model.ui.value.file.attempts.size)
     }
 

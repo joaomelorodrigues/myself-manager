@@ -89,7 +89,7 @@ fun nextTrainingAlarm(
     return null
 }
 
-/** A workout reminder: when, for which plan, and the workout it suggests ("Treino A"). */
+/** A workout reminder: when, for which plan, and the workout it suggests ("Workout A"). */
 data class TrainingReminder(val program: TrainingProgram, val at: LocalDateTime, val session: String)
 
 /**
@@ -109,7 +109,7 @@ fun nextTrainingReminder(
     val program = active?.program() ?: return null
     val at = nextTrainingAlarm(program, active.startDate(), now, hour, minute, trained, zone) ?: return null
     val next = suggestedDay(program, finished)
-    val session = program.days.firstOrNull { it.id == next }?.label ?: "Treino"
+    val session = program.days.firstOrNull { it.id == next }?.label ?: "Workout"
     return TrainingReminder(program, at, session)
 }
 
@@ -180,12 +180,12 @@ fun nextMealNotice(
         val fire = resolve(anchor.at.minusLocalMinutes(leadMinutes.toLong()), zone)
         if (fire.instantIn(zone) > oneMinuteAfter(now, zone)) {
             return if (cluster.size == 1) {
-                TimedNote(fire, "${anchor.label} às ${anchor.at.hhmm()}", "Dentro de $leadMinutes min.")
+                TimedNote(fire, "${anchor.label} at ${anchor.at.hhmm()}", "In $leadMinutes min.")
             } else {
                 TimedNote(
                     fire,
-                    "Próximas refeições",
-                    cluster.joinToString(" · ") { "${it.label} às ${it.at.hhmm()}" },
+                    "Next meals",
+                    cluster.joinToString(" · ") { "${it.label} at ${it.at.hhmm()}" },
                 )
             }
         }
@@ -207,8 +207,8 @@ fun nextWindowAlert(
         val date = if (shifted > clock) day.date.minusDays(1) else day.date
         val at = resolve(LocalDateTime(date, shifted), zone)
         val stamp = clock.hhmm()
-        val title = if (closing) "Janela ${day.modeId} fecha às $stamp" else "Janela ${day.modeId} abre às $stamp"
-        val body = if (closing) "Faltam 30 minutos." else "Faltam 5 minutos."
+        val title = if (closing) "${day.modeId} window closes at $stamp" else "${day.modeId} window opens at $stamp"
+        val body = if (closing) "30 minutes to go." else "5 minutes to go."
         TimedNote(at, title, body)
     }.filter { it.at.instantIn(zone) > oneMinuteAfter(now, zone) }.minByOrNull { it.at.instantIn(zone) }
 }
@@ -221,7 +221,7 @@ fun nextFastSummary(
 ): TimedNote? {
     return days.map { day ->
         val at = at(day.date.minusDays(1), 21, 30, zone)
-        TimedNote(at, "Jejum de amanhã", "${day.modeId} · ${day.start.hhmm()}–${day.end.hhmm()}")
+        TimedNote(at, "Tomorrow's fast", "${day.modeId} · ${day.start.hhmm()}–${day.end.hhmm()}")
     }.filter { it.at.instantIn(zone) > oneMinuteAfter(now, zone) }.minByOrNull { it.at.instantIn(zone) }
 }
 
@@ -240,6 +240,6 @@ fun nextSupperAt(
 }
 
 fun workoutCopy(planName: String, sessionTitle: String, afternoon: Boolean): Pair<String, String> {
-    val title = if (afternoon) "Treino daqui a pouco" else "Treino de hoje"
+    val title = if (afternoon) "Workout soon" else "Today's workout"
     return title to "$planName · $sessionTitle"
 }

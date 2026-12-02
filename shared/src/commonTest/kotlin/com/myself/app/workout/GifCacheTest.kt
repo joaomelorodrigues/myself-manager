@@ -45,7 +45,7 @@ class GifCacheTest {
         val engine = MockEngine { request ->
             val url = request.url.toString()
             synchronized(lock) { requests += url }
-            val (status, body) = answer(url) ?: throw IOException("Sem rede")
+            val (status, body) = answer(url) ?: throw IOException("No network")
             respond(body, status)
         }
         return GifCache(
@@ -106,7 +106,7 @@ class GifCacheTest {
         assertFalse((root / "exercise-gifs" / "0003-1ZFqTDN.gif").exists())
         assertEquals(GifSource.Missing, cache.source("0003-1ZFqTDN.gif"))
         assertEquals(GifState.Failed(offline = true), cache.currentState("0003-1ZFqTDN.gif"))
-        assertEquals("Sem ligação: a animação aparece quando houver internet.", GIF_OFFLINE_TEXT)
+        assertEquals("No connection: the animation appears once you're online.", GIF_OFFLINE_TEXT)
     }
 
     @Test

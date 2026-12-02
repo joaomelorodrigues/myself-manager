@@ -28,16 +28,16 @@ import com.myself.app.ui.theme.Muted
 fun WeekMarks(dots: List<WeekDot>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         dots.forEach { dot ->
-            val done = dot.state == "feito"
-            val planned = dot.state == "planeado"
+            val done = dot.state == "done"
+            val planned = dot.state == "planned"
             val fill = when {
-                done || dot.state == "hoje" -> Blue
+                done || dot.state == "today" -> Blue
                 planned -> Color.Transparent
                 else -> MaterialTheme.colorScheme.surfaceContainerLow
             }
             val borderColor = when {
                 planned -> Blue
-                dot.state == "hoje" -> Color.White
+                dot.state == "today" -> Color.White
                 else -> Color.Transparent
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -54,7 +54,7 @@ fun WeekMarks(dots: List<WeekDot>) {
                         dot.label,
                         style = MaterialTheme.typography.labelMedium,
                         color = when {
-                            done || dot.state == "hoje" -> com.myself.app.ui.theme.Ink
+                            done || dot.state == "today" -> com.myself.app.ui.theme.Ink
                             planned -> Blue
                             else -> Muted
                         },

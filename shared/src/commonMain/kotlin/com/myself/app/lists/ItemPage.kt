@@ -67,7 +67,7 @@ import com.myself.app.resources.ic_star_outline
 import com.myself.app.tasks.DeleteDialog
 import com.myself.app.tasks.PickChip
 import com.myself.app.tasks.projectColor
-import com.myself.app.ui.ptShortDate
+import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
@@ -89,13 +89,13 @@ import org.jetbrains.compose.resources.painterResource
 /**
  * One item. A collection's item shows its cover and record, its state, your stars, the episode or
  * page you are on, your notes and the synopsis. A simple item is its line, a tick and a note (and the
- * link's preview, when it is one). There is no "Guardar": every change is kept as it is made.
+ * link's preview, when it is one). There is no "Save": every change is kept as it is made.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsActions, onBack: () -> Unit) {
     if (item == null || list == null) {
-        NotFound("Item não encontrado.", onBack)
+        NotFound("Item not found.", onBack)
         return
     }
     var menu by remember { mutableStateOf(false) }
@@ -126,27 +126,27 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
             if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = TextSecondary)
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções do item", tint = TextPrimary)
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Item options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (record != null && (record.source != SOURCE_LINK || record.url != null)) {
-                        AppMenuItem("Atualizar ficha", icon = Res.drawable.ic_refresh, detail = "De novo de ${sourceLabel(record.source)}", onClick = {
+                        AppMenuItem("Refresh details", icon = Res.drawable.ic_refresh, detail = "Again from ${sourceLabel(record.source)}", onClick = {
                             menu = false
                             on.refreshRecord(item.id)
                         })
                     }
                     if (kind != null) {
-                        AppMenuItem(if (record == null) "Procurar ficha" else "Trocar de ficha", icon = Res.drawable.ic_search, onClick = {
+                        AppMenuItem(if (record == null) "Find details" else "Change details", icon = Res.drawable.ic_search, onClick = {
                             menu = false
                             on.findRecord(item.id)
                         })
                     }
-                    AppMenuItem("Mover para outra lista", icon = Res.drawable.ic_layers, enabled = state.lists.size > 1, onClick = {
+                    AppMenuItem("Move to another list", icon = Res.drawable.ic_layers, enabled = state.lists.size > 1, onClick = {
                         menu = false
                         moving = true
                     })
                     AppMenuDivider()
-                    AppMenuItem("Apagar", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+                    AppMenuItem("Delete", icon = Res.drawable.ic_delete, destructive = true, onClick = {
                         menu = false
                         deleting = true
                     })
@@ -157,7 +157,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
         Header(item, list, tint, onOpen = { url -> openUri(context, url) }, on = on)
         if (kind != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Estado")
+                Label("Status")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     kind.states.forEach { itemState ->
                         PickChip(
@@ -165,18 +165,18 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                             onClick = { on.status(item.id, itemState.key) },
                             active = item.status == itemState.key,
                             icon = if (item.status == itemState.key) Res.drawable.ic_check else null,
-                            modifier = Modifier.testTag("estado-${itemState.key}"),
+                            modifier = Modifier.testTag("state-${itemState.key}"),
                         )
                     }
                 }
                 item.doneOn?.takeIf { item.status == STATE_DONE }?.let { day ->
                     runCatching { LocalDate.parse(day) }.getOrNull()?.let {
-                        Text("${kind.itemState(STATE_DONE)?.label} a ${ptShortDate(it)}", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                        Text("${kind.itemState(STATE_DONE)?.label} on ${shortDate(it)}", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Label("A tua nota")
+                Label("Your rating")
                 RatingRow(item.rating) { on.rating(item.id, it) }
             }
             kind.unit?.let { unit -> ProgressRow(unit, item, onChange = { on.progress(item.id, it) }) }
@@ -190,8 +190,8 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                 note = it
                 on.note(item.id, it)
             },
-            label = { Text("Notas") },
-            placeholder = { Text(if (kind != null) "O que achaste, com quem viste…" else "Quantidade, marca, onde comprar…") },
+            label = { Text("Notes") },
+            placeholder = { Text(if (kind != null) "What you thought, who you watched it with…" else "Quantity, brand, where to buy…") },
             minLines = 2,
             shape = RoundedCornerShape(20.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -201,22 +201,22 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
         if (kind != null && record == null) {
             Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Sem ficha", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+                    Text("No details", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Procura «${item.title}» nos sites de ${kind.label.lowercase()} para juntar a capa, o ano e a sinopse.",
+                        "Search for “${item.title}” to add the cover, year and synopsis.",
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     GlowButton(onClick = { on.findRecord(item.id) }, modifier = Modifier.testTag("find-record")) {
-                        Text("Procurar ficha")
+                        Text("Find details")
                     }
                 }
             }
         }
         Text(
             listOfNotNull(
-                runCatching { LocalDate.parse(item.addedOn) }.getOrNull()?.let { "Adicionado a ${ptShortDate(it)}" },
-                record?.takeIf { it.source != SOURCE_LINK }?.let { "Ficha: ${sourceLabel(it.source)}" },
+                runCatching { LocalDate.parse(item.addedOn) }.getOrNull()?.let { "Added on ${shortDate(it)}" },
+                record?.takeIf { it.source != SOURCE_LINK }?.let { "Details from ${sourceLabel(it.source)}" },
             ).joinToString(" · "),
             color = TextTertiary,
             style = MaterialTheme.typography.bodySmall,
@@ -231,8 +231,8 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
     }
     if (deleting) {
         DeleteDialog(
-            title = "Apagar?",
-            body = "«${item.title.ifBlank { "Item" }}» sai de «${list.name}».",
+            title = "Delete?",
+            body = "“${item.title.ifBlank { "Item" }}” is removed from “${list.name}”.",
             onDismiss = { deleting = false },
             onConfirm = {
                 deleting = false
@@ -267,7 +267,7 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
                     title = it
                     on.rename(item.id, it)
                 },
-                placeholder = "Nome",
+                placeholder = "Name",
                 style = MaterialTheme.typography.headlineSmall,
                 color = if (item.done) TextSecondary else TextPrimary,
                 modifier = Modifier.fillMaxWidth().testTag("item-name"),
@@ -278,9 +278,9 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
             record?.total?.let { total ->
                 list.listKind?.let { kind ->
                     val word = when (kind) {
-                        ListKind.SERIES, ListKind.ANIME -> if (total == 1) "episódio" else "episódios"
-                        ListKind.BOOKS -> if (total == 1) "página" else "páginas"
-                        ListKind.MUSIC -> if (total == 1) "faixa" else "faixas"
+                        ListKind.SERIES, ListKind.ANIME -> if (total == 1) "episode" else "episodes"
+                        ListKind.BOOKS -> if (total == 1) "page" else "pages"
+                        ListKind.MUSIC -> if (total == 1) "track" else "tracks"
                         else -> null
                     }
                     if (word != null) Text("$total $word", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
@@ -308,7 +308,7 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
                 ) {
                     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (record.source == SOURCE_LINK) hostOf(url) else "Abrir no ${sourceLabel(record.source)}",
+                            if (record.source == SOURCE_LINK) hostOf(url) else "Open on ${sourceLabel(record.source)}",
                             color = TextPrimary,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
@@ -339,7 +339,7 @@ private fun RatingRow(rating: Int?, onRate: (Int?) -> Unit) {
                     .size(44.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button) { onRate(if (rating == star) null else star) }
-                    .semantics { contentDescription = if (star == 1) "1 estrela" else "$star estrelas" },
+                    .semantics { contentDescription = if (star == 1) "1 star" else "$star stars" },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -353,7 +353,7 @@ private fun RatingRow(rating: Int?, onRate: (Int?) -> Unit) {
     }
 }
 
-/** "Episódio 5 de 28" with − and +; reaching the last one finishes it. */
+/** "Episode 5 of 28" with − and +; reaching the last one finishes it. */
 @Composable
 private fun ProgressRow(unit: String, item: Item, onChange: (Int) -> Unit) {
     val value = item.progress ?: 0
@@ -363,14 +363,14 @@ private fun ProgressRow(unit: String, item: Item, onChange: (Int) -> Unit) {
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(unit, color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 Text(
-                    if (total != null && total > 0) "$value de $total" else if (value == 0) "Ainda não começaste" else value.toString(),
+                    if (total != null && total > 0) "$value of $total" else if (value == 0) "Not started yet" else value.toString(),
                     color = TextPrimary,
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            StepButton(Res.drawable.ic_remove, "Menos um", enabled = value > 0) { onChange(value - 1) }
+            StepButton(Res.drawable.ic_remove, "One less", enabled = value > 0) { onChange(value - 1) }
             Spacer(Modifier.width(8.dp))
-            StepButton(Res.drawable.ic_add, "Mais um", enabled = total == null || value < total, primary = true) { onChange(value + 1) }
+            StepButton(Res.drawable.ic_add, "One more", enabled = total == null || value < total, primary = true) { onChange(value + 1) }
         }
     }
 }
@@ -421,7 +421,7 @@ private fun DoneButton(done: Boolean, onToggle: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = if (done) Ink else TextSecondary, modifier = Modifier.size(18.dp))
-            Text(if (done) "Feito" else "Marcar como feito", color = if (done) Ink else TextPrimary, style = MaterialTheme.typography.labelLarge)
+            Text(if (done) "Done" else "Mark as done", color = if (done) Ink else TextPrimary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -431,10 +431,10 @@ private fun DoneButton(done: Boolean, onToggle: () -> Unit) {
 private fun Synopsis(text: String) {
     var open by remember(text) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = if (open) "Mostrar menos" else "Mostrar tudo") { open = !open },
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = if (open) "Show less" else "Show all") { open = !open },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Label("Sinopse")
+        Label("Synopsis")
         Text(
             text,
             color = TextSecondary,
@@ -452,14 +452,14 @@ private fun RecordSearch(state: ListsUi, item: Item, list: UserList, on: ListsAc
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp).testTag("find-record-page")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Ficha de «${item.title}»", color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Um toque no resultado certo junta-o a este item.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("Details for “${item.title}”", color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Tap the right result to add it to this item.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
             CloseButton(onClick = on::cancelRecord)
         }
         AddField(
             query = state.searchUi.query,
-            hint = list.listKind?.hint ?: "Procurar",
+            hint = list.listKind?.hint ?: "Search",
             simple = false,
             loading = state.searchUi.loading,
             onChange = on::search,
@@ -475,14 +475,14 @@ private fun RecordSearch(state: ListsUi, item: Item, list: UserList, on: ListsAc
 private fun MoveDialog(lists: List<UserList>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     DismissDialog(
         onDismiss = onDismiss,
-        title = "Mover para",
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        title = "Move to",
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             lists.forEach { target ->
                 ChoiceRow(
                     title = target.name,
-                    detail = target.listKind?.label ?: "Lista simples",
+                    detail = target.listKind?.label ?: "Simple list",
                     leading = { ListTile(target, size = 32.dp) },
                     onClick = { onPick(target.id) },
                 )

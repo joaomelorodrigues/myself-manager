@@ -87,7 +87,7 @@ private fun musclesOf(exercise: PlanExercise): String = listOfNotNull(
 fun effortTextOrNull(rpe: String): String? =
     if (rpe.substringBefore(" (").isBlank()) null else effortText(rpe)
 
-/** "6–7" reads "Esforço 6–7/10". The light day's "6–7 (−1)" is one point lower: "Esforço 5–6/10". */
+/** "6–7" reads "Effort 6–7/10". The light day's "6–7 (−1)" is one point lower: "Effort 5–6/10". */
 fun effortText(rpe: String): String {
     val base = rpe.substringBefore(" (").trim()
     val value = if (rpe.contains("(−1)")) {
@@ -95,7 +95,7 @@ fun effortText(rpe: String): String {
     } else {
         base
     }
-    return "Esforço $value/10"
+    return "Effort $value/10"
 }
 
 fun toggleSetIn(session: WorkoutSession, exerciseIndex: Int, setIndex: Int): WorkoutSession {
@@ -138,19 +138,19 @@ fun workoutCounts(session: WorkoutSession): Boolean = session.finishedAt != null
 
 data class FinishOutcome(val title: String, val body: String, val banner: String)
 
-/** What the person sees after Terminar. Without a NAS the workout is simply kept on the phone, no error. */
+/** What the person sees after Finish. Without a NAS the workout is simply kept on the phone, no error. */
 fun finishOutcome(nasReady: Boolean, sent: Int?, error: String?): FinishOutcome = when {
-    !nasReady -> FinishOutcome("Treino guardado", "Fica neste telemóvel.", "Treino guardado neste telemóvel.")
-    sent != null && sent > 0 -> FinishOutcome("Treino guardado no NAS", "O ficheiro foi enviado.", "Treino guardado no NAS.")
+    !nasReady -> FinishOutcome("Workout saved", "It stays on this phone.", "Workout saved on this phone.")
+    sent != null && sent > 0 -> FinishOutcome("Workout saved to the NAS", "The file was sent.", "Workout saved to the NAS.")
     error != null -> FinishOutcome(
-        "Treino ficou no telemóvel",
-        "O NAS não respondeu. Tenta de novo em Definições.",
-        "Guardado no telemóvel. O NAS não respondeu ($error).",
+        "Workout kept on the phone",
+        "The NAS didn't answer. Try again in Settings.",
+        "Saved on the phone. The NAS didn't answer ($error).",
     )
     else -> FinishOutcome(
-        "Treino ficou no telemóvel",
-        "O NAS não aceitou o envio.",
-        "Guardado no telemóvel. O NAS não aceitou o envio.",
+        "Workout kept on the phone",
+        "The NAS didn't accept the upload.",
+        "Saved on the phone. The NAS didn't accept the upload.",
     )
 }
 
@@ -166,7 +166,7 @@ fun restSecondsLeft(endsAtMillis: Long, nowMillis: Long): Int {
 
 /**
  * A timed set counting down: [left] of [total] seconds for set [set] of exercise [exercise].
- * A "por lado" set ([sides] = 2) works the first side for the first half and the second after.
+ * A "per side" set ([sides] = 2) works the first side for the first half and the second after.
  */
 data class WorkTimer(
     val exercise: Int,
@@ -202,7 +202,7 @@ fun homeRecap(session: WorkoutSession, earlier: List<WorkoutSession>): HomeRecap
         val best = exercise.sets.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull() ?: return@mapNotNull null
         val previous = earlier.flatMap { it.exercises }.filter { it.id == exercise.id }
             .flatMap { it.sets }.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull()
-        if (previous == null || best > previous) "${exercise.name} · $best reps" else null
+        if (previous == null || best > previous) "${exercise.name} · ${if (best == 1) "1 rep" else "$best reps"}" else null
     }
     return HomeRecap(
         reps = done.filter { it.seconds == null }.sumOf { it.reps ?: 0 },

@@ -60,6 +60,7 @@ import com.myself.wear.Workout
 import com.myself.wear.daySummary
 import com.myself.wear.doneSets
 import com.myself.wear.doseLine
+import com.myself.wear.setsText
 import com.myself.wear.statusText
 import com.myself.wear.volumeKg
 
@@ -94,7 +95,7 @@ fun HomeScreen(
     val list = rememberScalingLazyListState()
     ScreenScaffold(scrollState = list) { padding ->
         ScalingLazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxWidth(), rotaryScrollableBehavior = quietBezel(list)) {
-            item { ListHeader { Text("Treino") } }
+            item { ListHeader { Text("Workout") } }
             val plan = state.plan
             if (workout != null) {
                 item {
@@ -102,23 +103,23 @@ fun HomeScreen(
                         onClick = onContinue,
                         modifier = Modifier.fillMaxWidth(),
                         icon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null) },
-                        secondaryLabel = { Text("${workout.doneSets} de ${workout.doneSets + workout.openSets} séries") },
-                        label = { Text("Continuar ${workout.dayLabel}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                        secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
+                        label = { Text("Continue ${workout.dayLabel}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
                     )
                 }
             }
             when {
                 plan == null && state.asking -> {
                     item { CircularProgressIndicator(modifier = Modifier.size(32.dp)) }
-                    note("A pedir o plano ao telemóvel…")
+                    note("Asking the phone for the plan…")
                 }
                 plan == null -> {
-                    note("Abre a Myself no telemóvel, com o relógio por perto.")
-                    item { FilledTonalButton(onClick = onRefresh, label = { Text("Tentar de novo") }) }
+                    note("Open Myself on your phone, with the watch nearby.")
+                    item { FilledTonalButton(onClick = onRefresh, label = { Text("Try again") }) }
                 }
                 plan.planId == null -> {
-                    note("Ainda sem plano. Cria-o em Treino, no telemóvel.")
-                    item { FilledTonalButton(onClick = onRefresh, label = { Text("Atualizar") }) }
+                    note("No plan yet. Create one in Workout on your phone.")
+                    item { FilledTonalButton(onClick = onRefresh, label = { Text("Refresh") }) }
                 }
                 else -> {
                     rows.sortedByDescending { it.suggested }.forEach { row ->
@@ -128,25 +129,25 @@ fun HomeScreen(
             }
             val waiting = finished.count { it.status != Finished.ARRIVED }
             if (waiting > 0) {
-                note(if (waiting == 1) "1 treino à espera do telemóvel." else "$waiting treinos à espera do telemóvel.")
+                note(if (waiting == 1) "1 workout waiting for the phone." else "$waiting workouts waiting for the phone.")
             }
             if (plan != null) {
                 val at = Lisbon.clock(plan.generatedAt)
                 val label = when {
                     at == null -> null
-                    plan.date == today -> "Plano atualizado às $at"
-                    else -> "Plano de ${plan.date.drop(8)}/${plan.date.drop(5).take(2)}"
+                    plan.date == today -> "Plan updated at $at"
+                    else -> "Plan from ${plan.date.drop(8)}/${plan.date.drop(5).take(2)}"
                 }
                 label?.let { note(it) }
                 item {
                     CompactButton(
                         onClick = onRefresh,
                         enabled = !state.asking,
-                        label = { Text(if (state.asking) "A atualizar…" else "Atualizar") },
+                        label = { Text(if (state.asking) "Refreshing…" else "Refresh") },
                         colors = ButtonDefaults.filledTonalButtonColors(),
                     )
                 }
-                if (state.phoneInReach == false) note("Telemóvel fora de alcance: usa a última cópia.")
+                if (state.phoneInReach == false) note("Phone out of reach: using the last copy.")
             }
         }
     }
@@ -161,14 +162,14 @@ private fun DayButton(row: DayRow, enabled: Boolean, onClick: () -> Unit) {
         colors = colors,
         modifier = Modifier.fillMaxWidth(),
         icon = if (row.doneToday) {
-            { Icon(painterResource(R.drawable.ic_check), contentDescription = "Feito hoje") }
+            { Icon(painterResource(R.drawable.ic_check), contentDescription = "Done today") }
         } else {
             null
         },
         secondaryLabel = {
             val tag = when {
-                row.doneToday -> "Feito hoje"
-                row.suggested -> "Sugerido"
+                row.doneToday -> "Done today"
+                row.suggested -> "Suggested"
                 else -> null
             }
             Text(listOfNotNull(tag, daySummary(row.day)).joinToString(" · "), maxLines = 2)
@@ -177,7 +178,7 @@ private fun DayButton(row: DayRow, enabled: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** One workout before it starts: "Começar" (start) first, then its exercises (tap one to see how it is done). */
+/** One workout before it starts: "Start" first, then its exercises (tap one to see how it is done). */
 @Composable
 fun DayScreen(day: WearDay, otherInProgress: Boolean, onStart: () -> Unit, onExercise: (WearExercise) -> Unit = {}) {
     val list = rememberScalingLazyListState()
@@ -190,7 +191,7 @@ fun DayScreen(day: WearDay, otherInProgress: Boolean, onStart: () -> Unit, onExe
                     enabled = !otherInProgress,
                     modifier = Modifier.fillMaxWidth(),
                     icon = { Icon(painterResource(R.drawable.ic_play), contentDescription = null) },
-                    label = { Text(if (otherInProgress) "Outro em curso" else "Começar") },
+                    label = { Text(if (otherInProgress) "Another in progress" else "Start") },
                 )
             }
             note(daySummary(day))
@@ -220,7 +221,7 @@ fun DayScreen(day: WearDay, otherInProgress: Boolean, onStart: () -> Unit, onExe
 
 /**
  * How an exercise is done: its animation, the muscles it works, your note and the steps. During the
- * workout, "Exercícios" leads on to the list (and to "Terminar").
+ * workout, "Exercises" leads on to the list (and to "Finish workout").
  */
 @Composable
 fun ExerciseScreen(exercise: WearExercise, onList: (() -> Unit)? = null) {
@@ -228,7 +229,7 @@ fun ExerciseScreen(exercise: WearExercise, onList: (() -> Unit)? = null) {
     if (onList != null) {
         ScreenScaffold(
             scrollState = list,
-            edgeButton = { EdgeButton(onClick = onList, buttonSize = EdgeButtonSize.Small) { Text("Exercícios") } },
+            edgeButton = { EdgeButton(onClick = onList, buttonSize = EdgeButtonSize.Small) { Text("Exercises") } },
         ) { padding -> ExerciseDetails(exercise, list, padding) }
     } else {
         ScreenScaffold(scrollState = list) { padding -> ExerciseDetails(exercise, list, padding) }
@@ -262,8 +263,9 @@ private fun ExerciseDetails(exercise: WearExercise, list: ScalingLazyListState, 
 }
 
 /**
- * The workout's exercises, as the list on the phone: any one can be opened, done or not. Terminar
- * on top; one more set, undo and Descartar at the end. Opens centred on the exercise in focus.
+ * The workout's exercises, as the list on the phone: any one can be opened, done or not. "Finish
+ * workout" on top; one more set, undo and "Discard workout" at the end. Opens centred on the
+ * exercise in focus.
  */
 @Composable
 fun ExercisesScreen(
@@ -274,7 +276,7 @@ fun ExercisesScreen(
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-    // Items: the header, Terminar, then the exercises.
+    // Items: the header, "Finish workout", then the exercises.
     val list = rememberScalingLazyListState(initialCenterItemIndex = 2 + workout.current)
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -286,12 +288,12 @@ fun ExercisesScreen(
                     onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
                     modifier = Modifier.fillMaxWidth(),
                     icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                    label = { Text("Terminar treino") },
-                    secondaryLabel = { Text("${workout.doneSets} de ${workout.doneSets + workout.openSets} séries") },
+                    label = { Text("Finish workout") },
+                    secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
                 )
             }
             workout.exercises.forEachIndexed { index, exercise ->
-                item(key = "exercicio-$index") {
+                item(key = "exercise-$index") {
                     ExerciseRow(exercise, inFocus = index == workout.current, onClick = { onFocus(index) })
                 }
             }
@@ -300,13 +302,13 @@ fun ExercisesScreen(
                     onClick = onAddSet,
                     modifier = Modifier.fillMaxWidth(),
                     icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    label = { Text("Mais uma série") },
+                    label = { Text("One more set") },
                     secondaryLabel = workout.exercise?.let { { Text(it.info.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                 )
             }
             if (workout.lastDone != null) {
                 item {
-                    FilledTonalButton(onClick = onUndo, modifier = Modifier.fillMaxWidth(), label = { Text("Desfazer última série") })
+                    FilledTonalButton(onClick = onUndo, modifier = Modifier.fillMaxWidth(), label = { Text("Undo last set") })
                 }
             }
             item {
@@ -314,7 +316,7 @@ fun ExercisesScreen(
                     onClick = { confirmDiscard = true },
                     modifier = Modifier.fillMaxWidth(),
                     icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                    label = { Text("Descartar treino", color = MaterialTheme.colorScheme.error) },
+                    label = { Text("Discard workout", color = MaterialTheme.colorScheme.error) },
                 )
             }
         }
@@ -378,9 +380,9 @@ private fun ExerciseRow(exercise: WorkoutExercise, inFocus: Boolean, onClick: ()
             )
             Text(
                 when {
-                    exercise.cancelled -> "Cancelado · toca para retomar"
-                    exercise.done -> "Feito · $done séries"
-                    else -> "$done de ${exercise.sets.size} séries"
+                    exercise.cancelled -> "Cancelled · tap to resume"
+                    exercise.done -> "Done · ${setsText(done)}"
+                    else -> "$done of ${setsText(exercise.sets.size)}"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
@@ -391,7 +393,7 @@ private fun ExerciseRow(exercise: WorkoutExercise, inFocus: Boolean, onClick: ()
     }
 }
 
-/** "Terminar?" with the sets still to do, and "Descartar o treino?". */
+/** "Finish?" with the sets still to do, and "Discard workout?". */
 @Composable
 private fun EndDialogs(
     workout: Workout,
@@ -404,11 +406,11 @@ private fun EndDialogs(
     AlertDialog(
         visible = finishing,
         onDismissRequest = onDismiss,
-        title = { Text("Terminar?") },
+        title = { Text("Finish?") },
         text = {
             NoHaptics()
             Text(
-                (if (workout.openSets == 1) "Falta 1 série." else "Faltam ${workout.openSets} séries.") + " O que fizeste fica guardado.",
+                "${setsText(workout.openSets)} left. What you did is saved.",
                 textAlign = TextAlign.Center,
             )
         },
@@ -417,25 +419,25 @@ private fun EndDialogs(
     AlertDialog(
         visible = discarding,
         onDismissRequest = onDismiss,
-        title = { Text("Descartar o treino?") },
+        title = { Text("Discard workout?") },
         text = {
             NoHaptics()
-            Text("As séries feitas não ficam guardadas.", textAlign = TextAlign.Center)
+            Text("The sets done won't be saved.", textAlign = TextAlign.Center)
         },
         confirmButton = { AlertDialogDefaults.ConfirmButton(onClick = { onDismiss(); onDiscard() }) },
     )
 }
 
-/** After Terminar: how it went and where it is (on its way to the phone, or there). */
+/** After "Finish": how it went and where it is (on its way to the phone, or there). */
 @Composable
 fun SummaryScreen(item: Finished?, onClose: () -> Unit) {
     val list = rememberScalingLazyListState()
     ScreenScaffold(
         scrollState = list,
-        edgeButton = { EdgeButton(onClick = onClose, buttonSize = EdgeButtonSize.Medium) { Text("Fechar") } },
+        edgeButton = { EdgeButton(onClick = onClose, buttonSize = EdgeButtonSize.Medium) { Text("Close") } },
     ) { padding ->
         ScalingLazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxWidth(), rotaryScrollableBehavior = quietBezel(list)) {
-            item { ListHeader { Text("Treino terminado") } }
+            item { ListHeader { Text("Workout finished") } }
             if (item == null) return@ScalingLazyColumn
             val session = item.session
             note(item.label, secondary = false)
@@ -443,11 +445,11 @@ fun SummaryScreen(item: Finished?, onClose: () -> Unit) {
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        listOfNotNull(minutes?.let { "$it min" }, "${session.doneSets()} séries").joinToString(" · "),
+                        listOfNotNull(minutes?.let { "$it min" }, setsText(session.doneSets())).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     val volume = session.volumeKg()
-                    if (volume > 0) Text("${java.text.NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("pt-PT")).format(volume)} kg levantados", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (volume > 0) Text("${java.text.NumberFormat.getIntegerInstance(java.util.Locale.UK).format(volume)} kg lifted", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             item {

@@ -19,12 +19,12 @@ enum class DayKey { A, B, C, Z }
 enum class Role { P, S, A }
 
 /**
- * The exercise the old "Trocar exercício" action switched to. The app no longer offers the swap;
+ * The exercise the old "Swap exercise" action switched to. The app no longer offers the swap;
  * this stays so sessions saved with a swapped exercise still find their animation, rest and hints.
  */
 data class Substitute(
     val id: String,
-    val pt: String,
+    val title: String,
     val name: String,
     val equip: String,
     val gif: String,
@@ -32,13 +32,13 @@ data class Substitute(
 
 data class PlanExercise(
     val id: String,
-    val pt: String,
+    val title: String,
     val name: String,
     val target: String,
     val secondary: String,
     val equip: String,
     val role: Role,
-    /** Overrides the phase rep range: "por perna", "8/lado", "8–12". */
+    /** Overrides the phase rep range: "per leg", "8/side", "8–12". */
     val repNote: String?,
     val steps: List<String>,
     val gif: String,
@@ -49,7 +49,7 @@ data class PlanExercise(
     /** The same dose in every phase, whatever the role: warm-up, cool-down and steady cardio. */
     val fixed: Prescription? = null,
     /**
-     * The dose a plan of your own sets for this exercise ("Criar o meu plano"). Unlike [fixed], a
+     * The dose a plan of your own sets for this exercise ("Create my plan"). Unlike [fixed], a
      * light day drops a set and one effort point, as in the library plans.
      */
     val dose: Prescription? = null,
@@ -102,16 +102,16 @@ private val RX: Map<String, Map<Role, Rx>> = mapOf(
 private val Z2_MINUTES = mapOf("F1" to 30, "F2" to 35, "DL" to 30, "F3" to 40, "W12" to 40)
 
 private val WEEK_LABELS = listOf(
-    "9 nov", "16 nov", "23 nov", "30 nov", "7 dez", "14 dez",
-    "21 dez", "28 dez", "4 jan", "11 jan", "18 jan", "25 jan",
+    "9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Dec", "14 Dec",
+    "21 Dec", "28 Dec", "4 Jan", "11 Jan", "18 Jan", "25 Jan",
 )
 
 fun phaseOf(week: Int): Phase = when {
-    week <= 4 -> Phase("F1", "Fase 1 · Base e técnica")
-    week <= 7 -> Phase("F2", "Fase 2 · Hipertrofia")
+    week <= 4 -> Phase("F1", "Phase 1 · Base and technique")
+    week <= 7 -> Phase("F2", "Phase 2 · Hypertrophy")
     week == 8 -> Phase("DL", "Deload")
-    week <= 11 -> Phase("F3", "Fase 3 · Força-hipertrofia")
-    else -> Phase("W12", "Semana 12 · Consolidar e medir")
+    week <= 11 -> Phase("F3", "Phase 3 · Strength-hypertrophy")
+    else -> Phase("W12", "Week 12 · Consolidate and measure")
 }
 
 fun weekLabel(week: Int): String = WEEK_LABELS.getOrElse(week - 1) { "" }
@@ -134,12 +134,12 @@ internal fun phasePrescription(
 }
 
 /**
- * The phase dose fitted to one exercise: "por perna" and "por lado" go after the phase's reps or
+ * The phase dose fitted to one exercise: "per leg" and "per side" go after the phase's reps or
  * seconds, any other note replaces them. The light day drops a set (never below two) and one RPE point.
  */
 internal fun shapeDose(base: Prescription, exercise: PlanExercise, light: Boolean): Prescription {
     val reps = when (exercise.repNote) {
-        "por perna", "por lado" -> "${base.reps} ${exercise.repNote}"
+        "per leg", "per side" -> "${base.reps} ${exercise.repNote}"
         null -> base.reps
         else -> exercise.repNote
     }
@@ -148,7 +148,7 @@ internal fun shapeDose(base: Prescription, exercise: PlanExercise, light: Boolea
     return Prescription(sets, reps, rpe, base.rest)
 }
 
-/** Top of a rep range such as "8–10" or "8–10 por perna". Null for timed work ("30 min", "40 s"). */
+/** Top of a rep range such as "8–10" or "8–10 per leg". Null for timed work ("30 min", "40 s"). */
 fun topReps(reps: String): Int? {
     if (reps.contains("min") || timedWork(reps) != null) return null
     val numbers = Regex("\\d+").findAll(reps).map { it.value.toInt() }.toList()
@@ -164,12 +164,12 @@ fun restSeconds(rest: String): Int? {
 
 data class PlanDay(val key: DayKey, val label: String, val weekday: String, val exercises: List<PlanExercise>)
 
-internal fun sub(id: String, pt: String, name: String, equip: String, gif: String) =
-    Substitute(id, pt, name, equip, gif)
+internal fun sub(id: String, title: String, name: String, equip: String, gif: String) =
+    Substitute(id, title, name, equip, gif)
 
 internal fun ex(
     id: String,
-    pt: String,
+    title: String,
     name: String,
     target: String,
     secondary: String,
@@ -182,77 +182,77 @@ internal fun ex(
     legs: Boolean = false,
     timed: Boolean = false,
     fixed: Prescription? = null,
-) = PlanExercise(id, pt, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed, fixed)
+) = PlanExercise(id, title, name, target, secondary, equip, role, repNote, steps, gif, substitute, legs, timed, fixed)
 
 /**
  * The days of the first 12-week plan ([FULL_BODY_PLAN_ID]). That plan left the library; it stays here so
  * sessions saved with it keep their exercises, animations and doses (LegacyPrograms.kt).
  */
 val PLAN_DAYS: Map<DayKey, PlanDay> = mapOf(
-    DayKey.A to PlanDay(DayKey.A, "Treino A", "Segunda", listOf(
-        ex("0043", "Agachamento com barra", "barbell full squat", "Glúteos", "quadríceps, isquiotibiais, gémeos, core", "Barra", Role.P,
-            listOf("Barra nos trapézios, pés à largura dos ombros.", "Anca para trás e para baixo até coxas paralelas.", "Joelhos alinhados com os pés; sobe a empurrar pelos calcanhares."),
-            "0043-qXTaZnJ.gif", sub("0739", "Leg press 45°", "sled 45° leg press", "Máquina", "0739-10Z2DXU.gif"), legs = true),
-        ex("0025", "Supino com barra", "barbell bench press", "Peitorais", "tríceps, ombros", "Barra", Role.P,
-            listOf("Deitado, pés no chão, pega um pouco mais larga que os ombros.", "Desce a barra devagar até ao peito, cotovelos junto ao corpo.", "Empurra até esticar os braços."),
-            "0025-EIeI8Vf.gif", sub("0289", "Supino com halteres", "dumbbell bench press", "Halteres", "0289-SpYC0Kp.gif")),
-        ex("0861", "Remada sentada no cabo", "cable seated row", "Costas (superior)", "bíceps, antebraços", "Cabo", Role.S,
-            listOf("Sentado, joelhos ligeiramente fletidos, costas direitas.", "Puxa as pegas ao corpo a juntar as omoplatas.", "Pausa e volta devagar."),
-            "0861-fUBheHs.gif", sub("1350", "Remada sentada na máquina", "lever seated row", "Máquina", "1350-7I6LNUG.gif")),
-        ex("0334", "Elevação lateral", "dumbbell lateral raise", "Deltoides", "trapézios", "Halteres", Role.A,
-            listOf("De pé, halteres ao lado do corpo, core firme.", "Sobe os braços para os lados até à altura dos ombros.", "Cotovelos ligeiramente fletidos; desce devagar."),
-            "0334-DsgkuIt.gif", sub("0178", "Elevação lateral no cabo", "cable lateral raise", "Cabo", "0178-goJ6ezq.gif")),
-        ex("0200", "Extensão de tríceps com corda", "cable pushdown (with rope attachment)", "Tríceps", "antebraços", "Cabo", Role.A,
-            listOf("Corda na polia alta, cotovelos colados ao corpo.", "Empurra para baixo até esticar os braços.", "Volta devagar sem mexer os braços."),
-            "0200-dU605di.gif", sub("0201", "Extensão de tríceps com barra", "cable pushdown", "Cabo", "0201-3ZflifB.gif")),
-        ex("0276", "Dead bug", "dead bug", "Abdominais", "flexores da anca, lombar", "Peso corporal", Role.A,
-            listOf("Costas no chão, braços para cima, anca e joelhos a 90°.", "Lombar colada ao chão.", "Estende braço e perna opostos, volta e alterna."),
-            "0276-iny3m5y.gif", sub("2135", "Prancha com peso", "weighted front plank", "Peso", "2135-VBAWRPG.gif"), repNote = "8/lado"),
+    DayKey.A to PlanDay(DayKey.A, "Workout A", "Monday", listOf(
+        ex("0043", "Barbell squat", "barbell full squat", "Glutes", "quads, hamstrings, calves, core", "Barbell", Role.P,
+            listOf("Bar on your upper back, feet shoulder-width apart.", "Hips back and down until your thighs are parallel.", "Knees in line with your feet; drive up through your heels."),
+            "0043-qXTaZnJ.gif", sub("0739", "Leg press 45°", "sled 45° leg press", "Machine", "0739-10Z2DXU.gif"), legs = true),
+        ex("0025", "Barbell bench press", "barbell bench press", "Chest", "triceps, shoulders", "Barbell", Role.P,
+            listOf("Lie down, feet on the floor, grip slightly wider than your shoulders.", "Lower the bar slowly to your chest, elbows close to your body.", "Press until your arms are straight."),
+            "0025-EIeI8Vf.gif", sub("0289", "Dumbbell bench press", "dumbbell bench press", "Dumbbells", "0289-SpYC0Kp.gif")),
+        ex("0861", "Seated cable row", "cable seated row", "Upper back", "biceps, forearms", "Cable", Role.S,
+            listOf("Sit with your knees slightly bent and your back straight.", "Pull the handles to your body, squeezing your shoulder blades.", "Pause and return slowly."),
+            "0861-fUBheHs.gif", sub("1350", "Seated machine row", "lever seated row", "Machine", "1350-7I6LNUG.gif")),
+        ex("0334", "Lateral raise", "dumbbell lateral raise", "Shoulders", "traps", "Dumbbells", Role.A,
+            listOf("Stand with the dumbbells at your sides, core tight.", "Raise your arms out to the sides to shoulder height.", "Elbows slightly bent; lower slowly."),
+            "0334-DsgkuIt.gif", sub("0178", "Cable lateral raise", "cable lateral raise", "Cable", "0178-goJ6ezq.gif")),
+        ex("0200", "Rope triceps pushdown", "cable pushdown (with rope attachment)", "Triceps", "forearms", "Cable", Role.A,
+            listOf("Rope on the high pulley, elbows tucked in.", "Push down until your arms are straight.", "Return slowly without moving your upper arms."),
+            "0200-dU605di.gif", sub("0201", "Bar triceps pushdown", "cable pushdown", "Cable", "0201-3ZflifB.gif")),
+        ex("0276", "Dead bug", "dead bug", "Abs", "hip flexors, lower back", "Body weight", Role.A,
+            listOf("On your back, arms up, hips and knees at 90°.", "Lower back pressed to the floor.", "Extend the opposite arm and leg, return and alternate."),
+            "0276-iny3m5y.gif", sub("2135", "Weighted plank", "weighted front plank", "Weight", "2135-VBAWRPG.gif"), repNote = "8/side"),
     )),
-    DayKey.B to PlanDay(DayKey.B, "Treino B", "Quarta", listOf(
-        ex("0085", "Peso morto romeno", "barbell romanian deadlift", "Glúteos", "isquiotibiais, lombar", "Barra", Role.P,
-            listOf("De pé, barra junto às coxas, joelhos ligeiramente fletidos.", "Dobra pela anca com as costas direitas, barra junto às pernas.", "Ao sentir os isquiotibiais, empurra a anca para a frente e aperta os glúteos."),
-            "0085-wQ2c4XD.gif", sub("1459", "Peso morto romeno com halteres", "dumbbell romanian deadlift", "Halteres", "1459-rR0LJzx.gif"), legs = true),
-        ex("0198", "Puxada na polia", "cable pulldown", "Dorsais", "bíceps, antebraços", "Cabo", Role.P,
-            listOf("Ajusta o apoio dos joelhos; pega um pouco mais larga que os ombros.", "Inclina ligeiramente para trás, core firme.", "Puxa a barra ao peito a juntar as omoplatas; sobe devagar."),
-            "0198-RVwzP10.gif", sub("0017", "Elevações assistidas", "assisted pull-up", "Máquina", "0017-kiJ4Z2K.gif")),
-        ex("0405", "Press de ombros sentado", "dumbbell seated shoulder press", "Deltoides", "tríceps, costas (superior)", "Halteres", Role.S,
-            listOf("Sentado, halteres à altura dos ombros, palmas para a frente.", "Empurra para cima até esticar os braços.", "Desce devagar até aos ombros."),
-            "0405-znQUdHY.gif", sub("0603", "Press de ombros na máquina", "lever shoulder press", "Máquina", "0603-67n3r98.gif")),
-        ex("0410", "Agachamento búlgaro", "dumbbell single leg split squat", "Quadríceps", "glúteos, isquiotibiais, gémeos", "Halteres", Role.S,
-            listOf("Pé de trás apoiado num banco, halteres nas mãos.", "Desce a fletir o joelho da frente até a coxa ficar paralela.", "Sobe pelo calcanhar da frente; troca de perna."),
-            "0410-qx4fgX7.gif", sub("0336", "Afundo com halteres", "dumbbell lunge", "Halteres", "0336-RRWFUcw.gif"), repNote = "por perna", legs = true),
-        ex("0294", "Curl de bíceps", "dumbbell biceps curl", "Bíceps", "antebraços", "Halteres", Role.A,
-            listOf("De pé, braços esticados, palmas para a frente.", "Sobe os halteres sem mexer os braços.", "Aperta em cima e desce devagar."),
-            "0294-NbVPDMW.gif", sub("0315", "Curl inclinado", "dumbbell incline biceps curl", "Halteres", "0315-F3xgbjF.gif")),
-        ex("0472", "Elevação de pernas suspenso", "hanging leg raise", "Abdominais", "flexores da anca", "Peso corporal", Role.A,
-            listOf("Suspenso na barra, braços esticados.", "Sobe as pernas esticadas até à horizontal (ou o que conseguires).", "Pausa e desce devagar, sem balanço."),
-            "0472-I3tsCnC.gif", sub("0175", "Crunch ajoelhado no cabo", "cable kneeling crunch", "Cabo", "0175-WW95auq.gif"), repNote = "8–12"),
+    DayKey.B to PlanDay(DayKey.B, "Workout B", "Wednesday", listOf(
+        ex("0085", "Romanian deadlift", "barbell romanian deadlift", "Glutes", "hamstrings, lower back", "Barbell", Role.P,
+            listOf("Stand with the bar against your thighs, knees slightly bent.", "Hinge at the hips with a straight back, bar close to your legs.", "When you feel your hamstrings, push your hips forward and squeeze your glutes."),
+            "0085-wQ2c4XD.gif", sub("1459", "Dumbbell Romanian deadlift", "dumbbell romanian deadlift", "Dumbbells", "1459-rR0LJzx.gif"), legs = true),
+        ex("0198", "Lat pulldown", "cable pulldown", "Lats", "biceps, forearms", "Cable", Role.P,
+            listOf("Adjust the knee pad; grip slightly wider than your shoulders.", "Lean back slightly, core tight.", "Pull the bar to your chest, squeezing your shoulder blades; let it up slowly."),
+            "0198-RVwzP10.gif", sub("0017", "Assisted pull-up", "assisted pull-up", "Machine", "0017-kiJ4Z2K.gif")),
+        ex("0405", "Seated shoulder press", "dumbbell seated shoulder press", "Shoulders", "triceps, upper back", "Dumbbells", Role.S,
+            listOf("Sit with the dumbbells at shoulder height, palms forward.", "Press up until your arms are straight.", "Lower slowly to your shoulders."),
+            "0405-znQUdHY.gif", sub("0603", "Machine shoulder press", "lever shoulder press", "Machine", "0603-67n3r98.gif")),
+        ex("0410", "Bulgarian split squat", "dumbbell single leg split squat", "Quads", "glutes, hamstrings, calves", "Dumbbells", Role.S,
+            listOf("Rear foot on a bench, a dumbbell in each hand.", "Bend your front knee and lower until that thigh is parallel.", "Drive up through your front heel; switch legs."),
+            "0410-qx4fgX7.gif", sub("0336", "Dumbbell lunge", "dumbbell lunge", "Dumbbells", "0336-RRWFUcw.gif"), repNote = "per leg", legs = true),
+        ex("0294", "Biceps curl", "dumbbell biceps curl", "Biceps", "forearms", "Dumbbells", Role.A,
+            listOf("Stand with your arms straight, palms forward.", "Curl the dumbbells up without moving your upper arms.", "Squeeze at the top and lower slowly."),
+            "0294-NbVPDMW.gif", sub("0315", "Incline curl", "dumbbell incline biceps curl", "Dumbbells", "0315-F3xgbjF.gif")),
+        ex("0472", "Hanging leg raise", "hanging leg raise", "Abs", "hip flexors", "Body weight", Role.A,
+            listOf("Hang from the bar, arms straight.", "Raise your straight legs to horizontal (or as far as you can).", "Pause and lower slowly, without swinging."),
+            "0472-I3tsCnC.gif", sub("0175", "Kneeling cable crunch", "cable kneeling crunch", "Cable", "0175-WW95auq.gif"), repNote = "8–12"),
     )),
-    DayKey.C to PlanDay(DayKey.C, "Treino C", "Sexta", listOf(
-        ex("0739", "Leg press 45°", "sled 45° leg press", "Glúteos", "quadríceps, isquiotibiais, gémeos", "Máquina", Role.P,
-            listOf("Costas no encosto, pés à largura dos ombros.", "Empurra a plataforma sem bloquear os joelhos.", "Desce devagar a fletir os joelhos."),
-            "0739-10Z2DXU.gif", sub("0743", "Hack squat", "sled hack squat", "Máquina", "0743-Qa55kX1.gif"), legs = true),
-        ex("0314", "Supino inclinado com halteres", "dumbbell incline bench press", "Peitorais", "ombros, tríceps", "Halteres", Role.S,
-            listOf("Banco a 30–45°, costas apoiadas.", "Desce os halteres ao lado do peito.", "Empurra até esticar os braços."),
-            "0314-ns0SIbU.gif", sub("1299", "Supino inclinado na máquina", "lever incline chest press", "Máquina", "1299-jHAnWmT.gif")),
-        ex("0293", "Remada curvada com halteres", "dumbbell bent over row", "Costas (superior)", "bíceps, antebraços", "Halteres", Role.S,
-            listOf("Inclina pela anca, costas direitas, joelhos fletidos.", "Puxa os halteres ao peito a juntar as omoplatas.", "Pausa e desce devagar."),
-            "0293-BJ0Hz5L.gif", sub("0027", "Remada curvada com barra", "barbell bent over row", "Barra", "0027-eZyBC3j.gif")),
-        ex("0586", "Leg curl deitado", "lever lying leg curl", "Isquiotibiais", "gémeos", "Máquina", Role.A,
-            listOf("Deitado de barriga para baixo, calcanhares sob o rolo.", "Flete as pernas sem levantar a anca.", "Pausa e desce devagar."),
-            "0586-17lJ1kr.gif", sub("0599", "Leg curl sentado", "lever seated leg curl", "Máquina", "0599-Zg3XY7P.gif"), legs = true),
-        ex("0203", "Remada deltoide posterior com corda", "cable rear delt row (with rope)", "Deltoides", "trapézio, romboides, bíceps", "Cabo", Role.A,
-            listOf("Corda na polia, pega com palmas viradas uma para a outra.", "Puxa a corda ao peito/cara com cotovelos altos.", "Junta as omoplatas e volta devagar."),
-            "0203-wqNPGCg.gif", sub("2292", "Elevação posterior com halteres", "dumbbell rear delt raise", "Halteres", "2292-mu5Guxt.gif")),
-        ex("0605", "Gémeos em pé na máquina", "lever standing calf raise", "Gémeos", "sóleo, estabilizadores do tornozelo", "Máquina", Role.A,
-            listOf("Ombros sob as almofadas, pés à largura dos ombros.", "Sobe os calcanhares o mais alto possível.", "Pausa e desce devagar até alongar."),
-            "0605-ykUOVze.gif", sub("1385", "Gémeos no leg press", "lever seated squat calf raise on leg press machine", "Máquina", "1385-IeDEXTe.gif"), legs = true),
+    DayKey.C to PlanDay(DayKey.C, "Workout C", "Friday", listOf(
+        ex("0739", "Leg press 45°", "sled 45° leg press", "Glutes", "quads, hamstrings, calves", "Machine", Role.P,
+            listOf("Back against the pad, feet shoulder-width apart.", "Push the platform away without locking your knees.", "Bend your knees to lower slowly."),
+            "0739-10Z2DXU.gif", sub("0743", "Hack squat", "sled hack squat", "Machine", "0743-Qa55kX1.gif"), legs = true),
+        ex("0314", "Incline dumbbell press", "dumbbell incline bench press", "Chest", "shoulders, triceps", "Dumbbells", Role.S,
+            listOf("Bench at 30–45°, back supported.", "Lower the dumbbells beside your chest.", "Press until your arms are straight."),
+            "0314-ns0SIbU.gif", sub("1299", "Incline machine press", "lever incline chest press", "Machine", "1299-jHAnWmT.gif")),
+        ex("0293", "Bent-over dumbbell row", "dumbbell bent over row", "Upper back", "biceps, forearms", "Dumbbells", Role.S,
+            listOf("Hinge at the hips, back straight, knees bent.", "Pull the dumbbells to your chest, squeezing your shoulder blades.", "Pause and lower slowly."),
+            "0293-BJ0Hz5L.gif", sub("0027", "Bent-over barbell row", "barbell bent over row", "Barbell", "0027-eZyBC3j.gif")),
+        ex("0586", "Lying leg curl", "lever lying leg curl", "Hamstrings", "calves", "Machine", Role.A,
+            listOf("Lie face down, heels under the pad.", "Bend your legs without lifting your hips.", "Pause and lower slowly."),
+            "0586-17lJ1kr.gif", sub("0599", "Seated leg curl", "lever seated leg curl", "Machine", "0599-Zg3XY7P.gif"), legs = true),
+        ex("0203", "Rope rear delt row", "cable rear delt row (with rope)", "Shoulders", "traps, rhomboids, biceps", "Cable", Role.A,
+            listOf("Rope on the pulley, palms facing each other.", "Pull the rope towards your chest or face, elbows high.", "Squeeze your shoulder blades and return slowly."),
+            "0203-wqNPGCg.gif", sub("2292", "Dumbbell rear delt raise", "dumbbell rear delt raise", "Dumbbells", "2292-mu5Guxt.gif")),
+        ex("0605", "Standing machine calf raise", "lever standing calf raise", "Calves", "soleus, ankle stabilisers", "Machine", Role.A,
+            listOf("Shoulders under the pads, feet shoulder-width apart.", "Raise your heels as high as you can.", "Pause and lower slowly into a stretch."),
+            "0605-ykUOVze.gif", sub("1385", "Leg press calf raise", "lever seated squat calf raise on leg press machine", "Machine", "1385-IeDEXTe.gif"), legs = true),
     )),
-    DayKey.Z to PlanDay(DayKey.Z, "Zona 2", "Sábado", listOf(
-        ex("3666", "Caminhada em passadeira inclinada", "walking on incline treadmill", "Sistema cardiovascular", "quadríceps, isquiotibiais, gémeos", "Passadeira", Role.A,
-            listOf("Inclinação 6–10%, ritmo em que consegues falar frases completas.", "Costas direitas, sem te agarrares às barras.", "Últimos 3 min: baixa inclinação e velocidade."),
-            "3666-rjiM4L3.gif", sub("0798", "Bicicleta estática", "stationary bike walk", "Bicicleta", "0798-a8VDgLw.gif")),
+    DayKey.Z to PlanDay(DayKey.Z, "Zone 2", "Saturday", listOf(
+        ex("3666", "Incline treadmill walk", "walking on incline treadmill", "Cardio", "quads, hamstrings, calves", "Treadmill", Role.A,
+            listOf("Incline 6–10%, at a pace where you can still speak in full sentences.", "Back straight, without holding the rails.", "Last 3 min: lower the incline and the speed."),
+            "3666-rjiM4L3.gif", sub("0798", "Stationary bike", "stationary bike walk", "Exercise bike", "0798-a8VDgLw.gif")),
     )),
 )
 
@@ -330,15 +330,15 @@ fun progressionHint(exercise: PlanExercise, repsLabel: String, sets: List<Logged
     val kg = done.mapNotNull { it.kg }.maxOrNull() ?: return null
     val allAtTop = done.all { (it.reps ?: 0) >= top }
     if (!allAtTop) {
-        return WeightHint(kg, null, "Mantém ${formatKg(kg)} kg e soma reps.")
+        return WeightHint(kg, null, "Keep ${formatKg(kg)} kg and add reps.")
     }
     val add = if (exercise.legs) 5.0 else 2.5
     val next = kg + add
-    return WeightHint(kg, add, "Sobe para ${formatKg(next)} kg (+${formatKg(add)}).")
+    return WeightHint(kg, add, "Go up to ${formatKg(next)} kg (+${formatKg(add)}).")
 }
 
 fun formatKg(value: Double): String =
-    if (value % 1.0 == 0.0) value.toInt().toString() else value.toString().replace('.', ',')
+    if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
 
 data class Readiness(
     val sleepHours: Double?,
@@ -346,9 +346,9 @@ data class Readiness(
     val restingHr: Int?,
 ) {
     val signals: List<String> = buildList {
-        if (sleepHours != null && sleepHours < 6.0) add("Sono abaixo de 6 h")
-        if (hrvMs != null && hrvMs < 55.0) add("HRV abaixo de 55 ms")
-        if (restingHr != null && restingHr >= 55) add("FC em repouso ≥ 55 bpm")
+        if (sleepHours != null && sleepHours < 6.0) add("Sleep under 6 h")
+        if (hrvMs != null && hrvMs < 55.0) add("HRV under 55 ms")
+        if (restingHr != null && restingHr >= 55) add("Resting HR ≥ 55 bpm")
     }
     val suggestLight: Boolean get() = signals.size == 1
     val suggestWalk: Boolean get() = signals.size >= 2

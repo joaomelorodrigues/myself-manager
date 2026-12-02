@@ -20,10 +20,11 @@ fun followUps(people: List<Person>, today: LocalDate, afterDays: Int = FOLLOW_UP
         .filter { it.daysSince >= afterDays }
         .sortedWith(compareByDescending<FollowUp> { it.daysSince }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
-/** "há 45 dias", "há 3 meses", "há 1 ano". */
+/** "45 days ago", "3 months ago", "1 year ago". */
 fun sinceLabel(days: Int): String = when {
-    days < 60 -> "há $days dias"
-    days < 365 -> "há ${days / 30} meses"
-    days < 730 -> "há 1 ano"
-    else -> "há ${days / 365} anos"
+    days == 1 -> "1 day ago"
+    days < 60 -> "$days days ago"
+    days < 365 -> "${days / 30} months ago"
+    days < 730 -> "1 year ago"
+    else -> "${days / 365} years ago"
 }

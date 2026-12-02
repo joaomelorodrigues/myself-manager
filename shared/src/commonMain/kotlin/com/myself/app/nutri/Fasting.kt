@@ -84,9 +84,8 @@ data class AgendaItem(
 fun FastingPlan.mode(id: String): FastMode? = modes.firstOrNull { it.id == id }
 
 fun dateForCode(today: LocalDate, code: String): LocalDate {
-    val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
     val monday = today.minusDays(today.dayOfWeek.isoDayNumber - 1)
-    return monday.plusDays(names.indexOf(code).coerceAtLeast(0))
+    return monday.plusDays(PLAN_DAY_CODES.indexOf(code).coerceAtLeast(0))
 }
 
 fun windowOf(mode: FastMode, choice: DayChoice): Pair<LocalTime, LocalTime> {
@@ -109,9 +108,9 @@ fun shiftWindow(mode: FastMode, choice: DayChoice, deltaMinutes: Int): DayChoice
 }
 
 fun fastingLabel(now: LocalTime, start: LocalTime, end: LocalTime): String = when {
-    now < start -> "Em jejum · a janela abre às ${start.hhmm()}"
-    now < end -> "A comer · a janela fecha às ${end.hhmm()}"
-    else -> "Janela fechada · horário previsto"
+    now < start -> "Fasting · window opens at ${start.hhmm()}"
+    now < end -> "Eating · window closes at ${end.hhmm()}"
+    else -> "Window closed · planned times"
 }
 
 fun agenda(plan: NutriPlan, date: LocalDate, choice: DayChoice): List<AgendaItem> {

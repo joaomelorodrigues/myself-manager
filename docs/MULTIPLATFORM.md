@@ -62,7 +62,7 @@ The helpers are in `com.myself.app.platform`.
 | `System.currentTimeMillis()` | `currentTimeMillis()` |
 | `UUID.randomUUID().toString()` | `randomUuid()` |
 | `Normalizer` + strip marks | `stripAccents(text)` |
-| `"%.1f".format(x)` | `formatFixed(x, 1)` (dot) or `formatFixedPt(x, 1)` (comma) |
+| `"%.1f".format(x)` | `formatFixed(x, 1)` |
 | `"%02d".format(n)` | `pad2(n)` |
 | `HealthConnectGateway(context)` | `healthGateway(context)` (`HealthGateway` interface) |
 | GIF via Coil | `AnimatedGif("files/gifs/<name>.gif", …)`; a downloaded one: `AnimatedGifFile(path.toString(), …)` |

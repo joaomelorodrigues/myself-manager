@@ -41,13 +41,18 @@ class CatalogTest {
     }
 
     @Test
-    fun portugueseLabelsForBodyPartEquipmentAndMuscles() {
+    fun appLabelsForBodyPartEquipmentAndMuscles() {
         val squat = catalog.byId("0043")!!
-        assertEquals("Pernas", bodyPartLabel(squat.bodyPart))
-        assertEquals("Barra", equipmentLabel(squat.equipment))
-        assertEquals("Glúteos", targetLabel(squat.target))
-        assertEquals("quadríceps, isquiotibiais, gémeos, core", squat.secondaryLabel())
-        assertEquals("Glúteos · Barra", squat.subtitle())
+        assertEquals("Legs", bodyPartLabel(squat.bodyPart))
+        assertEquals("Barbell", equipmentLabel(squat.equipment))
+        assertEquals("Glutes", targetLabel(squat.target))
+        assertEquals("quads, hamstrings, calves, core", squat.secondaryLabel())
+        assertEquals("Glutes · Barbell", squat.subtitle())
+        // The dataset's own words become the ones the app uses elsewhere.
+        assertEquals("Chest", targetLabel("pectorals"))
+        assertEquals("Shoulders", targetLabel("delts"))
+        assertEquals("shoulders", muscleLabel("deltoids"))
+        assertEquals("lower back", muscleLabel("spine"))
         // A value a newer dataset might bring shows as it comes.
         assertEquals("Sandbag", equipmentLabel("sandbag"))
     }
@@ -60,49 +65,37 @@ class CatalogTest {
     }
 
     @Test
-    fun searchByPortugueseWordsWithOrWithoutAccents() {
-        assertEquals(listOf("0025", "0289"), ids(CatalogFilter(query = "peito")))
-        assertEquals(listOf("0289"), ids(CatalogFilter(query = "halteres")))
+    fun searchByLabelsAndMusclesIgnoringCase() {
+        assertEquals(listOf("0289"), ids(CatalogFilter(query = "dumbbells")))
         // Calves are the calf raise's target and one of the squat's other muscles.
-        assertEquals(listOf("0043", "1372"), ids(CatalogFilter(query = "gemeos")))
-        assertEquals(ids(CatalogFilter(query = "gemeos")), ids(CatalogFilter(query = "Gémeos")))
-        assertEquals(listOf("0464"), ids(CatalogFilter(query = "abdominais")))
-        // The app's own Portuguese name of a dataset exercise finds it too.
-        assertTrue("0043" in ids(CatalogFilter(query = "agachamento com barra")))
-    }
-
-    @Test
-    fun portugueseMovementNamesFindTheEnglishOnes() {
-        // Every squat, not only the one the app's plans name in Portuguese.
-        assertEquals(listOf("0043", "9999"), ids(CatalogFilter(query = "agachamento")))
-        assertEquals(listOf("0464"), ids(CatalogFilter(query = "prancha")))
-        assertEquals(listOf("0025", "0289"), ids(CatalogFilter(query = "supino")))
-        assertEquals(listOf("1372"), ids(CatalogFilter(query = "gemeos em pe")))
-        assertEquals(listOf(listOf("peso morto", "deadlift"), listOf("romeno")), searchWords("Peso morto romeno"))
-        assertEquals(listOf(listOf("remada", "row"), listOf("sentado", "seated")), searchWords("remada sentado"))
+        assertEquals(listOf("0043", "1372"), ids(CatalogFilter(query = "calves")))
+        assertEquals(ids(CatalogFilter(query = "calves")), ids(CatalogFilter(query = "Calves")))
+        assertEquals(listOf("0464"), ids(CatalogFilter(query = "abs")))
+        // The app's own word for a muscle finds it too: the dataset's "quadriceps" shows as "quads".
+        assertEquals(listOf("0043", "3666", "9999"), ids(CatalogFilter(query = "quads")).sorted())
     }
 
     @Test
     fun chipsOnlyOfferWhatTheOtherChoicesLeave() {
-        assertEquals(listOf("Peito"), catalog.bodyPartOptions(CatalogFilter(equipment = "Halteres")).map { it.label })
-        assertEquals(listOf("Glúteos", "Quadríceps", "Gémeos"), catalog.targetOptions(CatalogFilter(bodyPart = "Pernas")).map { it.label })
+        assertEquals(listOf("Chest"), catalog.bodyPartOptions(CatalogFilter(equipment = "Dumbbells")).map { it.label })
+        assertEquals(listOf("Glutes", "Quads", "Calves"), catalog.targetOptions(CatalogFilter(bodyPart = "Legs")).map { it.label })
         // A chosen chip stays, even when the search leaves nothing for it.
         assertTrue("Kettlebell" !in catalog.equipmentOptions(CatalogFilter()).map { it.label })
-        assertEquals(listOf("Barra"), catalog.equipmentOptions(CatalogFilter(query = "calf", equipment = "Barra")).map { it.label })
-        assertEquals(listOf("Peito"), catalog.bodyPartOptions(CatalogFilter(query = "kettlebell", bodyPart = "Peito")).map { it.label })
+        assertEquals(listOf("Barbell"), catalog.equipmentOptions(CatalogFilter(query = "calf", equipment = "Barbell")).map { it.label })
+        assertEquals(listOf("Chest"), catalog.bodyPartOptions(CatalogFilter(query = "kettlebell", bodyPart = "Chest")).map { it.label })
     }
 
     @Test
-    fun thousandsHaveASpace() {
-        assertEquals("1 324", groupThousands(1324))
+    fun thousandsHaveAComma() {
+        assertEquals("1,324", groupThousands(1324))
         assertEquals("324", groupThousands(324))
-        assertEquals("12 000", groupThousands(12000))
+        assertEquals("12,000", groupThousands(12000))
     }
 
     @Test
     fun everyWordMustMatch() {
-        assertEquals(listOf("0025"), ids(CatalogFilter(query = "peito barra")))
-        assertTrue(ids(CatalogFilter(query = "peito kettlebell")).isEmpty())
+        assertEquals(listOf("0025"), ids(CatalogFilter(query = "chest barbell")))
+        assertTrue(ids(CatalogFilter(query = "chest kettlebell")).isEmpty())
     }
 
     @Test
@@ -114,41 +107,41 @@ class CatalogTest {
 
     @Test
     fun bodyPartChipsGroupUpperAndLower() {
-        assertEquals(listOf("0043", "1372", "9999"), ids(CatalogFilter(bodyPart = "Pernas")).sorted())
-        assertEquals(listOf("1368"), ids(CatalogFilter(bodyPart = "Braços")))
+        assertEquals(listOf("0043", "1372", "9999"), ids(CatalogFilter(bodyPart = "Legs")).sorted())
+        assertEquals(listOf("1368"), ids(CatalogFilter(bodyPart = "Arms")))
         assertEquals(listOf("3666"), ids(CatalogFilter(bodyPart = "Cardio")))
     }
 
     @Test
     fun equipmentChipsGroupTheBars() {
-        assertEquals(listOf("0025", "0043", "1368", "1372"), ids(CatalogFilter(equipment = "Barra")).sorted())
-        assertEquals(listOf("0464", "9999"), ids(CatalogFilter(equipment = "Peso corporal")).sorted())
-        assertEquals(listOf("3666"), ids(CatalogFilter(equipment = "Máquina")))
+        assertEquals(listOf("0025", "0043", "1368", "1372"), ids(CatalogFilter(equipment = "Barbell")).sorted())
+        assertEquals(listOf("0464", "9999"), ids(CatalogFilter(equipment = "Body weight")).sorted())
+        assertEquals(listOf("3666"), ids(CatalogFilter(equipment = "Machine")))
     }
 
     @Test
     fun chipsAndSearchCombine() {
-        assertEquals(listOf("0043"), ids(CatalogFilter(query = "squat", equipment = "Barra")))
-        assertEquals(listOf("1372"), ids(CatalogFilter(bodyPart = "Pernas", equipment = "Barra", target = "Gémeos")))
-        assertTrue(ids(CatalogFilter(bodyPart = "Peito", target = "Glúteos")).isEmpty())
-        assertTrue(CatalogFilter(target = "Bíceps").active)
+        assertEquals(listOf("0043"), ids(CatalogFilter(query = "squat", equipment = "Barbell")))
+        assertEquals(listOf("1372"), ids(CatalogFilter(bodyPart = "Legs", equipment = "Barbell", target = "Calves")))
+        assertTrue(ids(CatalogFilter(bodyPart = "Chest", target = "Glutes")).isEmpty())
+        assertTrue(CatalogFilter(target = "Biceps").active)
         assertTrue(!CatalogFilter().active)
     }
 
     @Test
     fun optionsOnlyListChipsWithExercises() {
         val bodies = catalog.bodyPartOptions().map { it.label }
-        assertTrue("Pescoço" !in bodies)
-        assertTrue("Pernas" in bodies)
+        assertTrue("Neck" !in bodies)
+        assertTrue("Legs" in bodies)
         assertTrue("Kettlebell" !in catalog.equipmentOptions().map { it.label })
     }
 
     @Test
-    fun aCatalogueExerciseBecomesAPlanExerciseInPortugueseWithEnglishSteps() {
+    fun aCatalogueExerciseBecomesAPlanExerciseWithTheAppLabels() {
         val calf = catalog.byId("1372")!!.toPlanExercise()
-        assertEquals("Barbell standing calf raise", calf.pt)
-        assertEquals("Gémeos", calf.target)
-        assertEquals("Barra", calf.equip)
+        assertEquals("Barbell standing calf raise", calf.title)
+        assertEquals("Calves", calf.target)
+        assertEquals("Barbell", calf.equip)
         assertEquals("1372-BBBBBBB.gif", calf.gif)
         assertTrue(calf.legs)
         assertEquals(listOf("Bar on the back.", "Rise on your toes."), calf.steps)
@@ -170,11 +163,11 @@ class CatalogTest {
         bundled.exercises.forEach { exercise ->
             assertTrue(exercise.steps.isNotEmpty(), exercise.id)
             assertTrue(exercise.name.isNotBlank(), exercise.id)
-            // Every value has its Portuguese label (none falls back to English).
+            // Every value has its chip (none falls back to the raw dataset word); muscles are lower case.
             assertTrue(EQUIPMENT_FILTERS.any { exercise.equipment in it.values }, exercise.equipment)
             assertTrue(BODY_PART_FILTERS.any { exercise.bodyPart in it.values }, exercise.bodyPart)
             assertTrue(TARGET_FILTERS.any { exercise.target in it.values }, exercise.target)
-            exercise.secondary.forEach { assertTrue(muscleLabel(it) != it || it == "core", it) }
+            exercise.secondary.forEach { assertEquals(muscleLabel(it).lowercase(), muscleLabel(it), it) }
             if (onDisk != null) assertTrue(systemFileSystem.exists(onDisk / "thumbs" / "${exercise.media}.jpg"), exercise.media)
         }
         // Every animation the plans bundle is in the catalogue, under the same file name.

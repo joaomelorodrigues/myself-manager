@@ -39,8 +39,8 @@ class SyncWorker(
             Notifier.show(
                 applicationContext,
                 NAS_ALERT_ID,
-                "O NAS precisa de ti",
-                "$after Abre Definições para resolver.",
+                "The NAS needs you",
+                "$after Open Settings to fix it.",
                 openWorkout = false,
                 channel = NoticeChannel.NAS,
             )
@@ -80,13 +80,13 @@ class SyncWorker(
                 "Myself",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Aparece enquanto os dados de saúde vão para o NAS."
+            channel.description = "Shows while your health data goes to the NAS."
             manager.createNotificationChannel(channel)
         }
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sync)
             .setContentTitle("Myself")
-            .setContentText("A enviar o dia de saúde para o NAS")
+            .setContentText("Sending health data to the NAS")
             .setOngoing(true)
             .build()
     }

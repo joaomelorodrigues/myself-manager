@@ -69,8 +69,8 @@ import com.myself.app.ui.theme.TextTertiary
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * The whole catalogue, to add exercises to [day]: a search box (English names, Portuguese body
- * parts, equipment and muscles), chips for body part, equipment and target muscle, and a lazy list
+ * The whole catalogue, to add exercises to [day]: a search box (names, body parts, equipment and
+ * muscles), chips for body part, equipment and target muscle, and a lazy list
  * with each exercise's thumbnail. Tick several and add them at once, or open one to see it move.
  */
 @Composable
@@ -88,9 +88,9 @@ fun ExercisePicker(
     Column(Modifier.fillMaxSize().background(Background).testTag("exercise-picker")) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Adicionar ao ${day.label}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Add to ${day.label}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (catalog == null) "A abrir o catálogo…" else "${groupThousands(results.size)} de ${groupThousands(catalog.size)} exercícios",
+                    if (catalog == null) "Opening the catalogue…" else "${groupThousands(results.size)} of ${groupThousands(catalog.size)} exercises",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                     modifier = Modifier.testTag("picker-count"),
@@ -101,11 +101,11 @@ fun ExercisePicker(
         OutlinedTextField(
             value = picker.filter.query,
             onValueChange = model::setQuery,
-            placeholder = { Text("Procurar: squat, peito, halteres…") },
+            placeholder = { Text("Search: squat, chest, dumbbells…") },
             leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
             trailingIcon = {
                 if (picker.filter.query.isNotEmpty()) {
-                    TextButton(onClick = { model.setQuery("") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Limpar") }
+                    TextButton(onClick = { model.setQuery("") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
                 }
             },
             singleLine = true,
@@ -117,13 +117,13 @@ fun ExercisePicker(
             val bodies = remember(catalog, picker.filter) { catalog.bodyPartOptions(picker.filter) }
             val equipment = remember(catalog, picker.filter) { catalog.equipmentOptions(picker.filter) }
             val targets = remember(catalog, picker.filter) { catalog.targetOptions(picker.filter) }
-            FilterRow("Zona", bodies, picker.filter.bodyPart, model::setBodyPart, "filter-zona")
-            FilterRow("Material", equipment, picker.filter.equipment, model::setEquipment, "filter-material")
-            FilterRow("Músculo", targets, picker.filter.target, model::setTarget, "filter-musculo")
+            FilterRow("Area", bodies, picker.filter.bodyPart, model::setBodyPart, "filter-body")
+            FilterRow("Equipment", equipment, picker.filter.equipment, model::setEquipment, "filter-equipment")
+            FilterRow("Muscle", targets, picker.filter.target, model::setTarget, "filter-muscle")
         }
         if (picker.filter.active) {
             TextButton(onClick = model::clearFilters, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) {
-                Text("Limpar pesquisa e filtros", color = Lilac)
+                Text("Clear search and filters", color = Lilac)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -134,9 +134,9 @@ fun ExercisePicker(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Nada encontrado", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
-                    Text("Tenta outra palavra, em inglês ou português, ou tira um filtro.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                    TextButton(onClick = model::clearFilters, modifier = Modifier.heightIn(min = 48.dp)) { Text("Limpar filtros") }
+                    Text("Nothing found", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Try another word, or remove a filter.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                    TextButton(onClick = model::clearFilters, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear filters") }
                 }
                 else -> LazyColumn(
                     state = listState,
@@ -162,7 +162,7 @@ fun ExercisePicker(
             if (picker.selected.isNotEmpty()) {
                 val count = picker.selected.size
                 GlowButton(onClick = model::addSelected, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("add-selected")) {
-                    Text("Adicionar $count ao ${day.label}", style = MaterialTheme.typography.titleMedium)
+                    Text("Add $count to ${day.label}", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -204,7 +204,7 @@ private fun PickerRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(if (selected) Lime.copy(alpha = 0.10f) else Color.Transparent)
-            .clickable(onClickLabel = "Ver exercício", onClick = onOpen)
+            .clickable(onClickLabel = "View exercise", onClick = onOpen)
             .padding(6.dp)
             .testTag("catalog-${exercise.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -213,13 +213,13 @@ private fun PickerRow(
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(exercise.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(exercise.subtitle(), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (already) Text("Já está no $dayLabel", style = MaterialTheme.typography.labelSmall, color = Lilac)
+            if (already) Text("Already in $dayLabel", style = MaterialTheme.typography.labelSmall, color = Lilac)
         }
         Box(
             Modifier
                 .size(48.dp)
                 .toggleable(value = selected || already, enabled = !already, role = Role.Checkbox, onValueChange = { onToggle() })
-                .semantics { contentDescription = if (already) "${exercise.title}: já está no $dayLabel" else "Escolher ${exercise.title}" },
+                .semantics { contentDescription = if (already) "${exercise.title}: already in $dayLabel" else "Select ${exercise.title}" },
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -246,7 +246,7 @@ private fun PickerRow(
 
 /**
  * One catalogue exercise: its animation (downloaded the first time, the thumbnail meanwhile),
- * body part, equipment, target and other muscles in Portuguese, and the dataset's steps in English.
+ * body part, equipment, target and other muscles, and the dataset's steps.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -261,7 +261,7 @@ fun CatalogExerciseDetail(
     var enlarged by rememberSaveable(exercise.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Background).testTag("catalog-detail")) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The name is the big title below; the zone is its first chip.
+            // The name is the big title below; the body part is its first chip.
             Spacer(Modifier.weight(1f))
             CloseButton(onClick = onClose)
         }
@@ -287,7 +287,7 @@ fun CatalogExerciseDetail(
             }
             if (exercise.secondary.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Também trabalha", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Also works", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground)
                     Text(exercise.secondaryLabel().replaceFirstChar { it.uppercaseChar() }, style = MaterialTheme.typography.bodyMedium, color = Muted)
                 }
             }
@@ -299,9 +299,9 @@ fun CatalogExerciseDetail(
                 if (inDay) {
                     Icon(painterResource(Res.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Já está no $dayLabel", style = MaterialTheme.typography.titleMedium)
+                    Text("Already in $dayLabel", style = MaterialTheme.typography.titleMedium)
                 } else {
-                    Text("Adicionar ao $dayLabel", style = MaterialTheme.typography.titleMedium)
+                    Text("Add to $dayLabel", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

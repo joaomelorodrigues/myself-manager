@@ -21,12 +21,12 @@ class FreeChoiceTest {
     private val start = LocalDate.parse("2026-11-09") // a Monday
     private val plan = CustomPlan(
         id = "my-free01",
-        name = "Livre",
+        name = "Free",
         weeks = 4,
         days = listOf(
-            CustomDay("UA", "Treino A", listOf(CustomItem("0001", "Agachamento"))),
-            CustomDay("UB", "Treino B", listOf(CustomItem("0002", "Remada"))),
-            CustomDay("UC", "Cardio", listOf(CustomItem("0003", "Bicicleta", reps = "20 min")), easy = true),
+            CustomDay("UA", "Workout A", listOf(CustomItem("0001", "Squat"))),
+            CustomDay("UB", "Workout B", listOf(CustomItem("0002", "Row"))),
+            CustomDay("UC", "Cardio", listOf(CustomItem("0003", "Exercise bike", reps = "20 min")), easy = true),
         ),
     )
     private val program = plan.toProgram()
@@ -60,8 +60,8 @@ class FreeChoiceTest {
     @Test
     fun aPlanIsItsWorkoutsInOrder() {
         assertEquals(listOf("UA", "UB", "UC"), program.days.map { it.id })
-        assertEquals("3 treinos", program.rhythm())
-        assertEquals("3 treinos · 3 exercícios.", program.summary)
+        assertEquals("3 workouts", program.rhythm())
+        assertEquals("3 workouts · 3 exercises.", program.summary)
         assertEquals("", program.days.first().weekdayName)
     }
 
@@ -70,13 +70,13 @@ class FreeChoiceTest {
         val wednesday = start.plusDays(2)
         val strip = weekStrip(wednesday, listOf(done("2026-11-09", "UA")), hasPlan = true)
         assertEquals(
-            listOf("feito", "sem treino", "hoje", "sem treino", "sem treino", "sem treino", "sem treino"),
+            listOf("done", "no workout", "today", "no workout", "no workout", "no workout", "no workout"),
             strip.map { it.state },
         )
         // A workout of another plan counts too; without a plan today is not marked.
         val other = done("2026-11-10", "GA", planId = GYM_PLAN_ID)
         assertEquals(
-            listOf("sem treino", "feito", "sem treino", "sem treino", "sem treino", "sem treino", "sem treino"),
+            listOf("no workout", "done", "no workout", "no workout", "no workout", "no workout", "no workout"),
             weekStrip(wednesday, listOf(other), hasPlan = false).map { it.state },
         )
     }
@@ -121,7 +121,7 @@ class FreeChoiceTest {
         CustomPlanStore(root).save(plan)
         val active = ActivePlan(plan.id, start.toString())
         val now = LocalDateTime(2026, 11, 11, 9, 0)
-        assertEquals("Treino A", nextTrainingReminder(active, now, 18, 0)?.session)
-        assertEquals("Treino B", nextTrainingReminder(active, now, 18, 0, finished = listOf(done("2026-11-10", "UA")))?.session)
+        assertEquals("Workout A", nextTrainingReminder(active, now, 18, 0)?.session)
+        assertEquals("Workout B", nextTrainingReminder(active, now, 18, 0, finished = listOf(done("2026-11-10", "UA")))?.session)
     }
 }

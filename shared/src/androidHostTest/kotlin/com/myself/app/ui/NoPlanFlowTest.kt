@@ -55,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * A fresh install has no plan: the Workout tab suggests making it ("Criar plano", the editor); no
+ * A fresh install has no plan: the Workout tab suggests making it ("Create plan", the editor); no
  * workout reminder, no gym days. Once saved there is one plan, always the one trained, edited from
  * the top of the Workout tab. There are no ready-made plans. The real AppShell is drawn, as after
  * onboarding; the images land in shared/build/outputs/roborazzi.
@@ -151,24 +151,24 @@ class NoPlanFlowTest {
         settle()
         // Today has no workout card: the workout lives in the Workout tab.
         rule.onNodeWithTag("no-plan").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Start workout").assertDoesNotExist()
         shot("app-home-no-plan")
 
-        rule.onNodeWithContentDescription("Treino").tap()
+        rule.onNodeWithContentDescription("Workout").tap()
         rule.onNodeWithTag("workout-no-plan").assertExists()
-        rule.onNodeWithText("Cria o teu plano de treino").assertExists()
-        rule.onNodeWithContentDescription("Começar treino").assertDoesNotExist()
-        // Only "Criar plano": there are no ready-made plans to offer, nor a list of plans.
+        rule.onNodeWithText("Create your workout plan").assertExists()
+        rule.onNodeWithContentDescription("Start workout").assertDoesNotExist()
+        // Only "Create plan": there are no ready-made plans to offer, nor a list of plans.
         rule.onNodeWithTag("no-plan-library").assertDoesNotExist()
         shot("app-workout-no-plan")
 
-        // "Criar plano": the editor, on a new plan.
+        // "Create plan": the editor, on a new plan.
         rule.onNodeWithTag("no-plan-create").tap()
         assertEquals("editor", model.ui.value.page)
         val draft = builder!!.ui.value.draft
         assertNotNull(draft)
         assertFalse(builder!!.ui.value.stored)
-        rule.onNodeWithText("O teu plano").assertExists()
+        rule.onNodeWithText("Your plan").assertExists()
         shot("app-workout-create-plan")
     }
 
@@ -182,12 +182,12 @@ class NoPlanFlowTest {
         assertEquals(plan.id, WorkoutStore(app.filesPath).readActive()?.planId)
         rule.setContent { Shell(model) }
         settle()
-        rule.onNodeWithContentDescription("Treino").tap()
+        rule.onNodeWithContentDescription("Workout").tap()
         rule.onNodeWithTag("workout-no-plan").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Começar treino").assertExists()
-        // No plan to see, change or start: only "Editar plano".
-        rule.onNodeWithContentDescription("Ver plano").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Mudar de plano").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Start workout").assertExists()
+        // No plan to see, change or start: only "Edit plan".
+        rule.onNodeWithContentDescription("View plan").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Change plan").assertDoesNotExist()
         rule.onNodeWithTag("workout-edit").assertExists()
         // The suggested workout is the first, as nothing was done yet.
         assertEquals(plan.days.first().id, model.ui.value.day)
@@ -202,31 +202,31 @@ class NoPlanFlowTest {
         val model = WorkoutViewModel(app)
         rule.setContent { Shell(model) }
         settle()
-        rule.onNodeWithContentDescription("Treino").tap()
+        rule.onNodeWithContentDescription("Workout").tap()
         rule.onNodeWithTag("workout-edit").tap()
         assertEquals("editor", model.ui.value.page)
         assertEquals(plan.id, builder!!.ui.value.draft?.id)
         assertTrue(builder!!.ui.value.stored)
         // Unchanged: nothing to save, the X goes back.
         rule.onNodeWithTag("plan-save").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Fechar").tap()
+        rule.onNodeWithContentDescription("Close").tap()
         assertEquals("list", model.ui.value.page)
 
-        // A changed name for a workout: "Guardar" saves it and the Workout tab shows it at once.
+        // A changed name for a workout: "Save" saves it and the Workout tab shows it at once.
         rule.onNodeWithTag("workout-edit").tap()
-        builder!!.updateDay(plan.days[0].id, "Peito", easy = false)
+        builder!!.updateDay(plan.days[0].id, "Push day", easy = false)
         settle()
         rule.onNodeWithTag("plan-save").tap()
         assertEquals("list", model.ui.value.page)
-        assertEquals("Peito", CustomPlanStore(app.filesPath).find(plan.id)!!.days[0].label)
+        assertEquals("Push day", CustomPlanStore(app.filesPath).find(plan.id)!!.days[0].label)
         // On the workout's chip and on its card.
-        assertEquals(2, rule.onAllNodesWithText("Peito").fetchSemanticsNodes().size)
+        assertEquals(2, rule.onAllNodesWithText("Push day").fetchSemanticsNodes().size)
         assertEquals(plan.id, model.ui.value.planId)
     }
 
     @Test
     fun aWorkoutAskedForWithoutAPlanShowsTheChoice() {
-        // A reminder tapped, or "Criar plano" in Progress.
+        // A reminder tapped, or "Create plan" in Progress.
         val model = WorkoutViewModel(app)
         model.startWorkout()
         assertEquals("list", model.ui.value.page)
@@ -262,14 +262,14 @@ class NoPlanFlowTest {
         val model = WorkoutViewModel(app)
         assertEquals(plan.id, model.ui.value.planId)
         assertEquals(plan.id, store.readActive()?.planId)
-        // The next workout is suggested: after Treino A comes Treino B (unless one was started today).
+        // The next workout is suggested: after Workout A comes Workout B (unless one was started today).
         assertEquals("Uforca2", model.ui.value.day)
     }
 
     @Test
     fun anUpdatedPhoneThatTrainedAReadyMadePlanHasNoPlan() {
         val store = WorkoutStore(app.filesPath)
-        store.save(WorkoutSession(date = "2026-11-09", week = 1, day = "EA", planId = HOME_PLAN_ID, planName = "Casa", finishedAt = "2026-11-09T19:00:00Z"))
+        store.save(WorkoutSession(date = "2026-11-09", week = 1, day = "EA", planId = HOME_PLAN_ID, planName = "Home", finishedAt = "2026-11-09T19:00:00Z"))
         val model = WorkoutViewModel(app)
         assertNull(model.ui.value.planId)
         // Its workouts stay in the history.

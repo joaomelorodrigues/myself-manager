@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * "Partilhar → Myself": the shared text (a link, often with a title before it) waits in
+     * "Share → Myself": the shared text (a link, often with a title before it) waits in
      * [AppEvents.shared] until Lists takes it. The extra is consumed so a recreate does not ask again.
      */
     private fun takeShare(intent: Intent?) {

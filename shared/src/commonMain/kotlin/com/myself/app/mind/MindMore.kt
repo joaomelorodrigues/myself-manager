@@ -96,12 +96,12 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
         }
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Rastreio · $targetsN alvos", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Tracking · ${plural(targetsN, "target", "targets")}", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text(
             when (phase) {
-                "pick" -> "Toca nos que piscaram. ${picked.size}/$targetsN"
-                "cue" -> "Memoriza os amarelos."
-                else -> "Segue os alvos."
+                "pick" -> "Tap the ones that flashed. ${picked.size}/$targetsN"
+                "cue" -> "Memorise the yellow ones."
+                else -> "Follow the targets."
             },
             color = TextSecondary,
         )
@@ -130,8 +130,8 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
                 val rounds = MindPace.count(8, 1)
                 if (round + 1 >= rounds) {
                     done = true
-                    val label = if (best > 0) "$best alvos" else "sem rondas certas"
-                    onFinished(PlayResult(best.toDouble(), "$label · $rightRounds/$rounds rondas certas", targetsN))
+                    val label = if (best > 0) "$best targets" else "no rounds right"
+                    onFinished(PlayResult(best.toDouble(), "$label · $rightRounds/$rounds rounds right", targetsN))
                 } else round++
             }
         }
@@ -153,7 +153,7 @@ private fun BallField(
                     .align(Alignment.TopStart)
                     .offset(x = (spot.x * 240).dp, y = (spot.y * 220).dp)
                     .size(48.dp)
-                    .semantics { contentDescription = "Bola ${index + 1}" + if (index in lit) " acesa" else "" },
+                    .semantics { contentDescription = "Ball ${index + 1}" + if (index in lit) " lit" else "" },
                 shape = CircleShape,
                 color = when {
                     index in lit -> Color(0xFFFBBF24)
@@ -172,8 +172,8 @@ fun MotPreview() {
         Offset(0.5f + cos(angle) * 0.32f, 0.5f + sin(angle) * 0.32f)
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Rastreio · 2 alvos", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Segue os que piscaram.", color = TextSecondary)
+        Text("Tracking · 2 targets", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Follow the ones that flashed.", color = TextSecondary)
         BallField(spots, setOf(0, 3), emptySet()) {}
     }
 }
@@ -231,31 +231,31 @@ internal fun ChangeGame(startN: Int, onFinished: (PlayResult) -> Unit) {
         if (index + 1 >= total) {
             val setSize = sizes.average().toInt().coerceAtLeast(1)
             val k = cowanK(setSize, hits, changeTrials, alarms, sameTrials)
-            onFinished(PlayResult(k, "K ${ptDecimal(k)}", n))
+            onFinished(PlayResult(k, "K ${oneDecimal(k)}", n))
         } else index++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Deteção de mudança", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("O quadrado marcado mudou? ${index + 1}/$total", color = TextSecondary)
+        Text("Change detection", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Did the marked square change? ${index + 1}/$total", color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val visible = if (phase == "probe") shown else base
             visible.forEachIndexed { i, colorIndex ->
-                val name = listOf("vermelho", "verde", "azul", "amarelo", "violeta", "ciano", "laranja", "branco").getOrElse(colorIndex) { "cor" }
+                val name = listOf("red", "green", "blue", "yellow", "violet", "cyan", "orange", "white").getOrElse(colorIndex) { "colour" }
                 val mark = phase == "probe" && i == probe
                 Box(
                     Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(12.dp))
                         .background(if (phase == "blank") Color.Transparent else palette[colorIndex])
                         .border(if (phase == "probe" && i == probe) 3.dp else 0.dp, Color.White, RoundedCornerShape(12.dp))
                         .semantics {
-                            contentDescription = "Quadrado ${i + 1} $name" + if (mark) " marcado" else ""
+                            contentDescription = "Square ${i + 1} $name" + if (mark) " marked" else ""
                         },
                 )
             }
         }
         if (phase == "probe") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) { BigButton("Igual") { answer(false) } }
-                Box(Modifier.weight(1f)) { BigButton("Mudou") { answer(true) } }
+                Box(Modifier.weight(1f)) { BigButton("Same") { answer(false) } }
+                Box(Modifier.weight(1f)) { BigButton("Changed") { answer(true) } }
             }
         }
     }
@@ -295,17 +295,17 @@ internal fun SpanGame(startLen: Int, onFinished: (PlayResult) -> Unit) {
         nextEquation()
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Contas e letras", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Sums and letters", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         if (!picking) {
             Text(equation, color = TextPrimary, style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Letra: ${letters.lastOrNull() ?: ""}",
+                "Letter: ${letters.lastOrNull() ?: ""}",
                 color = TextPrimary,
                 style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.semantics { contentDescription = "Letra ${letters.lastOrNull() ?: ""}" },
+                modifier = Modifier.semantics { contentDescription = "Letter ${letters.lastOrNull() ?: ""}" },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigButton("Certa", Modifier.weight(1f)) {
+                BigButton("True", Modifier.weight(1f)) {
                     mathTries++
                     if (equationTrue) mathHits++
                     if (step + 1 >= length) picking = true else {
@@ -313,7 +313,7 @@ internal fun SpanGame(startLen: Int, onFinished: (PlayResult) -> Unit) {
                         nextEquation()
                     }
                 }
-                BigButton("Errada", Modifier.weight(1f)) {
+                BigButton("False", Modifier.weight(1f)) {
                     mathTries++
                     if (!equationTrue) mathHits++
                     if (step + 1 >= length) picking = true else {
@@ -322,9 +322,9 @@ internal fun SpanGame(startLen: Int, onFinished: (PlayResult) -> Unit) {
                     }
                 }
             }
-            Text("Depois escolhes as letras pela ordem.", color = TextSecondary)
+            Text("Then pick the letters in order.", color = TextSecondary)
         } else {
-            Text("Letras: ${picked.joinToString(" ")}", color = TextSecondary)
+            Text("Letters: ${picked.joinToString(" ")}", color = TextSecondary)
             bank.chunked(4).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { letter ->
@@ -341,7 +341,7 @@ internal fun SpanGame(startLen: Int, onFinished: (PlayResult) -> Unit) {
                                 if (!passed && right < letters.size) length = (length - 1).coerceAtLeast(3)
                                 if (passed) length = (length + 1).coerceAtMost(6)
                                 if (set + 1 >= sets) {
-                                    onFinished(PlayResult(letterHits.toDouble(), "$letterHits letras" + if (mathOk) "" else " · contas abaixo de 85 %", length))
+                                    onFinished(PlayResult(letterHits.toDouble(), plural(letterHits, "letter", "letters") + if (mathOk) "" else " · sums below 85%", length))
                                 } else set++
                             }
                         }
@@ -365,19 +365,19 @@ internal fun ReasoningGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
     var prompt by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(listOf<String>()) }
     var answer by remember { mutableStateOf("") }
-    val names = listOf("Ana", "Rui", "Lia", "Gil", "Eva", "Nuno")
+    val names = listOf("Amy", "Ben", "Lily", "Tom", "Eve", "Sam")
     fun deal() {
         transitive = index % 2 == 0
         if (transitive) {
             val used = names.shuffled().take(rules + 2)
             val lines = used.zipWithNext().shuffled().joinToString("\n") { "${it.first} > ${it.second}" }
-            prompt = "$lines\nQuem é o maior?"
+            prompt = "$lines\nWho is the biggest?"
             options = used.shuffled()
             answer = used.first()
         } else {
             val count = rules
             val missing = count + 2
-            prompt = "●".repeat(count) + "   " + "●".repeat(count + 1) + "   ?\nQuantos círculos faltam?"
+            prompt = "●".repeat(count) + "   " + "●".repeat(count + 1) + "   ?\nHow many circles are missing?"
             val distractors = (1..5).filter { it != missing }.shuffled().take(3).map { it.toString() }
             options = (distractors + missing.toString()).shuffled()
             answer = missing.toString()
@@ -386,8 +386,8 @@ internal fun ReasoningGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
     }
     LaunchedEffect(index) { deal() }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Raciocínio · $rules regra(s)", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text(prompt, color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Enunciado $prompt" })
+        Text("Reasoning · ${plural(rules, "rule", "rules")}", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text(prompt, color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = "Puzzle $prompt" })
         options.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { option ->
@@ -403,7 +403,7 @@ internal fun ReasoningGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
                         streak = pair.second
                         rules = pair.first
                         // Score: the most rules actually solved. The next level is kept apart.
-                        if (index + 1 >= total) onFinished(PlayResult(solved.toDouble(), "$correct/$total · $solved regras", rules))
+                        if (index + 1 >= total) onFinished(PlayResult(solved.toDouble(), "$correct/$total · ${plural(solved, "rule", "rules")}", rules))
                         else index++
                     }
                 }
@@ -415,15 +415,15 @@ internal fun ReasoningGame(startRules: Int, onFinished: (PlayResult) -> Unit) {
 @Composable
 fun ReasoningPreview() {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Raciocínio relacional", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Ana > Rui\nRui > Lia\nQuem é o maior?", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text("Relational reasoning", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Amy > Ben\nBen > Lily\nWho is the biggest?", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Ana", Modifier.weight(1f)) {}
-            BigButton("Rui", Modifier.weight(1f)) {}
+            BigButton("Amy", Modifier.weight(1f)) {}
+            BigButton("Ben", Modifier.weight(1f)) {}
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Lia", Modifier.weight(1f)) {}
-            BigButton("Nuno", Modifier.weight(1f)) {}
+            BigButton("Lily", Modifier.weight(1f)) {}
+            BigButton("Sam", Modifier.weight(1f)) {}
         }
     }
 }
@@ -476,12 +476,12 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
             val trackCost = multitaskCost(trackSingleIn, samples, trackDualIn, samples)
             val cost = (signalCost + trackCost) / 2
             val inLane = trackDualIn * 100 / samples
-            onFinished(PlayResult(cost, "Custo ${cost.toInt()} % · bola na faixa $inLane %", cost.toInt()))
+            onFinished(PlayResult(cost, "Cost ${cost.toInt()}% · ball in lane $inLane%", cost.toInt()))
         } else block++
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(when (block) { 0 -> "Só a faixa"; 1 -> "Só o sinal"; else -> "As duas" }, color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("${left}s · arrasta para manter a bola na faixa.", color = TextSecondary)
+        Text(when (block) { 0 -> "Lane only"; 1 -> "Signal only"; else -> "Both" }, color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("${left}s · keep the ball in the lane.", color = TextSecondary)
         androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(20.dp)).background(SurfaceHigh),
         ) {
@@ -492,14 +492,14 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
             Box(
                 Modifier.offset(x = laneX).width(laneWidth).fillMaxHeight()
                     .background(MindAccent.copy(alpha = 0.22f))
-                    .semantics { contentDescription = "Faixa" },
+                    .semantics { contentDescription = "Lane" },
             )
             Box(Modifier.offset(x = ballX, y = 26.dp).size(ballSize).clip(CircleShape).background(MindAccent))
         }
-        if (signal) Text("Sinal verde", color = Color(0xFF22C55E), style = MaterialTheme.typography.titleMedium)
+        if (signal) Text("Green signal", color = Color(0xFF22C55E), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (track) BigButton("←", Modifier.weight(1f)) { lane = (lane - 0.08f).coerceIn(0.05f, 0.8f) }
-            if (signs) BigButton("Sinal", Modifier.weight(1f), Color(0xFF22C55E)) {
+            if (signs) BigButton("Signal", Modifier.weight(1f), Color(0xFF22C55E)) {
                 when {
                     signal && block == 1 -> singleHits++
                     signal && block == 2 -> dualHits++
@@ -517,10 +517,10 @@ internal fun MultiGame(onFinished: (PlayResult) -> Unit) {
 private data class SampleFace(val name: String, val job: String, val hint: String, val seed: Int)
 
 private val sampleFaces = listOf(
-    SampleFace("Rosa", "florista", "Uma rosa no cabelo.", 1),
-    SampleFace("Duarte", "piloto", "Um avião no queixo.", 2),
-    SampleFace("Lia", "violinista", "Um arco na sobrancelha.", 3),
-    SampleFace("Nuno", "padeiro", "Farinha na barba.", 4),
+    SampleFace("Rose", "florist", "A rose in the hair.", 1),
+    SampleFace("Oliver", "pilot", "A plane on the chin.", 2),
+    SampleFace("Lily", "violinist", "A bow on the eyebrow.", 3),
+    SampleFace("Ben", "baker", "Flour in the beard.", 4),
 )
 
 @Composable
@@ -544,39 +544,39 @@ internal fun FacesGame(onFinished: (PlayResult) -> Unit) {
         }
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Rosto e nome", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Face and name", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton(if (useNetwork) "Nomes da Rede" else "Nomes de exemplo", Modifier.weight(1f)) {
+            BigButton(if (useNetwork) "Network names" else "Sample names", Modifier.weight(1f)) {
                 if (phase != "study" || shown != 0) return@BigButton
                 val next = !useNetwork
                 useNetwork = next
                 faces = if (next && networkNames.isNotEmpty()) {
-                    networkNames.take(4).mapIndexed { index, name -> SampleFace(name, "da tua rede", "Liga o nome a um traço do desenho.", index + 1) }
+                    networkNames.take(4).mapIndexed { index, name -> SampleFace(name, "from your network", "Link the name to a feature of the drawing.", index + 1) }
                 } else sampleFaces
             }
         }
-        if (useNetwork && networkNames.isEmpty()) Text("Ainda não há pessoas na Rede. Ficam os exemplos.", color = TextSecondary)
+        if (useNetwork && networkNames.isEmpty()) Text("No people in Network yet, so the samples stay.", color = TextSecondary)
         when (phase) {
             "study" -> {
                 val face = faces[shown.coerceAtMost(faces.lastIndex)]
-                FaceDrawing(face.seed, Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = "Desenho ${face.seed}" })
+                FaceDrawing(face.seed, Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = "Drawing ${face.seed}" })
                 Text(face.name, color = TextPrimary, style = MaterialTheme.typography.headlineMedium)
                 Text("${face.job}. ${face.hint}", color = TextSecondary)
-                BigButton(if (shown + 1 >= faces.size) "Pausa" else "Seguinte") {
+                BigButton(if (shown + 1 >= faces.size) "Pause" else "Next") {
                     if (shown + 1 >= faces.size) phase = "wait" else shown++
                 }
             }
-            "wait" -> Text("Pausa de $wait s. Não releias os nomes.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+            "wait" -> Text("Pause for $wait s. Don't reread the names.", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
             else -> {
                 // Asked in a new order, so the names cannot be recited in the order they were studied.
                 val order = remember(faces) { faces.indices.shuffled() }
                 val face = faces[order[ask.coerceIn(0, order.lastIndex)]]
                 val choices = remember(ask, faces) {
-                    (faces.map { it.name } + "Outro").distinct().shuffled().take(4)
+                    (faces.map { it.name } + "Someone else").distinct().shuffled().take(4)
                         .let { if (face.name in it) it else it.dropLast(1) + face.name }
                         .shuffled()
                 }
-                FaceDrawing(face.seed, Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = "Desenho ${face.seed}" })
+                FaceDrawing(face.seed, Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = "Drawing ${face.seed}" })
                 choices.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { name ->
@@ -600,17 +600,17 @@ internal fun FacesGame(onFinished: (PlayResult) -> Unit) {
 @Composable
 fun FacesPreview() {
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Rosto e nome", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Escolhe um traço e liga-o ao nome.", color = TextSecondary)
+        Text("Face and name", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Pick a feature and link it to the name.", color = TextSecondary)
         FaceDrawing(1, Modifier.fillMaxWidth().height(180.dp))
-        Text("Rosa · florista", color = TextPrimary, style = MaterialTheme.typography.headlineSmall)
-        Text("Uma rosa no cabelo.", color = TextSecondary)
+        Text("Rose · florist", color = TextPrimary, style = MaterialTheme.typography.headlineSmall)
+        Text("A rose in the hair.", color = TextSecondary)
     }
 }
 
 @Composable
 private fun FaceDrawing(seed: Int, modifier: Modifier) {
-    val tagged = modifier.semantics { contentDescription = "Desenho $seed" }
+    val tagged = modifier.semantics { contentDescription = "Drawing $seed" }
     val hair = palette[seed % palette.size]
     val eyes = if (seed % 2 == 0) 18f else 10f
     Canvas(tagged.clip(RoundedCornerShape(24.dp)).background(SurfaceHigh)) {
@@ -638,22 +638,22 @@ internal fun ProspectiveGame(onFinished: (PlayResult) -> Unit, onEngage: () -> U
         List(total) { if (it in at) "●" else listOf("▲", "■", "◆").random() }
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Lembrar de fazer", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Remember to do", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         when (phase) {
             "plan" -> {
-                Text("Se aparecer um círculo, toca em «Cumpri». Imagina o momento.", color = TextSecondary)
-                BigButton("Começar a ronda") {
+                Text("If a circle appears, tap ‘Did it’. Picture the moment.", color = TextSecondary)
+                BigButton("Start the round") {
                     onEngage()
                     if (text.isNotBlank()) onIntention(text.trim())
                     phase = "play"
                 }
-                Text("Na vida real, escreve um se-então e faz o check-in à noite.", color = TextSecondary)
-                OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Se… então…") })
+                Text("In real life, write an if–then and check in at night.", color = TextSecondary)
+                OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(), label = { Text("If… then…") })
             }
             "play" -> {
                 val symbol = symbols[step]
                 Text("${step + 1}/${symbols.size}", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
-                Text(symbol, color = if (symbol == "●") Color(0xFFF43F5E) else TextPrimary, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (symbol == "●") "Pista" else "Neutro" })
+                Text(symbol, color = if (symbol == "●") Color(0xFFF43F5E) else TextPrimary, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { contentDescription = if (symbol == "●") "Cue" else "Neutral" })
                 fun advance(claimed: Boolean) {
                     if (!open) return
                     open = false
@@ -670,13 +670,13 @@ internal fun ProspectiveGame(onFinished: (PlayResult) -> Unit, onEngage: () -> U
                     hits = got
                     alarms = wrong
                     if (step + 1 >= symbols.size) {
-                        val extra = if (wrong > 0) " · ${plural(wrong, "toque a mais", "toques a mais")}" else ""
-                        onFinished(PlayResult(prospectiveScore(got, seen, wrong), "$got/$seen no jogo$extra", got))
+                        val extra = if (wrong > 0) " · ${plural(wrong, "extra tap", "extra taps")}" else ""
+                        onFinished(PlayResult(prospectiveScore(got, seen, wrong), "$got/$seen in the game$extra", got))
                     } else step++
                 }
                 LaunchedEffect(step) { open = true }
-                BigButton("Cumpri") { advance(true) }
-                BigButton("Seguinte") { advance(false) }
+                BigButton("Did it") { advance(true) }
+                BigButton("Next") { advance(false) }
             }
         }
     }
@@ -695,20 +695,20 @@ internal fun OpenAwarenessGame(onFinished: (PlayResult) -> Unit, onEngage: () ->
         }
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Monitorização aberta", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Nota o que surge, sem te prenderes. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
-        if (!running) BigButton("Começar 3 min") { onEngage(); running = true }
-        if (running && left == 0) Text("Os 3 minutos acabaram. Podes terminar.", color = MindAccent)
+        Text("Open monitoring", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Notice what comes up, without holding on. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
+        if (!running) BigButton("Start 3 min") { onEngage(); running = true }
+        if (running && left == 0) Text("The 3 minutes are up. You can finish.", color = MindAccent)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Som", "Corpo", "Pensamento").forEach { label ->
+            listOf("Sound", "Body", "Thought").forEach { label ->
                 BigButton(label, Modifier.weight(1f)) { if (running) notes++ }
             }
         }
-        Text("Usos para um tijolo, se quiseres.", color = TextSecondary)
+        Text("Uses for a brick, if you like.", color = TextSecondary)
         OutlinedTextField(ideas, { ideas = it }, modifier = Modifier.fillMaxWidth().height(100.dp))
-        BigButton("Terminar") {
+        BigButton("Finish") {
             if (!running) {
-                onFinished(PlayResult(0.0, "Não começou", 0, skipped = true))
+                onFinished(PlayResult(0.0, "Not started", 0, skipped = true))
                 return@BigButton
             }
             val minutes = (180 - left) / 60.0
@@ -716,7 +716,7 @@ internal fun OpenAwarenessGame(onFinished: (PlayResult) -> Unit, onEngage: () ->
             onFinished(
                 PlayResult(
                     minutes,
-                    "${ptDecimal(minutes)} min · ${plural(notes, "nota", "notas")} · ${plural(ideaCount, "ideia", "ideias")}",
+                    "${oneDecimal(minutes)} min · ${plural(notes, "note", "notes")} · ${plural(ideaCount, "idea", "ideas")}",
                     notes,
                 ),
             )
@@ -732,22 +732,22 @@ internal fun GratitudeGame(onFinished: (PlayResult) -> Unit, onNote: (String, St
     var mood by remember { mutableIntStateOf(3) }
     LaunchedEffect(one, two, three) { if (listOf(one, two, three).any { it.isNotBlank() }) onEngage() }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Três coisas boas", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Bem-estar emocional, não treino cognitivo. O texto fica só neste telemóvel.", color = TextSecondary)
-        OutlinedTextField(one, { one = it }, modifier = Modifier.fillMaxWidth(), label = { Text("1. O quê e porquê") })
-        OutlinedTextField(two, { two = it }, modifier = Modifier.fillMaxWidth(), label = { Text("2. O quê e porquê") })
-        OutlinedTextField(three, { three = it }, modifier = Modifier.fillMaxWidth(), label = { Text("3. O quê e porquê") })
-        Text("Humor agora: $mood", color = TextSecondary)
+        Text("Three good things", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Emotional wellbeing, not cognitive training. The text stays on this phone only.", color = TextSecondary)
+        OutlinedTextField(one, { one = it }, modifier = Modifier.fillMaxWidth(), label = { Text("1. What and why") })
+        OutlinedTextField(two, { two = it }, modifier = Modifier.fillMaxWidth(), label = { Text("2. What and why") })
+        OutlinedTextField(three, { three = it }, modifier = Modifier.fillMaxWidth(), label = { Text("3. What and why") })
+        Text("Mood now: $mood", color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..5).forEach { value -> BigButton("$value", Modifier.weight(1f)) { mood = value } }
         }
         val written = listOf(one, two, three).filter { it.isNotBlank() }
-        if (written.isEmpty()) Text("Escreve pelo menos uma coisa para guardar.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-        BigButton("Guardar aqui", tint = if (written.isEmpty()) SurfaceHigh else MindAccent) {
+        if (written.isEmpty()) Text("Write at least one thing to save.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        BigButton("Save here", tint = if (written.isEmpty()) SurfaceHigh else MindAccent) {
             val lines = listOf(one, two, three).filter { it.isNotBlank() }
             if (lines.isEmpty()) return@BigButton
             onNote("gratitude", lines.joinToString("\n"), mood, mood)
-            onFinished(PlayResult(1.0, "Humor $mood", mood))
+            onFinished(PlayResult(1.0, "Mood $mood", mood))
         }
     }
 }
@@ -766,24 +766,24 @@ internal fun WritingGame(onFinished: (PlayResult) -> Unit, onNote: (String, Stri
         }
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Escrita expressiva", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Escreve sem editar. Não vai para o NAS. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
-        OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().height(160.dp), label = { Text("O que te preocupa") })
-        Text("Stress agora: $stress", color = TextSecondary)
+        Text("Expressive writing", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+        Text("Write without editing. It doesn't go to the NAS. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
+        OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().height(160.dp), label = { Text("What's worrying you") })
+        Text("Stress now: $stress", color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (1..5).forEach { value -> BigButton("$value", Modifier.weight(1f)) { stress = value } }
         }
-        if (!running) BigButton("Começar 3 min") { running = true }
+        if (!running) BigButton("Start 3 min") { running = true }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BigButton("Apagar", Modifier.weight(1f)) {
+            BigButton("Delete", Modifier.weight(1f)) {
                 val wrote = text.isNotBlank() || running
                 text = ""
-                onFinished(PlayResult(1.0, "Texto apagado · stress $stress", stress, skipped = !wrote))
+                onFinished(PlayResult(1.0, "Text deleted · stress $stress", stress, skipped = !wrote))
             }
-            BigButton("Guardar aqui", Modifier.weight(1f), tint = if (text.isBlank()) SurfaceHigh else MindAccent) {
+            BigButton("Save here", Modifier.weight(1f), tint = if (text.isBlank()) SurfaceHigh else MindAccent) {
                 if (text.isBlank()) return@BigButton
                 onNote("expressive-writing", text, stress, stress)
-                onFinished(PlayResult(1.0, "Guardado neste telemóvel · stress $stress", stress))
+                onFinished(PlayResult(1.0, "Saved on this phone · stress $stress", stress))
             }
         }
     }

@@ -60,10 +60,10 @@ class GamesLogicTest {
     @Test
     fun accuracyVerdictsFollowTheThresholds() {
         val cases = listOf(
-            100 to "Na mouche.", 97 to "Na mouche.", 96 to "Cirúrgico.", 90 to "Cirúrgico.",
-            89 to "Olho de lince.", 80 to "Olho de lince.", 79 to "Bem perto.", 65 to "Bem perto.",
-            64 to "Quase.", 50 to "Quase.", 49 to "Desviaste-te.", 25 to "Desviaste-te.",
-            24 to "Noutra freguesia.", 0 to "Noutra freguesia.",
+            100 to "Bullseye.", 97 to "Bullseye.", 96 to "Surgical.", 90 to "Surgical.",
+            89 to "Eagle eye.", 80 to "Eagle eye.", 79 to "Very close.", 65 to "Very close.",
+            64 to "Almost.", 50 to "Almost.", 49 to "Off target.", 25 to "Off target.",
+            24 to "Miles off.", 0 to "Miles off.",
         )
         cases.forEach { (accuracy, text) -> assertEquals(text, accuracyVerdict(accuracy).text, "accuracy $accuracy") }
         assertEquals(Tone.TOP, accuracyVerdict(92).tone)
@@ -74,14 +74,14 @@ class GamesLogicTest {
 
     @Test
     fun hitVerdictsRewardStreaksAndSpeed() {
-        assertEquals("Imparável.", hitVerdict(0.1f, 5, 4).text)
-        assertEquals("Imparável.", hitVerdict(null, 10, 9).text)
-        assertEquals("Relâmpago.", hitVerdict(0.8f, 2, 1).text)
+        assertEquals("Unstoppable.", hitVerdict(0.1f, 5, 4).text)
+        assertEquals("Unstoppable.", hitVerdict(null, 10, 9).text)
+        assertEquals("Lightning.", hitVerdict(0.8f, 2, 1).text)
         assertEquals(Tone.GOOD, hitVerdict(0.3f, 2, 1).tone)
         val words = (0 until 4).map { hitVerdict(null, 1, it).text }.toSet()
         assertEquals(4, words.size)
-        assertEquals("Por um triz.", missVerdict(Miss.CLOSE).text)
-        assertEquals("O tempo voou.", missVerdict(Miss.TIMEOUT).text)
+        assertEquals("So close.", missVerdict(Miss.CLOSE).text)
+        assertEquals("Time's up.", missVerdict(Miss.TIMEOUT).text)
         assertTrue(Miss.entries.all { missVerdict(it).tone == Tone.MISS })
     }
 
@@ -151,9 +151,9 @@ class GamesLogicTest {
 
     @Test
     fun recordLabelNamesFirstAndBeatenRecordsOnly() {
-        assertEquals("Primeiro recorde!", recordLabel(null, 10))
+        assertEquals("First record!", recordLabel(null, 10))
         assertNull(recordLabel(null, 0))
-        assertEquals("Novo recorde!", recordLabel(GameBest(100, 2, 3, 4), 101))
+        assertEquals("New record!", recordLabel(GameBest(100, 2, 3, 4), 101))
         assertNull(recordLabel(GameBest(100, 2, 3, 4), 100))
         assertNull(recordLabel(GameBest(100, 2, 3, 4), 60))
     }
@@ -161,36 +161,37 @@ class GamesLogicTest {
     @Test
     fun detailAndTitlesReadWell() {
         val outcome = GameOutcome("game-odd-one-out", 1240, 6, 7, 9, 6, null)
-        assertEquals("1 240 pontos · série 6 · nível 7", gameDetail(outcome))
-        assertEquals("1 ponto · série 1 · nível 1 · 88 %", gameDetail(GameOutcome("game-tone", 1, 1, 1, 1, 1, 88)))
-        assertEquals("Boa partida.", resultsTitle(outcome))
-        assertEquals("Bom aquecimento.", resultsTitle(outcome.copy(level = 2)))
-        assertEquals("Que corrida.", resultsTitle(outcome.copy(level = 12)))
-        assertEquals("Precisão de relojoeiro.", resultsTitle(GameOutcome("game-tone", 460, 5, 5, 5, 5, 92)))
-        assertEquals("Bela pontaria.", resultsTitle(GameOutcome("game-tone", 400, 3, 5, 5, 3, 80)))
-        assertEquals("Amanhã há mais.", resultsTitle(GameOutcome("game-tone", 100, 0, 5, 5, 0, 20)))
-        assertEquals("1 234 567", ptPoints(1234567))
-        assertEquals("0", ptPoints(0))
-        assertEquals("999", ptPoints(999))
+        assertEquals("1,240 points · streak 6 · level 7", gameDetail(outcome))
+        assertEquals("1 point · streak 1 · level 1 · 88%", gameDetail(GameOutcome("game-tone", 1, 1, 1, 1, 1, 88)))
+        assertEquals("Good game.", resultsTitle(outcome))
+        assertEquals("Good warm-up.", resultsTitle(outcome.copy(level = 2)))
+        assertEquals("What a run.", resultsTitle(outcome.copy(level = 12)))
+        assertEquals("Watchmaker's precision.", resultsTitle(GameOutcome("game-tone", 460, 5, 5, 5, 5, 92)))
+        assertEquals("Nice aim.", resultsTitle(GameOutcome("game-tone", 400, 3, 5, 5, 3, 80)))
+        assertEquals("More tomorrow.", resultsTitle(GameOutcome("game-tone", 100, 0, 5, 5, 0, 20)))
+        assertEquals("1,234,567", formatPoints(1234567))
+        assertEquals("0", formatPoints(0))
+        assertEquals("999", formatPoints(999))
+        assertEquals("-1,000", formatPoints(-1000))
     }
 
     // --- Levels ----------------------------------------------------------------------------------
 
     @Test
-    fun tomGetsHarderWithEachRound() {
-        assertEquals(listOf(Dial.HUE), tomDials(1))
-        assertEquals(listOf(Dial.HUE, Dial.SAT), tomDials(3))
-        assertEquals(listOf(Dial.HUE, Dial.SAT, Dial.VAL), tomDials(5))
-        assertTrue((1..4).all { tomMemorizeMs(it) >= tomMemorizeMs(it + 1) })
+    fun toneGetsHarderWithEachRound() {
+        assertEquals(listOf(Dial.HUE), toneDials(1))
+        assertEquals(listOf(Dial.HUE, Dial.SAT), toneDials(3))
+        assertEquals(listOf(Dial.HUE, Dial.SAT, Dial.VAL), toneDials(5))
+        assertTrue((1..4).all { toneMemorizeMs(it) >= toneMemorizeMs(it + 1) })
         repeat(30) { seed ->
-            val round = tomRound(1, Random(seed))
+            val round = toneRound(1, Random(seed))
             assertEquals(round.target.s, round.start.s)
             assertEquals(round.target.v, round.start.v)
             val hueGap = abs(round.target.h - round.start.h).let { minOf(it, 360f - it) }
             assertTrue(hueGap >= 59.9f, "seed $seed gap $hueGap")
             assertTrue(round.target.h in 0f..360f && round.target.s in 0.45f..0.9f && round.target.v in 0.55f..0.95f)
         }
-        assertEquals(tomRound(4, Random(9)), tomRound(4, Random(9)))
+        assertEquals(toneRound(4, Random(9)), toneRound(4, Random(9)))
     }
 
     @Test
@@ -255,17 +256,17 @@ class GamesLogicTest {
     }
 
     @Test
-    fun ecoChainsGrowAndNeverRepeatAKeyBackToBack() {
-        assertEquals(listOf(4, 4, 4, 6, 6, 6, 6, 9), (1..8).map { ecoPads(it) })
-        assertEquals(3, ecoLength(1))
-        assertTrue((1..15).zipWithNext().all { (a, b) -> ecoOnMs(a) >= ecoOnMs(b) && ecoGapMs(a) >= ecoGapMs(b) })
+    fun echoChainsGrowAndNeverRepeatAKeyBackToBack() {
+        assertEquals(listOf(4, 4, 4, 6, 6, 6, 6, 9), (1..8).map { echoPads(it) })
+        assertEquals(3, echoLength(1))
+        assertTrue((1..15).zipWithNext().all { (a, b) -> echoOnMs(a) >= echoOnMs(b) && echoGapMs(a) >= echoGapMs(b) })
         repeat(20) { seed ->
-            val chain = ecoChain(9, 4, Random(seed))
+            val chain = echoChain(9, 4, Random(seed))
             assertEquals(9, chain.size)
             assertTrue(chain.all { it in 0 until 4 })
             assertTrue(chain.zipWithNext().none { (a, b) -> a == b })
         }
-        assertEquals(70, ecoPoints(7))
+        assertEquals(70, echoPoints(7))
     }
 
     @Test
@@ -322,7 +323,7 @@ class GamesLogicTest {
         val root = useFakeFileSystem()
         val store = MindStore(root)
         val data = MindFile(
-            attempts = listOf(MindAttempt("game-echo", "2026-11-12T10:00:00Z", 120.0, "120 pontos · série 3 · nível 4", 4)),
+            attempts = listOf(MindAttempt("game-echo", "2026-11-12T10:00:00Z", 120.0, "120 points · streak 3 · level 4", 4)),
             games = mapOf("game-echo" to GameBest(120, 3, 4, 1)),
         )
         store.write(data)
@@ -330,19 +331,19 @@ class GamesLogicTest {
         assertTrue((root / "mind" / "history.json").readText().contains("\"games\""))
         assertFalse((root / "mind" / "history.json.tmp").exists())
         // A file from before the games has no "games" key.
-        (root / "mind" / "history.json").writeText("{\"attempts\":[],\"places\":[\"porta\"]}")
-        assertEquals(MindFile(places = listOf("porta")), store.read())
+        (root / "mind" / "history.json").writeText("{\"attempts\":[],\"places\":[\"front door\"]}")
+        assertEquals(MindFile(places = listOf("front door")), store.read())
     }
 
     @Test
     fun theDayUploadKeepsItsShapeWithGames() {
         val data = MindFile(
-            attempts = listOf(MindAttempt("game-tone", "2026-11-12T10:00:00Z", 431.0, "431 pontos · série 3 · nível 5 · 86 %", 5)),
+            attempts = listOf(MindAttempt("game-tone", "2026-11-12T10:00:00Z", 431.0, "431 points · streak 3 · level 5 · 86%", 5)),
             games = mapOf("game-tone" to GameBest(431, 3, 5, 1)),
         )
         val body = mindDayPayload(data, kotlinx.datetime.LocalDate(2026, 11, 12))
         assertEquals(
-            "{\"date\":\"2026-11-12\",\"attempts\":[{\"exercise\":\"game-tone\",\"at\":\"2026-11-12T10:00:00Z\",\"score\":431.0,\"detail\":\"431 pontos · série 3 · nível 5 · 86 %\",\"level\":5}]}",
+            "{\"date\":\"2026-11-12\",\"attempts\":[{\"exercise\":\"game-tone\",\"at\":\"2026-11-12T10:00:00Z\",\"score\":431.0,\"detail\":\"431 points · streak 3 · level 5 · 86%\",\"level\":5}]}",
             body,
         )
     }

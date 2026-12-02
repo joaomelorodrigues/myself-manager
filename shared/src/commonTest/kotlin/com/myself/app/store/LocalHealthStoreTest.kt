@@ -93,4 +93,17 @@ class LocalHealthStoreTest {
         assertNull(days.getValue(failed.toString()).bytes)
         assertTrue(store.pendingDates().isEmpty())
     }
+
+    @Test
+    fun aMessageSavedInPortugueseByAnOlderVersionReadsBackInEnglish() {
+        val store = LocalHealthStore(useFakeFileSystem())
+        val locked = "O Apple Health só pode ser lido com o iPhone desbloqueado. " +
+            "Não foi enviado nada; tenta outra vez depois de desbloquear."
+        store.recordError("2026-11-12T06:00:00+00:00", locked)
+        store.appendLog(SyncLogEntry("2026-11-12T06:00:00+00:00", "periodic", false, "2026-11-11: $locked"))
+
+        val english = "Apple Health can only be read while the iPhone is unlocked. Nothing was sent; try again after unlocking."
+        assertEquals(english, store.snapshot().lastError)
+        assertEquals("2026-11-11: $english", store.log().single().message)
+    }
 }

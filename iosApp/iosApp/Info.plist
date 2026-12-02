@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>pt-PT</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Myself</string>
 	<key>CFBundleExecutable</key>
@@ -25,11 +25,11 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSContactsUsageDescription</key>
-	<string>O Myself lê os teus contactos só quando escolhes importar pessoas para a Rede. Os contactos não saem do telemóvel.</string>
+	<string>Myself reads your contacts only when you choose to import people into Network. Your contacts never leave the phone.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>O Myself lê os teus dados do Apple Health (passos, sono, treinos, batimentos, peso, nutrição e outros) para guardar uma cópia, um ficheiro por dia, no teu NAS. Os dados não vão para mais lado nenhum.</string>
+	<string>Myself reads your Apple Health data (steps, sleep, workouts, heart rate, weight, nutrition and more) to keep a copy, one file per day, on your NAS. Your data goes nowhere else.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>O Myself liga-se ao teu NAS na rede local para enviar os ficheiros diários de saúde e os treinos.</string>
+	<string>Myself connects to your NAS on the local network to send the daily health files and workouts.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

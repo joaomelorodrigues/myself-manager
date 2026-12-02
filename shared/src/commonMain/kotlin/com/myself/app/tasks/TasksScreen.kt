@@ -84,7 +84,7 @@ fun TasksTab(onClose: (() -> Unit)? = null, onReturnHome: () -> Unit = {}) {
 }
 
 /**
- * The start page ("As minhas tarefas" and "Projetos") with, above it, a project, a task or the
+ * The start page ("My tasks" and "Projects") with, above it, a project, a task or the
  * search. One page is drawn at a time; the ones underneath keep their scroll positions for when
  * they come back.
  */
@@ -134,14 +134,14 @@ private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClos
     var newProject by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tarefas", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text("Tasks", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             IconButton(onClick = on::openSearch, modifier = Modifier.size(48.dp)) {
-                Icon(painterResource(Res.drawable.ic_search), contentDescription = "Procurar tarefas", tint = TextPrimary)
+                Icon(painterResource(Res.drawable.ic_search), contentDescription = "Search tasks", tint = TextPrimary)
             }
             if (onClose != null) CloseButton(onClick = onClose)
         }
         SegmentedTabs(
-            items = listOf("As minhas tarefas", "Projetos"),
+            items = listOf("My tasks", "Projects"),
             selected = state.tab,
             onSelect = on::tab,
             modifier = Modifier.padding(top = 8.dp),
@@ -154,7 +154,7 @@ private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClos
             // An empty list offers its first step in the middle; the pill comes with the first item.
             if (!empty) {
                 AddFab(
-                    label = if (state.tab == 0) "Nova tarefa" else "Novo projeto",
+                    label = if (state.tab == 0) "New task" else "New project",
                     onClick = { if (state.tab == 0) on.startAdd() else newProject = true },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag("add-fab"),
                 )
@@ -163,8 +163,8 @@ private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClos
     }
     if (newProject) {
         ProjectDialog(
-            title = "Novo projeto",
-            confirm = "Criar",
+            title = "New project",
+            confirm = "Create",
             initialColor = state.projects.size,
             onDismiss = { newProject = false },
             onConfirm = { name, color ->
@@ -186,10 +186,10 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
     if (state.tasks.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             EmptyState(
-                "Nada por fazer",
-                "Junta a primeira tarefa: um nome chega, o prazo e o projeto podem vir depois. Fica só neste telemóvel.",
+                "Nothing to do",
+                "Add your first task: a name is enough, the due date and project can come later. It stays on this phone.",
                 icon = Res.drawable.ic_tasks,
-                action = "Nova tarefa",
+                action = "New task",
                 onAction = { on.startAdd() },
             )
         }
@@ -201,13 +201,13 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
     ) {
         if (groups.isEmpty()) {
             item(key = "all-done") {
-                EmptyState("Tudo feito", "Não há tarefas por concluir.", icon = Res.drawable.ic_tasks)
+                EmptyState("All done", "No tasks left to finish.", icon = Res.drawable.ic_tasks)
             }
         }
         groups.forEach { group ->
             val key = "mine-${group.bucket.name}"
             val open = key !in state.collapsed
-            item(key = "titulo-$key") {
+            item(key = "title-$key") {
                 GroupHeader(group.bucket.title, group.tasks.size, open, { on.toggleGroup(key) }, Modifier.padding(top = 4.dp))
             }
             if (open) {
@@ -230,7 +230,7 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
         if (doneTotal > 0) {
             item(key = "done") {
                 TextButton(onClick = { on.showDone(!state.showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                    Text(if (state.showDone) "Esconder concluídas" else "Mostrar concluídas ($doneTotal)", color = Lilac)
+                    Text(if (state.showDone) "Hide completed" else "Show completed ($doneTotal)", color = Lilac)
                 }
             }
         }
@@ -242,10 +242,10 @@ private fun Projects(state: TasksUi, on: TasksActions, onNew: () -> Unit) {
     if (state.projects.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             EmptyState(
-                "Ainda sem projetos",
-                "Um projeto junta tarefas em secções, que se veem em lista ou em quadro.",
+                "No projects yet",
+                "A project groups tasks into sections, shown as a list or a board.",
                 icon = Res.drawable.ic_tasks,
-                action = "Novo projeto",
+                action = "New project",
                 onAction = onNew,
             )
         }
@@ -297,7 +297,7 @@ private fun SearchPage(state: TasksUi, today: LocalDate, on: TasksActions, onBac
                     query = it
                     on.search(it)
                 },
-                placeholder = { Text("Procurar tarefas") },
+                placeholder = { Text("Search tasks") },
                 leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
@@ -307,8 +307,8 @@ private fun SearchPage(state: TasksUi, today: LocalDate, on: TasksActions, onBac
             CloseButton(onClick = onBack)
         }
         when {
-            state.query.isBlank() -> EmptyState("Procurar", "Escreve parte do nome, da descrição ou de uma subtarefa. As concluídas também aparecem.")
-            results.isEmpty() -> EmptyState("Nada encontrado", "Experimenta outra palavra.")
+            state.query.isBlank() -> EmptyState("Search", "Type part of a name, description or subtask. Completed tasks show up too.")
+            results.isEmpty() -> EmptyState("Nothing found", "Try another word.")
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize().testTag("search-results"),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),

@@ -68,9 +68,9 @@ data class TrainingProgram(
     val home: Boolean = false,
     /** Its own dose tables. Null for the first gym plans, which use the shared phase tables. */
     val dosing: Dosing? = null,
-    /** What the card says about the week, when "N dias" is not enough ("3 dias + cardio"). */
+    /** What the card says about the week, when "N days" is not enough ("3 days + cardio"). */
     val rhythmLabel: String? = null,
-    /** A plan you built ("Criar o meu plano"): each exercise carries its own dose. */
+    /** A plan you built ("Create my plan"): each exercise carries its own dose. */
     val custom: Boolean = false,
 )
 
@@ -116,11 +116,11 @@ fun currentPlanId(savedId: String): String {
     return if (home) HOME_PLAN_ID else GYM_PLAN_ID
 }
 
-/** "12 sem.", or "Sem fim" for a plan of yours without an end. */
-fun TrainingProgram.weeksChip(): String = if (weeks >= ENDLESS_WEEKS) "Sem fim" else "$weeks sem."
+/** "12 wks", or "No end" for a plan of yours without an end. */
+fun TrainingProgram.weeksChip(): String = if (weeks >= ENDLESS_WEEKS) "No end" else "$weeks wks"
 
 /** What the card shows about the week. */
-fun TrainingProgram.rhythm(): String = rhythmLabel ?: "$daysPerWeek dias"
+fun TrainingProgram.rhythm(): String = rhythmLabel ?: if (daysPerWeek == 1) "1 day" else "$daysPerWeek days"
 
 /** The animation that stands for a session: its first real exercise, not the warm-up. */
 fun heroGif(exercises: List<PlanExercise>): String? =
@@ -128,7 +128,7 @@ fun heroGif(exercises: List<PlanExercise>): String? =
 
 /**
  * The same dose in every phase and on a light day, against the clock: warm-up, cool-down and
- * steady cardio ("5 min", "30 s por lado"). No rest after it.
+ * steady cardio ("5 min", "30 s per side"). No rest after it.
  */
 internal fun PlanExercise.always(reps: String, rpe: String, sets: Int = 1): PlanExercise =
     copy(role = Role.A, timed = true, repNote = null, fixed = Prescription(sets, reps, rpe, "—"))

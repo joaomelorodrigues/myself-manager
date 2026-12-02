@@ -52,18 +52,18 @@ internal object FakeCovers : CoverLoader {
     }
 }
 
-private fun cover(name: String) = "https://capas.test/$name.jpg"
+private fun cover(name: String) = "https://covers.test/$name.jpg"
 
 /** Films, anime, books and a shopping list: every kind of card on the start page. */
 internal fun sampleLists(): ListsFile {
-    val films = UserList("movies", "Filmes", kind = "movies", color = 5, addAs = STATE_DONE)
+    val films = UserList("movies", "Films", kind = "movies", color = 5, addAs = STATE_DONE)
     val anime = UserList("anime", "Anime", kind = "anime", color = 2)
-    val books = UserList("books", "Livros 2026", kind = "books", color = 4)
-    val shopping = UserList("shopping", "Compras", color = 3)
-    val games = UserList("games", "Jogos", kind = "games", color = 0)
+    val books = UserList("books", "Books 2026", kind = "books", color = 4)
+    val shopping = UserList("shopping", "Shopping", color = 3)
+    val games = UserList("games", "Games", kind = "games", color = 0)
     fun film(id: String, title: String, year: Int, by: String, status: String, rating: Int? = null, added: String) = Item(
         id, "movies", title, status = status, rating = rating, addedOn = added, doneOn = if (status == STATE_DONE) added else null,
-        record = SiteRecord(SOURCE_WIKIPEDIA, "pt:$id", image = cover(id), year = year, subtitle = by),
+        record = SiteRecord(SOURCE_WIKIPEDIA, "en:$id", image = cover(id), year = year, subtitle = by),
     )
     return ListsFile(
         lists = listOf(films, anime, shopping, books, games),
@@ -72,14 +72,14 @@ internal fun sampleLists(): ListsFile {
             film("f2", "Perfect Days", 2023, "Wim Wenders", STATE_DONE, 4, "2026-11-20"),
             film("f3", "Aftersun", 2022, "Charlotte Wells", STATE_WANTED, added = "2026-11-18"),
             film("f4", "Past Lives", 2023, "Celine Song", STATE_DONE, 5, "2026-11-02"),
-            film("f5", "O Padrinho", 1972, "Francis Ford Coppola", STATE_DONE, 5, "2026-10-21"),
-            film("f6", "Anatomia de uma Queda", 2023, "Justine Triet", STATE_WANTED, added = "2026-10-12"),
-            Item("f7", "movies", "Aquele filme que a Rita disse", status = STATE_WANTED, addedOn = "2026-10-02"),
+            film("f5", "The Godfather", 1972, "Francis Ford Coppola", STATE_DONE, 5, "2026-10-21"),
+            film("f6", "Anatomy of a Fall", 2023, "Justine Triet", STATE_WANTED, added = "2026-10-12"),
+            Item("f7", "movies", "That film Rita mentioned", status = STATE_WANTED, addedOn = "2026-10-02"),
             Item(
                 "a1", "anime", "Frieren: Beyond Journey’s End", status = STATE_ONGOING, progress = 19, addedOn = "2026-11-25",
                 record = SiteRecord(
                     SOURCE_ANILIST, "154587", url = "https://anilist.co/anime/154587", image = cover("a1"), year = 2023,
-                    subtitle = "Série · MADHOUSE", originalTitle = "Sousou no Frieren", total = 28,
+                    subtitle = "Series · MADHOUSE", originalTitle = "Sousou no Frieren", total = 28,
                     genres = listOf("Adventure", "Drama", "Fantasy"),
                     synopsis = "The adventure is over but life goes on for an elf mage just beginning to learn what living is all about. " +
                         "Elf mage Frieren and her courageous fellow adventurers have defeated the Demon King and brought peace to the land. " +
@@ -88,15 +88,15 @@ internal fun sampleLists(): ListsFile {
             ),
             Item("a2", "anime", "Mob Psycho 100", status = STATE_DONE, rating = 5, addedOn = "2026-10-01", record = SiteRecord(SOURCE_ANILIST, "21507", image = cover("a2"), year = 2016, total = 12)),
             Item("a3", "anime", "Vinland Saga", status = STATE_WANTED, addedOn = "2026-09-01", record = SiteRecord(SOURCE_ANILIST, "101348", image = cover("a3"), year = 2019, total = 24)),
-            Item("c1", "shopping", "Leite"),
-            Item("c2", "shopping", "Pão de forma"),
-            Item("c3", "shopping", "Café em grão"),
+            Item("c1", "shopping", "Milk"),
+            Item("c2", "shopping", "Sliced bread"),
+            Item("c3", "shopping", "Coffee beans"),
             Item(
-                "c4", "shopping", "Panela de ferro fundido", addedOn = "2026-11-30",
-                record = SiteRecord(SOURCE_LINK, url = "https://www.ikea.com/pt/pt/p/panela", image = cover("c4"), subtitle = "IKEA"),
+                "c4", "shopping", "Cast iron pot", addedOn = "2026-11-30",
+                record = SiteRecord(SOURCE_LINK, url = "https://www.ikea.com/gb/en/p/pot", image = cover("c4"), subtitle = "IKEA"),
             ),
-            Item("c5", "shopping", "Ovos", done = true, doneOn = "2026-11-30"),
-            Item("c6", "shopping", "Azeite", done = true, doneOn = "2026-11-29"),
+            Item("c5", "shopping", "Eggs", done = true, doneOn = "2026-11-30"),
+            Item("c6", "shopping", "Olive oil", done = true, doneOn = "2026-11-29"),
             Item("l1", "books", "The Name of the Wind", status = STATE_ONGOING, progress = 212, addedOn = "2026-11-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL8479867W", image = cover("l1"), year = 2007, subtitle = "Patrick Rothfuss", total = 736)),
             Item("l2", "books", "Pedro Páramo", status = STATE_DONE, rating = 4, addedOn = "2026-10-01", record = SiteRecord(SOURCE_OPENLIBRARY, "OL1W", image = cover("l2"), year = 1955, subtitle = "Juan Rulfo")),
         ),
@@ -106,9 +106,9 @@ internal fun sampleLists(): ListsFile {
 internal fun sampleListsUi(file: ListsFile = sampleLists()) = ListsUi(lists = file.lists, items = file.items)
 
 private val animeResults = listOf(
-    Hit("Frieren: Beyond Journey’s End", SiteRecord(SOURCE_ANILIST, "154587", image = cover("a1"), year = 2023, subtitle = "Série · MADHOUSE", originalTitle = "Sousou no Frieren", total = 28)),
-    Hit("Sousou no Frieren 2nd Season", SiteRecord(SOURCE_ANILIST, "182255", image = cover("r2"), year = 2026, subtitle = "Série · MADHOUSE")),
-    Hit("Frieren: ●● no Mahou", SiteRecord(SOURCE_ANILIST, "170068", image = cover("r3"), year = 2023, subtitle = "Série curta")),
+    Hit("Frieren: Beyond Journey’s End", SiteRecord(SOURCE_ANILIST, "154587", image = cover("a1"), year = 2023, subtitle = "Series · MADHOUSE", originalTitle = "Sousou no Frieren", total = 28)),
+    Hit("Sousou no Frieren 2nd Season", SiteRecord(SOURCE_ANILIST, "182255", image = cover("r2"), year = 2026, subtitle = "Series · MADHOUSE")),
+    Hit("Frieren: ●● no Mahou", SiteRecord(SOURCE_ANILIST, "170068", image = cover("r3"), year = 2023, subtitle = "Short series")),
 )
 
 /** Screenshots of Lists. Images land in shared/build/outputs/roborazzi. */
@@ -148,7 +148,7 @@ class ListsShots {
         "lists-search-error",
         sampleListsUi().copy(
             stack = listOf(ListsPage.OpenList("movies")),
-            searchUi = SearchUi(query = "duna", error = "Sem ligação: tenta de novo quando houver internet.", answered = "duna"),
+            searchUi = SearchUi(query = "dune", error = "No connection: try again when you're online.", answered = "dune"),
         ),
     )
 

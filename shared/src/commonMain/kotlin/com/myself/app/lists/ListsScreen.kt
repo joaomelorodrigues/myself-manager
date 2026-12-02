@@ -187,16 +187,16 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Listas", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text("Lists", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções das listas", tint = TextPrimary)
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "List options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     AppMenuItem(
-                        "Fontes de pesquisa",
+                        "Search sources",
                         icon = Res.drawable.ic_tune,
-                        detail = if (state.tmdb) "Filmes e séries do TMDB" else "Sites públicos, sem conta",
+                        detail = if (state.tmdb) "Films and series from TMDB" else "Public sites, no account",
                         onClick = {
                             menu = false
                             sources = true
@@ -210,11 +210,11 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
             if (state.lists.isEmpty()) {
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
                     EmptyState(
-                        "Ainda sem listas",
-                        "Uma lista simples para riscar, ou uma coleção de filmes, séries, anime, livros, jogos ou álbuns: " +
-                            "escreves o nome e a capa, o ano e a sinopse vêm sozinhos.",
+                        "No lists yet",
+                        "A simple list to tick off, or a collection of films, series, anime, books, games or albums: " +
+                            "type the name and the cover, year and synopsis come by themselves.",
                         icon = Res.drawable.ic_collections,
-                        action = "Nova lista",
+                        action = "New list",
                         onAction = { creating = true },
                     )
                 }
@@ -231,7 +231,7 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
                     }
                 }
                 AddFab(
-                    label = "Nova lista",
+                    label = "New list",
                     onClick = { creating = true },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag("new-list"),
                 )
@@ -311,7 +311,7 @@ private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
                 if (done.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = TextTertiary, modifier = Modifier.size(14.dp))
-                        Text(countLabel(done.size, "feitos"), color = TextTertiary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+                        Text("${done.size} done", color = TextTertiary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
             }
@@ -322,7 +322,7 @@ private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
     }
 }
 
-/** "Nova lista": its name, a simple list or a collection kind, and its colour. Drawn in the screen, over the lists. */
+/** "New list": its name, a simple list or a collection kind, and its colour. Drawn in the screen, over the lists. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (String, ListKind?, Int) -> Unit) {
@@ -331,27 +331,27 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
     var color by remember { mutableStateOf(colorHint) }
     BottomSheet(onDismiss, Modifier.testTag("new-list-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Nova lista", color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("New list", color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             CloseButton(onClick = onDismiss)
         }
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            placeholder = { Text(kind?.label ?: "Compras, ideias, mala de viagem…") },
+            placeholder = { Text(kind?.label ?: "Shopping, ideas, packing list…") },
             singleLine = true,
             shape = RoundedCornerShape(20.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().testTag("new-list-name"),
         )
-        Text("O que guarda", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+        Text("What it holds", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PickChip("Lista simples", onClick = { kind = null }, active = kind == null, icon = kindIcon(null), modifier = Modifier.testTag("kind-simple"))
+            PickChip("Simple list", onClick = { kind = null }, active = kind == null, icon = kindIcon(null), modifier = Modifier.testTag("kind-simple"))
             ListKind.entries.forEach { option ->
-                PickChip(option.label, onClick = { kind = option }, active = kind == option, icon = kindIcon(option), modifier = Modifier.testTag("tipo-${option.key}"))
+                PickChip(option.label, onClick = { kind = option }, active = kind == option, icon = kindIcon(option), modifier = Modifier.testTag("kind-${option.key}"))
             }
         }
         Text(
-            kind?.about ?: "Para riscar: escreve e carrega em Enter. Um link mostra a pré-visualização.",
+            kind?.about ?: "To tick off: type and press Enter. A link shows its preview.",
             color = TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -367,7 +367,7 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
                         .clip(CircleShape)
                         .background(swatch)
                         .toggleable(value = on, role = Role.RadioButton, onValueChange = { color = index })
-                        .semantics { contentDescription = "Cor ${index + 1}" },
+                        .semantics { contentDescription = "Colour ${index + 1}" },
                 )
             }
         }
@@ -375,7 +375,7 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
             onClick = { onCreate(name, kind, color) },
             modifier = Modifier.fillMaxWidth().height(52.dp).testTag("new-list-create"),
         ) {
-            Text("Criar lista", style = MaterialTheme.typography.titleMedium)
+            Text("Create list", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -392,7 +392,7 @@ private fun ShareSheet(state: ListsUi, text: String, on: ListsActions) {
     BottomSheet(on::dismissShared, Modifier.testTag("share-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Guardar em…", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                Text("Save to…", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
                     url?.let { hostOf(it) } ?: text,
                     color = TextSecondary,
@@ -413,20 +413,20 @@ private fun ShareSheet(state: ListsUi, text: String, on: ListsActions) {
                     detail = listSummary(list, state.items),
                     leading = { ListTile(list, size = 36.dp) },
                     onClick = { on.shareTo(list.id) },
-                    modifier = Modifier.testTag("partilha-${list.id}"),
+                    modifier = Modifier.testTag("share-${list.id}"),
                 )
             }
             if (guess != null && state.lists.none { it.listKind == guess }) {
                 ChoiceRow(
-                    title = "Nova lista de ${guess.label}",
+                    title = "New list of ${guess.label.lowercase()}",
                     detail = guess.about,
                     leading = { NewTile(guess) },
                     onClick = { on.shareToNew(guess) },
                 )
             }
             ChoiceRow(
-                title = "Nova lista simples",
-                detail = "Para riscar, com a pré-visualização do link",
+                title = "New simple list",
+                detail = "To tick off, with the link's preview",
                 leading = { NewTile(null) },
                 onClick = { on.shareToNew(null) },
             )
@@ -475,7 +475,7 @@ private fun SourcesDialog(tmdb: Boolean, on: ListsActions, onDismiss: () -> Unit
     var key by remember { mutableStateOf("") }
     DismissDialog(
         onDismiss = onDismiss,
-        title = "Fontes de pesquisa",
+        title = "Search sources",
         confirm = {
             TextButton(
                 onClick = {
@@ -483,32 +483,32 @@ private fun SourcesDialog(tmdb: Boolean, on: ListsActions, onDismiss: () -> Unit
                     onDismiss()
                 },
                 enabled = key.isNotBlank(),
-            ) { Text("Guardar") }
+            ) { Text("Save") }
         },
         dismiss = {
             if (tmdb) {
                 TextButton(onClick = {
                     on.setTmdbKey(null)
                     onDismiss()
-                }) { Text("Tirar a chave") }
+                }) { Text("Remove the key") }
             } else {
-                TextButton(onClick = onDismiss) { Text("Fechar") }
+                TextButton(onClick = onDismiss) { Text("Close") }
             }
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Sem conta nenhuma: anime do AniList, séries do TVmaze, filmes, jogos e o resto da Wikipédia, " +
-                    "jogos também da Steam, livros da Open Library e álbuns do Deezer. Um link de outro site mostra a " +
-                    "pré-visualização da página.",
+                "No account needed: anime from AniList, series from TVmaze, films, games and the rest from Wikipedia, " +
+                    "games also from Steam, books from Open Library and albums from Deezer. A link from any other site " +
+                    "shows a preview of the page.",
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
                 if (tmdb) {
-                    "Tens uma chave do TMDB: os filmes e as séries vêm de lá, com títulos em português."
+                    "You have a TMDB key: films and series come from there."
                 } else {
-                    "Com uma chave do TMDB (grátis em themoviedb.org, Definições → API), os filmes e as séries passam a vir de lá, com títulos em português."
+                    "With a TMDB key (free at themoviedb.org, Settings → API), films and series come from there instead."
                 },
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
@@ -516,9 +516,9 @@ private fun SourcesDialog(tmdb: Boolean, on: ListsActions, onDismiss: () -> Unit
             OutlinedTextField(
                 value = key,
                 onValueChange = { key = it.trim() },
-                label = { Text(if (tmdb) "Outra chave do TMDB" else "Chave do TMDB") },
+                label = { Text(if (tmdb) "Another TMDB key" else "TMDB key") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("tmdb-chave"),
+                modifier = Modifier.fillMaxWidth().testTag("tmdb-key"),
             )
         }
     }
@@ -535,7 +535,7 @@ internal fun BottomSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier, c
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClickLabel = "Fechar",
+                    onClickLabel = "Close",
                     onClick = onDismiss,
                 ),
         )

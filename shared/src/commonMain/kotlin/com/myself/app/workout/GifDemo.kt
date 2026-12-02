@@ -104,7 +104,7 @@ fun WorkoutGif(
     if (present && fileName != null) {
         AnimatedGif(
             resourcePath = gifResourcePath(fileName),
-            contentDescription = "Animação de $name",
+            contentDescription = "Animation of $name",
             modifier = modifier
                 .testTag("workout-gif")
                 .background(Color.White)
@@ -136,7 +136,7 @@ private fun DownloadedGif(fileName: String, name: String, modifier: Modifier, qu
             CatalogThumb(mediaOfGif(fileName), null, Modifier.fillMaxSize())
             AnimatedGifFile(
                 filePath = current.path.toString(),
-                contentDescription = "Animação de $name",
+                contentDescription = "Animation of $name",
                 modifier = Modifier.fillMaxSize().testTag("workout-gif"),
                 contentScale = ContentScale.Fit,
             )
@@ -144,7 +144,7 @@ private fun DownloadedGif(fileName: String, name: String, modifier: Modifier, qu
         return
     }
     Box(modifier.background(Color.White).testTag("workout-gif-thumb")) {
-        CatalogThumb(mediaOfGif(fileName), "Imagem de $name", Modifier.fillMaxSize())
+        CatalogThumb(mediaOfGif(fileName), "Picture of $name", Modifier.fillMaxSize())
         if (quiet) return@Box
         // A small pill in the top corner, so the credit stays readable in the bottom one.
         val pill = Modifier
@@ -166,7 +166,7 @@ private fun DownloadedGif(fileName: String, name: String, modifier: Modifier, qu
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CircularProgressIndicator(Modifier.size(12.dp), color = Lime, strokeWidth = 2.dp, trackColor = Color.Transparent)
-                Text("A carregar a animação", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                Text("Loading the animation", color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -226,7 +226,7 @@ private fun GifFallback(name: String, cues: List<String>, modifier: Modifier) {
             Icon(painterResource(Res.drawable.ic_fitness), contentDescription = null, tint = Lime, modifier = Modifier.size(40.dp))
         }
         Text(name, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        Text("Sem vídeo deste exercício.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+        Text("No video for this exercise.", color = Muted, style = MaterialTheme.typography.bodyMedium)
         cues.take(3).forEach { step ->
             Text("· $step", color = TextPrimary, style = MaterialTheme.typography.bodySmall)
         }
@@ -244,7 +244,7 @@ fun HeroGif(fileName: String, name: String, modifier: Modifier = Modifier.fillMa
 }
 
 /** Credit the animations' licence asks for wherever they are shown (exercises-dataset NOTICE). */
-const val GIF_CREDIT = "Animações © Gym visual — gymvisual.com"
+const val GIF_CREDIT = "Animations © Gym visual — gymvisual.com"
 
 /** The credit on top of an animation, in a corner of its white box. */
 @Composable

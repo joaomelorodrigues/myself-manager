@@ -29,6 +29,7 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import com.myself.app.migration.englishMindDetail
 import com.myself.app.migration.migrateGamesPrefs
 import com.myself.app.resources.ic_health
 import com.myself.app.resources.ic_fitness
@@ -298,10 +299,10 @@ fun MindScreen(onClose: () -> Unit) {
         val game = state.page == "game"
         DismissDialog(
             onDismiss = model::back,
-            title = if (game) "Sair do jogo?" else "Sair do exercício?",
-            confirm = { TextButton(onClick = model::confirmLeave) { Text("Sair") } },
-            dismiss = { TextButton(onClick = model::back) { Text("Continuar") } },
-        ) { Text(if (game) "Esta partida não fica gravada." else "Esta ronda não fica gravada.", color = TextSecondary) }
+            title = if (game) "Leave the game?" else "Leave the exercise?",
+            confirm = { TextButton(onClick = model::confirmLeave) { Text("Leave") } },
+            dismiss = { TextButton(onClick = model::back) { Text("Continue") } },
+        ) { Text(if (game) "This game won't be saved." else "This round won't be saved.", color = TextSecondary) }
     }
     if (state.page == "hub") {
         MindHub(
@@ -328,13 +329,13 @@ private val GAME_GROUPS = mapOf(
 )
 
 private val HUB_FILTERS = listOf(
-    "all" to "Todos",
-    "essenciais" to "Essenciais",
-    "attention" to "Atenção",
-    "memory" to "Memória",
-    "reasoning" to "Raciocínio",
-    "coordenacao" to "Coordenação",
-    "wellbeing" to "Bem-estar",
+    "all" to "All",
+    "essentials" to "Essentials",
+    "attention" to "Attention",
+    "memory" to "Memory",
+    "reasoning" to "Reasoning",
+    "coordination" to "Coordination",
+    "wellbeing" to "Wellbeing",
 )
 
 /**
@@ -359,7 +360,7 @@ fun MindHub(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Mente", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            Text("Mind", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
             SoundButton(sound, onSound)
             CloseButton(onClick = onClose)
         }
@@ -370,8 +371,8 @@ fun MindHub(
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
             )
-            Text("Sessão do dia", style = MaterialTheme.typography.headlineSmall)
-            Text("Cerca de 10 min, um jogo de cada vez.", style = MaterialTheme.typography.bodyMedium)
+            Text("Today's session", style = MaterialTheme.typography.headlineSmall)
+            Text("About 10 min, one game at a time.", style = MaterialTheme.typography.bodyMedium)
             androidx.compose.material3.Surface(
                 onClick = onSession,
                 shape = RoundedCornerShape(28.dp),
@@ -379,7 +380,7 @@ fun MindHub(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("Começar", color = Violet, style = MaterialTheme.typography.titleMedium)
+                    Text("Start", color = Violet, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -393,7 +394,7 @@ fun MindHub(
             }
         }
         if (filter == "wellbeing") {
-            Text("Fica só neste telemóvel.", color = TextSecondary)
+            Text("Stays on this phone only.", color = TextSecondary)
         }
         GAMES.filter { filter == "all" || GAME_GROUPS[it.id] == filter }.forEach { game ->
             GameCard(game, games[game.id]) { onGame(game.id) }
@@ -401,7 +402,7 @@ fun MindHub(
         MIND_EXERCISES.filter { exercise ->
             when (filter) {
                 "all" -> true
-                "essenciais" -> exercise.essential
+                "essentials" -> exercise.essential
                 else -> exercise.group == filter
             }
         }.forEach { exercise ->
@@ -410,7 +411,7 @@ fun MindHub(
         val plays = games.values.sumOf { it.plays }
         if (plays > 0) {
             Text(
-                "${if (plays == 1) "1 partida" else "$plays partidas"} de arcada jogadas. Os recordes ficam na cópia de segurança.",
+                "${plural(plays, "arcade game", "arcade games")} played. Records are kept in the backup.",
                 color = Muted,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -423,7 +424,7 @@ private fun groupIcon(group: String) = when (group) {
     "attention" -> Res.drawable.ic_target
     "memory" -> Res.drawable.ic_layers
     "reasoning" -> Res.drawable.ic_level
-    "coordenacao" -> Res.drawable.ic_fitness
+    "coordination" -> Res.drawable.ic_fitness
     "wellbeing" -> Res.drawable.ic_health
     else -> Res.drawable.ic_mind
 }
@@ -453,11 +454,11 @@ private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () 
                 // How strong the evidence is lives behind the "i".
                 Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 if (last != null) {
-                    Text("Última: ${last.detail}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Last: ${englishMindDetail(last.detail)}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
-                androidx.compose.material3.Icon(painterResource(Res.drawable.ic_info), contentDescription = "Sobre ${exercise.title}", tint = TextSecondary)
+                androidx.compose.material3.Icon(painterResource(Res.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
             }
         }
     }
@@ -478,7 +479,7 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
         Text(exercise.trains, color = TextPrimary)
         Text(exercise.honest, color = TextSecondary)
         if (mine.isEmpty()) {
-            Text("Ainda sem sessões deste exercício.", color = Muted)
+            Text("No sessions of this exercise yet.", color = Muted)
         } else {
             Text(exercise.metric, color = TextSecondary, style = MaterialTheme.typography.labelLarge)
             val scores = mine.map { it.score.toFloat() }
@@ -490,9 +491,9 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
                 modifier = Modifier.fillMaxWidth(),
                 valueText = { chartScoreLabel(it, scores) },
             )
-            if (exercise.lowerBetter) Text("Neste gráfico, um valor mais baixo é melhor.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            if (exercise.lowerBetter) Text("On this chart, lower is better.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        Text("Referências", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text("References", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         exercise.citations.forEach { cite ->
             Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
@@ -505,13 +506,13 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
 fun sampleAttempts(): List<MindAttempt> = listOf(
     MindAttempt("schulte", "2026-11-09T10:00:00Z", 48.0, "48 s", 1),
     MindAttempt("schulte", "2026-11-10T10:00:00Z", 41.0, "41 s", 1),
-    MindAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80 %", 2),
+    MindAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80%", 2),
 )
 
 private const val GAMES_PREFS = "mind_games"
 private const val SOUND = "sound"
 
-/** "Som" in Mind → Games: on unless switched off. */
+/** "Sound" in Mind → Games: on unless switched off. */
 fun gamesSound(context: PlatformContext): Boolean =
     runCatching { gamesPrefs(context).getBoolean(SOUND, true) }.getOrDefault(true)
 

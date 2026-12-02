@@ -56,7 +56,7 @@ import com.myself.app.ui.theme.TextSecondary
 
 /**
  * How to do one exercise: dose, rest, effort and equipment, then every step.
- * The workout's "Mais" sheet and the read-only exercise view both show this block.
+ * The workout's "More" sheet and the read-only exercise view both show this block.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,7 +73,7 @@ fun ExerciseInfo(
                 if (dose != null) {
                     MetaChip(Res.drawable.ic_layers, "${dose.sets} × ${dose.reps}", chipColor)
                     MetaChip(Res.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
-                    if (restSeconds(dose.rest) != null) MetaChip(Res.drawable.ic_timer, "Descanso ${dose.rest}", chipColor)
+                    if (restSeconds(dose.rest) != null) MetaChip(Res.drawable.ic_timer, "Rest ${dose.rest}", chipColor)
                     effortTextOrNull(dose.rpe)?.let { MetaChip(Res.drawable.ic_level, it, chipColor) }
                 }
                 if (cue.equip.isNotBlank()) MetaChip(Res.drawable.ic_fitness, cue.equip, chipColor)
@@ -83,7 +83,7 @@ fun ExerciseInfo(
             Text(note, color = Lilac, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exercise-note"))
         }
         if (cue.steps.isNotEmpty()) {
-            Text("Como fazer", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+            Text("How to do it", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
             cue.steps.forEachIndexed { index, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
@@ -131,7 +131,7 @@ fun ExercisePager(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .widthIn(min = 48.dp)
-                        .semantics { contentDescription = "Ir para $name" },
+                        .semantics { contentDescription = "Go to $name" },
                 ) {
                     Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text(
@@ -201,7 +201,7 @@ fun ExercisePreview(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Exercício ${current + 1} de ${exercises.size}",
+                    "Exercise ${current + 1} of ${exercises.size}",
                     color = Muted,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -221,7 +221,7 @@ fun ExercisePreview(
             ) {
                 WorkoutGif(
                     fileName = cue.gif,
-                    name = exercise.pt,
+                    name = exercise.title,
                     cues = cue.steps,
                     modifier = Modifier.fillMaxSize(),
                     onClick = { enlarged = true },
@@ -230,7 +230,7 @@ fun ExercisePreview(
             }
             Column {
                 Text(
-                    exercise.pt,
+                    exercise.title,
                     color = MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.headlineSmall,
                 )
@@ -242,12 +242,12 @@ fun ExercisePreview(
         }
         if (exercises.size > 1) {
             ExercisePager(
-                names = exercises.map { it.pt },
+                names = exercises.map { it.title },
                 current = current,
                 onSelect = onIndex,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
     }
-    if (enlarged) GifZoom(cue.gif, exercise.pt, cue.steps) { enlarged = false }
+    if (enlarged) GifZoom(cue.gif, exercise.title, cue.steps) { enlarged = false }
 }

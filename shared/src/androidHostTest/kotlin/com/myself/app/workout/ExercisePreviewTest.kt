@@ -61,22 +61,22 @@ class ExercisePreviewTest {
     fun planExerciseOpensReadOnlyAndBackClosesItFirst() {
         var started = false
         rule.setContent { UserList(onStart = { started = true }) }
-        rule.onNodeWithText("Supino com barra").tap()
+        rule.onNodeWithText("Barbell bench press").tap()
         rule.onNodeWithTag("exercise-preview").assertIsDisplayed()
-        rule.onNodeWithText("Exercício 2 de 6").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Animação de Supino com barra").assertExists()
-        rule.onNodeWithText("Como fazer").assertExists()
+        rule.onNodeWithText("Exercise 2 of 6").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Animation of Barbell bench press").assertExists()
+        rule.onNodeWithText("How to do it").assertExists()
         planExercise(DayKey.A, "0025")!!.steps.forEach { step -> rule.onNodeWithText(step).assertExists() }
         rule.onNodeWithText("3 × 8–10").assertExists()
-        rule.onNodeWithText("Descanso 2 min").assertExists()
+        rule.onNodeWithText("Rest 2 min").assertExists()
 
-        rule.onNodeWithContentDescription("Ir para Dead bug").tap()
-        rule.onNodeWithText("Exercício 6 de 6").assertExists()
+        rule.onNodeWithContentDescription("Go to Dead bug").tap()
+        rule.onNodeWithText("Exercise 6 of 6").assertExists()
         planExercise(DayKey.A, "0276")!!.steps.forEach { step -> rule.onNodeWithText(step).assertExists() }
 
         back()
         rule.onNodeWithTag("exercise-preview").assertDoesNotExist()
-        rule.onNodeWithText("Exercícios").assertExists()
+        rule.onNodeWithText("Exercises").assertExists()
         assertFalse(started)
     }
 
@@ -84,17 +84,17 @@ class ExercisePreviewTest {
     fun todaysSessionCanBeBrowsedWithoutStartingIt() {
         var started = false
         rule.setContent { UserList(onStart = { started = true }) }
-        rule.onNodeWithText(planExercise(DayKey.A, "0043")!!.pt).tap()
-        rule.onNodeWithText("Exercício 1 de 6").assertExists()
+        rule.onNodeWithText(planExercise(DayKey.A, "0043")!!.title).tap()
+        rule.onNodeWithText("Exercise 1 of 6").assertExists()
         planExercise(DayKey.A, "0043")!!.steps.forEach { step -> rule.onNodeWithText(step).assertExists() }
         back()
         rule.onNodeWithTag("exercise-preview").assertDoesNotExist()
 
-        rule.onNodeWithText("Elevação lateral").tap()
-        rule.onNodeWithText("Exercício 4 de 6").assertExists()
-        rule.onNodeWithText("Como fazer").assertExists()
-        rule.onNodeWithContentDescription("Fechar").tap()
-        rule.onNodeWithText("Começar").assertExists()
+        rule.onNodeWithText("Lateral raise").tap()
+        rule.onNodeWithText("Exercise 4 of 6").assertExists()
+        rule.onNodeWithText("How to do it").assertExists()
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithText("Start").assertExists()
         assertFalse(started)
     }
 

@@ -53,8 +53,8 @@ import kotlinx.datetime.number
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** "jan" … "dez", the short month names the wheels and dates use. */
-val PT_MONTHS_SHORT = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+/** "Jan" … "Dec", the short month names the date wheels use. */
+val MONTHS_SHORT = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /**
  * The date for the three wheels: the day is clamped to the month's length (31 → 28 in
@@ -286,7 +286,7 @@ fun DateWheelPicker(
                 count = days,
                 selectedIndex = date.day - 1,
                 onSelect = { onDateChange(clampDate(date.year, date.month.number, it + 1, earliest, latest)) },
-                label = "Dia",
+                label = "Day",
                 valueText = { "${it + 1}" },
                 modifier = Modifier.weight(0.9f),
                 itemHeight = itemHeight,
@@ -297,18 +297,18 @@ fun DateWheelPicker(
                 count = 12,
                 selectedIndex = date.month.number - 1,
                 onSelect = { onDateChange(clampDate(date.year, it + 1, date.day, earliest, latest)) },
-                label = "Mês",
-                valueText = { PT_MONTHS_SHORT[it] },
+                label = "Month",
+                valueText = { MONTHS_SHORT[it] },
                 modifier = Modifier.weight(1.1f),
                 itemHeight = itemHeight,
                 indicator = false,
                 onTick = onTick,
-            ) { index, focus -> WheelText(PT_MONTHS_SHORT[index], focus, style) }
+            ) { index, focus -> WheelText(MONTHS_SHORT[index], focus, style) }
             WheelPicker(
                 count = years.size,
                 selectedIndex = years.indexOf(date.year).coerceAtLeast(0),
                 onSelect = { onDateChange(clampDate(years[it], date.month.number, date.day, earliest, latest)) },
-                label = "Ano",
+                label = "Year",
                 valueText = { "${years[it]}" },
                 modifier = Modifier.weight(1.2f),
                 itemHeight = itemHeight,

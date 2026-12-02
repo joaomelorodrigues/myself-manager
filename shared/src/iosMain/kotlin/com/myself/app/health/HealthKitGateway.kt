@@ -329,11 +329,11 @@ internal class HealthKitGateway private constructor() : HealthGateway {
 
         private val AGGREGATE_GROUPS = setOf("steps", "distance", "activeCalories", "totalCalories")
 
-        // Portuguese on purpose: these reach the sync log and the NAS alert as they are.
-        private const val UNAVAILABLE = "O Apple Health não está disponível neste aparelho."
+        // Plain words on purpose: these reach the sync log and the NAS alert as they are.
+        private const val UNAVAILABLE = "Apple Health is not available on this device."
         private const val LOCKED =
-            "O Apple Health só pode ser lido com o iPhone desbloqueado. Não foi enviado nada; tenta outra vez depois de desbloquear."
+            "Apple Health can only be read while the iPhone is unlocked. Nothing was sent; try again after unlocking."
         private const val NOT_ALLOWED =
-            "Falta dar acesso ao Apple Health. Em Saúde → Partilha → Apps → Myself, ativa os dados e sincroniza outra vez."
+            "Apple Health access is missing. In Health → Sharing → Apps → Myself, turn on the data and sync again."
     }
 }

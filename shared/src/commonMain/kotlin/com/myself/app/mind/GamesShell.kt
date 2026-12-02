@@ -165,8 +165,8 @@ internal fun Tone.fill(): Color = when (this) {
 internal fun Hsv.toColor(): Color =
     Color.hsv(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), v.coerceIn(0f, 1f))
 
-/** Soft pastel keys for Eco, in the app's palette family. */
-internal val EcoColours = listOf(
+/** Soft pastel keys for Echo, in the app's palette family. */
+internal val EchoColours = listOf(
     Lime, Lilac, HeartStart, FoodStart, BodyStart,
     Color(0xFF8EC5FF), Color(0xFFF2A0D0), Color(0xFFFFB877), Color(0xFFA8C79A),
 )
@@ -389,10 +389,10 @@ fun GameScreen(
 @Composable
 internal fun GameBody(id: String, session: GameSession) {
     when (id) {
-        "game-tone" -> TomPlay(session)
+        "game-tone" -> TonePlay(session)
         "game-odd-one-out" -> OddOneOutPlay(session)
         "game-rain" -> RainPlay(session)
-        "game-echo" -> EcoPlay(session)
+        "game-echo" -> EchoPlay(session)
         else -> ClockHandPlay(session)
     }
 }
@@ -417,11 +417,11 @@ internal fun GameTopBar(title: String, sound: Boolean, onSound: (Boolean) -> Uni
 internal fun SoundButton(on: Boolean, onToggle: (Boolean) -> Unit) {
     IconButton(
         onClick = { onToggle(!on) },
-        modifier = Modifier.size(48.dp).semantics { stateDescription = if (on) "Ligado" else "Desligado" },
+        modifier = Modifier.size(48.dp).semantics { stateDescription = if (on) "On" else "Off" },
     ) {
         Icon(
             painterResource(if (on) Res.drawable.ic_volume else Res.drawable.ic_volume_off),
-            contentDescription = "Som",
+            contentDescription = "Sound",
             tint = if (on) TextPrimary else TextTertiary,
         )
     }
@@ -445,17 +445,17 @@ internal fun GameHud(game: Game, run: GameRun, gain: Gain?) {
     val accent = gameAccent(game.id)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HudTile("Pontos", Modifier.weight(1.35f)) { PointsCounter(run.points, gain, accent) }
-            HudTile("Série", Modifier.weight(1f)) {
+            HudTile("Points", Modifier.weight(1.35f)) { PointsCounter(run.points, gain, accent) }
+            HudTile("Streak", Modifier.weight(1f)) {
                 FlipText(run.streak.toString(), if (run.streak >= 3) accent else TextPrimary)
             }
-            HudTile("Nível", Modifier.weight(1f)) {
+            HudTile("Level", Modifier.weight(1f)) {
                 FlipText(if (run.rounds != null) "${run.level}/${run.rounds}" else run.level.toString(), TextPrimary)
             }
             val lives = run.lives
             val max = game.lives
             if (lives != null && max != null) {
-                HudTile("Vidas", Modifier.weight(1.1f)) { Lives(lives, max) }
+                HudTile("Lives", Modifier.weight(1.1f)) { Lives(lives, max) }
             }
         }
         AnimatedVisibility(
@@ -463,7 +463,7 @@ internal fun GameHud(game: Game, run: GameRun, gain: Gain?) {
             enter = fadeIn() + expandVertically(),
             exit = fadeOut() + shrinkVertically(),
         ) {
-            Text("Última vida: a próxima falha acaba a partida.", color = HeartEnd, style = MaterialTheme.typography.labelMedium)
+            Text("Last life: the next miss ends the game.", color = HeartEnd, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -487,14 +487,14 @@ private fun HudTile(label: String, modifier: Modifier, content: @Composable () -
 
 @Composable
 private fun PointsCounter(points: Int, gain: Gain?, accent: Color) {
-    val shown by animateIntAsState(points, tween(520, easing = FastOutSlowInEasing), label = "pontos")
+    val shown by animateIntAsState(points, tween(520, easing = FastOutSlowInEasing), label = "points")
     Box {
         Text(
-            ptPoints(shown),
+            formatPoints(shown),
             color = TextPrimary,
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
-            modifier = Modifier.semantics { contentDescription = "Pontos $points" },
+            modifier = Modifier.semantics { contentDescription = "Points $points" },
         )
         if (gain != null) {
             val rise = remember(gain.id) { Animatable(0f) }
@@ -533,7 +533,7 @@ internal fun FlipText(text: String, color: Color) {
 @Composable
 private fun Lives(lives: Int, max: Int) {
     Row(
-        Modifier.height(26.dp).semantics { contentDescription = "Vidas $lives de $max" },
+        Modifier.height(26.dp).semantics { contentDescription = "Lives $lives of $max" },
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -571,7 +571,7 @@ internal fun heartPath(size: Size): Path = Path().apply {
 
 /**
  * The verdict word stamps in (scale 1.65 → 0.9 → 1.07 → 1, fading in) and fades out when the
- * feedback is cleared. The optional detail sits under it, e.g. "ΔE 3,4" or "Eram 12.".
+ * feedback is cleared. The optional detail sits under it, e.g. "ΔE 3.4" or "There were 12.".
  */
 @Composable
 internal fun StampVerdict(feedback: Feedback?, modifier: Modifier = Modifier) {
@@ -701,7 +701,7 @@ internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifi
             .height(8.dp)
             .clip(ChipShape)
             .background(SurfaceHigh)
-            .semantics { contentDescription = "Tempo" },
+            .semantics { contentDescription = "Time" },
     ) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(left.value).clip(ChipShape).background(color))
     }
@@ -725,24 +725,24 @@ internal fun GameIntro(game: Game, best: GameBest?, onPlay: () -> Unit) {
             Text(game.title, style = MaterialTheme.typography.headlineMedium)
             Text(game.tagline, style = MaterialTheme.typography.bodyLarge)
         }
-        Text("Como se joga", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text("How to play", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         Text(game.howTo, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            game.lives?.let { RuleChip("$it vidas") }
-            game.rounds?.let { RuleChip("$it rondas") }
-            RuleChip(if (game.rounds != null) "Pontos por precisão" else "Série dá bónus")
+            game.lives?.let { RuleChip("$it lives") }
+            game.rounds?.let { RuleChip("$it rounds") }
+            RuleChip(if (game.rounds != null) "Points for accuracy" else "Streak bonus")
         }
         if (best != null && best.plays > 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Recorde", ptPoints(best.points), accent, Modifier.weight(1f))
-                StatTile("Melhor série", best.streak.toString(), TextPrimary, Modifier.weight(1f))
-                StatTile(if (game.rounds != null) "Partidas" else "Nível máximo", if (game.rounds != null) best.plays.toString() else best.level.toString(), TextPrimary, Modifier.weight(1f))
+                StatTile("Record", formatPoints(best.points), accent, Modifier.weight(1f))
+                StatTile("Best streak", best.streak.toString(), TextPrimary, Modifier.weight(1f))
+                StatTile(if (game.rounds != null) "Games" else "Top level", if (game.rounds != null) best.plays.toString() else best.level.toString(), TextPrimary, Modifier.weight(1f))
             }
         } else {
-            Text("Ainda não jogaste. O primeiro recorde é teu.", color = TextTertiary, style = MaterialTheme.typography.bodyMedium)
+            Text("Not played yet. The first record is yours.", color = TextTertiary, style = MaterialTheme.typography.bodyMedium)
         }
-        GlowButton(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Jogar")) {
-            Text("Jogar", style = MaterialTheme.typography.titleMedium)
+        GlowButton(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Play")) {
+            Text("Play", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -791,47 +791,47 @@ internal fun GameResults(
         Box(Modifier.fillMaxWidth()) {
             AccentCard(color = accent, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Text(
-                    if (game.lives != null) "Fim da partida" else "${outcome.played} rondas feitas",
+                    if (game.lives != null) "Game over" else "${plural(outcome.played, "round", "rounds")} played",
                     style = MaterialTheme.typography.labelLarge,
                     color = Ink.copy(alpha = 0.7f),
                 )
                 Text(resultsTitle(outcome), style = MaterialTheme.typography.headlineSmall)
                 CountUp(outcome.points)
-                Text(if (outcome.points == 1) "ponto" else "pontos", style = MaterialTheme.typography.titleMedium)
+                Text(if (outcome.points == 1) "point" else "points", style = MaterialTheme.typography.titleMedium)
             }
             if (label != null) {
                 RecordBadge(label, Modifier.align(Alignment.TopEnd).padding(end = 12.dp))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("Melhor série", outcome.bestStreak.toString(), if (outcome.bestStreak >= 3) accent else TextPrimary, Modifier.weight(1f))
+            StatTile("Best streak", outcome.bestStreak.toString(), if (outcome.bestStreak >= 3) accent else TextPrimary, Modifier.weight(1f))
             if (outcome.accuracy != null) {
-                StatTile("Precisão", "${outcome.accuracy} %", TextPrimary, Modifier.weight(1f))
+                StatTile("Accuracy", "${outcome.accuracy}%", TextPrimary, Modifier.weight(1f))
             } else {
-                StatTile("Nível", outcome.level.toString(), TextPrimary, Modifier.weight(1f))
+                StatTile("Level", outcome.level.toString(), TextPrimary, Modifier.weight(1f))
             }
-            StatTile("Recorde", ptPoints(maxOf(best?.points ?: 0, outcome.points)), TextPrimary, Modifier.weight(1f))
+            StatTile("Record", formatPoints(maxOf(best?.points ?: 0, outcome.points)), TextPrimary, Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
                 onClick = onBack,
                 shape = RoundedCornerShape(28.dp),
                 color = SurfaceLow,
-                modifier = Modifier.weight(1f).height(56.dp).border(1.dp, Hairline, RoundedCornerShape(28.dp)).testTag("Voltar"),
+                modifier = Modifier.weight(1f).height(56.dp).border(1.dp, Hairline, RoundedCornerShape(28.dp)).testTag("Back"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("Voltar", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+                    Text("Back", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
                 }
             }
-            GlowButton(onClick = onAgain, modifier = Modifier.weight(1.6f).height(56.dp).testTag("Jogar outra vez")) {
-                Text("Jogar outra vez", style = MaterialTheme.typography.titleMedium)
+            GlowButton(onClick = onAgain, modifier = Modifier.weight(1.6f).height(56.dp).testTag("Play again")) {
+                Text("Play again", style = MaterialTheme.typography.titleMedium)
             }
         }
         if (recaps.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Ronda a ronda", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                Text("Round by round", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (recaps.first() is Recap.Colour) "À esquerda a cor certa, à direita a tua." else "A verde o ângulo certo, a coral o teu.",
+                    if (recaps.first() is Recap.Colour) "Target colour on the left, yours on the right." else "Target angle in green, yours in coral.",
                     color = TextTertiary,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -848,10 +848,10 @@ private fun CountUp(points: Int) {
         shown.animateTo(points.toFloat(), tween(durationMillis = 700 + min(points, 1500) / 3, easing = FastOutSlowInEasing))
     }
     Text(
-        ptPoints(shown.value.roundToInt()),
+        formatPoints(shown.value.roundToInt()),
         color = Ink,
         style = MaterialTheme.typography.displaySmall.copy(fontSize = 64.sp, lineHeight = 68.sp),
-        modifier = Modifier.semantics { contentDescription = "${ptPoints(points)} pontos" },
+        modifier = Modifier.semantics { contentDescription = "${formatPoints(points)} ${if (points == 1) "point" else "points"}" },
     )
 }
 
@@ -907,7 +907,7 @@ private fun RecapRow(number: Int, recap: Recap, accent: Color) {
                 SplitSwatch(recap.target.toColor(), recap.guess.toColor(), Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     Text(accuracyVerdict(recap.accuracy).text, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-                    Text("Diferença ΔE ${ptDecimal(deltaE(recap.target, recap.guess))}", color = TextTertiary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Text("Difference ΔE ${oneDecimal(deltaE(recap.target, recap.guess))}", color = TextTertiary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
             }
             is Recap.Angle -> {
@@ -918,7 +918,7 @@ private fun RecapRow(number: Int, recap: Recap, accent: Color) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(accuracyVerdict(recap.accuracy).text, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-                    Text("Desvio de ${ptDecimal(angleOff(recap.target, recap.guess).toDouble())}°", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                    Text("Off by ${oneDecimal(angleOff(recap.target, recap.guess).toDouble())}°", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -957,7 +957,7 @@ internal fun GamesList(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Partidas curtas, com pontos e recordes. Joga quando te apetecer.",
+                "Short games with points and records. Play whenever you like.",
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
@@ -968,7 +968,7 @@ internal fun GamesList(
         val plays = games.values.sumOf { it.plays }
         if (plays > 0) {
             Text(
-                "${if (plays == 1) "1 partida" else "$plays partidas"} jogadas. Os recordes ficam na cópia de segurança.",
+                "${plural(plays, "game", "games")} played. Records are kept in the backup.",
                 color = TextTertiary,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -1001,7 +1001,7 @@ internal fun GameCard(game: Game, best: GameBest?, onClick: () -> Unit) {
                 Text(game.tagline, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (best != null && best.plays > 0) {
                     Text(
-                        "Recorde ${ptPoints(best.points)} · série ${best.streak}",
+                        "Record ${formatPoints(best.points)} · streak ${best.streak}",
                         color = accent,
                         style = MaterialTheme.typography.labelMedium,
                     )
@@ -1017,7 +1017,7 @@ internal fun GameCard(game: Game, best: GameBest?, onClick: () -> Unit) {
 /** Small moving picture of each game, for the list and the intro card. */
 @Composable
 internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boolean) {
-    val loop = rememberInfiniteTransition(label = "emblema")
+    val loop = rememberInfiniteTransition(label = "emblem")
     val t by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "t")
     Canvas(modifier) {
         val s = size.minDimension
@@ -1057,7 +1057,7 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
                 for (i in 0 until 4) {
                     val x = (i % 2) * (pad + gap)
                     val y = (i / 2) * (pad + gap)
-                    val base = if (onAccent) fg else EcoColours[i]
+                    val base = if (onAccent) fg else EchoColours[i]
                     drawRoundRect(base.copy(alpha = if (i == lit) 1f else 0.3f), Offset(x, y), Size(pad, pad), CornerRadius(pad * 0.3f))
                 }
             }
@@ -1137,12 +1137,12 @@ internal fun satTrack(guess: Hsv): Brush =
 internal fun valTrack(guess: Hsv): Brush =
     Brush.horizontalGradient(listOf(Color.Black, Hsv(guess.h, guess.s, 1f).toColor()))
 
-/** Tap-anywhere spacer used by the reveal steps: "toca para continuar". */
+/** Tap-anywhere spacer used by the reveal steps: "Tap to continue". */
 @Composable
 internal fun ContinueHint(onTap: () -> Unit) {
     val tap by rememberUpdatedState(onTap)
     Text(
-        "Toca para continuar",
+        "Tap to continue",
         color = TextTertiary,
         style = MaterialTheme.typography.labelLarge,
         textAlign = TextAlign.Center,

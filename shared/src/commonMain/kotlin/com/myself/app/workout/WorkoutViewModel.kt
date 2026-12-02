@@ -96,7 +96,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
             }
             if (restored > 0) {
                 open(_ui.value.day, announce = false)
-                _ui.update { it.copy(banner = "Recuperados $restored treinos que já estavam no NAS.") }
+                _ui.update { it.copy(banner = if (restored == 1) "Restored 1 workout that was already on the NAS." else "Restored $restored workouts that were already on the NAS.") }
             }
             refreshSleep()
         }
@@ -420,7 +420,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
                 val sideBefore = _ui.value.work?.side
                 left = restSecondsLeft(endsAt, elapsedRealtimeMillis())
                 _ui.update { state -> state.copy(work = state.work?.copy(left = left)) }
-                // Halfway through a "por lado" set: time to switch sides.
+                // Halfway through a "per side" set: time to switch sides.
                 if (sideBefore == 1 && _ui.value.work?.side == 2) vibrate()
             }
             workJob = null
@@ -561,11 +561,11 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
             startedAt = started,
             finishedAt = now,
             durationMinutes = minutes,
-            notes = if (walk && state.session.notes.isBlank()) "Caminhada 30–40 min" else state.session.notes,
+            notes = if (walk && state.session.notes.isBlank()) "Walk 30–40 min" else state.session.notes,
             sleepHours = state.readiness.sleepHours,
         )
         store.save(session)
-        _ui.update { it.copy(session = session, busy = true, showSummary = true, page = "summary", banner = "A guardar no telemóvel…") }
+        _ui.update { it.copy(session = session, busy = true, showSummary = true, page = "summary", banner = "Saving on the phone…") }
         runCatching { ReminderScheduler.reschedule(app) }
         WatchLink.planChanged(app)
         viewModelScope.launch {
@@ -623,8 +623,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel() {
                 session = state.session.copy(sleepHours = hours),
                 light = if (suggest) true else state.light,
                 banner = when {
-                    ready.suggestWalk && !state.readiness.suggestWalk -> "Dois sinais de cansaço. Uma caminhada de 30–40 min chega melhor."
-                    suggest -> "Dormiste menos de 6 h. A versão leve está ligada."
+                    ready.suggestWalk && !state.readiness.suggestWalk -> "Two signs of tiredness. A 30–40 min walk will do you more good."
+                    suggest -> "You slept under 6 h. The light version is on."
                     else -> state.banner
                 },
             ).let { updated ->

@@ -69,8 +69,8 @@ data class GifPrefetch(val total: Int, val ready: Int, val failed: Int = 0) {
     val complete: Boolean get() = total > 0 && ready >= total
 }
 
-const val GIF_OFFLINE_TEXT = "Sem ligação: a animação aparece quando houver internet."
-const val GIF_UNAVAILABLE_TEXT = "Esta animação não está disponível."
+const val GIF_OFFLINE_TEXT = "No connection: the animation appears once you're online."
+const val GIF_UNAVAILABLE_TEXT = "This animation isn't available."
 
 private val SAFE_GIF_NAME = Regex("^[0-9A-Za-z_-]+\\.gif$")
 
@@ -88,7 +88,7 @@ class GifCache(
     private val states = MutableStateFlow<Map<String, GifState>>(emptyMap())
     private val _plans = MutableStateFlow<Map<String, GifPrefetch>>(emptyMap())
 
-    /** Prefetch progress per plan id, for the "pronto para treinar sem internet" line. */
+    /** Prefetch progress per plan id, for the "ready to train offline" line. */
     val plans: StateFlow<Map<String, GifPrefetch>> = _plans.asStateFlow()
 
     /** The downloaded file for [fileName], if it is on the phone. */

@@ -55,7 +55,7 @@ fun AppMenu(
 
 /**
  * One line of an [AppMenu]: an icon, the action and, under it, an optional [detail] (why it is
- * off, or where it goes). [destructive] items are coral, like "Apagar" in the dialogs; a disabled
+ * off, or where it goes). [destructive] items are coral, like "Delete" in the dialogs; a disabled
  * item keeps its detail readable, so the reason shows.
  */
 @Composable

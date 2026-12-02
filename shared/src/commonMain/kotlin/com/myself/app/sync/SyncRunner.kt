@@ -69,7 +69,7 @@ class SyncRunner(
         }
         // The watch's copy of the plan follows the calendar (week, suggestion), even with the app closed.
         WatchLink.planChanged(appContext)
-        if (sent == 0) outcome else outcome.copy(message = outcome.message.trim() + " Treinos enviados: $sent.")
+        if (sent == 0) outcome else outcome.copy(message = outcome.message.trim() + " Workouts uploaded: $sent.")
     }
 }
 

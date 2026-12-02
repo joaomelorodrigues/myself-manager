@@ -141,6 +141,6 @@ private suspend fun uploadChoices(context: PlatformContext, body: String) {
     }
 }
 
-/** The weekdays of this week you trained at the gym ("Seg", "Qua"…). */
+/** The weekdays of this week you trained at the gym, as plan day codes ([PLAN_DAY_CODES]). */
 fun activeGymDays(context: PlatformContext): Set<String> =
     gymDayCodes(WorkoutStore(context.filesPath).list(), com.myself.app.export.LisbonTime.today())

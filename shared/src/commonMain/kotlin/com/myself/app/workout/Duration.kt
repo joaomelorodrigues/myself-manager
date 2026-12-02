@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
  *
  * Each set is its reps at a controlled ~4 s each plus ~15 s to get into position, then
  * the prescribed rest. The rest after the last set counts too: it is the walk to the next
- * station. A timed set ("40 s", "30 s por lado", "5 min") counts its seconds on each side plus
+ * station. A timed set ("40 s", "30 s per side", "5 min") counts its seconds on each side plus
  * ~5 s to get into position, then the rest. Ranges use their middle.
  */
 
@@ -15,7 +15,7 @@ const val SECONDS_PER_REP = 4
 const val SET_SETUP_SECONDS = 15
 const val TIMED_SET_SETUP_SECONDS = 5
 
-/** One set against the clock: [seconds] of work on each of [sides] (2 for "por lado" and "por perna"). */
+/** One set against the clock: [seconds] of work on each of [sides] (2 for "per side" and "per leg"). */
 data class TimedWork(val seconds: Int, val sides: Int) {
     val total: Int get() = seconds * sides
 }
@@ -23,12 +23,13 @@ data class TimedWork(val seconds: Int, val sides: Int) {
 private val TIMED_SET = Regex("^\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?\\s*s(?:\\s|$)")
 private val TIMED_MINUTES = Regex("^\\s*(\\d+)(?:\\s*[–-]\\s*(\\d+))?\\s*min(?:\\s|$)")
 
+/** Worked on both sides: "per leg", "per side", "each side" or "8/side". */
 private fun bothSides(reps: String): Boolean =
-    reps.contains("por perna") || reps.contains("/lado") || reps.contains("por lado")
+    reps.contains("per leg") || reps.contains("/side") || reps.contains("per side") || reps.contains("each side")
 
 /**
  * A set held or worked against the clock: "30 s" → 30 s once, "30–40 s" → 35 s,
- * "30 s por lado" → 30 s on each side, "5 min" → 300 s (a warm-up or a cardio block). Null for reps ("8–10").
+ * "30 s per side" → 30 s on each side, "5 min" → 300 s (a warm-up or a cardio block). Null for reps ("8–10").
  */
 fun timedWork(reps: String): TimedWork? {
     TIMED_SET.find(reps)?.let { match ->
@@ -46,7 +47,7 @@ fun timedWork(reps: String): TimedWork? {
 fun timedLabel(work: TimedWork): String =
     if (work.seconds >= 60 && work.seconds % 60 == 0) "${work.seconds / 60} min" else "${work.seconds} s"
 
-/** Middle of a rep prescription, doubled for "por perna" and "/lado". Null for timed work. */
+/** Middle of a rep prescription, doubled for "per leg" and "/side". Null for timed work. */
 fun repsPerSet(reps: String): Double? {
     if (reps.contains("min") || timedWork(reps) != null) return null
     val numbers = Regex("\\d+").findAll(reps).map { it.value.toInt() }.toList()

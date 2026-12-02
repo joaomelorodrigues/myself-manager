@@ -35,7 +35,7 @@ data class WorkoutExercise(
 data class Rest(val endsAt: Long, val total: Int)
 
 /**
- * A timed set counting down ("30 s", "30 s por lado"). While paused, [endsAt] is ignored and
+ * A timed set counting down ("30 s", "30 s per side"). While paused, [endsAt] is ignored and
  * [pausedLeft] holds the seconds still to go.
  */
 @Serializable
@@ -48,7 +48,7 @@ data class WorkTimer(
     val pausedLeft: Int? = null,
 )
 
-/** Where the last completed set is, for "Desfazer". */
+/** Where the last completed set is, for "Undo last set". */
 @Serializable
 data class SetRef(val exercise: Int, val set: Int)
 
@@ -298,9 +298,9 @@ fun WearSession.volumeKg(): Double = exercises.sumOf { exercise ->
 
 fun WearSession.doneSets(): Int = exercises.sumOf { exercise -> exercise.sets.count { it.done } }
 
-/** "60", "62,5": as the phone writes loads. */
+/** "60", "62.5": as the phone writes loads. */
 fun formatKg(value: Double): String =
-    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString().replace('.', ',')
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 
 /** "1:05", "0:30", "12:00". */
 fun clockText(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"

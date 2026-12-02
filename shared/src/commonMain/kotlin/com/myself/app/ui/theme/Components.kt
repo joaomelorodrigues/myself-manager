@@ -142,7 +142,7 @@ fun GlowButton(
     }
 }
 
-/** Round X, top-right of the caller, at least 48dp. Content description stays "Fechar". */
+/** Round X, top-right of the caller, at least 48dp. Content description stays "Close". */
 @Composable
 fun CloseButton(
     onClick: () -> Unit,
@@ -150,7 +150,7 @@ fun CloseButton(
     tint: Color = TextPrimary,
 ) {
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
-        Icon(painterResource(Res.drawable.ic_close), contentDescription = "Fechar", tint = tint)
+        Icon(painterResource(Res.drawable.ic_close), contentDescription = "Close", tint = tint)
     }
 }
 
@@ -377,7 +377,7 @@ fun GradientBars(
         val picked = if (selected in values.indices) values[selected] else 0f
         // The axis below already highlights the selected label, so it is not repeated here.
         Text(
-            if (picked > 0f) valueText(picked) else "Sem registo",
+            if (picked > 0f) valueText(picked) else "No record",
             color = if (picked > 0f) end else TextTertiary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
@@ -406,13 +406,13 @@ fun AreaChart(
     start: Color,
     end: Color,
     modifier: Modifier = Modifier,
-    valueText: (Float) -> String = { com.myself.app.platform.formatFixedPt(it.toDouble(), 1) },
+    valueText: (Float) -> String = { com.myself.app.platform.formatFixed(it.toDouble(), 1) },
 ) {
     val reveal = rememberReveal()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (values.count { it > 0f } < 2) {
             Box(Modifier.fillMaxWidth().height(72.dp), contentAlignment = Alignment.Center) {
-                Text("Poucos registos para uma linha.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                Text("Too few records for a line.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
             }
         }
         Canvas(Modifier.fillMaxWidth().height(if (values.count { it > 0f } < 2) 0.dp else 132.dp)) {
@@ -613,7 +613,7 @@ fun LoadingCard(modifier: Modifier = Modifier, lines: Int = 3) {
             .clip(CardShape)
             .background(Surface)
             .padding(16.dp)
-            .semantics { contentDescription = "A carregar" },
+            .semantics { contentDescription = "Loading" },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         repeat(lines) { line ->

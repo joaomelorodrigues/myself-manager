@@ -53,7 +53,7 @@ data class WorkoutSession(
     val uploaded: Boolean = false,
     /** Files written before plans had ids were all the first 12-week plan; new sessions always name their plan. */
     val planId: String = FULL_BODY_PLAN_ID,
-    val planName: String = "Corpo inteiro 12 semanas",
+    val planName: String = "Full body 12 weeks",
 ) {
     fun fileName(): String = "$WORKOUT_FILE_PREFIX${date}_${day}.json"
 }
@@ -91,7 +91,7 @@ fun blankSession(
             val reps = if (program.home && !exercise.timed) lowReps(rx.reps) else null
             LoggedExercise(
                 id = exercise.id,
-                name = exercise.pt,
+                name = exercise.title,
                 datasetName = exercise.name,
                 substitute = false,
                 sets = List(rx.sets) { LoggedSet(reps = reps) },
@@ -129,7 +129,7 @@ fun prefilledSession(
 }
 
 /**
- * The progression hint per exercise id ("Sobe para 62,5 kg (+2,5)."), from the finished sessions in
+ * The progression hint per exercise id (the load to try next), from the finished sessions in
  * [sessions] other than [session] itself.
  */
 fun progressionHints(session: WorkoutSession, sessions: List<WorkoutSession>): Map<String, String> {
@@ -145,7 +145,7 @@ fun progressionHints(session: WorkoutSession, sessions: List<WorkoutSession>): M
     }.toMap()
 }
 
-/** Bottom of a rep range: "8–12" → 8, "10/lado" → 10, "8–12 por perna" → 8. Null for timed work. */
+/** Bottom of a rep range: "8–12" → 8, "10/side" → 10, "8–12 per leg" → 8. Null for timed work. */
 fun lowReps(reps: String): Int? {
     if (reps.contains("min") || timedWork(reps) != null) return null
     return Regex("\\d+").find(reps)?.value?.toInt()

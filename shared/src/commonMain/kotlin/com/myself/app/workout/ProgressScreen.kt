@@ -41,7 +41,7 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_play
-import com.myself.app.ui.ptMonthTitle
+import com.myself.app.ui.monthTitle
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.GlowButton
@@ -71,7 +71,7 @@ fun ProgressScreen(
         Column(
             Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+            Text("Progress", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 EmptyProgress(hasPlan = program != null, onStart = onStart)
             }
@@ -86,12 +86,12 @@ fun ProgressScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Progresso", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text("Progress", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         if (program == null) {
             // No plan: what was done, without plan weeks or days to miss.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
-                Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))
+                Metric("${finished.size}", if (finished.size == 1) "workout" else "workouts", Modifier.weight(1f), highlight = true)
+                Metric("${currentStreak(finished, today)}", "streak", Modifier.weight(1f))
             }
             BestLifts(finished)
             BestReps(finished)
@@ -109,16 +109,16 @@ fun ProgressScreen(
             // At most twelve bars: a plan of yours past week 12 shows its latest weeks.
             val shown = volume.take((lastWeek + 2).coerceIn(4, cap)).takeLast(PLAN_WEEKS)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Metric("${finished.size}", "treinos", Modifier.weight(1f), highlight = true)
-                Metric("${currentStreak(finished, today)}", "sequência", Modifier.weight(1f))
+                Metric("${finished.size}", if (finished.size == 1) "workout" else "workouts", Modifier.weight(1f), highlight = true)
+                Metric("${currentStreak(finished, today)}", "streak", Modifier.weight(1f))
                 if (home) {
-                    Metric("${(volume.getOrNull(lastWeek)?.second ?: 0.0).toInt()}", "séries/semana", Modifier.weight(1f))
+                    Metric("${(volume.getOrNull(lastWeek)?.second ?: 0.0).toInt()}", "sets/week", Modifier.weight(1f))
                 } else {
-                    Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg na semana", Modifier.weight(1f))
+                    Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg this week", Modifier.weight(1f))
                 }
             }
             if (home) {
-                VolumeChart(shown, title = "Séries por semana", description = "Gráfico de séries por semana", unit = { "${it.toInt()} séries" })
+                VolumeChart(shown, title = "Sets per week", description = "Chart of sets per week", unit = { if (it.toInt() == 1) "1 set" else "${it.toInt()} sets" })
                 BestReps(finished)
             } else {
                 VolumeChart(shown)
@@ -152,16 +152,16 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
             }
         }
         Text(
-            "Ainda sem treinos",
+            "No workouts yet",
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
         Text(
             if (hasPlan) {
-                "Quando terminares uma sessão, o volume e o calendário aparecem aqui."
+                "Once you finish a session, your volume and calendar show up here."
             } else {
-                "Cria o teu plano de treino. Quando terminares uma sessão, o volume e o calendário aparecem aqui."
+                "Create your workout plan. Once you finish a session, your volume and calendar show up here."
             },
             style = MaterialTheme.typography.bodyLarge,
             color = Muted,
@@ -170,7 +170,7 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
         GlowButton(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp)) {
             Icon(painterResource(if (hasPlan) Res.drawable.ic_play else Res.drawable.ic_layers), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(8.dp))
-            Text(if (hasPlan) "Começar treino" else "Criar plano", style = MaterialTheme.typography.titleMedium)
+            Text(if (hasPlan) "Start workout" else "Create plan", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -206,7 +206,7 @@ private fun BestLifts(history: List<WorkoutSession>) {
     val lifts = bestLifts(history)
     if (lifts.isEmpty()) return
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Melhores cargas", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text("Best loads", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         val top = lifts.maxOf { it.second }
         lifts.forEach { (name, kg) ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -225,15 +225,15 @@ private fun BestLifts(history: List<WorkoutSession>) {
 @Composable
 private fun VolumeChart(
     points: List<Pair<Int, Double>>,
-    title: String = "Volume por semana",
-    description: String = "Gráfico de volume semanal",
+    title: String = "Volume per week",
+    description: String = "Chart of weekly volume",
     unit: (Float) -> String = { "${formatKg(it.toDouble())} kg" },
 ) {
     AppCard(modifier = Modifier.fillMaxWidth(), accent = Primary) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         GradientBars(
             values = points.map { it.second.toFloat() },
-            labels = points.map { "S${it.first}" },
+            labels = points.map { "W${it.first}" },
             start = Primary,
             end = Violet,
             modifier = Modifier
@@ -250,13 +250,13 @@ private fun BestReps(history: List<WorkoutSession>) {
     val best = bestReps(history)
     if (best.isEmpty()) return
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Text("Mais repetições numa série", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text("Most reps in one set", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         val top = best.maxOf { it.second }
         best.forEach { (name, reps) ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("$reps reps", style = MaterialTheme.typography.labelLarge, color = Violet)
+                    Text(if (reps == 1) "1 rep" else "$reps reps", style = MaterialTheme.typography.labelLarge, color = Violet)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
                     Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(Violet, RoundedCornerShape(3.dp)))
@@ -266,21 +266,21 @@ private fun BestReps(history: List<WorkoutSession>) {
     }
 }
 
-/** The month; [planned] false (no plan) leaves "em falta" and "planeado" out of the legend. */
+/** The month; [planned] false (no plan) leaves "missed" and "planned" out of the legend. */
 @Composable
 private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Boolean = true) {
     val marks = cells.associate { it.date to it.mark }
     val first = today.withDayOfMonth(1)
     val lead = first.dayOfWeek.isoDayNumber - 1
     val length = today.lengthOfMonth()
-    val headers = listOf("S", "T", "Q", "Q", "S", "S", "D")
+    val headers = listOf("M", "T", "W", "T", "F", "S", "S")
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(ptMonthTitle(first), style = MaterialTheme.typography.titleMedium)
+            Text(monthTitle(first), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.fillMaxWidth()) {
                 headers.forEach { label ->
                     Text(
@@ -309,11 +309,11 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Bool
                                     null -> Color.Transparent
                                 }
                                 val label = when (mark) {
-                                    DayMark.DONE -> "feito"
-                                    DayMark.MISSED -> "em falta"
-                                    DayMark.TODAY -> "hoje"
-                                    DayMark.AHEAD -> "planeado"
-                                    null -> "sem treino"
+                                    DayMark.DONE -> "done"
+                                    DayMark.MISSED -> "missed"
+                                    DayMark.TODAY -> "today"
+                                    DayMark.AHEAD -> "planned"
+                                    null -> "no workout"
                                 }
                                 Box(
                                     Modifier
@@ -339,10 +339,10 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Bool
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
                 listOfNotNull(
-                    Primary to "feito",
-                    if (planned) Violet to "hoje" else null,
-                    if (planned) MissedDay to "em falta" else null,
-                    if (planned) MaterialTheme.colorScheme.surfaceContainerHigh to "planeado" else null,
+                    Primary to "done",
+                    if (planned) Violet to "today" else null,
+                    if (planned) MissedDay to "missed" else null,
+                    if (planned) MaterialTheme.colorScheme.surfaceContainerHigh to "planned" else null,
                 ).forEach { (color, label) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(10.dp).background(color, CircleShape))

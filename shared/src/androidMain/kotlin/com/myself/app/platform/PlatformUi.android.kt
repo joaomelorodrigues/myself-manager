@@ -38,7 +38,7 @@ actual fun rememberDocumentSaver(mimeType: String, onResult: (Result<Unit>?) -> 
         }
         onResult(
             runCatching {
-                val stream = context.contentResolver.openOutputStream(uri) ?: error("Não consegui abrir o ficheiro.")
+                val stream = context.contentResolver.openOutputStream(uri) ?: error("Couldn't open the file.")
                 stream.use { it.write(content()) }
             },
         )
@@ -62,7 +62,7 @@ actual fun rememberDocumentOpener(mimeTypes: List<String>, onResult: (Result<Byt
         onResult(
             runCatching {
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Não consegui ler o ficheiro.")
+                    ?: error("Couldn't read the file.")
             },
         )
     }

@@ -90,11 +90,11 @@ import kotlin.math.floor
 /** Returns the first problem with the profile fields, or null when they can be saved. */
 internal fun profileProblem(birth: String, height: String, weight: String): String? {
     val b = birth.trim()
-    if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Escolhe a data de nascimento no calendário."
+    if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Pick your date of birth on the calendar."
     val h = height.trim().replace(',', '.')
-    if (h.isNotEmpty() && h.toDoubleOrNull()?.let { it in 100.0..250.0 } != true) return "A altura vai de 100 a 250 cm."
+    if (h.isNotEmpty() && h.toDoubleOrNull()?.let { it in 100.0..250.0 } != true) return "Height must be 100 to 250 cm."
     val w = weight.trim().replace(',', '.')
-    if (w.isNotEmpty() && w.toDoubleOrNull()?.let { it in 30.0..300.0 } != true) return "O peso vai de 30 a 300 kg."
+    if (w.isNotEmpty() && w.toDoubleOrNull()?.let { it in 30.0..300.0 } != true) return "Weight must be 30 to 300 kg."
     return null
 }
 
@@ -155,12 +155,12 @@ private class PhoneNas(private val context: PlatformContext) : OnboardingNas {
 /** What the NAS screen shows: the form, the boxes for the one-time code, or the tick once DSM said yes. */
 internal enum class NasStage { Form, Code, Connected }
 
-/** How long "Ligado ao NAS" stays before the app opens. */
+/** How long "Connected to the NAS" stays before the app opens. */
 private const val CONNECTED_PAUSE_MS = 1200L
 
 /**
  * One question per screen: welcome, name, sex, birth date, weight, height, goal, NAS.
- * "Continuar" keeps the answer, "Saltar" leaves that question blank, the arrow and the
+ * "Continue" keeps the answer, "Skip" leaves that question blank, the arrow and the
  * system back go one screen back. Only the NAS screen saves; with a NAS it signs in
  * right away (asking for the one-time code when DSM wants one), then [onDone] runs.
  */
@@ -179,7 +179,7 @@ internal fun OnboardingFlow(
     val step = OnboardingStep.entries[stepIndex]
     var answers by rememberSaveable(stateSaver = AnswersSaver) { mutableStateOf(OnboardingAnswers()) }
 
-    // Where each input stands; "Continuar" copies it into the answers. A profile left
+    // Where each input stands; "Continue" copies it into the answers. A profile left
     // from before (an older version, a restored copy) only sets where the inputs start.
     val earlier = remember { runCatching { ProfileStore(context.filesPath).read() }.getOrDefault(UserProfile()) }
     var nameDraft by rememberSaveable { mutableStateOf(earlier.name.trim()) }
@@ -189,7 +189,7 @@ internal fun OnboardingFlow(
     var goalPick by rememberSaveable { mutableStateOf(goalChoice(earlier.goal)) }
     var goalOther by rememberSaveable { mutableStateOf(if (goalChoice(earlier.goal) == GOAL_OTHER) earlier.goal.trim() else "") }
     // Weight or height typed by hand: the text in the field, null while the ruler or the
-    // wheel is in charge. [typedTried]: OK or "Continuar" was pressed on a number that
+    // wheel is in charge. [typedTried]: OK or "Continue" was pressed on a number that
     // cannot be used, so the range shows in red.
     var weightTyped by rememberSaveable { mutableStateOf<String?>(null) }
     var heightTyped by rememberSaveable { mutableStateOf<String?>(null) }
@@ -278,7 +278,7 @@ internal fun OnboardingFlow(
                     nasCode = ""
                     note = when {
                         result.revoked -> simpleMessage(result.message)
-                        code != null -> "Esse código não foi aceite. Escreve o código que a app mostra agora."
+                        code != null -> "That code wasn't accepted. Type the code the app shows now."
                         else -> null
                     }
                 }
@@ -293,15 +293,15 @@ internal fun OnboardingFlow(
     fun finish(withNas: Boolean) {
         val folder = base.trim().ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
         if (withNas && !folder.startsWith("/")) {
-            note = "A pasta base tem de começar por /."
+            note = "The base folder must start with /."
             return
         }
         val normalized = if (withNas) {
             runCatching { normalizeNasBaseUrl(nasUrl.trim()) }.getOrElse {
                 note = if (it.message.orEmpty().contains("http")) {
-                    "O endereço do NAS tem de começar por http:// ou https://."
+                    "The NAS address must start with http:// or https://."
                 } else {
-                    "O endereço do NAS não é válido."
+                    "The NAS address isn't valid."
                 }
                 return
             }
@@ -325,13 +325,13 @@ internal fun OnboardingFlow(
             }
         }.exceptionOrNull()
         if (error != null && normalized != null) {
-            note = "Não foi possível guardar o NAS. Tenta outra vez."
+            note = "Couldn't save the NAS. Try again."
             return
         }
         if (normalized != null) connect(code = null) else complete()
     }
 
-    /** "Agora não": the app opens without (finishing) the NAS. What was saved stays for Settings. */
+    /** "Not now": the app opens without (finishing) the NAS. What was saved stays for Settings. */
     fun skipNas() {
         nasJob?.cancel()
         nasBusy = false
@@ -538,15 +538,15 @@ internal fun OnboardingFlow(
                 }
                 Text(
                     when {
-                        step == OnboardingStep.Welcome -> "Vamos começar"
-                        !onNas -> "Continuar"
-                        nasBusy && nasStage == NasStage.Code -> "A confirmar o código…"
-                        nasBusy -> "A ligar ao NAS…"
-                        nasStage == NasStage.Code -> "Confirmar código"
-                        nasStage == NasStage.Connected -> "Continuar"
-                        nasFilled && nasFailed -> "Tentar outra vez"
-                        nasFilled -> "Ligar e começar"
-                        else -> "Começar"
+                        step == OnboardingStep.Welcome -> "Let's start"
+                        !onNas -> "Continue"
+                        nasBusy && nasStage == NasStage.Code -> "Checking the code…"
+                        nasBusy -> "Connecting to the NAS…"
+                        nasStage == NasStage.Code -> "Confirm code"
+                        nasStage == NasStage.Connected -> "Continue"
+                        nasFilled && nasFailed -> "Try again"
+                        nasFilled -> "Connect and start"
+                        else -> "Start"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -557,9 +557,9 @@ internal fun OnboardingFlow(
                     when {
                         nasStage == NasStage.Connected -> Unit
                         nasFilled -> TextButton(onClick = ::skipNas, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Agora não", color = TextSecondary)
+                            Text("Not now", color = TextSecondary)
                         }
-                        else -> Text("Podes ligar o NAS depois em Definições.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                        else -> Text("You can connect the NAS later in Settings.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -567,7 +567,7 @@ internal fun OnboardingFlow(
     }
 }
 
-/** Back arrow, a thin progress bar and "Saltar". Nothing on the welcome screen. */
+/** Back arrow, a thin progress bar and "Skip". Nothing on the welcome screen. */
 @Composable
 private fun TopBar(step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit) {
     Row(
@@ -582,7 +582,7 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit)
                     modifier = Modifier.size(48.dp),
                 ) {
                     Box(Modifier.size(44.dp).clip(CircleShape).background(SurfaceLow), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = "Voltar", tint = TextPrimary, modifier = Modifier.size(22.dp))
+                        Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = "Back", tint = TextPrimary, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -595,7 +595,7 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit)
         Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
             Fading(step.skippable) {
                 TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Saltar", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text("Skip", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -617,7 +617,7 @@ private fun StepProgress(step: OnboardingStep) {
             .height(6.dp)
             .clip(CircleShape)
             .background(SurfaceHigh)
-            .semantics { contentDescription = "Passo ${step.ordinal} de $total" },
+            .semantics { contentDescription = "Step ${step.ordinal} of $total" },
     ) {
         Box(
             Modifier

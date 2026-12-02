@@ -2,6 +2,7 @@ package com.myself.app.store
 
 import com.myself.app.backfill.BackfillCursor
 import com.myself.app.export.healthFileName
+import com.myself.app.migration.LegacySyncTexts
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.length
@@ -161,13 +162,12 @@ class LocalHealthStore(private val root: Path) {
 
     fun appendLog(entry: SyncLogEntry) {
         synchronized(lock) {
-            val current = read(logFile, SyncLogFile())
-            val entries = (listOf(entry) + current.entries).take(LOG_LIMIT)
+            val entries = (listOf(entry) + readLogLocked()).take(LOG_LIMIT)
             write(logFile, SyncLogFile(entries))
         }
     }
 
-    fun log(): List<SyncLogEntry> = synchronized(lock) { read(logFile, SyncLogFile()).entries }
+    fun log(): List<SyncLogEntry> = synchronized(lock) { readLogLocked() }
 
     /** Drops the recent-sync list. The success and error snapshot is left as it is. */
     fun clearLog() {
@@ -200,7 +200,12 @@ class LocalHealthStore(private val root: Path) {
 
     private fun readLedgerLocked(): LedgerFile = read(ledgerFile, LedgerFile())
 
-    private fun snapshotLocked(): SyncSnapshot = read(snapshotFile, SyncSnapshot())
+    /** An error saved in Portuguese by an older version reads back in English ([LegacySyncTexts]). */
+    private fun snapshotLocked(): SyncSnapshot =
+        read(snapshotFile, SyncSnapshot()).let { it.copy(lastError = it.lastError?.let(LegacySyncTexts::inEnglish)) }
+
+    private fun readLogLocked(): List<SyncLogEntry> =
+        read(logFile, SyncLogFile()).entries.map { it.copy(message = LegacySyncTexts.inEnglish(it.message)) }
 
     private fun updateDay(date: LocalDate, entry: DayLedgerEntry) {
         val current = readLedgerLocked()

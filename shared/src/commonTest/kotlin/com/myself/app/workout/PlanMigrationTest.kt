@@ -30,10 +30,10 @@ class PlanMigrationTest {
         val ids = listOf(GYM_PLAN_ID, HOME_PLAN_ID) + LEGACY_PROGRAMS.map { it.id }
         ids.forEach { id -> assertNull(migrateActive(ActivePlan(id, "2026-11-09"), today), id) }
         // An id the app never had (a newer backup, a typo) and a plan of yours that is gone: no plan either.
-        assertNull(migrateActive(ActivePlan("plano-x", "2026-11-09"), today))
+        assertNull(migrateActive(ActivePlan("plan-x", "2026-11-09"), today))
         assertNull(migrateActive(ActivePlan("my-deleted", "2026-11-09"), today))
         // Saved sessions still find a plan for any id (their exercises, their day names).
-        assertEquals(GYM_PLAN_ID, programById("plano-x").id)
+        assertEquals(GYM_PLAN_ID, programById("plan-x").id)
         assertEquals(HOME_PLAN_ID, programById(HOME_PLAN_ID).id)
     }
 
@@ -56,7 +56,7 @@ class PlanMigrationTest {
 
     @Test
     fun aSessionOfARemovedPlanStillLoadsWithItsExercises() {
-        // Saved with the upper/lower plan, day "Inferior A": squat and leg press in the same session.
+        // Saved with the upper/lower plan, day "LA" (Lower A): squat and leg press in the same session.
         val saved = """
             {"date":"2026-11-10","week":1,"day":"LA","finishedAt":"2026-11-10T19:00:00+00:00",
              "planId":"upper-lower","planName":"Superior / inferior","durationMinutes":52,
@@ -71,24 +71,24 @@ class PlanMigrationTest {
         assertEquals("0739", sessionExercise(session, legPress)?.id)
         assertEquals("0043", sessionExercise(session, squat)?.id)
         assertEquals("0739-10Z2DXU.gif", sessionCue(session, legPress).gif)
-        assertEquals("Máquina", sessionCue(session, legPress).equip)
+        assertEquals("Machine", sessionCue(session, legPress).equip)
         assertTrue(sessionCue(session, legPress).steps.isNotEmpty())
         assertEquals("0739", planFor(programById("upper-lower"), "LA", legPress)?.id)
-        assertEquals("Inferior A", programById(session.planId).days.first { it.id == session.day }.label)
+        assertEquals("Lower A", programById(session.planId).days.first { it.id == session.day }.label)
         // Summary and progress read the sets as before.
         assertEquals(60.0 * 8 + 120.0 * 10, sessionVolume(session), 0.01)
         assertEquals(2, recap(session, emptyList()).setsDone)
-        assertEquals(listOf("Agachamento com barra" to 60.0, "Leg press 45°" to 120.0).toSet(), bestLifts(listOf(session)).toSet())
+        assertEquals(listOf("Barbell squat" to 60.0, "Leg press 45°" to 120.0).toSet(), bestLifts(listOf(session)).toSet())
     }
 
     @Test
     fun aSessionOfAnUnknownPlanFindsItsExerciseById() {
         val session = WorkoutSession(
-            date = "2026-11-10", week = 1, day = "XX", planId = "plano-que-nunca-existiu", finishedAt = "x",
+            date = "2026-11-10", week = 1, day = "XX", planId = "plan-that-never-existed", finishedAt = "x",
             exercises = listOf(
-                LoggedExercise("0410", "Agachamento búlgaro", "dumbbell single leg split squat"),
-                LoggedExercise("3294", "Flexão arqueiro", "archer push up"),
-                LoggedExercise("9999", "Inventado", "made up"),
+                LoggedExercise("0410", "Bulgarian split squat", "dumbbell single leg split squat"),
+                LoggedExercise("3294", "Archer push-up", "archer push up"),
+                LoggedExercise("9999", "Made up", "made up"),
             ),
         )
         assertEquals("0410-qx4fgX7.gif", sessionCue(session, session.exercises[0]).gif)
@@ -105,7 +105,7 @@ class PlanMigrationTest {
             val exercise = exerciseById(id)
             assertNotNull(exercise, id)
             assertEquals(id, exercise.id)
-            assertTrue(exercise.pt.isNotBlank() && exercise.steps.isNotEmpty() && exercise.gif.isNotBlank(), id)
+            assertTrue(exercise.title.isNotBlank() && exercise.steps.isNotEmpty() && exercise.gif.isNotBlank(), id)
         }
         // Old swaps: their own definition when the app has one, otherwise the exercise they replaced.
         assertEquals("0739", exerciseById("0739")?.id)
@@ -118,10 +118,10 @@ class PlanMigrationTest {
         val start = LocalDate.parse("2026-11-09")
         val sets = listOf(LoggedSet(60.0, 8, true))
         val history = listOf(
-            WorkoutSession(date = "2026-11-09", week = 1, day = "A", finishedAt = "a", exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = sets))),
-            WorkoutSession(date = "2026-11-11", week = 1, day = "UB", planId = "upper-lower", finishedAt = "b", exercises = listOf(LoggedExercise("0314", "Supino inclinado com halteres", "x", sets = sets))),
+            WorkoutSession(date = "2026-11-09", week = 1, day = "A", finishedAt = "a", exercises = listOf(LoggedExercise("0043", "Barbell squat", "squat", sets = sets))),
+            WorkoutSession(date = "2026-11-11", week = 1, day = "UB", planId = "upper-lower", finishedAt = "b", exercises = listOf(LoggedExercise("0314", "Incline dumbbell press", "x", sets = sets))),
             WorkoutSession(date = "2026-11-10", week = 1, day = "FIA", planId = "casa-forca", finishedAt = "c"),
-            WorkoutSession(date = "2026-11-02", week = 12, day = "A", finishedAt = "d", exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = sets))),
+            WorkoutSession(date = "2026-11-02", week = 12, day = "A", finishedAt = "d", exercises = listOf(LoggedExercise("0043", "Barbell squat", "squat", sets = sets))),
         )
         // Old gym sessions from the start date count for the gym plan; the home one and the earlier block do not.
         assertEquals(listOf("2026-11-09", "2026-11-11"), sessionsOfPlan(history, gym, start).map { it.date }.sorted())

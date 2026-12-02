@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The "Importar contactos" page. */
+/** The "Import contacts" page. */
 data class ImportUi(
     val loading: Boolean = true,
     val denied: Boolean = false,
@@ -140,9 +140,9 @@ class NetworkViewModel(private val app: PlatformContext) : ViewModel() {
         val added = peopleFromContacts(chosen, existing) { randomUuid() }
         if (added.isNotEmpty()) store.replaceAll(existing + added)
         val note = when (added.size) {
-            0 -> "Essas pessoas já estavam na rede."
-            1 -> "1 pessoa importada."
-            else -> "${added.size} pessoas importadas."
+            0 -> "Those people were already in your network."
+            1 -> "1 person imported."
+            else -> "${added.size} people imported."
         }
         _ui.update { it.copy(people = store.list(), page = "list", import = ImportUi(), note = note) }
     }

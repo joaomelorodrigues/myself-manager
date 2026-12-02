@@ -92,15 +92,15 @@ class CustomPlanShots {
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithTag("plan-editor").performScrollToNode(hasContentDescription("Opções de Treino B"))
-        rule.onNodeWithContentDescription("Opções de Treino B").performClick()
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasContentDescription("Options for Workout B"))
+        rule.onNodeWithContentDescription("Options for Workout B").performClick()
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         rule.onNodeWithTag("day-menu").assertExists()
-        rule.onNodeWithText("Duplicar treino").assertExists()
-        rule.onNodeWithText("Subir").assertExists()
-        rule.onNodeWithText("Descer").assertExists()
+        rule.onNodeWithText("Duplicate workout").assertExists()
+        rule.onNodeWithText("Move up").assertExists()
+        rule.onNodeWithText("Move down").assertExists()
         captureScreenRoboImage(File(dir, "my-plan-editor-menu.png"))
     }
 
@@ -119,16 +119,16 @@ class CustomPlanShots {
         rule.waitForIdle()
         val day = plan.days[1]
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("day-name-${day.id}"))
-        rule.onNodeWithTag("day-name-${day.id}").performTextReplacement("Pernas")
+        rule.onNodeWithTag("day-name-${day.id}").performTextReplacement("Legs")
         rule.waitForIdle()
         val draft = model.ui.value.draft!!
-        assertEquals("Pernas", draft.days[1].label)
+        assertEquals("Legs", draft.days[1].label)
         assertEquals(day.id, draft.days[1].id)
         assertEquals(plan.days.size, draft.days.size)
         assertTrue(model.ui.value.dirty)
-        rule.onNodeWithContentDescription("Opções de Pernas").assertExists()
+        rule.onNodeWithContentDescription("Options for Legs").assertExists()
         assertTrue(model.save())
-        assertEquals("Pernas", CustomPlanStore(app.filesPath).find(plan.id)!!.days[1].label)
+        assertEquals("Legs", CustomPlanStore(app.filesPath).find(plan.id)!!.days[1].label)
     }
 
     @Test
@@ -152,9 +152,9 @@ class CustomPlanShots {
         val model = PlanBuilderViewModel(app)
         model.editPlan()
         model.openPicker(plan.days[0].id)
-        model.setBodyPart("Peito")
-        model.setEquipment("Halteres")
-        val results = catalog.search(CatalogFilter(bodyPart = "Peito", equipment = "Halteres"))
+        model.setBodyPart("Chest")
+        model.setEquipment("Dumbbells")
+        val results = catalog.search(CatalogFilter(bodyPart = "Chest", equipment = "Dumbbells"))
         model.toggleSelected(results[1].id)
         model.toggleSelected(results[3].id)
         shot("catalog-filters", thumbs = 8) {
@@ -170,7 +170,7 @@ class CustomPlanShots {
         val model = PlanBuilderViewModel(app)
         model.editPlan()
         model.openPicker(plan.days[1].id)
-        model.setQuery("agachamento")
+        model.setQuery("squat")
         shot("catalog-search", thumbs = 6) {
             PlanEditor(model, onClose = {}, onSaved = {})
         }
@@ -181,7 +181,7 @@ class CustomPlanShots {
     fun exerciseScreen() {
         CustomPlanFixtures.installGifs(app, online = true)
         shot("catalog-exercise") {
-            CatalogExerciseDetail(catalog.byId("0047")!!, dayLabel = "Treino A", inDay = false, onAdd = {}, onClose = {})
+            CatalogExerciseDetail(catalog.byId("0047")!!, dayLabel = "Workout A", inDay = false, onAdd = {}, onClose = {})
         }
     }
 
@@ -191,7 +191,7 @@ class CustomPlanShots {
         CustomPlanFixtures.installGifs(app, online = false)
         val exercise = catalog.byId("0534")!!
         shot("catalog-exercise-offline", thumbs = 1, waitFor = "gif-offline") {
-            CatalogExerciseDetail(exercise, dayLabel = "Treino B", inDay = false, onAdd = {}, onClose = {})
+            CatalogExerciseDetail(exercise, dayLabel = "Workout B", inDay = false, onAdd = {}, onClose = {})
         }
     }
 

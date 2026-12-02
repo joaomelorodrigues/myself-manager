@@ -4,6 +4,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -53,7 +54,7 @@ class PickerScrollTest {
         CustomPlanRegistry.clear()
     }
 
-    /** The editor on a saved plan of three days ("Treino A", "Treino B", "Treino C"). */
+    /** The editor on a saved plan of three days ("Workout A", "Workout B", "Workout C"). */
     private fun openEditor(): PlanBuilderViewModel {
         val plan = CustomPlanFixtures.plan(catalog).also { CustomPlanStore(app.filesPath).save(it) }
         val model = PlanBuilderViewModel(app)
@@ -76,7 +77,7 @@ class PickerScrollTest {
     @Test
     fun closingAnExercisesPageKeepsThePlaceInTheCatalogue() {
         openEditor()
-        openPicker("Treino A")
+        openPicker("Workout A")
         val far = catalog.search(CatalogFilter())[60]
         rule.onNodeWithTag("catalog-list").performScrollToIndex(60)
         settle()
@@ -84,7 +85,7 @@ class PickerScrollTest {
 
         rule.onNodeWithTag("catalog-${far.id}").tap()
         rule.onNodeWithTag("catalog-detail").assertExists()
-        rule.onNodeWithContentDescription("Fechar").tap()
+        rule.onNodeWithContentDescription("Close").tap()
 
         rule.onNodeWithTag("catalog-detail").assertDoesNotExist()
         rule.onNodeWithTag("catalog-${far.id}").assertIsDisplayed()
@@ -93,45 +94,45 @@ class PickerScrollTest {
     @Test
     fun theChipsStayWhereTheyWereScrolledTo() {
         openEditor()
-        openPicker("Treino A")
+        openPicker("Workout A")
         val lastMuscle = catalog.targetOptions(CatalogFilter()).last().label
-        rule.onNodeWithTag("filter-musculo").performScrollToNode(hasText(lastMuscle))
+        rule.onNodeWithTag("filter-muscle").performScrollToNode(hasText(lastMuscle))
         settle()
-        rule.onNodeWithText(lastMuscle).assertIsDisplayed()
+        rule.onNode(inRow("filter-muscle", lastMuscle)).assertIsDisplayed()
 
         val first = catalog.search(CatalogFilter()).first()
         rule.onNodeWithTag("catalog-${first.id}").tap()
-        rule.onNodeWithContentDescription("Fechar").tap()
+        rule.onNodeWithContentDescription("Close").tap()
 
-        rule.onNodeWithText(lastMuscle).assertIsDisplayed()
+        rule.onNode(inRow("filter-muscle", lastMuscle)).assertIsDisplayed()
     }
 
     @Test
     fun aNewFilterStillStartsAtTheTop() {
         openEditor()
-        openPicker("Treino A")
+        openPicker("Workout A")
         val far = catalog.search(CatalogFilter())[60]
         rule.onNodeWithTag("catalog-list").performScrollToIndex(60)
         settle()
         rule.onNodeWithTag("catalog-${far.id}").tap()
-        rule.onNodeWithContentDescription("Fechar").tap()
+        rule.onNodeWithContentDescription("Close").tap()
 
-        rule.onNodeWithTag("filter-zona").performScrollToNode(hasText("Peito"))
-        rule.onNodeWithText("Peito").tap()
-        val firstChest = catalog.search(CatalogFilter(bodyPart = "Peito")).first()
+        rule.onNodeWithTag("filter-body").performScrollToNode(hasText("Chest"))
+        rule.onNode(inRow("filter-body", "Chest")).tap()
+        val firstChest = catalog.search(CatalogFilter(bodyPart = "Chest")).first()
         rule.onNodeWithTag("catalog-${firstChest.id}").assertIsDisplayed()
     }
 
     @Test
     fun theCatalogueOpensAtTheTopEachTime() {
         val model = openEditor()
-        openPicker("Treino A")
+        openPicker("Workout A")
         rule.onNodeWithTag("catalog-list").performScrollToIndex(60)
         settle()
         model.closePicker()
         settle()
 
-        openPicker("Treino A")
+        openPicker("Workout A")
         val first = catalog.search(CatalogFilter()).first()
         rule.onNodeWithTag("catalog-${first.id}").assertIsDisplayed()
     }
@@ -139,13 +140,16 @@ class PickerScrollTest {
     @Test
     fun comingBackFromTheCatalogueKeepsThePlaceInTheEditor() {
         val model = openEditor()
-        openPicker("Treino C")
+        openPicker("Workout C")
         model.closePicker()
         settle()
 
         rule.onNodeWithTag("exercise-picker").assertDoesNotExist()
-        rule.onNodeWithTag("add-to-Treino C").assertIsDisplayed()
+        rule.onNodeWithTag("add-to-Workout C").assertIsDisplayed()
     }
+
+    /** The chip [label] of one filter row: "Chest" is both an area and a muscle. */
+    private fun inRow(row: String, label: String) = hasText(label) and hasAnyAncestor(hasTestTag(row))
 
     private fun settle() {
         Snapshot.sendApplyNotifications()

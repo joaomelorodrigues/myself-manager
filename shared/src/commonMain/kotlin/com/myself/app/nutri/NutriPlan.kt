@@ -2,7 +2,7 @@ package com.myself.app.nutri
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.formatFixed
 import com.myself.app.platform.plusDays
 import com.myself.app.workout.WorkoutSession
 import com.myself.app.workout.findProgram
@@ -160,24 +160,35 @@ fun NutriPlan.recipe(id: String): NutriRecipe? = recipes.firstOrNull { it.id == 
 
 fun NutriPlan.day(code: String): NutriDay? = weekPlan.firstOrNull { it.day == code }
 
-fun dayCode(date: LocalDate): String = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")[date.dayOfWeek.isoDayNumber - 1]
+/**
+ * The plan document's day codes, Monday first. They are the document's own format (it is
+ * written in Portuguese), not UI text: [dayCodeLabel] gives the name shown.
+ */
+val PLAN_DAY_CODES = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 
+private val SHORT_WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+fun dayCode(date: LocalDate): String = PLAN_DAY_CODES[date.dayOfWeek.isoDayNumber - 1]
+
+/** The short weekday shown for a plan day code ("Mon" for the first day); an unknown code as it is. */
+fun dayCodeLabel(code: String): String = SHORT_WEEKDAYS.getOrNull(PLAN_DAY_CODES.indexOf(code)) ?: code
+
+/** The label shown for a meal slot. The slots are the plan document's keys, in its Portuguese. */
 fun slotLabel(slot: String): String = when (slot) {
-    "pequeno-almoço" -> "Pequeno-almoço"
-    "almoço" -> "Almoço"
-    "lanche" -> "Lanche"
-    "jantar" -> "Jantar"
-    "ceia" -> "Ceia"
+    "pequeno-almoço" -> "Breakfast"
+    "almoço" -> "Lunch"
+    "lanche" -> "Snack"
+    "jantar" -> "Dinner"
+    "ceia" -> "Supper"
     else -> slot.replaceFirstChar { it.uppercase() }
 }
 
 /**
- * The weekdays of [today]'s week with a finished gym workout ("Seg", "Qua"…). No weekday is a
- * training day any more, so these are the days you trained. Easy zone-2 cardio and a walk in
- * place of the workout are not gym days.
+ * The weekdays of [today]'s week with a finished gym workout, as plan day codes ([PLAN_DAY_CODES]).
+ * No weekday is a training day any more, so these are the days you trained. Easy zone-2 cardio
+ * and a walk in place of the workout are not gym days.
  */
 fun gymDayCodes(sessions: List<WorkoutSession>, today: LocalDate): Set<String> {
-    val names = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
     val monday = today.plusDays(1 - today.dayOfWeek.isoDayNumber)
     val sunday = monday.plusDays(6)
     return sessions.mapNotNull { session ->
@@ -185,7 +196,7 @@ fun gymDayCodes(sessions: List<WorkoutSession>, today: LocalDate): Set<String> {
         val date = runCatching { LocalDate.parse(session.date) }.getOrNull() ?: return@mapNotNull null
         if (date < monday || date > sunday) return@mapNotNull null
         val day = findProgram(session.planId)?.days?.firstOrNull { it.id == session.day }
-        if (day?.zone2 == true || session.day == "Z") null else names[date.dayOfWeek.isoDayNumber - 1]
+        if (day?.zone2 == true || session.day == "Z") null else dayCode(date)
     }.toSet()
 }
 
@@ -230,5 +241,5 @@ fun scaled(recipe: NutriRecipe, servings: Double) = PerServing(
 fun qtyText(qty: Double?, unit: String): String = when {
     qty == null -> unit
     qty % 1.0 == 0.0 -> "${qty.toInt()} $unit"
-    else -> "${formatFixedPt(qty, 1)} $unit"
+    else -> "${formatFixed(qty, 1)} $unit"
 }

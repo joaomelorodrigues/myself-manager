@@ -59,9 +59,9 @@ class SessionInputTest {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private val bench = WearExercise(id = "0025", name = "Supino com barra", reps = "8–10", restSeconds = 120, sets = List(3) { WearSet(60.0, 10) })
-    private val row = WearExercise(id = "0293", name = "Remada com halteres", reps = "10–12", restSeconds = 90, sets = List(3) { WearSet(22.0, 12) })
-    private val day = WearDay("UA", "Treino A", exercises = listOf(bench, row))
+    private val bench = WearExercise(id = "0025", name = "Bench press", reps = "8–10", restSeconds = 120, sets = List(3) { WearSet(60.0, 10) })
+    private val row = WearExercise(id = "0293", name = "Dumbbell row", reps = "10–12", restSeconds = 90, sets = List(3) { WearSet(22.0, 12) })
+    private val day = WearDay("UA", "Workout A", exercises = listOf(bench, row))
     private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "my-1", days = listOf(day))
     private var current by mutableStateOf(startWorkout(plan, day, "2026-11-25", "2026-11-25T18:00:00+00:00"))
 
@@ -111,14 +111,14 @@ class SessionInputTest {
         openTheWorkout()
         compose.onRoot().performTouchInput { swipeRight() }
         compose.waitForIdle()
-        compose.onNodeWithText("Terminar treino").assertIsDisplayed()
+        compose.onNodeWithText("Finish workout").assertIsDisplayed()
         // The second exercise, without doing the first.
-        compose.onNodeWithText("Remada com halteres").performClick()
+        compose.onNodeWithText("Dumbbell row").performClick()
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         assertEquals(1, current.current)
-        compose.onNodeWithText("Feito").assertIsDisplayed()
-        compose.onNodeWithText("Série 1/3 · alvo 10–12").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertIsDisplayed()
+        compose.onNodeWithText("Set 1/3 · target 10–12").assertIsDisplayed()
         compose.onRoot().performRotaryScrollInput { rotateToScrollVertically(click) }
         compose.waitForIdle()
         assertEquals(listOf(1), reps)
@@ -129,9 +129,9 @@ class SessionInputTest {
         openTheWorkout()
         compose.onRoot().performTouchInput { swipeRight() }
         compose.waitForIdle()
-        compose.onNodeWithText("Terminar treino").performClick()
+        compose.onNodeWithText("Finish workout").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Faltam 6 séries. O que fizeste fica guardado.").assertIsDisplayed()
+        compose.onNodeWithText("6 sets left. What you did is saved.").assertIsDisplayed()
         assertEquals(0, finished)
     }
 

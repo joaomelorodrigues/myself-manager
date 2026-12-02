@@ -66,7 +66,7 @@ import com.myself.app.ui.theme.TextPrimary
 
 /**
  * Today. The workout lives in Workout; here only the week's trained days show ([week], left out
- * when empty) and the workout joins "O teu dia" once started.
+ * when empty) and the workout joins "Your day" once started.
  */
 @Composable
 fun HomeScreen(
@@ -78,7 +78,7 @@ fun HomeScreen(
     onHealth: () -> Unit = {},
     next: NextMeal? = null,
     onMeal: () -> Unit = {},
-    mindNote: String = "Sessão do dia",
+    mindNote: String = "Today's session",
     onMind: () -> Unit = {},
     dayRows: List<DayRow> = emptyList(),
     nasAlert: String? = null,
@@ -108,7 +108,7 @@ fun HomeScreen(
                 onClick = onSettings,
                 modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
             ) {
-                Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Definições", tint = TextPrimary)
+                Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = TextPrimary)
             }
         }
         nasAlert?.let { NasAlertPill(it, onSettings) }
@@ -116,7 +116,7 @@ fun HomeScreen(
         YourDay(dayRows)
         next?.let { meal ->
             HomeItem(
-                label = "Próxima refeição",
+                label = "Next meal",
                 title = meal.title,
                 detail = meal.meta,
                 onClick = onMeal,
@@ -137,16 +137,16 @@ fun HomeScreen(
         tasks?.let { TasksItem(it, onTasks, onTask, onTaskDone) }
         network?.let { NetworkItem(it, onNetwork, onPerson, onContacted) }
         HomeItem(
-            label = "Mente",
+            label = "Mind",
             title = mindNote.substringBefore(" · "),
             detail = mindNote.substringAfter(" · ", "").ifBlank { null },
             onClick = onMind,
             leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
         )
         HomeItem(
-            label = "Saúde",
-            title = if (todayVitals.sleep == "—" && todayVitals.steps == "—") "Sem dados de hoje" else "Sono ${todayVitals.sleep} · ${todayVitals.steps} passos",
-            detail = if (todayVitals.protein == "—") "Sono, passos, coração e corpo" else "Proteína ${todayVitals.protein}",
+            label = "Health",
+            title = if (todayVitals.sleep == "—" && todayVitals.steps == "—") "No data today" else "Sleep ${todayVitals.sleep} · ${todayVitals.steps} steps",
+            detail = if (todayVitals.protein == "—") "Sleep, steps, heart and body" else "Protein ${todayVitals.protein}",
             onClick = onHealth,
             leading = { HomeIcon(Res.drawable.ic_health, com.myself.app.ui.theme.HeartStart) },
         )
@@ -212,9 +212,9 @@ private fun YourDay(items: List<DayRow>) {
     val done = items.count { it.done }
     val pct = if (items.isEmpty()) null else done * 100 / items.size
     HomeItem(
-        label = "O teu dia",
-        title = if (items.isEmpty()) "Nada planeado" else "$done de ${items.size} feitos",
-        detail = if (items.isEmpty()) null else if (open) "toca para fechar" else "toca para ver",
+        label = "Your day",
+        title = if (items.isEmpty()) "Nothing planned" else "$done of ${items.size} done",
+        detail = if (items.isEmpty()) null else if (open) "tap to close" else "tap to see",
         onClick = { open = !open },
         leading = {
             val progress = if (items.isEmpty()) 0f else done.toFloat() / items.size
@@ -243,7 +243,7 @@ private fun YourDay(items: List<DayRow>) {
                                 Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Lime else Color.White.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Feito", tint = Ink, modifier = Modifier.size(14.dp))
+                                if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Done", tint = Ink, modifier = Modifier.size(14.dp))
                             }
                             Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -266,7 +266,7 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .semantics { contentDescription = "O NAS precisa de ti. $message Abrir Definições" },
+            .semantics { contentDescription = "The NAS needs you. $message Open Settings" },
     ) {
         Row(
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -275,7 +275,7 @@ private fun NasAlertPill(message: String, onOpen: () -> Unit) {
         ) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(com.myself.app.ui.theme.HeartStart))
             Column(Modifier.weight(1f)) {
-                Text("O NAS precisa de ti", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleSmall)
+                Text("The NAS needs you", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleSmall)
                 Text(message, color = Color(0xFFFFD2C8).copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text("›", color = Color(0xFFFFD2C8), style = MaterialTheme.typography.titleLarge)
@@ -296,11 +296,11 @@ private fun NetworkItem(network: NetworkToday, onNetwork: () -> Unit, onPerson: 
     val first = network.due.firstOrNull()
     val others = network.due.size - 1
     HomeItem(
-        label = if (first != null) "Rede · voltar a falar" else "Rede",
-        title = first?.name ?: "Em dia com toda a gente",
+        label = if (first != null) "Network · get back in touch" else "Network",
+        title = first?.name ?: "Up to date with everyone",
         detail = first?.let {
-            "Último contacto ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
-        } ?: "Ninguém há mais de um mês sem notícias",
+            "Last contact ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
+        } ?: "No one left without news for over a month",
         onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
         modifier = Modifier.testTag("home-network"),
         leading = { HomeIcon(Res.drawable.ic_network, Violet) },
@@ -310,7 +310,7 @@ private fun NetworkItem(network: NetworkToday, onNetwork: () -> Unit, onPerson: 
                     onClick = { onContacted(person.personId) },
                     shape = CircleShape,
                     color = Violet.copy(alpha = 0.18f),
-                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Falei hoje com ${person.name}" },
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Talked to ${person.name} today" },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Violet, modifier = Modifier.size(20.dp))
@@ -336,15 +336,15 @@ private fun TasksItem(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> 
     val others = card.due.size - 1
     HomeItem(
         label = when {
-            first == null -> "Tarefas"
-            first.late -> "Tarefas · em atraso"
-            else -> "Tarefas · para hoje"
+            first == null -> "Tasks"
+            first.late -> "Tasks · overdue"
+            else -> "Tasks · for today"
         },
-        title = first?.let { it.name.ifBlank { "Sem nome" } } ?: "Nada para hoje",
+        title = first?.let { it.name.ifBlank { "Untitled" } } ?: "Nothing for today",
         detail = when {
-            first != null && others > 0 -> "Mais $others para hoje"
-            card.open == 1 -> "1 tarefa por fazer"
-            else -> "${card.open} tarefas por fazer"
+            first != null && others > 0 -> "$others more for today"
+            card.open == 1 -> "1 task to do"
+            else -> "${card.open} tasks to do"
         },
         onClick = { if (first != null) onTask(first.id) else onTasks() },
         modifier = Modifier.testTag("home-tasks"),
@@ -355,7 +355,7 @@ private fun TasksItem(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> 
                     onClick = { onDone(task.id) },
                     shape = CircleShape,
                     color = TaskStart.copy(alpha = 0.18f),
-                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Concluir ${task.name}" },
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Complete ${task.name}" },
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = TaskStart, modifier = Modifier.size(20.dp))

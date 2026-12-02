@@ -56,7 +56,7 @@ fun shownContacts(state: ImportUi): List<PhoneContact> {
     }
 }
 
-/** "Importar contactos": pick people from the phone's address book into Network. */
+/** "Import contacts": pick people from the phone's address book into Network. */
 @Composable
 fun ContactImportScreen(
     state: ImportUi,
@@ -77,16 +77,16 @@ fun ContactImportScreen(
     val shown = remember(state, people) { shownContacts(state) }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Importar contactos", color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            Text("Import contacts", color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
         when {
             state.denied -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 EmptyState(
-                    "Sem acesso aos contactos",
-                    "Para escolher pessoas da agenda, o Myself precisa de ler os contactos. Nada sai do telemóvel.",
+                    "No access to contacts",
+                    "To pick people from your address book, Myself needs to read your contacts. Nothing leaves the phone.",
                     icon = Res.drawable.ic_network,
-                    action = "Pedir acesso",
+                    action = "Ask for access",
                     onAction = ask,
                 )
             }
@@ -94,7 +94,7 @@ fun ContactImportScreen(
                 CircularProgressIndicator(color = Violet)
             }
             state.contacts.isEmpty() -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                EmptyState("Agenda vazia", "Não há contactos com telefone ou email neste telemóvel.", icon = Res.drawable.ic_network)
+                EmptyState("No contacts", "There are no contacts with a phone number or email on this phone.", icon = Res.drawable.ic_network)
             }
             else -> {
                 OutlinedTextField(
@@ -103,7 +103,7 @@ fun ContactImportScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
-                    label = { Text("Procurar") },
+                    label = { Text("Search") },
                 )
                 if (PhoneContacts.detectsWhatsApp && state.contacts.any { it.hasWhatsApp }) {
                     Row(
@@ -112,7 +112,7 @@ fun ContactImportScreen(
                             .toggleable(value = state.whatsOnly, role = Role.Switch, onValueChange = onWhatsOnly),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Só quem tem WhatsApp", color = TextPrimary, modifier = Modifier.weight(1f))
+                        Text("Only people on WhatsApp", color = TextPrimary, modifier = Modifier.weight(1f))
                         Switch(
                             checked = state.whatsOnly,
                             onCheckedChange = null,
@@ -121,10 +121,10 @@ fun ContactImportScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${shown.size} contactos", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    Text(if (shown.size == 1) "1 contact" else "${shown.size} contacts", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onToggleAll(shown) }) {
                         val open = shown.filterNot { alreadyInNetwork(it, people) }
-                        Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "Nenhum" else "Todos", color = Violet)
+                        Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "None" else "All", color = Violet)
                     }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -154,7 +154,7 @@ fun ContactImportScreen(
                                 }
                             }
                             when {
-                                inNetwork -> Text("Já na rede", color = Muted, style = MaterialTheme.typography.labelSmall)
+                                inNetwork -> Text("Already in network", color = Muted, style = MaterialTheme.typography.labelSmall)
                                 contact.hasWhatsApp -> AccentChip("WhatsApp", Violet)
                             }
                         }
@@ -166,7 +166,7 @@ fun ContactImportScreen(
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     val count = state.selected.size
-                    Text(if (count == 0) "Escolhe quem importar" else "Importar $count", style = MaterialTheme.typography.titleMedium)
+                    Text(if (count == 0) "Choose who to import" else "Import $count", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }

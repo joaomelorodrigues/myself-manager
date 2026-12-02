@@ -19,14 +19,14 @@ class NasAlertTest {
     @Test
     fun aRejectedPasswordNeedsThePerson() {
         assertEquals(
-            "O NAS não aceitou o nome ou a palavra-passe.",
+            "The NAS didn't accept the username or password.",
             nasAlert(configured = true, lastError = "Synology login failed: wrong username or password", otpNeeded = false),
         )
     }
 
     @Test
     fun aPendingCodeNeedsThePersonEvenWithoutAnError() {
-        assertEquals("O NAS pediu o código do autenticador.", nasAlert(configured = true, lastError = null, otpNeeded = true))
+        assertEquals("The NAS asked for the authenticator code.", nasAlert(configured = true, lastError = null, otpNeeded = true))
     }
 
     @Test
@@ -61,10 +61,10 @@ class NasAlertTest {
 
     @Test
     fun theSameProblemIsOnlyNotifiedOnce() {
-        val alert = "O NAS não aceitou o nome ou a palavra-passe."
+        val alert = "The NAS did not accept the name or password."
         assertTrue(shouldNotifyNas(before = null, after = alert))
         assertFalse(shouldNotifyNas(before = alert, after = alert))
         assertFalse(shouldNotifyNas(before = alert, after = null))
-        assertTrue(shouldNotifyNas(before = "O NAS pediu o código do autenticador.", after = alert))
+        assertTrue(shouldNotifyNas(before = "The NAS asked for the authenticator code.", after = alert))
     }
 }

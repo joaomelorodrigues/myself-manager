@@ -28,7 +28,7 @@ import com.myself.app.platform.epochDayToDate
 import com.myself.app.platform.toEpochDay
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_event
-import com.myself.app.ui.ptShortDate
+import com.myself.app.ui.shortDate
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
@@ -40,11 +40,11 @@ private fun LocalDate.pickerMillis(): Long = toEpochDay() * DAY_MILLIS
 private fun pickerDate(millis: Long): LocalDate = epochDayToDate(millis.floorDiv(DAY_MILLIS))
 
 /**
- * Calendar dialog with Portuguese buttons.
+ * Calendar dialog with our own button labels.
  *
  * @param shownMonth month to open on when nothing is chosen yet (a birth date starts decades back).
  * @param latest last day that can be chosen, e.g. today for a birth date.
- * @param onClear when set, a "Limpar" button removes the date.
+ * @param onClear when set, a "Clear" button removes the date.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,9 +88,9 @@ fun DateDialog(
                     TextButton(onClick = {
                         onClear()
                         onDismiss()
-                    }) { Text("Limpar") }
+                    }) { Text("Clear") }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancelar") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
             }
         },
     ) {
@@ -103,7 +103,7 @@ fun DateDialog(
 
 /**
  * Read-only field that opens [DateDialog]. The value stays an ISO date (`1990-01-31`),
- * shown as "31 jan 1990". Text that isn't a valid date (from older versions) is shown
+ * shown as "31 Jan 1990". Text that isn't a valid date (from older versions) is shown
  * as it is until a day is picked.
  */
 @Composable
@@ -119,7 +119,7 @@ fun DateField(
     val date = remember(value) { runCatching { LocalDate.parse(value.trim()) }.getOrNull() }
     Box(modifier) {
         OutlinedTextField(
-            value = date?.let { ptShortDate(it) } ?: value,
+            value = date?.let { shortDate(it) } ?: value,
             onValueChange = {},
             readOnly = true,
             singleLine = true,
@@ -131,7 +131,7 @@ fun DateField(
         Box(
             Modifier
                 .matchParentSize()
-                .clickable(role = Role.Button, onClickLabel = "Escolher $label") { open = true },
+                .clickable(role = Role.Button, onClickLabel = "Choose $label") { open = true },
         )
     }
     if (open) {

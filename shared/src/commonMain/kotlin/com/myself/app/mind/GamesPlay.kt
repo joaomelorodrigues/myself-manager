@@ -92,12 +92,12 @@ internal enum class Step { SHOW, BUILD, REVEAL, NEXT }
 private const val RAIN_ASK_MS = 8000L
 
 // ---------------------------------------------------------------------------------------------
-// Tom certo
+// True colour
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun TomPlay(session: GameSession) {
-    var round by remember { mutableStateOf(tomRound(session.run.level, session.random)) }
+internal fun TonePlay(session: GameSession) {
+    var round by remember { mutableStateOf(toneRound(session.run.level, session.random)) }
     var turn by remember { mutableIntStateOf(0) }
     var step by remember { mutableStateOf(Step.SHOW) }
     var guess by remember { mutableStateOf(round.start) }
@@ -109,7 +109,7 @@ internal fun TomPlay(session: GameSession) {
             session.finish()
         } else {
             // Straight into the next round's first step: the new round is never drawn as a reveal.
-            round = tomRound(session.run.level, session.random)
+            round = toneRound(session.run.level, session.random)
             guess = round.start
             step = Step.SHOW
             turn++
@@ -127,7 +127,7 @@ internal fun TomPlay(session: GameSession) {
             advance()
         }
     }
-    TomBoard(
+    ToneBoard(
         round = round,
         guess = guess,
         step = step,
@@ -138,7 +138,7 @@ internal fun TomPlay(session: GameSession) {
             if (step == Step.BUILD) {
                 val accuracy = colourAccuracy(round.target, guess)
                 step = Step.REVEAL
-                session.scoreAccuracy(accuracy, "ΔE ${ptDecimal(deltaE(round.target, guess))}", Recap.Colour(round.target, guess, accuracy))
+                session.scoreAccuracy(accuracy, "ΔE ${oneDecimal(deltaE(round.target, guess))}", Recap.Colour(round.target, guess, accuracy))
             }
         },
         onContinue = { advance() },
@@ -146,8 +146,8 @@ internal fun TomPlay(session: GameSession) {
 }
 
 @Composable
-internal fun TomBoard(
-    round: TomRound,
+internal fun ToneBoard(
+    round: ToneRound,
     guess: Hsv,
     step: Step,
     feedback: Feedback?,
@@ -160,11 +160,11 @@ internal fun TomBoard(
         if (step == Step.SHOW) DrainBar(turn, round.memorizeMs, running = true, accent = Lilac) else Gap(8.dp)
         PromptSlot(
             when (step) {
-                Step.SHOW -> "Fixa esta cor."
+                Step.SHOW -> "Memorise this colour."
                 Step.BUILD -> when (round.dials.size) {
-                    1 -> "Refaz a cor: só o tom muda."
-                    2 -> "Refaz a cor: tom e intensidade."
-                    else -> "Refaz a cor: tom, intensidade e brilho."
+                    1 -> "Make the colour again: only the hue changes."
+                    2 -> "Make the colour again: hue and intensity."
+                    else -> "Make the colour again: hue, intensity and brightness."
                 }
                 else -> ""
             },
@@ -188,18 +188,18 @@ internal fun TomBoard(
             when (step) {
                 Step.SHOW -> Box(
                     swatch.shadow(28.dp, CircleShape, ambientColor = target, spotColor = target).clip(CircleShape).background(target)
-                        .semantics { contentDescription = "Cor a memorizar" },
+                        .semantics { contentDescription = "Colour to memorise" },
                 )
                 Step.BUILD -> Box(
                     swatch.shadow(28.dp, CircleShape, ambientColor = mine, spotColor = mine).clip(CircleShape).background(mine)
                         .border(3.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                        .semantics { contentDescription = "A tua cor" },
+                        .semantics { contentDescription = "Your colour" },
                 )
                 else -> Box(swatch, contentAlignment = Alignment.Center) {
                     SplitSwatch(target, mine, Modifier.fillMaxSize())
                     Row(Modifier.fillMaxWidth()) {
-                        Text("A cor", color = onTint(target), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                        Text("A tua", color = onTint(mine), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text("Target", color = onTint(target), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                        Text("Yours", color = onTint(mine), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -208,13 +208,13 @@ internal fun TomBoard(
             Step.BUILD -> {
                 round.dials.forEach { dial ->
                     when (dial) {
-                        Dial.HUE -> ColourSlider("Tom", guess.h / 360f, hueTrack(guess), mine(guess), { onGuess(guess.copy(h = (it * 360f).coerceAtMost(359.9f))) })
-                        Dial.SAT -> ColourSlider("Intensidade", guess.s, satTrack(guess), mine(guess), { onGuess(guess.copy(s = it)) })
-                        Dial.VAL -> ColourSlider("Brilho", guess.v, valTrack(guess), mine(guess), { onGuess(guess.copy(v = it)) })
+                        Dial.HUE -> ColourSlider("Hue", guess.h / 360f, hueTrack(guess), mine(guess), { onGuess(guess.copy(h = (it * 360f).coerceAtMost(359.9f))) })
+                        Dial.SAT -> ColourSlider("Intensity", guess.s, satTrack(guess), mine(guess), { onGuess(guess.copy(s = it)) })
+                        Dial.VAL -> ColourSlider("Brightness", guess.v, valTrack(guess), mine(guess), { onGuess(guess.copy(v = it)) })
                     }
                 }
-                GlowButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Confirmar")) {
-                    Text("Confirmar", style = MaterialTheme.typography.titleMedium)
+                GlowButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Confirm")) {
+                    Text("Confirm", style = MaterialTheme.typography.titleMedium)
                 }
             }
             Step.REVEAL -> ContinueHint(onContinue)
@@ -258,7 +258,7 @@ internal fun OddOneOutPlay(session: GameSession) {
         // Only this round's timer may end this round, even if the next round started in the same instant.
         if (step == Step.BUILD && turn == mine) {
             step = Step.REVEAL
-            session.miss(missVerdict(Miss.TIMEOUT), "Era o do anel.")
+            session.miss(missVerdict(Miss.TIMEOUT), "It was the ringed one.")
         }
     }
     LaunchedEffect(step) {
@@ -273,9 +273,9 @@ internal fun OddOneOutPlay(session: GameSession) {
         step = Step.REVEAL
         val left = (1f - started.elapsedNow().inWholeMilliseconds / (board.seconds * 1000f)).coerceIn(0f, 1f)
         if (index == board.oddIndex) {
-            session.hit(oddOneOutPoints(board.level, left), hitVerdict(left, session.run.streak + 1, session.run.played), "ΔE ${ptDecimal(board.deltaE)}")
+            session.hit(oddOneOutPoints(board.level, left), hitVerdict(left, session.run.streak + 1, session.run.played), "ΔE ${oneDecimal(board.deltaE)}")
         } else {
-            session.miss(missVerdict(Miss.WRONG), "Era o do anel.")
+            session.miss(missVerdict(Miss.WRONG), "It was the ringed one.")
         }
     }
 }
@@ -292,7 +292,7 @@ internal fun OddOneOutBoardView(
 ) {
     Column(gamePage(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         DrainBar(turn, board.seconds * 1000L, running = step == Step.BUILD, accent = Lime)
-        PromptSlot(if (step == Step.BUILD) "Toca no quadrado diferente." else "", feedback)
+        PromptSlot(if (step == Step.BUILD) "Tap the square that is different." else "", feedback)
         BoxWithConstraints(Modifier.fillMaxWidth().wiggle(shake).semantics { mindAnswer = "${board.oddIndex + 1}" }) {
             val side = board.side
             val gap = if (side >= 5) 6.dp else 8.dp
@@ -370,7 +370,7 @@ private fun OddOneOutTile(
                 },
             )
             .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
-            .semantics { contentDescription = "Quadrado ${index + 1}" },
+            .semantics { contentDescription = "Square ${index + 1}" },
     )
 }
 
@@ -415,7 +415,7 @@ internal fun RainPlay(session: GameSession) {
         MindPace.hold(RAIN_ASK_MS)
         if (step == Step.BUILD && turn == mine) {
             step = Step.REVEAL
-            session.miss(missVerdict(Miss.TIMEOUT), "Eram ${round.answer}.")
+            session.miss(missVerdict(Miss.TIMEOUT), "There were ${round.answer}.")
         }
     }
     LaunchedEffect(step) {
@@ -429,10 +429,10 @@ internal fun RainPlay(session: GameSession) {
         picked = n
         step = Step.REVEAL
         if (n == round.answer) {
-            session.hit(rainPoints(round.level), hitVerdict(null, session.run.streak + 1, session.run.played), "Eram $n.")
+            session.hit(rainPoints(round.level), hitVerdict(null, session.run.streak + 1, session.run.played), "There were $n.")
         } else {
             val close = abs(n - round.answer) <= 1
-            session.miss(missVerdict(if (close) Miss.CLOSE else Miss.WRONG), "Eram ${round.answer}.")
+            session.miss(missVerdict(if (close) Miss.CLOSE else Miss.WRONG), "There were ${round.answer}.")
         }
     }
 }
@@ -453,8 +453,8 @@ internal fun RainBoardView(
         if (step == Step.BUILD) DrainBar(turn, RAIN_ASK_MS, running = true, accent = BodyStart) else Gap(8.dp)
         PromptSlot(
             when (step) {
-                Step.SHOW -> if (rings) "Conta só os pontos cheios." else "Conta os pontos que caem."
-                Step.BUILD -> if (rings) "Quantos pontos cheios?" else "Quantos pontos caíram?"
+                Step.SHOW -> if (rings) "Count only the solid dots." else "Count the dots as they fall."
+                Step.BUILD -> if (rings) "How many solid dots?" else "How many dots fell?"
                 else -> ""
             },
             feedback,
@@ -528,7 +528,7 @@ private fun DropDot(drop: Drop, size: Dp, width: Dp, height: Dp, animate: Boolea
 
 @Composable
 private fun OptionButton(label: String, fill: Color, enabled: Boolean, visible: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val shown by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "opcao")
+    val shown by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "option")
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -542,7 +542,7 @@ private fun OptionButton(label: String, fill: Color, enabled: Boolean, visible: 
                 scaleY = 0.7f + 0.3f * shown
             }
             .border(1.dp, Hairline, RoundedCornerShape(22.dp))
-            .testTag("Opção $label"),
+            .testTag("Option $label"),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = onTint(fill), style = MaterialTheme.typography.titleLarge)
@@ -551,13 +551,13 @@ private fun OptionButton(label: String, fill: Color, enabled: Boolean, visible: 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Eco
+// Echo
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun EcoPlay(session: GameSession) {
-    var chain by remember { mutableStateOf(ecoChain(ecoLength(session.run.level), ecoPads(session.run.level), session.random)) }
-    var pads by remember { mutableIntStateOf(ecoPads(session.run.level)) }
+internal fun EchoPlay(session: GameSession) {
+    var chain by remember { mutableStateOf(echoChain(echoLength(session.run.level), echoPads(session.run.level), session.random)) }
+    var pads by remember { mutableIntStateOf(echoPads(session.run.level)) }
     var turn by remember { mutableIntStateOf(0) }
     var step by remember { mutableStateOf(Step.SHOW) }
     var lit by remember { mutableStateOf<Int?>(null) }
@@ -573,8 +573,8 @@ internal fun EcoPlay(session: GameSession) {
             session.finish()
         } else {
             val level = session.run.level
-            pads = ecoPads(level)
-            chain = ecoChain(ecoLength(level), pads, session.random)
+            pads = echoPads(level)
+            chain = echoChain(echoLength(level), pads, session.random)
             input = emptyList()
             wrong = null
             played = 0
@@ -594,9 +594,9 @@ internal fun EcoPlay(session: GameSession) {
             lit = pad
             played++
             session.fx.pad(pad)
-            MindPace.hold(ecoOnMs(level))
+            MindPace.hold(echoOnMs(level))
             lit = null
-            MindPace.hold(ecoGapMs(level))
+            MindPace.hold(echoGapMs(level))
         }
         step = Step.BUILD
     }
@@ -612,7 +612,7 @@ internal fun EcoPlay(session: GameSession) {
             flash = null
         }
     }
-    EcoBoardView(
+    EchoBoardView(
         chain = chain,
         pads = pads,
         step = step,
@@ -623,7 +623,7 @@ internal fun EcoPlay(session: GameSession) {
         feedback = session.feedback,
         shake = session.shake,
     ) { pad ->
-        if (step != Step.BUILD) return@EcoBoardView
+        if (step != Step.BUILD) return@EchoBoardView
         session.fx.pad(pad)
         flash = pad to ((flash?.second ?: 0) + 1)
         val next = input + pad
@@ -631,18 +631,18 @@ internal fun EcoPlay(session: GameSession) {
         if (pad != chain[next.size - 1]) {
             wrong = pad
             step = Step.REVEAL
-            session.miss(missVerdict(Miss.ORDER), "A tecla certa pisca.")
-            return@EcoBoardView
+            session.miss(missVerdict(Miss.ORDER), "The right key flashes.")
+            return@EchoBoardView
         }
         if (next.size == chain.size) {
             step = Step.REVEAL
-            session.hit(ecoPoints(chain.size), hitVerdict(null, session.run.streak + 1, session.run.played), "${chain.size} teclas")
+            session.hit(echoPoints(chain.size), hitVerdict(null, session.run.streak + 1, session.run.played), "${chain.size} keys")
         }
     }
 }
 
 @Composable
-internal fun EcoBoardView(
+internal fun EchoBoardView(
     chain: List<Int>,
     pads: Int,
     step: Step,
@@ -658,8 +658,8 @@ internal fun EcoBoardView(
         Gap(8.dp)
         PromptSlot(
             when (step) {
-                Step.SHOW -> "Vê a sequência."
-                Step.BUILD -> "Agora tu, pela mesma ordem."
+                Step.SHOW -> "Watch the sequence."
+                Step.BUILD -> "Your turn, in the same order."
                 else -> ""
             },
             feedback,
@@ -667,7 +667,7 @@ internal fun EcoBoardView(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             chain.indices.forEach { index ->
                 val done = index < progress
-                val grow by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium), label = "passo")
+                val grow by animateFloatAsState(if (done) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium), label = "step")
                 Box(
                     Modifier
                         .size(10.dp)
@@ -694,7 +694,7 @@ internal fun EcoBoardView(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     repeat(cols) { col ->
                         val index = row * cols + col
-                        EcoPad(
+                        EchoPad(
                             index = index,
                             on = lit == index,
                             hint = step == Step.REVEAL && expected == index,
@@ -711,10 +711,10 @@ internal fun EcoBoardView(
 }
 
 @Composable
-private fun EcoPad(index: Int, on: Boolean, hint: Boolean, wrong: Boolean, enabled: Boolean, modifier: Modifier, onTap: () -> Unit) {
-    val colour = EcoColours[index % EcoColours.size]
-    val scale by animateFloatAsState(if (on) 1.07f else 1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium), label = "tecla")
-    val glow by animateFloatAsState(if (on || hint) 1f else 0f, tween(if (on) 60 else 240), label = "brilho")
+private fun EchoPad(index: Int, on: Boolean, hint: Boolean, wrong: Boolean, enabled: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    val colour = EchoColours[index % EchoColours.size]
+    val scale by animateFloatAsState(if (on) 1.07f else 1f, spring(dampingRatio = 0.4f, stiffness = Spring.StiffnessMedium), label = "key")
+    val glow by animateFloatAsState(if (on || hint) 1f else 0f, tween(if (on) 60 else 240), label = "glow")
     val blink = remember { Animatable(0f) }
     LaunchedEffect(hint) {
         if (hint) {
@@ -737,7 +737,7 @@ private fun EcoPad(index: Int, on: Boolean, hint: Boolean, wrong: Boolean, enabl
             .background(lerp(colour.copy(alpha = 0.22f), colour, light))
             .border(2.dp, if (wrong) HeartStart else colour.copy(alpha = 0.55f + 0.45f * light), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
-            .semantics { contentDescription = "Tecla ${index + 1}" },
+            .semantics { contentDescription = "Key ${index + 1}" },
     )
 }
 
@@ -788,7 +788,7 @@ internal fun ClockHandPlay(session: GameSession) {
                 val off = angleOff(round.target, angle)
                 val accuracy = angleAccuracy(off)
                 step = Step.REVEAL
-                session.scoreAccuracy(accuracy, "Desvio de ${ptDecimal(off.toDouble())}°", Recap.Angle(round.target, angle, accuracy))
+                session.scoreAccuracy(accuracy, "Off by ${oneDecimal(off.toDouble())}°", Recap.Angle(round.target, angle, accuracy))
             }
         },
         onContinue = { advance() },
@@ -810,21 +810,21 @@ internal fun ClockHandBoardView(
         if (step == Step.SHOW) DrainBar(turn, round.memorizeMs, running = true, accent = HeartStart) else Gap(8.dp)
         PromptSlot(
             when (step) {
-                Step.SHOW -> if (round.frameTilt != 0f) "Fixa a inclinação. O quadro engana." else "Fixa a inclinação."
-                Step.BUILD -> "Arrasta para rodar o ponteiro."
+                Step.SHOW -> if (round.frameTilt != 0f) "Memorise the tilt. The frame misleads." else "Memorise the tilt."
+                Step.BUILD -> "Drag to turn the hand."
                 else -> ""
             },
             feedback,
         )
         ClockHandDial(round, angle, step, turn, onAngle, Modifier.fillMaxWidth(0.86f).aspectRatio(1f).align(Alignment.CenterHorizontally))
         when (step) {
-            Step.BUILD -> GlowButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Confirmar")) {
-                Text("Confirmar", style = MaterialTheme.typography.titleMedium)
+            Step.BUILD -> GlowButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("Confirm")) {
+                Text("Confirm", style = MaterialTheme.typography.titleMedium)
             }
             Step.REVEAL -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(Lime, "O certo")
-                    LegendDot(HeartStart, "O teu")
+                    LegendDot(Lime, "Target")
+                    LegendDot(HeartStart, "Yours")
                 }
                 ContinueHint(onContinue)
             }
@@ -854,7 +854,7 @@ private fun ClockHandDial(round: ClockHandRound, angle: Float, step: Step, turn:
                 scaleY = pop.value
             }
             .semantics {
-                contentDescription = "Ponteiro"
+                contentDescription = "Clock hand"
                 mindAnswer = formatFixed(round.target, 2)
                 progressBarRangeInfo = ProgressBarRangeInfo(angle.coerceIn(0f, 180f), 0f..180f)
                 if (active) {
@@ -963,7 +963,7 @@ private fun PreviewFrame(id: String, run: GameRun, gain: Gain? = null, body: @Co
 @Composable
 fun GameIntroPreview() {
     Column(Modifier.fillMaxSize()) {
-        GameTopBar("Tom certo", true, {}, {})
+        GameTopBar(game("game-tone").title, true, {}, {})
         GameIntro(game("game-tone"), sampleBests()["game-tone"]) {}
     }
 }
@@ -976,7 +976,7 @@ fun GameOddOneOutPreview() {
             board = board,
             step = Step.REVEAL,
             picked = board.oddIndex,
-            feedback = Feedback(1, Verdict("Relâmpago.", Tone.TOP), "ΔE ${ptDecimal(board.deltaE)}"),
+            feedback = Feedback(1, Verdict("Lightning.", Tone.TOP), "ΔE ${oneDecimal(board.deltaE)}"),
             shake = 0,
             turn = 0,
             onTap = {},
@@ -986,10 +986,10 @@ fun GameOddOneOutPreview() {
 
 @Composable
 fun GameTonePreview() {
-    val round = tomRound(4, Random(5))
+    val round = toneRound(4, Random(5))
     val guess = Hsv((round.target.h + 18f) % 360f, (round.target.s - 0.12f).coerceIn(0f, 1f), round.target.v)
     PreviewFrame("game-tone", GameRun(points = 251, streak = 1, bestStreak = 2, level = 4, rounds = 5, played = 3, hits = 2)) {
-        TomBoard(round, guess, Step.BUILD, null, 0, {}, {}, {})
+        ToneBoard(round, guess, Step.BUILD, null, 0, {}, {}, {})
     }
 }
 
@@ -1003,9 +1003,9 @@ fun GameRainPreview() {
 
 @Composable
 fun GameEchoPreview() {
-    val chain = ecoChain(ecoLength(5), ecoPads(5), Random(8))
+    val chain = echoChain(echoLength(5), echoPads(5), Random(8))
     PreviewFrame("game-echo", GameRun(points = 260, streak = 4, bestStreak = 4, level = 5, lives = 1, played = 6, hits = 4)) {
-        EcoBoardView(chain, ecoPads(5), Step.SHOW, lit = chain[3], progress = 4, wrong = null, expected = null, feedback = null, shake = 0) {}
+        EchoBoardView(chain, echoPads(5), Step.SHOW, lit = chain[3], progress = 4, wrong = null, expected = null, feedback = null, shake = 0) {}
     }
 }
 
@@ -1018,7 +1018,7 @@ fun GameClockHandPreview() {
             round = round,
             angle = guess,
             step = Step.REVEAL,
-            feedback = Feedback(2, accuracyVerdict(angleAccuracy(6.5f)), "Desvio de 6,5°"),
+            feedback = Feedback(2, accuracyVerdict(angleAccuracy(6.5f)), "Off by 6.5°"),
             turn = 0,
             onAngle = {},
             onConfirm = {},
@@ -1029,14 +1029,14 @@ fun GameClockHandPreview() {
 
 @Composable
 fun GameResultsPreview() {
-    val rounds = List(5) { tomRound(it + 1, Random(20 + it)) }
+    val rounds = List(5) { toneRound(it + 1, Random(20 + it)) }
     val recaps = rounds.mapIndexed { index, round ->
         val guess = round.target.copy(h = (round.target.h + listOf(4f, 9f, 2f, 16f, 7f)[index]) % 360f)
         Recap.Colour(round.target, guess, colourAccuracy(round.target, guess))
     }
     val outcome = GameOutcome("game-tone", points = 431, bestStreak = 3, level = 5, played = 5, hits = 3, accuracy = recaps.map { it.accuracy }.average().toInt())
     Column(Modifier.fillMaxSize()) {
-        GameTopBar("Tom certo", true, {}, {})
-        GameResults(game("game-tone"), outcome, "Novo recorde!", recaps, sampleBests()["game-tone"], {}, {})
+        GameTopBar(game("game-tone").title, true, {}, {})
+        GameResults(game("game-tone"), outcome, "New record!", recaps, sampleBests()["game-tone"], {}, {})
     }
 }

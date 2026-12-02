@@ -37,7 +37,7 @@ class HomePlanShots {
         val program = programById(HOME_PLAN_ID)
         val exercises = exercisesFor(program, "EB", 1)
         ExercisePreview(
-            title = "${program.name} · Corpo B",
+            title = "${program.name} · Full body B",
             exercises = exercises,
             doses = exercises.map { prescriptionFor(program, 1, it, light = false) },
             index = 8,

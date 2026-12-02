@@ -27,7 +27,7 @@ class CustomPlanHistoryTest {
         restoreFileSystem()
     }
 
-    /** Treino A of the sample plan, finished with every set done. */
+    /** Workout A of the sample plan, finished with every set done. */
     private fun finishedSession(): WorkoutSession {
         val program = programById("my-test01")
         val blank = blankSession(monday, 1, "Uaaaaa0", false, program)
@@ -39,7 +39,7 @@ class CustomPlanHistoryTest {
     }
 
     private fun assertResolves(session: WorkoutSession) {
-        val names = session.exercises.map { sessionExercise(session, it)?.pt }
+        val names = session.exercises.map { sessionExercise(session, it)?.title }
         assertEquals(listOf("Barbell full squat", "Barbell bench press", "Front plank"), names)
         val gifs = session.exercises.map { sessionCue(session, it).gif }
         assertEquals(listOf("0043-qXTaZnJ.gif", "0025-EIeI8Vf.gif", "0464-CCCCCCC.gif"), gifs)
@@ -55,7 +55,7 @@ class CustomPlanHistoryTest {
         WorkoutStore(root).save(session)
         assertResolves(WorkoutStore(root).list().single())
         // The note of your plan reaches the exercise view.
-        assertEquals("Pés à largura dos ombros", sessionCue(session, session.exercises[0]).note)
+        assertEquals("Feet shoulder-width apart", sessionCue(session, session.exercises[0]).note)
     }
 
     @Test
@@ -82,7 +82,7 @@ class CustomPlanHistoryTest {
         store.delete("my-test01", keepForHistory = true)
         assertResolves(session)
         // The day keeps its name in the summary.
-        assertEquals("Treino A", programById(session.planId).days.first { it.id == session.day }.label)
+        assertEquals("Workout A", programById(session.planId).days.first { it.id == session.day }.label)
     }
 
     @Test
@@ -96,8 +96,8 @@ class CustomPlanHistoryTest {
         assertResolves(session)
         val squat = sessionExercise(session, session.exercises[0])
         assertNotNull(squat)
-        assertEquals("Glúteos", squat.target)
-        assertEquals("Barra", squat.equip)
+        assertEquals("Glutes", squat.target)
+        assertEquals("Barbell", squat.equip)
         // Progress and records still read the loads by exercise id.
         assertEquals(listOf("2026-11-16" to 40.0), topWeight(listOf(session), "0043"))
     }

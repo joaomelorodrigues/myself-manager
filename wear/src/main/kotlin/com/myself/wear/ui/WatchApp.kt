@@ -22,7 +22,7 @@ private const val SUMMARY = "summary"
 private const val HOW = "how"
 
 /**
- * Home ("Início") → a workout (→ an exercise) → the workout ⇄ the exercise in focus → the
+ * Home → a workout (→ an exercise) → the workout ⇄ the exercise in focus → the
  * exercise list → the summary. Swiping right goes back;
  * leaving the workout screen keeps the workout running (home offers to continue it).
  */
@@ -51,11 +51,11 @@ fun WatchApp(vm: WatchViewModel = viewModel()) {
                     finished = finished,
                     today = today,
                     onContinue = { nav.navigate(SESSION) },
-                    onDay = { id -> if (workout?.dayId == id) nav.navigate(SESSION) else nav.navigate("dia/$id") },
+                    onDay = { id -> if (workout?.dayId == id) nav.navigate(SESSION) else nav.navigate("day/$id") },
                     onRefresh = vm::refresh,
                 )
             }
-            composable("dia/{id}") { entry ->
+            composable("day/{id}") { entry ->
                 val day = home.plan?.days?.firstOrNull { it.id == entry.arguments?.getString("id") }
                 if (day == null) {
                     LaunchedEffect(Unit) { nav.popBackStack() }
@@ -68,10 +68,10 @@ fun WatchApp(vm: WatchViewModel = viewModel()) {
                         if (workout == null) vm.start(day)
                         nav.navigate(SESSION) { popUpTo(HOME) }
                     },
-                    onExercise = { exercise -> nav.navigate("exercicio/${Uri.encode(day.id)}/${Uri.encode(exercise.id)}") },
+                    onExercise = { exercise -> nav.navigate("exercise/${Uri.encode(day.id)}/${Uri.encode(exercise.id)}") },
                 )
             }
-            composable("exercicio/{day}/{id}") { entry ->
+            composable("exercise/{day}/{id}") { entry ->
                 val exercise = home.plan?.days
                     ?.firstOrNull { it.id == entry.arguments?.getString("day") }
                     ?.exercises?.firstOrNull { it.id == entry.arguments?.getString("id") }

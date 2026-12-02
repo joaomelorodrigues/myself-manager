@@ -24,14 +24,15 @@ class NetworkMapTest {
         val rui = layout.nodes.first { it.title == "Sam Ortiz" }
         val ines = layout.nodes.first { it.title == "Riley Chen" }
         assertTrue(distance(ana, rui) < distance(ana, ines))
-        assertEquals("eu", layout.nodes.first().kind)
+        assertEquals(NODE_ME, layout.nodes.first().kind)
+        assertEquals("Me", layout.nodes.first().title)
     }
 
     @Test
     fun storeRoundTripKeepsContactsOnDisk() {
         val root = useFakeFileSystem()
         val store = NetworkStore(root)
-        store.save(Person("a", "Alex Rivera", met = "Northwind", tags = listOf("trabalho")))
+        store.save(Person("a", "Alex Rivera", met = "Northwind", tags = listOf("work")))
         store.save(Person("b", "Sam Ortiz"))
         assertEquals(listOf("Alex Rivera", "Sam Ortiz"), store.list().map { it.name }.sorted())
         store.delete("a")

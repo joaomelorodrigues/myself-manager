@@ -23,7 +23,7 @@ fun blipNotes(blip: Blip): List<Note> = when (blip) {
     Blip.RECORD -> listOf(Note(784f, 80), Note(987.8f, 80), Note(1174.7f, 80), Note(1568f, 240))
 }
 
-/** Major pentatonic from C5: any order of keys in Eco sounds like a tune. */
+/** Major pentatonic from C5: any order of keys in Echo sounds like a tune. */
 private val PAD_HZ = listOf(523.25f, 587.33f, 659.25f, 783.99f, 880f, 1046.5f, 1174.66f, 1318.51f, 1567.98f)
 
 fun padNotes(pad: Int): List<Note> = listOf(Note(PAD_HZ[pad.mod(PAD_HZ.size)], 180))

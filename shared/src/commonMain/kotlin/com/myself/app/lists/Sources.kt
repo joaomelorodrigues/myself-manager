@@ -1,5 +1,6 @@
 package com.myself.app.lists
 
+import com.myself.app.migration.LegacyWikipediaWords
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
@@ -30,9 +31,9 @@ import kotlinx.serialization.json.putJsonObject
 /*
  * The public sites a collection searches, and what a pasted link turns into. None of them needs an
  * account: AniList (anime), TVmaze (series), Wikipedia (films, games, anything), Open Library
- * (books), Deezer (albums) and the Steam store (games). A TMDB key, when the person pastes one,
- * replaces TVmaze and Wikipedia for films and series, with Portuguese titles. Any other link is
- * read like a link preview: its JSON-LD and Open Graph tags (see LinkMeta.kt).
+ * (books), Deezer (albums) and the Steam store (games), all in English. A TMDB key, when the person
+ * pastes one, replaces TVmaze and Wikipedia for films and series. Any other link is read like a
+ * link preview: its JSON-LD and Open Graph tags (see LinkMeta.kt).
  *
  * Every answer is parsed by a plain function below, tested with saved answers of each site.
  */
@@ -41,19 +42,23 @@ import kotlinx.serialization.json.putJsonObject
 data class Hit(val title: String, val record: SiteRecord, val kind: ListKind? = null)
 
 /** No site could be reached (no connection, or it timed out). */
-class NoConnection(cause: Throwable?) : Exception("Sem ligação.", cause)
+class NoConnection(cause: Throwable?) : Exception("No connection.", cause)
 
 /** The site answered with an error. */
-class SourceFailed(val status: Int) : Exception("O site respondeu $status.")
+class SourceFailed(val status: Int) : Exception("The site answered $status.")
 
 /** What the APIs see. Wikipedia asks for a name that says what the client is; nothing personal. */
-const val API_USER_AGENT = "Myself/1.0 (app pessoal; listas)"
+const val API_USER_AGENT = "Myself/1.0 (personal app; lists)"
 
 /** Web pages and image hosts answer a phone's browser; some refuse anything else. */
 const val BROWSER_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
 
 private const val MAX_RESULTS = 12
+
+/** The Wikipedia searched and the language TMDB answers in. */
+private const val WIKI_LANGUAGE = "en"
+private const val TMDB_LANGUAGE = "en-GB"
 
 class Sources(
     private val http: HttpClient,
@@ -65,13 +70,13 @@ class Sources(
         if (q.length < 2) return emptyList()
         val key = tmdbKey()
         return when (kind) {
-            ListKind.FILMS -> if (key != null) tmdbSearch(key, q, tv = false) else merge(fill = true, { wiki("pt", q, "Info/Filme") }, { wiki("en", q, "Infobox film") })
+            ListKind.FILMS -> if (key != null) tmdbSearch(key, q, tv = false) else wiki(q, "Infobox film")
             ListKind.SERIES -> if (key != null) tmdbSearch(key, q, tv = true) else tvmazeSearch(q)
             ListKind.ANIME -> anilistSearch(q)
             ListKind.BOOKS -> openLibrarySearch(q)
-            ListKind.GAMES -> merge(fill = false, { wiki("en", q, "Infobox video game") }, { steamSearch(q) })
+            ListKind.GAMES -> merge({ wiki(q, "Infobox video game") }, { steamSearch(q) })
             ListKind.MUSIC -> deezerSearch(q)
-            ListKind.OTHER -> merge(fill = true, { wiki("pt", q, null) }, { wiki("en", q, null) })
+            ListKind.OTHER -> wiki(q, null)
         }.take(MAX_RESULTS)
     }
 
@@ -105,7 +110,11 @@ class Sources(
         return if (more == null) hit else hit.copy(record = record.mergedWith(more))
     }
 
-    /** The record again, from its site, for "Atualizar ficha". Null when the site no longer has it. */
+    /**
+     * The record again, from its site, for "Refresh details". Null when the site no longer has it. A
+     * Wikipedia id names its language ("en:…"); records saved before December 2026 have "pt:" ids and
+     * are still asked of the Portuguese Wikipedia.
+     */
     suspend fun refetch(record: SiteRecord): Hit? {
         val found = when (record.source) {
             SOURCE_ANILIST -> anilistById(record.sourceId.toIntOrNull() ?: return null, mal = false)
@@ -158,7 +167,7 @@ class Sources(
             val text = getText("https://api.themoviedb.org/3/find/$id") {
                 tmdbAuth(key)
                 parameter("external_source", "imdb_id")
-                parameter("language", "pt-PT")
+                parameter("language", TMDB_LANGUAGE)
             }
             return parseTmdbFind(text)
         }
@@ -174,30 +183,25 @@ class Sources(
             parameter("action", "wbgetentities")
             parameter("ids", qid)
             parameter("props", "sitelinks")
-            parameter("sitefilter", "ptwiki|enwiki")
+            parameter("sitefilter", "enwiki")
             parameter("format", "json")
         }
-        val sitelinks = parseJson(links)["entities"][qid]["sitelinks"]
-        val pt = sitelinks["ptwiki"]["title"].str
-        val en = sitelinks["enwiki"]["title"].str
-        return when {
-            pt != null -> wikiPage("pt", title = pt)
-            en != null -> wikiPage("en", title = en)
-            else -> null
-        }?.let { it.copy(record = it.record.copy(url = "https://www.imdb.com/title/$id/")) }
+        val title = parseJson(links)["entities"][qid]["sitelinks"]["enwiki"]["title"].str ?: return null
+        return wikiPage(WIKI_LANGUAGE, title = title)?.let { it.copy(record = it.record.copy(url = "https://www.imdb.com/title/$id/")) }
     }
 
     // ------------------------------------------------------------ Sites
 
-    private suspend fun wiki(lang: String, q: String, template: String?): List<Hit> {
-        val text = getText("https://$lang.wikipedia.org/w/api.php") {
+    /** A search of the English Wikipedia, of pages with [template] when there is one. */
+    private suspend fun wiki(q: String, template: String?): List<Hit> {
+        val text = getText("https://$WIKI_LANGUAGE.wikipedia.org/w/api.php") {
             parameter("generator", "search")
             parameter("gsrsearch", if (template != null) "$q hastemplate:\"$template\"" else q)
             parameter("gsrnamespace", 0)
             parameter("gsrlimit", 8)
             wikiProps()
         }
-        return parseWikipedia(text, lang)
+        return parseWikipedia(text, WIKI_LANGUAGE)
     }
 
     private suspend fun wikiPage(lang: String, title: String? = null, pageId: String? = null): Hit? {
@@ -262,7 +266,7 @@ class Sources(
         val text = getText("https://api.themoviedb.org/3/search/${if (tv) "tv" else "movie"}") {
             tmdbAuth(key)
             parameter("query", q)
-            parameter("language", "pt-PT")
+            parameter("language", TMDB_LANGUAGE)
             parameter("include_adult", false)
         }
         return parseTmdbSearch(text, tv)
@@ -271,7 +275,7 @@ class Sources(
     private suspend fun tmdbDetails(key: String, id: String, tv: Boolean): Hit? {
         val text = getText("https://api.themoviedb.org/3/${if (tv) "tv" else "movie"}/$id") {
             tmdbAuth(key)
-            parameter("language", "pt-PT")
+            parameter("language", TMDB_LANGUAGE)
             if (!tv) parameter("append_to_response", "credits")
         }
         return parseTmdbDetails(text, tv)
@@ -295,7 +299,7 @@ class Sources(
     private suspend fun steamSearch(q: String): List<Hit> =
         parseSteamSearch(getText("https://store.steampowered.com/api/storesearch/") {
             parameter("term", q)
-            parameter("l", "portuguese")
+            parameter("l", "english")
             parameter("cc", "PT")
         })
 
@@ -303,7 +307,7 @@ class Sources(
         parseSteamDetails(
             getText("https://store.steampowered.com/api/appdetails") {
                 parameter("appids", id)
-                parameter("l", "portuguese")
+                parameter("l", "english")
             },
             id,
         )
@@ -311,11 +315,10 @@ class Sources(
     // ------------------------------------------------------------ HTTP
 
     /**
-     * Runs every search at once. With [fill], the later ones only add to a first that found little
-     * (Wikipedia in English when the Portuguese one has few films); otherwise everything is joined.
-     * A result whose title (and year) is already there is left out. Throws when every one failed.
+     * Runs every search at once and joins what they found, in order. A result whose title (and year)
+     * is already there is left out. Throws when every one failed.
      */
-    private suspend fun merge(fill: Boolean, vararg searches: suspend () -> List<Hit>): List<Hit> = coroutineScope {
+    private suspend fun merge(vararg searches: suspend () -> List<Hit>): List<Hit> = coroutineScope {
         val running = searches.map { search -> async { runCatching { search() } } }
         val outcomes = running.map { it.await() }
         outcomes.forEach { outcome -> outcome.exceptionOrNull()?.let { if (it is CancellationException) throw it } }
@@ -323,7 +326,6 @@ class Sources(
         val lists = outcomes.map { it.getOrDefault(emptyList()) }
         val result = lists.first().toMutableList()
         for (more in lists.drop(1)) {
-            if (fill && result.size >= 4) break
             more.forEach { candidate ->
                 val key = normalizeTitle(candidate.title)
                 val dupe = result.any { normalizeTitle(it.title) == key && (it.record.year == null || candidate.record.year == null || it.record.year == candidate.record.year) }
@@ -343,7 +345,7 @@ class Sources(
         http.get(url) {
             header(HttpHeaders.UserAgent, if (browser) BROWSER_USER_AGENT else API_USER_AGENT)
             header(HttpHeaders.Accept, if (browser) "text/html,application/xhtml+xml,*/*;q=0.8" else "application/json")
-            if (browser) header(HttpHeaders.AcceptLanguage, "pt-PT,pt;q=0.9,en;q=0.8")
+            if (browser) header(HttpHeaders.AcceptLanguage, "en-GB,en;q=0.9")
             block()
         }
     }
@@ -402,13 +404,13 @@ internal const val ANILIST_FIELDS =
         "coverImage { extraLarge large } genres description(asHtml: false) studios(isMain: true) { nodes { name } }"
 
 private val ANILIST_FORMATS = mapOf(
-    "TV" to "Série",
-    "TV_SHORT" to "Série curta",
-    "MOVIE" to "Filme",
-    "SPECIAL" to "Especial",
+    "TV" to "Series",
+    "TV_SHORT" to "Short series",
+    "MOVIE" to "Film",
+    "SPECIAL" to "Special",
     "OVA" to "OVA",
     "ONA" to "ONA",
-    "MUSIC" to "Vídeo musical",
+    "MUSIC" to "Music video",
 )
 
 /** A search (`data.Page.media`) or one title (`data.Media`). The English title first, as most people know it. */
@@ -520,17 +522,16 @@ private fun tmdbItem(m: JsonElement?, tv: Boolean): Hit? {
 // ---------------------------------------------------------------- Wikipedia
 
 private val TRAILING_PARENS = Regex("""\s*\(([^()]*)\)\s*$""")
-/** "… de 2014 de Christopher Nolan", "álbum de 2013 de Daft Punk": the name after the year. */
-private val AFTER_YEAR = Regex("""\b(?:1[89]\d\d|20\d\d)\s+(?:de|by|from)\s+(\p{Lu}.*)$""")
-/** The Portuguese title in the first lines of a Portuguese Wikipedia page: "(bra: Duna; prt: Dune – Duna)". */
-private val PT_TITLE = Regex("""\bprt:\s*([^;)\]]+)""")
-/** That bracket, left out of the synopsis. */
-private val RELEASE_TITLES = Regex("""\s*\((?:[^()]*\b(?:bra|prt|no Brasil|em Portugal)\b[^()]*)\)""")
-private val MADE_BY = Regex("""(?:^|\s)(?:directed |dirigido |realizado |criado |created |written |escrito )?(?:by|por) (.+)$""", RegexOption.IGNORE_CASE)
+private const val YEAR_PATTERN = """(?:1[89]\d\d|20\d\d)"""
+/** "… released in 2013 by Daft Punk": the name right after the year. */
+private val AFTER_YEAR = Regex("""\b$YEAR_PATTERN\s+(?:by|from|${LegacyWikipediaWords.OF})\s+(\p{Lu}.*)$""")
+/** "2014 film directed by Christopher Nolan": the name after "by". */
+private val MADE_BY = Regex("""(?:^|\s)(?:by|${LegacyWikipediaWords.BY}) (.+)$""", RegexOption.IGNORE_CASE)
+/** The year, with the word before it in a Portuguese description. */
+private val YEAR_IN_DESCRIPTION = Regex("""(?:\s+${LegacyWikipediaWords.OF})?\s*\b$YEAR_PATTERN\b""")
 private val GENERIC_KINDS = setOf(
-    "film", "filme", "video game", "jogo eletrônico", "jogo eletrónico", "jogo de vídeo", "videojogo", "jogo",
-    "television series", "série de televisão", "tv series", "album", "álbum", "studio album", "álbum de estúdio", "novel", "romance", "livro", "book",
-)
+    "film", "video game", "television series", "tv series", "album", "studio album", "novel", "book",
+) + LegacyWikipediaWords.GENERIC_KINDS
 
 /** "Dune (2021 film)" → "Dune" and 2021: the part in brackets only tells pages apart. */
 internal fun wikiTitle(title: String): Pair<String, Int?> {
@@ -541,20 +542,22 @@ internal fun wikiTitle(title: String): Pair<String, Int?> {
 
 /**
  * What a Wikipedia description adds next to the year: the director or author when it names one
- * ("filme de 1972 dirigido por Francis Ford Coppola" → "Francis Ford Coppola"), nothing when it only
+ * ("1972 film directed by Francis Ford Coppola" → "Francis Ford Coppola"), nothing when it only
  * says what it is ("2017 video game"), otherwise the description itself.
  */
 internal fun wikiSubtitle(description: String?): String? {
     val text = description?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     MADE_BY.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
     AFTER_YEAR.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
-    val rest = Regex("""(?:\s+de)?\s*\b(?:1[89]\d\d|20\d\d)\b""").replace(text, "")
+    val rest = YEAR_IN_DESCRIPTION.replace(text, "")
         .replace(Regex("""\s+"""), " ").trim().trim(',', '-', '–').trim()
-    val kind = rest.lowercase().removePrefix("de ").removeSuffix(" de").trim()
+    val of = LegacyWikipediaWords.OF
+    val kind = rest.lowercase().removePrefix("$of ").removeSuffix(" $of").trim()
     if (rest.isEmpty() || kind in GENERIC_KINDS) return null
     return rest.replaceFirstChar { it.uppercase() }
 }
 
+/** Pages of the [lang] Wikipedia, in search order. Their ids name the language: "en:55473963". */
 internal fun parseWikipedia(text: String, lang: String): List<Hit> {
     val pages = parseJson(text)["query"]["pages"].arr ?: return emptyList()
     return pages
@@ -562,12 +565,8 @@ internal fun parseWikipedia(text: String, lang: String): List<Hit> {
         .sortedBy { it["index"].int ?: 0 }
         .mapNotNull { page ->
             val raw = page["title"].str ?: return@mapNotNull null
-            val (pageTitle, yearInTitle) = wikiTitle(raw)
+            val (title, yearInTitle) = wikiTitle(raw)
             val description = page["description"].str
-            val extract = page["extract"].str
-            // Portuguese Wikipedia keeps many films under their original name; the title shown in Portugal is in the first line.
-            val portugal = if (lang == "pt") extract?.let { PT_TITLE.find(it) }?.groupValues?.get(1)?.trim()?.trimEnd(':', ',', ' ')?.takeIf { it.isNotEmpty() } else null
-            val title = portugal ?: pageTitle
             Hit(
                 title,
                 SiteRecord(
@@ -577,8 +576,9 @@ internal fun parseWikipedia(text: String, lang: String): List<Hit> {
                     image = page["thumbnail"]["source"].str,
                     year = yearInTitle ?: yearIn(description),
                     subtitle = wikiSubtitle(description),
-                    originalTitle = pageTitle.takeIf { normalizeTitle(it) != normalizeTitle(title) },
-                    synopsis = extract?.let { RELEASE_TITLES.replace(it, "").replace(Regex("""\s{2,}"""), " ").trim() },
+                    synopsis = page["extract"].str?.let {
+                        LegacyWikipediaWords.RELEASE_TITLES.replace(it, "").replace(Regex("""\s{2,}"""), " ").trim()
+                    },
                 ),
             )
         }

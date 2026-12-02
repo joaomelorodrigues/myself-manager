@@ -64,6 +64,7 @@ import com.myself.wear.WorkoutExercise
 import com.myself.wear.clockText
 import com.myself.wear.formatKg
 import com.myself.wear.restLeft
+import com.myself.wear.setsText
 import com.myself.wear.timerLeft
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -104,14 +105,14 @@ private const val WORKOUT_PAGE = 1
 
 /**
  * The workout on the wrist. The exercise in focus with its animation large, its next set (kg and reps from last time, moved
- * with the bezel or a vertical swipe on the value) and "Feito" (done). Then the rest, counting down around
+ * with the bezel or a vertical swipe on the value) and "Done". Then the rest, counting down around
  * the edge, with the next exercise's animation; the bezel still moves the next set. Tap the
  * exercise's name for how it is done. Swipe right for the list of exercises (open any one, done
- * or not), Terminar and Descartar.
+ * or not), "Finish workout" and "Discard workout".
  */
 @Composable
 fun SessionScreen(workout: Workout, now: Long, actions: SessionActions) {
-    // Swipe right for the list of exercises (and "Terminar"), and right again for the home screen.
+    // Swipe right for the list of exercises (and "Finish workout"), and right again for the home screen.
     val pager = rememberPagerState(initialPage = WORKOUT_PAGE) { 2 }
     val scope = rememberCoroutineScope()
     val back: () -> Unit = { scope.launch { pager.animateScrollToPage(WORKOUT_PAGE) } }
@@ -172,11 +173,11 @@ private fun WorkoutPage(workout: Workout, now: Long, actions: SessionActions) {
     AlertDialog(
         visible = confirmCancel,
         onDismissRequest = { confirmCancel = false },
-        title = { Text("Cancelar exercício?") },
+        title = { Text("Cancel exercise?") },
         text = {
             NoHaptics()
             Text(
-                "${exercise.info.name}: " + if (left == 1) "a série que falta fica por fazer." else "as $left séries que faltam ficam por fazer.",
+                "${exercise.info.name}: " + if (left == 1) "the set left stays undone." else "the $left sets left stay undone.",
                 textAlign = TextAlign.Center,
             )
         },
@@ -210,10 +211,10 @@ private fun Modifier.rotarySteps(onStep: (Int) -> Unit): Modifier {
 /** The animation's size on the workout screens: the largest thing on them. */
 private val GIF_SIZE = 84.dp
 
-/** "Série 2/3". */
+/** "Set 2/3". */
 private fun setLabel(exercise: WorkoutExercise): String {
     val set = (exercise.nextSet ?: exercise.sets.lastIndex) + 1
-    return "Série $set/${exercise.sets.size}"
+    return "Set $set/${exercise.sets.size}"
 }
 
 /**
@@ -287,10 +288,10 @@ private fun CancelBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
             .border(2.dp, Color.Black, CircleShape)
             .clip(CircleShape)
-            .clickable(onClickLabel = "Cancelar exercício", onClick = onClick),
+            .clickable(onClickLabel = "Cancel exercise", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_close), contentDescription = "Cancelar exercício", modifier = Modifier.size(16.dp))
+        Icon(painterResource(R.drawable.ic_close), contentDescription = "Cancel exercise", modifier = Modifier.size(16.dp))
     }
 }
 
@@ -304,7 +305,7 @@ private fun SetView(
 ) {
     val set = exercise.sets.getOrNull(exercise.nextSet ?: return) ?: return
     ExerciseFrame(
-        label = "${setLabel(exercise)} · alvo ${exercise.info.reps}",
+        label = "${setLabel(exercise)} · target ${exercise.info.reps}",
         name = exercise.info.name,
         gif = exercise.info.gif,
         onOpen = actions.onOpenExercise,
@@ -331,12 +332,12 @@ private fun SetView(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         EdgeButton(onClick = actions.onDone, buttonSize = EdgeButtonSize.ExtraSmall) {
             Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
-            Text("Feito", modifier = Modifier.padding(start = 4.dp))
+            Text("Done", modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
 
-/** A value the bezel or a vertical swipe moves ("62,5 kg"); tap to make it the bezel's. */
+/** A value the bezel or a vertical swipe moves ("62.5 kg"); tap to make it the bezel's. */
 @Composable
 private fun ValueBox(value: String, unit: String, selected: Boolean, onSelect: () -> Unit, onStep: (Int) -> Unit) {
     val density = LocalDensity.current
@@ -373,7 +374,7 @@ private fun ValueBox(value: String, unit: String, selected: Boolean, onSelect: (
     }
 }
 
-/** "62,5 kg × 10": the next set, with the value the bezel moves in lime. */
+/** "62.5 kg × 10": the next set, with the value the bezel moves in lime. */
 @Composable
 private fun nextSetText(exercise: WorkoutExercise, selected: Field) = buildAnnotatedString {
     val set = exercise.sets.getOrNull(exercise.nextSet ?: return@buildAnnotatedString) ?: return@buildAnnotatedString
@@ -405,7 +406,7 @@ private fun RestView(workout: Workout, exercise: WorkoutExercise, now: Long, sel
         colors = ProgressIndicatorDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondary),
     )
     // The lilac ring says it is the rest; beside the next exercise's animation, what is left.
-    ExerciseFrame(label = "A seguir", name = exercise.info.name, gif = exercise.info.gif, onOpen = actions.onOpenExercise, gap = 0.dp, onCancel = onCancel) {
+    ExerciseFrame(label = "Up next", name = exercise.info.name, gif = exercise.info.gif, onOpen = actions.onOpenExercise, gap = 0.dp, onCancel = onCancel) {
         Text(clockText(left), style = MaterialTheme.typography.numeralSmall)
         Text(nextSetText(exercise, selected), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         CompactButton(onClick = { actions.onAddRest(30) }, label = { Text("+30 s") })
@@ -413,12 +414,12 @@ private fun RestView(workout: Workout, exercise: WorkoutExercise, now: Long, sel
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         EdgeButton(onClick = actions.onSkipRest, buttonSize = EdgeButtonSize.ExtraSmall) {
             Icon(painterResource(R.drawable.ic_skip), contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Saltar", modifier = Modifier.padding(start = 4.dp))
+            Text("Skip", modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
 
-/** A set against the clock: "Começar" (start), then the countdown beside the animation (which side, on two-sided sets). */
+/** A set against the clock: "Start", then the countdown beside the animation (which side, on two-sided sets). */
 @Composable
 private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, actions: SessionActions, onCancel: () -> Unit) {
     val total = exercise.info.timedSeconds ?: return
@@ -435,9 +436,9 @@ private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, ac
         Text(clockText(left), style = MaterialTheme.typography.numeralSmall)
         val side = when {
             exercise.info.sides < 2 -> null
-            timer == null -> "por lado"
-            left > total / 2 -> "1.º lado"
-            else -> "2.º lado"
+            timer == null -> "per side"
+            left > total / 2 -> "1st side"
+            else -> "2nd side"
         }
         side?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary) }
     }
@@ -445,14 +446,14 @@ private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, ac
         when {
             timer == null -> EdgeButton(onClick = actions.onStartTimer, buttonSize = EdgeButtonSize.ExtraSmall) {
                 Icon(painterResource(R.drawable.ic_play), contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Começar", modifier = Modifier.padding(start = 4.dp))
+                Text("Start", modifier = Modifier.padding(start = 4.dp))
             }
             timer.pausedLeft == null -> EdgeButton(onClick = actions.onToggleTimer, buttonSize = EdgeButtonSize.ExtraSmall) {
                 Icon(painterResource(R.drawable.ic_pause), contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Pausa", modifier = Modifier.padding(start = 4.dp))
+                Text("Pause", modifier = Modifier.padding(start = 4.dp))
             }
             else -> EdgeButton(onClick = actions.onToggleTimer, buttonSize = EdgeButtonSize.ExtraSmall) {
-                Text("Continuar")
+                Text("Continue")
             }
         }
     }
@@ -463,22 +464,22 @@ private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, ac
 private fun DoneView(exercise: WorkoutExercise, actions: SessionActions) {
     val done = exercise.sets.count { it.done }
     ExerciseFrame(
-        label = if (done == 1) "Feito · 1 série" else "Feito · $done séries",
+        label = "Done · ${setsText(done)}",
         name = exercise.info.name,
         gif = exercise.info.gif,
         onOpen = actions.onOpenExercise,
     ) {
-        Icon(painterResource(R.drawable.ic_check), contentDescription = "Feito", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+        Icon(painterResource(R.drawable.ic_check), contentDescription = "Done", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
         CompactButton(
             onClick = actions.onAddSet,
             icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
-            label = { Text("1 série") },
+            label = { Text("1 set") },
         )
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         EdgeButton(onClick = actions.onNextExercise, buttonSize = EdgeButtonSize.ExtraSmall) {
             // No icon: the word alone fills the small button.
-            Text("Seguinte")
+            Text("Next")
         }
     }
 }
@@ -491,10 +492,10 @@ private fun AllDone(workout: Workout, onFinish: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-        Text("Todas as séries feitas", style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        Text("All sets done", style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
         Text(workout.dayLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        EdgeButton(onClick = onFinish, buttonSize = EdgeButtonSize.Medium) { Text("Terminar") }
+        EdgeButton(onClick = onFinish, buttonSize = EdgeButtonSize.Medium) { Text("Finish") }
     }
 }

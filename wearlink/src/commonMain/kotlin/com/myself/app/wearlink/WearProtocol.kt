@@ -74,10 +74,10 @@ data class WearSet(
 @Serializable
 data class WearExercise(
     val id: String,
-    /** The name the phone shows (Portuguese for the library exercises). */
+    /** The name the phone shows. */
     val name: String,
     val datasetName: String = "",
-    /** The dose as the plan writes it: "8–10", "8/lado", "30 s", "5 min". */
+    /** The dose as the plan writes it: "8–10", "8/side", "30 s", "5 min". */
     val reps: String = "",
     /** "60 s", "2 min", "—". */
     val rest: String = "",
@@ -85,9 +85,9 @@ data class WearExercise(
     val restSeconds: Int? = null,
     /** A set against the clock: its seconds, both sides together. Null for sets of reps. */
     val timedSeconds: Int? = null,
-    /** 2 for "por lado" / "por perna" timed sets: the watch buzzes halfway to switch. */
+    /** 2 for "per side" / "per leg" timed sets: the watch buzzes halfway to switch. */
     val sides: Int = 1,
-    /** "Esforço 7/10", when the plan gives one. */
+    /** "Effort 7/10", when the plan gives one. */
     val effort: String? = null,
     /** Your own note for the exercise. */
     val note: String? = null,
@@ -95,17 +95,17 @@ data class WearExercise(
     val load: Boolean = true,
     /** One per prescribed set, with the kg and reps of last time. */
     val sets: List<WearSet> = emptyList(),
-    /** The progression hint: "Sobe para 62,5 kg (+2,5)." */
+    /** The progression hint: "Go up to 62.5 kg (+2.5)." */
     val hint: String? = null,
     /** The animation's file name, sent as an asset of [WearPaths.GIFS]. */
     val gif: String? = null,
-    /** "Peitorais · tríceps, ombros". */
+    /** "Chest · triceps, shoulders". */
     val muscles: String? = null,
     /** How to do it, as the phone shows it. */
     val steps: List<String> = emptyList(),
 )
 
-/** One workout of the plan (Treino A, Treino B…). */
+/** One workout of the plan (Workout A, Workout B…). */
 @Serializable
 data class WearDay(
     val id: String,
@@ -145,7 +145,7 @@ data class WearLogged(
     val sets: List<WearSet> = emptyList(),
 )
 
-/** A workout done on the watch. The phone turns it into a `treino_<date>_<day>.json` session. */
+/** A workout done on the watch. The phone turns it into a `workout_<date>_<day>.json` session. */
 @Serializable
 data class WearSession(
     /** The Lisbon day it was done. */

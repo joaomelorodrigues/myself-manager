@@ -222,11 +222,15 @@ fun TasksFile.inEnglish(): TasksFile = copy(
     },
 )
 
-fun WorkoutSession.inEnglish(): WorkoutSession = copy(planId = englishPlanId(planId))
+fun WorkoutSession.inEnglish(): WorkoutSession {
+    val id = englishPlanId(planId)
+    val (name, named) = englishWorkoutNames(id, planName, exercises)
+    return copy(planId = id, planName = name, exercises = named)
+}
 
 fun ActivePlan.inEnglish(): ActivePlan = copy(planId = englishPlanId(planId))
 
-fun CustomPlan.inEnglish(): CustomPlan = copy(id = englishPlanId(id))
+fun CustomPlan.inEnglish(): CustomPlan = copy(id = englishPlanId(id), days = days.map { it.inEnglish() })
 
 fun DayChoice.inEnglish(): DayChoice = copy(mode = englishFastingMode(mode))
 

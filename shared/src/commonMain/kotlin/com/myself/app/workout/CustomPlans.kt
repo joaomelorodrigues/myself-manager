@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.englishPlanName
 import com.myself.app.migration.inEnglish
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
@@ -24,7 +25,7 @@ import okio.FileSystem
 import okio.Path
 
 /*
- * Your plan, built from the exercise catalogue: a list of workouts (Treino A, B, C…) with no
+ * Your plan, built from the exercise catalogue: a list of workouts (Workout A, B, C…) with no
  * weekdays, you pick the workout each time. There is one plan, always the current one, with no
  * name or length to set. It lives in one JSON file on the phone (and in the backup), and becomes
  * an ordinary TrainingProgram at runtime, so the home card, the player, durations, reminders,
@@ -40,14 +41,14 @@ import okio.Path
 /** Plans of yours have ids that start with this; the library plans never do. */
 const val CUSTOM_PLAN_PREFIX = "my-"
 
-/** "Sem fim": the plan runs for this many weeks, about ten years. */
+/** "No end": the plan runs for this many weeks, about ten years. */
 const val ENDLESS_WEEKS = 520
 
 @Serializable
 data class CustomItem(
     /** Dataset id ("0043"): the catalogue, history and progression all key on it. */
     val exerciseId: String,
-    /** What the plan shows: the catalogue's English name, or the Portuguese one of a copied library exercise. */
+    /** What the plan shows: the catalogue's name, or the library's name of a copied library exercise. */
     val name: String,
     val datasetName: String = "",
     val target: String = "",
@@ -57,7 +58,7 @@ data class CustomItem(
     val gif: String = "",
     val legs: Boolean = false,
     val sets: Int = 3,
-    /** "8–10", "12", "8/lado", "30 s", "30 s por lado", "5 min". */
+    /** "8–10", "12", "8/side", "30 s", "30 s per side", "5 min". */
     val reps: String = "10–12",
     /** "60 s", "2 min", "—" for none. */
     val rest: String = "60 s",
@@ -85,7 +86,7 @@ data class CustomDay(
 data class CustomPlan(
     val id: String,
     val name: String,
-    /** Null: "Sem fim". */
+    /** Null: "No end". */
     val weeks: Int? = 12,
     val days: List<CustomDay> = emptyList(),
     /**
@@ -113,12 +114,16 @@ private val customJson = Json {
 
 fun encodeCustomPlans(plans: List<CustomPlan>): String = customJson.encodeToString(CustomPlansFile(plans = plans))
 
-fun decodeCustomPlans(text: String): List<CustomPlan> = customJson.decodeFromString<CustomPlansFile>(text).plans.map { it.inEnglish() }
+/** The plans in the file; older ones get the English names the app writes now. */
+fun decodeCustomPlans(text: String): List<CustomPlan> =
+    customJson.decodeFromString<CustomPlansFile>(text).plans.map { plan ->
+        plan.inEnglish().let { it.copy(name = englishPlanName(it.name, PLAN_NAME)) }
+    }
 
 /** Equipment with nothing to load: a plan made only of these counts its sets in reps, like the home plan. */
 private val NO_LOAD_EQUIPMENT = setOf(
-    "Peso corporal", "Elástico", "Bola de pilates", "Bosu", "Rolo", "Roda abdominal", "Corda",
-    "Cadeira ou banco", "Cadeira", "Parede", "Degrau", "Toalha", "Chão",
+    "Body weight", "Band", "Stability ball", "Bosu", "Foam roller", "Ab wheel", "Rope",
+    "Chair or bench", "Chair", "Wall", "Step", "Towel", "Floor",
 )
 
 fun CustomItem.isTimed(): Boolean = timedWork(reps) != null || reps.contains("min")
@@ -127,7 +132,7 @@ fun CustomItem.dose(): Prescription = Prescription(sets.coerceAtLeast(1), reps, 
 
 fun CustomItem.toPlanExercise(): PlanExercise = PlanExercise(
     id = exerciseId,
-    pt = name,
+    title = name,
     name = datasetName.ifBlank { name },
     target = target,
     secondary = secondary,
@@ -173,7 +178,7 @@ fun CustomPlan.toProgram(): TrainingProgram {
     val programDays = days.map { day ->
         ProgramDay(
             id = day.id,
-            label = day.label.ifBlank { "Treino" },
+            label = day.label.ifBlank { "Workout" },
             // One entry per exercise: the player and the history find a logged exercise by its id.
             exercises = day.items.distinctBy { it.exerciseId }.map { it.toPlanExercise() },
             zone2 = day.easy,
@@ -185,8 +190,8 @@ fun CustomPlan.toProgram(): TrainingProgram {
     val program = TrainingProgram(
         id = id,
         name = name.ifBlank { PLAN_NAME },
-        goal = "Feito por ti",
-        level = "À tua medida",
+        goal = "Made by you",
+        level = "Made to measure",
         daysPerWeek = programDays.size,
         weeks = total,
         sessionMinutes = 0,
@@ -200,14 +205,14 @@ fun CustomPlan.toProgram(): TrainingProgram {
     return program.copy(sessionMinutes = programSessionSeconds(program) / 60)
 }
 
-/** "1 treino", "3 treinos". */
-fun workoutCount(count: Int): String = if (count == 1) "1 treino" else "$count treinos"
+/** "1 workout", "3 workouts". */
+fun workoutCount(count: Int): String = if (count == 1) "1 workout" else "$count workouts"
 
-/** "3 treinos · 21 exercícios". */
+/** "3 workouts · 21 exercises". */
 private fun summaryOf(days: List<CustomDay>): String {
-    if (days.isEmpty()) return "Ainda sem treinos."
+    if (days.isEmpty()) return "No workouts yet."
     val count = days.flatMap { it.items }.distinctBy { it.exerciseId }.size
-    return "${workoutCount(days.size)} · $count ${if (count == 1) "exercício" else "exercícios"}."
+    return "${workoutCount(days.size)} · $count ${if (count == 1) "exercise" else "exercises"}."
 }
 
 fun newCustomPlanId(): String = CUSTOM_PLAN_PREFIX + randomUuid().replace("-", "").take(8)
@@ -215,18 +220,18 @@ fun newCustomPlanId(): String = CUSTOM_PLAN_PREFIX + randomUuid().replace("-", "
 /** Short, file-name safe and unique enough: also part of every session file name. */
 fun newCustomDayId(): String = "U" + randomUuid().replace("-", "").take(6)
 
-/** "Treino A", "Treino B", …: the first letter no other workout uses. */
+/** "Workout A", "Workout B", …: the first letter no other workout uses. */
 fun nextDayLabel(days: List<CustomDay>): String {
     val used = days.map { it.label.trim() }.toSet()
-    return ('A'..'Z').map { "Treino $it" }.firstOrNull { it !in used } ?: "Treino ${days.size + 1}"
+    return ('A'..'Z').map { "Workout $it" }.firstOrNull { it !in used } ?: "Workout ${days.size + 1}"
 }
 
 /** The name a plan gets: there is only one, and it is not shown. */
-const val PLAN_NAME = "O meu plano"
+const val PLAN_NAME = "My plan"
 
-/** A new plan starts with one empty workout, "Treino A", ready for its exercises. */
+/** A new plan starts with one empty workout, "Workout A", ready for its exercises. */
 fun blankCustomPlan(): CustomPlan =
-    CustomPlan(id = newCustomPlanId(), name = PLAN_NAME, weeks = null, days = listOf(CustomDay(id = newCustomDayId(), label = "Treino A")))
+    CustomPlan(id = newCustomPlanId(), name = PLAN_NAME, weeks = null, days = listOf(CustomDay(id = newCustomDayId(), label = "Workout A")))
 
 /** A copy of [day] right after it, with its own id and the next free label. */
 fun duplicateDay(plan: CustomPlan, day: CustomDay): CustomPlan {
@@ -237,14 +242,14 @@ fun duplicateDay(plan: CustomPlan, day: CustomDay): CustomPlan {
 }
 
 /**
- * Reps or time as the player reads them: "8-10" → "8–10", "30s" → "30 s", "30 seg" → "30 s",
- * "5min" → "5 min", "30 s por lado" stays.
+ * Reps or time as the player reads them: "8-10" → "8–10", "30s" → "30 s", "30 sec" → "30 s",
+ * "5min" → "5 min", "30 s per side" stays.
  */
 fun normalizeReps(text: String): String {
     var out = text.trim().replace(Regex("\\s+"), " ")
     out = out.replace(Regex("(\\d)\\s*-\\s*(\\d)"), "$1–$2")
-    out = out.replace(Regex("(\\d)\\s*(segundos|segs|seg|sec|s)\\b", RegexOption.IGNORE_CASE), "$1 s")
-    out = out.replace(Regex("(\\d)\\s*(minutos|mins|min|m)\\b", RegexOption.IGNORE_CASE), "$1 min")
+    out = out.replace(Regex("(\\d)\\s*(seconds|second|secs|sec|s)\\b", RegexOption.IGNORE_CASE), "$1 s")
+    out = out.replace(Regex("(\\d)\\s*(minutes|minute|mins|min|m)\\b", RegexOption.IGNORE_CASE), "$1 min")
     return out
 }
 
@@ -261,14 +266,14 @@ fun validReps(reps: String): Boolean = Regex("\\d").containsMatchIn(reps)
 
 /** What still stops the plan from being saved, in plain words. Empty when it can be saved. */
 fun planProblems(plan: CustomPlan): List<String> = buildList {
-    if (plan.days.isEmpty()) add("Adiciona pelo menos um treino.")
+    if (plan.days.isEmpty()) add("Add at least one workout.")
     plan.days.forEachIndexed { index, day ->
-        val label = day.label.ifBlank { "O ${index + 1}.º treino" }
-        if (day.label.isBlank()) add("Dá um nome ao ${index + 1}.º treino.")
-        if (day.items.isEmpty()) add("$label ainda não tem exercícios.")
+        val label = day.label.ifBlank { "Workout ${index + 1}" }
+        if (day.label.isBlank()) add("Give workout ${index + 1} a name.")
+        if (day.items.isEmpty()) add("$label has no exercises yet.")
         day.items.forEach { item ->
-            if (!validReps(item.reps)) add("$label: escreve as repetições ou o tempo de ${item.name}.")
-            if (item.sets < 1) add("$label: ${item.name} precisa de pelo menos uma série.")
+            if (!validReps(item.reps)) add("$label: write the reps or time for ${item.name}.")
+            if (item.sets < 1) add("$label: ${item.name} needs at least one set.")
         }
     }
 }

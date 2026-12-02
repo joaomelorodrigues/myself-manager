@@ -46,49 +46,49 @@ class OnboardingSkipTest {
     fun continueKeepsEachAnswerAndSkipLeavesItBlank() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
-        rule.onNodeWithText("Olá!").assertExists()
-        rule.onNodeWithContentDescription("Voltar").assertDoesNotExist()
-        rule.onNodeWithText("Saltar").assertDoesNotExist()
-        tap("Vamos começar")
+        rule.onNodeWithText("Hello!").assertExists()
+        rule.onNodeWithContentDescription("Back").assertDoesNotExist()
+        rule.onNodeWithText("Skip").assertDoesNotExist()
+        tap("Let's start")
 
-        rule.onNodeWithContentDescription("Passo 1 de 7").assertExists()
-        rule.onNodeWithContentDescription("Nome").performTextInput("Ana Lima")
-        tap("Continuar")
+        rule.onNodeWithContentDescription("Step 1 of 7").assertExists()
+        rule.onNodeWithContentDescription("Name").performTextInput("Ana Lima")
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Passo 2 de 7").assertExists()
-        rule.onNodeWithText("Prazer, Ana!", substring = true).assertExists()
-        rule.onNodeWithText("Continuar").assertIsNotEnabled()
-        tap("Feminino") // selects and moves on by itself
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
+        rule.onNodeWithText("Nice to meet you, Ana!", substring = true).assertExists()
+        rule.onNodeWithText("Continue").assertIsNotEnabled()
+        tap("Female") // selects and moves on by itself
         rule.mainClock.advanceTimeBy(600)
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription("Passo 3 de 7").assertExists()
-        rule.onNodeWithText("36 anos").assertExists() // 1 Jan 1990 until the wheels move
-        setWheel("Ano", 59f) // 1926 + 59
-        setWheel("Mês", 2f) // March
-        setWheel("Dia", 14f) // the 15th
-        rule.onNodeWithText("41 anos").assertExists()
-        tap("Continuar")
+        rule.onNodeWithContentDescription("Step 3 of 7").assertExists()
+        rule.onNodeWithText("36 years").assertExists() // 1 Jan 1990 until the wheels move
+        setWheel("Year", 59f) // 1926 + 59
+        setWheel("Month", 2f) // March
+        setWheel("Day", 14f) // the 15th
+        rule.onNodeWithText("41 years").assertExists()
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Passo 4 de 7").assertExists()
-        setWheel("Peso", 81.5f)
-        rule.onNodeWithText("81,5").assertExists()
-        tap("Continuar")
+        rule.onNodeWithContentDescription("Step 4 of 7").assertExists()
+        setWheel("Weight", 81.5f)
+        rule.onNodeWithText("81.5").assertExists()
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Passo 5 de 7").assertExists()
-        setWheel("Altura", 58f) // 178 cm, then skipped anyway
-        tap("Saltar")
+        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
+        setWheel("Height", 58f) // 178 cm, then skipped anyway
+        tap("Skip")
 
-        rule.onNodeWithContentDescription("Passo 6 de 7").assertExists()
-        rule.onNodeWithText("Continuar").assertIsNotEnabled()
-        tap("Ganhar força")
-        rule.onNodeWithText("Continuar").assertIsEnabled()
-        tap("Continuar")
+        rule.onNodeWithContentDescription("Step 6 of 7").assertExists()
+        rule.onNodeWithText("Continue").assertIsNotEnabled()
+        tap("Get stronger")
+        rule.onNodeWithText("Continue").assertIsEnabled()
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Passo 7 de 7").assertExists()
-        rule.onNodeWithText("Endereço do NAS").assertExists()
-        rule.onNodeWithText("Saltar").assertDoesNotExist()
-        tap("Começar")
+        rule.onNodeWithContentDescription("Step 7 of 7").assertExists()
+        rule.onNodeWithText("NAS address").assertExists()
+        rule.onNodeWithText("Skip").assertDoesNotExist()
+        tap("Start")
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -97,7 +97,7 @@ class OnboardingSkipTest {
         assertEquals("1985-03-15", saved.birthDate)
         assertEquals("81.5", saved.weightKg)
         assertEquals("", saved.heightCm)
-        assertEquals("Ganhar força", saved.goal)
+        assertEquals("Get stronger", saved.goal)
         assertTrue(saved.onboarded)
     }
 
@@ -105,26 +105,26 @@ class OnboardingSkipTest {
     fun backGoesBackAndSkipForgetsAnEarlierAnswer() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
-        tap("Vamos começar")
-        rule.onNodeWithContentDescription("Nome").performTextInput("Rui")
-        tap("Continuar")
-        rule.onNodeWithContentDescription("Passo 2 de 7").assertExists()
+        tap("Let's start")
+        rule.onNodeWithContentDescription("Name").performTextInput("Rui")
+        tap("Continue")
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
 
-        tapIcon("Voltar")
-        rule.onNodeWithContentDescription("Passo 1 de 7").assertExists()
-        rule.onNodeWithContentDescription("Nome").assertTextEquals("Rui")
-        tap("Saltar") // the name was answered, but skipping it now leaves it out
+        tapIcon("Back")
+        rule.onNodeWithContentDescription("Step 1 of 7").assertExists()
+        rule.onNodeWithContentDescription("Name").assertTextEquals("Rui")
+        tap("Skip") // the name was answered, but skipping it now leaves it out
 
-        tap("Prefiro não dizer")
-        rule.onNodeWithContentDescription("Passo 3 de 7").assertExists()
-        tap("Saltar") // birth date
-        tap("Saltar") // weight
-        tap("Continuar") // height: the wheel's 170 cm
-        tapIcon("Voltar")
-        rule.onNodeWithContentDescription("Passo 5 de 7").assertExists()
-        tap("Continuar")
-        tap("Saltar") // goal
-        tap("Começar")
+        tap("Prefer not to say")
+        rule.onNodeWithContentDescription("Step 3 of 7").assertExists()
+        tap("Skip") // birth date
+        tap("Skip") // weight
+        tap("Continue") // height: the wheel's 170 cm
+        tapIcon("Back")
+        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
+        tap("Continue")
+        tap("Skip") // goal
+        tap("Start")
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -140,29 +140,29 @@ class OnboardingSkipTest {
     @Test
     fun backFromTheFirstQuestionShowsTheWelcomeAgain() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, today = today) } }
-        tap("Vamos começar")
-        tapIcon("Voltar")
-        rule.onNodeWithText("Olá!").assertExists()
-        rule.onNodeWithContentDescription("Voltar").assertDoesNotExist()
+        tap("Let's start")
+        tapIcon("Back")
+        rule.onNodeWithText("Hello!").assertExists()
+        rule.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
     @Test
     fun emptyNameContinuesLikeSkipAndNotNowFinishesWithoutTheNas() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
-        tap("Vamos começar")
-        tap("Continuar") // nothing typed: same as skipping the name
-        rule.onNodeWithContentDescription("Passo 2 de 7").assertExists()
-        repeat(5) { tap("Saltar") }
+        tap("Let's start")
+        tap("Continue") // nothing typed: same as skipping the name
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
+        repeat(5) { tap("Skip") }
 
-        rule.onNodeWithText("Endereço do NAS").performTextInput("ftp://nas.example.com")
-        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
-        rule.onNodeWithText("Palavra-passe DSM").performTextInput("segredo")
-        tap("Ligar e começar")
-        rule.onNodeWithText("O endereço do NAS tem de começar por http:// ou https://.").assertExists()
+        rule.onNodeWithText("NAS address").performTextInput("ftp://nas.example.com")
+        rule.onNodeWithText("DSM username").performTextInput("alex")
+        rule.onNodeWithText("DSM password").performTextInput("secret")
+        tap("Connect and start")
+        rule.onNodeWithText("The NAS address must start with http:// or https://.").assertExists()
         assertFalse(done)
 
-        tap("Agora não")
+        tap("Not now")
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
         assertEquals("", saved.name)
@@ -173,41 +173,41 @@ class OnboardingSkipTest {
     fun theWheelsClampTheDateAndDraggedPickersSaveWhatTheyShow() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, OnboardingStep.Birth, today) } }
-        setWheel("Dia", 30f) // 31 jan 1990
-        setWheel("Mês", 1f) // fevereiro has no 31st
-        assertEquals("28", state("Dia"))
-        setWheel("Ano", 100f) // 2026
-        setWheel("Mês", 11f) // dezembro 2026 has not come yet
-        assertEquals("nov", state("Mês"))
-        assertEquals("12", state("Dia"))
-        rule.onNodeWithText("0 anos").assertExists()
-        setWheel("Ano", 64f) // 1990
-        rule.onNodeWithText("36 anos").assertExists()
-        tap("Continuar")
+        setWheel("Day", 30f) // 31 Jan 1990
+        setWheel("Month", 1f) // February has no 31st
+        assertEquals("28", state("Day"))
+        setWheel("Year", 100f) // 2026
+        setWheel("Month", 11f) // December 2026 has not come yet
+        assertEquals("Nov", state("Month"))
+        assertEquals("12", state("Day"))
+        rule.onNodeWithText("0 years").assertExists()
+        setWheel("Year", 64f) // 1990
+        rule.onNodeWithText("36 years").assertExists()
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Peso").performTouchInput {
+        rule.onNodeWithContentDescription("Weight").performTouchInput {
             swipeLeft(startX = right - 10f, endX = centerX, durationMillis = 400)
         }
         rule.waitForIdle()
-        val weight = state("Peso").removeSuffix(" kg")
+        val weight = state("Weight").removeSuffix(" kg")
         assertTrue(weight != "70")
         rule.onNodeWithText(weight).assertExists() // the big number follows the ruler
-        tap("Continuar")
+        tap("Continue")
 
-        rule.onNodeWithContentDescription("Altura").performTouchInput {
+        rule.onNodeWithContentDescription("Height").performTouchInput {
             swipeUp(startY = bottom - 10f, endY = centerY, durationMillis = 300)
         }
         rule.waitForIdle()
-        val height = state("Altura").removeSuffix(" cm")
+        val height = state("Height").removeSuffix(" cm")
         assertTrue(height != "170")
-        tap("Continuar")
-        tap("Saltar")
-        tap("Começar")
+        tap("Continue")
+        tap("Skip")
+        tap("Start")
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
         assertEquals("1990-11-12", saved.birthDate)
-        assertEquals(weight.replace(',', '.'), saved.weightKg)
+        assertEquals(weight, saved.weightKg)
         assertEquals(0.0, (saved.weightKg.toDouble() * 2) % 1.0, 1e-9)
         assertEquals(height, saved.heightCm)
     }
@@ -215,24 +215,24 @@ class OnboardingSkipTest {
     @Test
     fun anEarlierProfileOnlySetsWhereTheInputsStart() {
         ProfileStore(app.filesPath).write(
-            com.myself.app.settings.UserProfile("Sam", "M", "1985-03-15", "182", "81.5", "correr", onboarded = false),
+            com.myself.app.settings.UserProfile("Sam", "M", "1985-03-15", "182", "81.5", "running", onboarded = false),
         )
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
-        tap("Vamos começar")
-        rule.onNodeWithContentDescription("Nome").assertTextEquals("Sam")
-        tap("Saltar")
-        tap("Saltar")
-        assertEquals("1985", state("Ano"))
-        rule.onNodeWithText("41 anos").assertExists()
-        tap("Continuar")
-        assertEquals("81,5 kg", state("Peso"))
-        tap("Saltar")
-        assertEquals("182 cm", state("Altura"))
-        tap("Continuar")
-        rule.onNodeWithContentDescription("O teu objetivo").assertTextEquals("correr")
-        tap("Continuar")
-        tap("Começar")
+        tap("Let's start")
+        rule.onNodeWithContentDescription("Name").assertTextEquals("Sam")
+        tap("Skip")
+        tap("Skip")
+        assertEquals("1985", state("Year"))
+        rule.onNodeWithText("41 years").assertExists()
+        tap("Continue")
+        assertEquals("81.5 kg", state("Weight"))
+        tap("Skip")
+        assertEquals("182 cm", state("Height"))
+        tap("Continue")
+        rule.onNodeWithContentDescription("Your goal").assertTextEquals("running")
+        tap("Continue")
+        tap("Start")
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -241,7 +241,7 @@ class OnboardingSkipTest {
         assertEquals("1985-03-15", saved.birthDate)
         assertEquals("", saved.weightKg)
         assertEquals("182", saved.heightCm)
-        assertEquals("correr", saved.goal)
+        assertEquals("running", saved.goal)
         assertTrue(saved.onboarded)
     }
 

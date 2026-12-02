@@ -23,14 +23,17 @@ fun dayRows(plan: WearPlan, finished: List<Finished>, today: String): List<DayRo
     return plan.days.map { DayRow(it, suggested = it.id == suggested, doneToday = it.id in done) }
 }
 
-/** "6 exercícios · ≈ 55 min". */
+/** "6 exercises · ≈ 55 min". */
 fun daySummary(day: WearDay): String {
     val count = day.exercises.size
-    val exercises = if (count == 1) "1 exercício" else "$count exercícios"
+    val exercises = if (count == 1) "1 exercise" else "$count exercises"
     return day.minutes?.let { "$exercises · ≈ $it min" } ?: exercises
 }
 
-/** "3 × 8–10 · 60 kg", "2 × 30 s por lado". */
+/** "1 set", "3 sets". */
+fun setsText(count: Int): String = if (count == 1) "1 set" else "$count sets"
+
+/** "3 × 8–10 · 60 kg", "2 × 30 s per side". */
 fun doseLine(exercise: com.myself.app.wearlink.WearExercise): String {
     val sets = exercise.sets.size.coerceAtLeast(1)
     val kg = exercise.sets.firstNotNullOfOrNull { it.kg }?.takeIf { exercise.load }?.let { " · ${formatKg(it)} kg" }.orEmpty()
@@ -39,7 +42,7 @@ fun doseLine(exercise: com.myself.app.wearlink.WearExercise): String {
 
 /** Where a finished workout is, in words. */
 fun statusText(item: Finished): String = when (item.status) {
-    Finished.ARRIVED -> "Guardado no telemóvel."
-    Finished.QUEUED -> "A caminho do telemóvel. Chega quando estiverem perto."
-    else -> "Guardado no relógio. Vai para o telemóvel quando puder."
+    Finished.ARRIVED -> "Saved on the phone."
+    Finished.QUEUED -> "On its way to the phone. It gets there when they're close."
+    else -> "Saved on the watch. It goes to the phone when it can."
 }

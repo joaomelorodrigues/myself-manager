@@ -11,7 +11,7 @@ import kotlinx.datetime.LocalDate
 /** The home plan: body weight and, at most, a chair, a wall, a step or a towel. */
 class HomeProgramsTest {
     private val home = programById(HOME_PLAN_ID)
-    private val allowedEquipment = setOf("Peso corporal", "Cadeira", "Cadeira ou banco", "Parede", "Degrau", "Toalha")
+    private val allowedEquipment = setOf("Body weight", "Chair", "Chair or bench", "Wall", "Step", "Towel")
 
     /** Every exercise list of every day: stage 0 and each later stage. */
     private fun lists(program: TrainingProgram): List<List<PlanExercise>> =
@@ -20,7 +20,7 @@ class HomeProgramsTest {
     @Test
     fun onlyBodyWeightAndHouseholdThings() {
         lists(home).flatten().forEach { exercise ->
-            assertTrue(exercise.equip in allowedEquipment, "${exercise.pt}: ${exercise.equip}")
+            assertTrue(exercise.equip in allowedEquipment, "${exercise.title}: ${exercise.equip}")
         }
         assertTrue(home.home)
         assertFalse(home.recommended)
@@ -29,7 +29,7 @@ class HomeProgramsTest {
     @Test
     fun manyDifferentExercisesAndHarderVersionsLater() {
         val distinct = distinctHomeExercises()
-        println("Exercícios diferentes em casa: ${distinct.size}")
+        println("Different exercises at home: ${distinct.size}")
         assertTrue(distinct.size >= 60, "only ${distinct.size}")
         // Later phases really change the strength days: at least four moves are new by the last phase.
         home.days.filter { it.id != "ED" }.forEach { day ->
@@ -55,29 +55,29 @@ class HomeProgramsTest {
         listOf(1, 5, 9, 12).forEach { week ->
             home.days.filter { it.id != "ED" }.forEach { day ->
                 val ids = exercisesFor(home, day.id, week).map { it.id }
-                assertTrue(ids.any { it in squat }, "${day.id} sem. $week: pernas")
-                assertTrue(ids.any { it in push }, "${day.id} sem. $week: empurrar")
-                assertTrue(ids.any { it in pull }, "${day.id} sem. $week: puxar")
-                assertTrue(ids.any { it in hinge }, "${day.id} sem. $week: anca")
+                assertTrue(ids.any { it in squat }, "${day.id} week $week: legs")
+                assertTrue(ids.any { it in push }, "${day.id} week $week: push")
+                assertTrue(ids.any { it in pull }, "${day.id} week $week: pull")
+                assertTrue(ids.any { it in hinge }, "${day.id} week $week: hinge")
             }
         }
     }
 
     @Test
-    fun everyExerciseIsCompleteAndInPortuguese() {
+    fun everyExerciseIsCompleteAndTitled() {
         val byId = mutableMapOf<String, PlanExercise>()
         lists(home).flatten().forEach { exercise ->
-            assertTrue(exercise.pt.isNotBlank() && exercise.pt != exercise.name, exercise.id)
-            assertTrue(exercise.target.isNotBlank(), exercise.pt)
-            assertTrue(exercise.secondary.isNotBlank(), exercise.pt)
-            assertTrue(exercise.steps.size in 3..6, "${exercise.pt}: ${exercise.steps.size} steps")
+            assertTrue(exercise.title.isNotBlank() && exercise.title != exercise.name, exercise.id)
+            assertTrue(exercise.target.isNotBlank(), exercise.title)
+            assertTrue(exercise.secondary.isNotBlank(), exercise.title)
+            assertTrue(exercise.steps.size in 3..6, "${exercise.title}: ${exercise.steps.size} steps")
             exercise.steps.forEach { step ->
-                assertTrue(step.isNotBlank() && step.trimEnd().last() in ".?!", "${exercise.pt}: $step")
+                assertTrue(step.isNotBlank() && step.trimEnd().last() in ".?!", "${exercise.title}: $step")
             }
             assertTrue(exercise.gif.startsWith("${exercise.id}-") && exercise.gif.endsWith(".gif"), exercise.gif)
             // The same dataset id is the same exercise everywhere: name, animation and steps agree.
             val seen = byId.getOrPut(exercise.id) { exercise }
-            assertEquals(seen.pt, exercise.pt, exercise.id)
+            assertEquals(seen.title, exercise.title, exercise.id)
             assertEquals(seen.gif, exercise.gif, exercise.id)
             assertEquals(seen.steps, exercise.steps, exercise.id)
         }
@@ -103,7 +103,7 @@ class HomeProgramsTest {
     @Test
     fun intervalsAndHoldsAreTimedSets() {
         val cardio = home.days.single { it.id == "ED" }
-        cardio.allExercises().forEach { assertTrue(it.timed, "${it.pt} conta tempo no dia de cardio") }
+        cardio.allExercises().forEach { assertTrue(it.timed, "${it.title} is timed on the cardio day") }
         val jacks = exercisesFor(home, "ED", 1).first { it.fixed == null }
         assertEquals(Prescription(5, "30 s", "7–8", "30 s"), prescriptionFor(home, 1, jacks, false))
         val star = exercisesFor(home, "ED", 5).first { it.fixed == null }
@@ -111,16 +111,16 @@ class HomeProgramsTest {
         assertEquals(Prescription(5, "45 s", "8–9", "15 s"), prescriptionFor(home, 10, star, false))
 
         val sidePlank = exercisesFor(home, "EB", 1).first { it.id == "0705" }
-        assertEquals("30 s por lado", prescriptionFor(home, 1, sidePlank, false).reps)
+        assertEquals("30 s per side", prescriptionFor(home, 1, sidePlank, false).reps)
         assertEquals(TimedWork(30, 2), timedWork(prescriptionFor(home, 1, sidePlank, false).reps))
-        assertEquals("40 s por lado", prescriptionFor(home, 5, sidePlank, false).reps)
+        assertEquals("40 s per side", prescriptionFor(home, 5, sidePlank, false).reps)
 
         val split = exercisesFor(home, "EA", 1)[2]
-        assertEquals(Prescription(3, "8–12 por perna", "7", "75 s"), prescriptionFor(home, 1, split, false))
-        assertEquals(Prescription(4, "8–12 por perna", "8", "75 s"), prescriptionFor(home, 5, split, false))
+        assertEquals(Prescription(3, "8–12 per leg", "7", "75 s"), prescriptionFor(home, 1, split, false))
+        assertEquals(Prescription(4, "8–12 per leg", "8", "75 s"), prescriptionFor(home, 5, split, false))
         assertEquals(2, prescriptionFor(home, 1, split, light = true).sets)
         // The warm-up is the same in every phase: 4 min, then 30 s per side.
-        assertEquals(listOf("4 min", "30 s por lado"), exercisesFor(home, "EA", 10).take(2).map { prescriptionFor(home, 10, it, false).reps })
+        assertEquals(listOf("4 min", "30 s per side"), exercisesFor(home, "EA", 10).take(2).map { prescriptionFor(home, 10, it, false).reps })
     }
 
     @Test
@@ -130,7 +130,7 @@ class HomeProgramsTest {
         assertEquals(exercisesFor(home, "EA", 1).map { it.id }, week1.exercises.map { it.id })
         assertEquals(exercisesFor(home, "EA", 9).map { it.id }, blankSession(start, 9, "EA", false, home).exercises.map { it.id })
         val pushUps = week1.exercises.first { it.id == "0662" }
-        assertEquals("Flexão", pushUps.name)
+        assertEquals("Push-up", pushUps.name)
         assertEquals(3, pushUps.sets.size)
         assertTrue(pushUps.sets.all { it.reps == 8 && it.kg == null && !it.done })
         // Warm-up and intervals are timed: no reps to prefill.
@@ -154,7 +154,7 @@ class HomeProgramsTest {
         assertEquals("0662-I4hDWkc.gif", cueFor(home, "EA", logged).gif)
         assertEquals("8–12", prescriptionFor(home, saved.week, plan!!, false).reps)
         // With the week, the same id in another role is taken from that week's phase.
-        val jumpSquat = LoggedExercise("0514", "Agachamento com salto", "jump squat")
+        val jumpSquat = LoggedExercise("0514", "Jump squat", "jump squat")
         assertFalse(planFor(home, "EC", jumpSquat, week = 5)!!.timed)
         assertTrue(planFor(home, "ED", jumpSquat, week = 10)!!.timed)
     }
@@ -166,7 +166,7 @@ class HomeProgramsTest {
         assertFalse(gymSession.encode().contains("seconds"))
         val plank = WorkoutSession(
             date = "2026-11-10", week = 1, day = "EB", planId = HOME_PLAN_ID, planName = home.name,
-            exercises = listOf(LoggedExercise("0705", "Prancha lateral", "side bridge v. 2", sets = listOf(LoggedSet(done = true, seconds = 60)))),
+            exercises = listOf(LoggedExercise("0705", "Side plank", "side bridge v. 2", sets = listOf(LoggedSet(done = true, seconds = 60)))),
         )
         val text = plank.encode()
         assertTrue(text.contains("\"seconds\": 60"), text)

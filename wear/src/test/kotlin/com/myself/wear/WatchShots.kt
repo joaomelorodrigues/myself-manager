@@ -57,28 +57,28 @@ class WatchShots {
     val compose = createComposeRule()
 
     private val bench = WearExercise(
-        id = "0025", name = "Supino com barra", reps = "8–10", rest = "2 min", restSeconds = 120,
-        sets = listOf(WearSet(60.0, 10), WearSet(60.0, 10), WearSet(60.0, 10)), hint = "Sobe para 62,5 kg (+2,5).",
-        gif = "0025-EIeI8Vf.gif", muscles = "Peitorais · tríceps, ombros",
+        id = "0025", name = "Bench press", reps = "8–10", rest = "2 min", restSeconds = 120,
+        sets = listOf(WearSet(60.0, 10), WearSet(60.0, 10), WearSet(60.0, 10)), hint = "Go up to 62.5 kg (+2.5).",
+        gif = "0025-EIeI8Vf.gif", muscles = "Chest · triceps, shoulders",
         steps = listOf(
-            "Deitado, pés no chão, pega um pouco mais larga que os ombros.",
-            "Desce a barra devagar até ao peito, cotovelos junto ao corpo.",
-            "Empurra até esticar os braços.",
+            "Lie back, feet on the floor, grip slightly wider than shoulders.",
+            "Lower the bar slowly to your chest, elbows close to your body.",
+            "Push up until your arms are straight.",
         ),
     )
     private val row = WearExercise(
-        id = "0293", name = "Remada curvada com halteres", reps = "10–12", rest = "90 s", restSeconds = 90,
+        id = "0293", name = "Bent-over dumbbell row", reps = "10–12", rest = "90 s", restSeconds = 90,
         sets = List(3) { WearSet(22.0, 12) }, gif = "0293-BJ0Hz5L.gif",
     )
     private val plank = WearExercise(
-        id = "0705", name = "Prancha lateral", reps = "30 s por lado", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2,
-        load = false, sets = List(2) { WearSet() }, gif = "0705-RKjH6Lt.gif", muscles = "Oblíquos · abdominais, glúteos",
+        id = "0705", name = "Side plank", reps = "30 s per side", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2,
+        load = false, sets = List(2) { WearSet() }, gif = "0705-RKjH6Lt.gif", muscles = "Obliques · abs, glutes",
     )
-    private val dayA = WearDay("UA", "Treino A", minutes = 55, exercises = listOf(bench, row, plank))
-    private val dayB = WearDay("UB", "Treino B", minutes = 48, exercises = listOf(row, plank))
-    private val dayC = WearDay("UC", "Cardio leve", easy = true, minutes = 30, exercises = listOf(plank))
+    private val dayA = WearDay("UA", "Workout A", minutes = 55, exercises = listOf(bench, row, plank))
+    private val dayB = WearDay("UB", "Workout B", minutes = 48, exercises = listOf(row, plank))
+    private val dayC = WearDay("UC", "Easy cardio", easy = true, minutes = 30, exercises = listOf(plank))
     private val plan = WearPlan(
-        generatedAt = "2026-11-25T14:32:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Ginásio", week = 3,
+        generatedAt = "2026-11-25T14:32:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Gym", week = 3,
         suggestedDay = "UB", doneToday = listOf("UA"), days = listOf(dayA, dayB, dayC),
     )
     private val t0 = 1_795_629_600_000L
@@ -149,7 +149,7 @@ class WatchShots {
     fun summary() = shot("summary") {
         var done = workout
         repeat(8) { done = done.copy(rest = null).completeSet(t0) }
-        SummaryScreen(Finished(done.toSession("2026-11-25T18:52:00+00:00"), "Treino A", Finished.QUEUED), onClose = {})
+        SummaryScreen(Finished(done.toSession("2026-11-25T18:52:00+00:00"), "Workout A", Finished.QUEUED), onClose = {})
     }
 
     @Test

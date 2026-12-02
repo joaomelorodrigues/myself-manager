@@ -56,9 +56,9 @@ class PlayerTest {
         assertTrue(exercises.distinctBy { it.id }.size > 170)
         assertTrue(PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }.distinctBy { it.id }.size > 90)
         exercises.forEach { exercise ->
-            assertTrue("${exercise.pt} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
+            assertTrue("${exercise.title} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
             assertTrue(
-                "${exercise.substitute.pt} gif ${exercise.substitute.gif}",
+                "${exercise.substitute.title} gif ${exercise.substitute.gif}",
                 bundledFileExists(gifResourcePath(exercise.substitute.gif)),
             )
             assertTrue(hasGifAsset(exercise.gif))
@@ -90,11 +90,11 @@ class PlayerTest {
     fun workoutGifComposableAsksForAnAnimation() {
         rule.setContent {
             HealthSyncTheme {
-                WorkoutGif("0043-qXTaZnJ.gif", "Agachamento com barra", listOf("Desce até paralelo."))
+                WorkoutGif("0043-qXTaZnJ.gif", "Barbell squat", listOf("Go down to parallel."))
             }
         }
         rule.onNodeWithTag("workout-gif").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Animação de Agachamento com barra").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Animation of Barbell squat").assertIsDisplayed()
         rule.onNodeWithTag("workout-gif-fallback").assertDoesNotExist()
     }
 
@@ -102,12 +102,12 @@ class PlayerTest {
     fun missingGifShowsTheCueInsteadOfAStill() {
         rule.setContent {
             HealthSyncTheme {
-                WorkoutGif("nao-existe.gif", "Inventado", listOf("Pés afastados.", "Desce devagar."))
+                WorkoutGif("does-not-exist.gif", "Made up", listOf("Feet apart.", "Go down slowly."))
             }
         }
         rule.onNodeWithTag("workout-gif-fallback").assertIsDisplayed()
-        rule.onNodeWithText("Sem vídeo deste exercício.").assertIsDisplayed()
-        rule.onNodeWithText("· Pés afastados.").assertIsDisplayed()
+        rule.onNodeWithText("No video for this exercise.").assertIsDisplayed()
+        rule.onNodeWithText("· Feet apart.").assertIsDisplayed()
         rule.onNodeWithTag("workout-gif").assertDoesNotExist()
     }
 
@@ -148,11 +148,11 @@ class PlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Agachamento com barra").assertExists()
+        rule.onNodeWithText("Barbell squat").assertExists()
         val sets = state.session.exercises.first().sets.size
         assertTrue(sets > 0)
         repeat(sets) { index ->
-            rule.onNodeWithContentDescription("Marcar série ${index + 1}")
+            rule.onNodeWithContentDescription("Tick set ${index + 1}")
                 .performSemanticsAction(SemanticsActions.OnClick)
             Snapshot.sendApplyNotifications()
             rule.waitForIdle()
@@ -162,7 +162,7 @@ class PlayerTest {
             state.session.exercises.first().sets.map { it.done },
         )
         assertEquals(1, state.exerciseIndex)
-        rule.onNodeWithText("Supino com barra").assertExists()
+        rule.onNodeWithText("Barbell bench press").assertExists()
     }
 
     @Test
@@ -198,10 +198,10 @@ class PlayerTest {
         val sets = state.session.exercises.map { it.sets.size }
         assertTrue("squat and dead bug differ in sets: $sets", sets.first() != sets.last())
         val before = rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot()
-        rule.onNodeWithContentDescription("Ir para Dead bug").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Go to Dead bug").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("Exercício 6 de 6").assertExists()
+        rule.onNodeWithText("Exercise 6 of 6").assertExists()
         assertEquals(before, rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot())
     }
 }
@@ -243,25 +243,25 @@ class PlayerRotationTest {
 
     @Test
     fun kgSurvivesRotation() {
-        // A copy of the gym plan, nothing done yet: the suggested workout is Treino A, whatever today is.
+        // A copy of the gym plan, nothing done yet: the suggested workout is Workout A, whatever today is.
         val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         val monday = com.myself.app.export.LisbonTime.today().mondayOfWeek().plusDays(14)
         CustomPlanFixtures.activate(app, CustomPlanFixtures.copyOf(programById(GYM_PLAN_ID)), monday)
         var controller = Robolectric.buildActivity(PlayerHostActivity::class.java).setup()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Começar treino").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Start workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         // Past the warm-up, to the squat.
-        rule.onNodeWithContentDescription("Ir para Agachamento com barra").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Go to Barbell squat").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onAllNodesWithContentDescription("Mais kg")[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.onAllNodesWithContentDescription("Increase kg")[0].performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("2,5").assertExists()
+        rule.onNodeWithText("2.5").assertExists()
         controller = controller.recreate()
         rule.waitForIdle()
-        rule.onNodeWithText("2,5").assertExists()
+        rule.onNodeWithText("2.5").assertExists()
     }
 }

@@ -62,8 +62,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Partilhar → Myself": a link or text from another app goes into a list. -->
-            <intent-filter android:label="Guardar numa lista">
+            <!-- "Share → Myself": a link or text from another app goes into a list. -->
+            <intent-filter android:label="Save to a list">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

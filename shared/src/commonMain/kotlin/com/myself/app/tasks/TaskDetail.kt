@@ -55,7 +55,7 @@ import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_close
 import com.myself.app.resources.ic_delete
 import com.myself.app.resources.ic_more
-import com.myself.app.ui.ptShortDate
+import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.ChipShape
@@ -80,13 +80,13 @@ internal fun NotFound(message: String, onBack: () -> Unit) {
 }
 
 /**
- * One task: "Marcar como concluída" at the top, the name, then its due day, project, section and
- * priority, the description and the subtasks. There is no "Guardar": every change is kept as it is made.
+ * One task: "Mark as complete" at the top, the name, then its due day, project, section and
+ * priority, the description and the subtasks. There is no "Save": every change is kept as it is made.
  */
 @Composable
 internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: TasksActions, onBack: () -> Unit) {
     if (task == null) {
-        NotFound("Tarefa não encontrada.", onBack)
+        NotFound("Task not found.", onBack)
         return
     }
     // The fields show what is typed at once; the model follows.
@@ -106,10 +106,10 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
             Spacer(Modifier.weight(1f))
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções da tarefa", tint = TextPrimary)
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Task options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    AppMenuItem("Apagar tarefa", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+                    AppMenuItem("Delete task", icon = Res.drawable.ic_delete, destructive = true, onClick = {
                         menu = false
                         deleting = true
                     })
@@ -123,7 +123,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 name = it
                 on.rename(task.id, it)
             },
-            placeholder = "Nome da tarefa",
+            placeholder = "Task name",
             style = MaterialTheme.typography.headlineSmall,
             color = if (task.done) TextSecondary else TextPrimary,
             modifier = Modifier.fillMaxWidth().testTag("task-name"),
@@ -131,15 +131,15 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
         Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
             Column {
                 FieldRow(
-                    label = "Prazo",
-                    value = due?.let { dueLabel(it, today) } ?: "Sem prazo",
+                    label = "Due",
+                    value = due?.let { dueLabel(it, today) } ?: "No due date",
                     valueColor = due?.let { dueColor(it, today, task.done) } ?: TextTertiary,
                     onClick = { picking = true },
                 )
                 if (due != null) {
                     FieldLine()
-                    FieldRow(label = "Repetir", value = repeatLabel(task.repeat), valueColor = if (task.repeat == null) TextTertiary else TextPrimary) { close ->
-                        AppMenuItem("Nunca", onClick = {
+                    FieldRow(label = "Repeat", value = repeatLabel(task.repeat), valueColor = if (task.repeat == null) TextTertiary else TextPrimary) { close ->
+                        AppMenuItem("Never", onClick = {
                             close()
                             on.repeat(task.id, null)
                         })
@@ -153,12 +153,12 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 }
                 FieldLine()
                 FieldRow(
-                    label = "Projeto",
-                    value = project?.name ?: "Sem projeto",
+                    label = "Project",
+                    value = project?.name ?: "No project",
                     valueColor = if (project == null) TextTertiary else TextPrimary,
                     dot = project?.let { projectColor(it.color) },
                 ) { close ->
-                    AppMenuItem("Sem projeto", onClick = {
+                    AppMenuItem("No project", onClick = {
                         close()
                         on.project(task.id, null)
                     })
@@ -172,7 +172,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 if (project != null) {
                     val current = sectionOf(task, project)
                     FieldLine()
-                    FieldRow(label = "Secção", value = project.sections.firstOrNull { it.id == current }?.name.orEmpty()) { close ->
+                    FieldRow(label = "Section", value = project.sections.firstOrNull { it.id == current }?.name.orEmpty()) { close ->
                         project.sections.forEach { section ->
                             AppMenuItem(section.name, onClick = {
                                 close()
@@ -183,11 +183,11 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 }
                 FieldLine()
                 FieldRow(
-                    label = "Prioridade",
-                    value = priorityLabel(task.priority) ?: "Nenhuma",
+                    label = "Priority",
+                    value = priorityLabel(task.priority) ?: "None",
                     valueColor = if (task.priority == null) TextTertiary else priorityColor(task.priority),
                 ) { close ->
-                    AppMenuItem("Nenhuma", onClick = {
+                    AppMenuItem("None", onClick = {
                         close()
                         on.priority(task.id, null)
                     })
@@ -206,7 +206,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 notes = it
                 on.notes(task.id, it)
             },
-            label = { Text("Descrição") },
+            label = { Text("Description") },
             minLines = 3,
             shape = RoundedCornerShape(20.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -215,8 +215,8 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
         Subtasks(task, on)
         Text(
             listOfNotNull(
-                runCatching { LocalDate.parse(task.createdOn) }.getOrNull()?.let { "Criada a ${ptShortDate(it)}" },
-                task.completedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { "Concluída a ${ptShortDate(it)}" },
+                runCatching { LocalDate.parse(task.createdOn) }.getOrNull()?.let { "Created on ${shortDate(it)}" },
+                task.completedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { "Completed on ${shortDate(it)}" },
             ).joinToString(" · "),
             color = TextTertiary,
             style = MaterialTheme.typography.bodySmall,
@@ -226,7 +226,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
     if (picking) {
         DateDialog(
             initial = due,
-            title = "Prazo",
+            title = "Due date",
             onPick = { on.due(task.id, it) },
             onDismiss = { picking = false },
             shownMonth = today,
@@ -235,8 +235,8 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
     }
     if (deleting) {
         DeleteDialog(
-            title = "Apagar esta tarefa?",
-            body = "${task.name.ifBlank { "A tarefa" }} sai deste telemóvel.",
+            title = "Delete this task?",
+            body = "${task.name.ifBlank { "The task" }} is removed from this phone.",
             onDismiss = { deleting = false },
             onConfirm = {
                 deleting = false
@@ -264,7 +264,7 @@ private fun CompleteButton(done: Boolean, onToggle: () -> Unit) {
         ) {
             Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = if (done) Ink else TextSecondary, modifier = Modifier.size(18.dp))
             Text(
-                if (done) "Concluída" else "Marcar como concluída",
+                if (done) "Completed" else "Mark as complete",
                 color = if (done) Ink else TextPrimary,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -276,7 +276,7 @@ private fun CompleteButton(done: Boolean, onToggle: () -> Unit) {
 private fun Subtasks(task: Task, on: TasksActions) {
     var draft by remember(task.id) { mutableStateOf("") }
     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Subtarefas", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+        Text("Subtasks", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
         if (task.subtasks.isNotEmpty()) {
             Text(
                 "${task.subtasks.count { it.done }}/${task.subtasks.size}",
@@ -294,7 +294,7 @@ private fun Subtasks(task: Task, on: TasksActions) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         CheckCircle(
                             done = sub.done,
-                            label = if (sub.done) "Reabrir ${sub.name}" else "Concluir ${sub.name}",
+                            label = if (sub.done) "Reopen ${sub.name}" else "Complete ${sub.name}",
                             onToggle = { on.toggleSubtask(task.id, sub.id) },
                             size = 22.dp,
                         )
@@ -304,7 +304,7 @@ private fun Subtasks(task: Task, on: TasksActions) {
                                 text = it
                                 on.renameSubtask(task.id, sub.id, it)
                             },
-                            placeholder = "Subtarefa",
+                            placeholder = "Subtask",
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (sub.done) TextTertiary else TextPrimary,
                             singleLine = true,
@@ -313,7 +313,7 @@ private fun Subtasks(task: Task, on: TasksActions) {
                         IconButton(onClick = { on.deleteSubtask(task.id, sub.id) }, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 painterResource(Res.drawable.ic_close),
-                                contentDescription = "Tirar ${sub.name}",
+                                contentDescription = "Remove ${sub.name}",
                                 tint = TextTertiary,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -330,7 +330,7 @@ private fun Subtasks(task: Task, on: TasksActions) {
                 PlainField(
                     value = draft,
                     onValueChange = { draft = it },
-                    placeholder = "Adicionar subtarefa",
+                    placeholder = "Add subtask",
                     style = MaterialTheme.typography.bodyLarge,
                     color = TextPrimary,
                     singleLine = true,
@@ -396,7 +396,7 @@ private fun FieldRow(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
-            .clickable(onClickLabel = "Mudar ${label.lowercase()}", role = Role.Button) {
+            .clickable(onClickLabel = "Change ${label.lowercase()}", role = Role.Button) {
                 if (menu != null) open = true else onClick?.invoke()
             }
             .padding(horizontal = 16.dp)

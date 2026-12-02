@@ -208,7 +208,7 @@ class BackfillSkipsNasDaysTest {
             .run("periodic", null, Instant.parse("2026-11-12T16:00:00Z"))
         assertFalse(later.success)
         assertEquals(
-            "O NAS não aceitou o nome ou a palavra-passe.",
+            "The NAS didn't accept the username or password.",
             nasAlert(true, store.snapshot().lastError, profile.settings.otpNeeded),
         )
     }

@@ -49,9 +49,9 @@ fun sampleVitals(end: LocalDate = LocalDate.parse("2026-11-09")): List<VitalsDay
                     fatG = 68.0,
                     fiberG = 31.0,
                     meals = listOf(
-                        MealView("Pequeno-almoço", "08:10", 420, "Iogurte, aveia e frutos"),
-                        MealView("Almoço", "13:40", 809, "Grão, arroz e legumes"),
-                        MealView("Jantar", "20:20", 760, "Lentilhas e salada"),
+                        MealView("Breakfast", "08:10", 420, "Yoghurt, oats and fruit"),
+                        MealView("Lunch", "13:40", 809, "Chickpeas, rice and vegetables"),
+                        MealView("Dinner", "20:20", 760, "Lentils and salad"),
                     ),
                 )
             },

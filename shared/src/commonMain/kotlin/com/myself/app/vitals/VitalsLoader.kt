@@ -87,7 +87,7 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
     val foodMissing = dates.filter { it !in food }
     if (healthMissing.isNotEmpty() || foodMissing.isNotEmpty()) {
         if (!settings.isComplete) {
-            note = "Falta configurar o NAS para ler o histórico."
+            note = "Set up the NAS to read the history."
         } else {
             val fetchedHealth = downloadMissing(settings, healthMissing, ::healthFileName, cache) { text ->
                 runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() }
@@ -158,7 +158,7 @@ private suspend fun <T> downloadMissing(
         NasFetch(
             emptyMap(),
             com.myself.app.workout.simpleMessage(error.message)
-                .ifBlank { "Não consegui ler o histórico no NAS." },
+                .ifBlank { "Couldn't read the history on the NAS." },
         )
     }
 }

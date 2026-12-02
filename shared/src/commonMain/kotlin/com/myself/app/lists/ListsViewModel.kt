@@ -36,9 +36,9 @@ data class SearchUi(
     val query: String = "",
     val loading: Boolean = false,
     val results: List<Hit> = emptyList(),
-    /** Why nothing could be found ("Sem ligação…"). */
+    /** Why nothing could be found ("No connection…"). */
     val error: String? = null,
-    /** The last query the sites answered, so "Nada encontrado" is not said while typing. */
+    /** The last query the sites answered, so "Nothing found" is not said while typing. */
     val answered: String? = null,
 )
 
@@ -50,7 +50,7 @@ data class ListsUi(
     val searchUi: SearchUi = SearchUi(),
     /** The state the open collection shows: a key of its [ListKind.states], or null for all. */
     val filter: String? = null,
-    /** A short confirmation ("Adicionado a Visto."). */
+    /** A short confirmation ("“Dune” added: Watched."). */
     val note: String? = null,
     /** Text shared from another app, waiting for a list to go into. */
     val shared: String? = null,
@@ -239,7 +239,7 @@ class ListsViewModel(
     override fun deleteList(id: String) {
         val name = _ui.value.lists.firstOrNull { it.id == id }?.name ?: return
         change { it.deleteList(id) }
-        _ui.update { state -> state.copy(stack = emptyList(), searchUi = SearchUi(), note = "Lista «$name» apagada.") }
+        _ui.update { state -> state.copy(stack = emptyList(), searchUi = SearchUi(), note = "List “$name” deleted.") }
     }
 
     override fun sortList(id: String, sort: String) = change { file -> file.updateList(id) { it.copy(sort = sort) } }
@@ -308,7 +308,7 @@ class ListsViewModel(
         change { it.copy(items = it.items + item) }
         clearSearch()
         val where = list.listKind?.itemState(item.status)?.label
-        note(if (where != null) "«${item.title}» em $where." else "«${item.title}» adicionado.")
+        note(if (where != null) "“${item.title}” added: $where." else "“${item.title}” added.")
         complete(item.id, hit)
     }
 
@@ -326,7 +326,7 @@ class ListsViewModel(
         change { it.copy(items = it.items + item) }
         clearSearch()
         // A link's record follows in a moment; only typed words stay without one.
-        if (list.listKind != null && url == null) note("«${item.title}» adicionado sem ficha.")
+        if (list.listKind != null && url == null) note("“${item.title}” added without details.")
         if (url != null) resolveLink(item.id, url)
     }
 
@@ -386,7 +386,7 @@ class ListsViewModel(
         val target = _ui.value.lists.firstOrNull { it.id == listId } ?: return
         change { it.updateItem(id) { item -> item.movedTo(target, today()) } }
         _ui.update { state ->
-            state.copy(stack = listOf(ListsPage.OpenList(listId), ListsPage.OpenItem(id)), note = "Movido para «${target.name}».")
+            state.copy(stack = listOf(ListsPage.OpenList(listId), ListsPage.OpenItem(id)), note = "Moved to “${target.name}”.")
         }
     }
 
@@ -396,14 +396,14 @@ class ListsViewModel(
         _ui.update { state ->
             state.copy(
                 stack = state.stack.filterNot { it is ListsPage.OpenItem && it.id == id },
-                note = "«${item.title.ifBlank { "Item" }}» apagado.",
+                note = "“${item.title.ifBlank { "Item" }}” deleted.",
             )
         }
     }
 
     // ------------------------------------------------------------------ Records
 
-    /** "Procurar ficha" on an item without one: the search opens on its page with its title. */
+    /** "Find details" on an item without a record: the search opens on its page with its title. */
     override fun findRecord(id: String) {
         val item = _ui.value.items.firstOrNull { it.id == id } ?: return
         _ui.update { it.copy(recordFor = id) }
@@ -417,7 +417,7 @@ class ListsViewModel(
 
     private fun attach(id: String, hit: Hit) {
         change { file -> file.updateItem(id) { it.copy(title = hit.title, record = hit.record) } }
-        _ui.update { it.copy(recordFor = null, searchUi = SearchUi(), note = "Ficha de «${hit.title}» junta.") }
+        _ui.update { it.copy(recordFor = null, searchUi = SearchUi(), note = "Details for “${hit.title}” added.") }
         complete(id, hit)
     }
 
@@ -430,9 +430,9 @@ class ListsViewModel(
             val found = outcome.getOrNull()
             if (found != null) {
                 change { file -> file.updateItem(id) { item -> item.copy(record = found.record.mergedWith(item.record ?: found.record)) } }
-                note("Ficha atualizada.")
+                note("Details updated.")
             } else {
-                note(outcome.exceptionOrNull()?.let { errorMessage(it, link = false) } ?: "O site já não tem esta ficha.")
+                note(outcome.exceptionOrNull()?.let { errorMessage(it, link = false) } ?: "The site no longer has this item.")
             }
             mark(id, false)
         }
@@ -475,13 +475,13 @@ class ListsViewModel(
     override fun setTmdbKey(key: String?) {
         ListsPrefs.setTmdbKey(app, key)
         val on = ListsPrefs.tmdbKey(app) != null
-        _ui.update { it.copy(tmdb = on, note = if (on) "Filmes e séries passam a vir do TMDB." else "Sem chave: filmes da Wikipédia, séries do TVmaze.") }
+        _ui.update { it.copy(tmdb = on, note = if (on) "Films and series now come from TMDB." else "No key: films from Wikipedia, series from TVmaze.") }
     }
 
     private fun errorMessage(error: Throwable, link: Boolean): String = when (error) {
-        is NoConnection -> "Sem ligação: tenta de novo quando houver internet."
-        is SourceFailed -> if (error.status == 401) "A chave do TMDB foi recusada. Vê-a em Fontes." else "O site não respondeu. Tenta daqui a pouco."
-        else -> if (link) "Não consegui ler esse link." else "Não consegui procurar agora."
+        is NoConnection -> "No connection: try again when you're online."
+        is SourceFailed -> if (error.status == 401) "The TMDB key was refused. Check it in Search sources." else "The site didn't answer. Try again shortly."
+        else -> if (link) "Couldn't read that link." else "Couldn't search right now."
     }
 
     private companion object {

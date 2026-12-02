@@ -141,12 +141,12 @@ fun VitalsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Saúde", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            Text("Health", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
         }
         note?.let {
             AppCard(accent = HeartStart, modifier = Modifier.fillMaxWidth()) {
-                Text("Não consegui ler tudo", color = HeartEnd, style = MaterialTheme.typography.titleSmall)
+                Text("Couldn't read everything", color = HeartEnd, style = MaterialTheme.typography.titleSmall)
                 Text(it, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
             }
         }
@@ -157,14 +157,14 @@ fun VitalsScreen(
             return@Column
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MetricRing(formatHours(day.sleep.hours), (day.sleep.hours ?: 0.0).toFloat() / SLEEP_TARGET_HOURS.toFloat(), "Sono", "meta 7 h", SleepStart, SleepEnd, { onOpen(VitalsTopic.SLEEP) }, Modifier.weight(1f))
-            MetricRing(formatSteps(day.activity.steps), (day.activity.steps ?: 0L).toFloat() / STEP_TARGET, "Passos", "meta 9 000", ActivityStart, ActivityEnd, { onOpen(VitalsTopic.ACTIVITY) }, Modifier.weight(1f))
-            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / PROTEIN_MIN_G).toFloat(), "Proteína", "meta 120 g", FoodStart, FoodEnd, { onOpen(VitalsTopic.FOOD) }, Modifier.weight(1f))
+            MetricRing(formatHours(day.sleep.hours), (day.sleep.hours ?: 0.0).toFloat() / SLEEP_TARGET_HOURS.toFloat(), "Sleep", "target 7 h", SleepStart, SleepEnd, { onOpen(VitalsTopic.SLEEP) }, Modifier.weight(1f))
+            MetricRing(formatSteps(day.activity.steps), (day.activity.steps ?: 0L).toFloat() / STEP_TARGET, "Steps", "target 9,000", ActivityStart, ActivityEnd, { onOpen(VitalsTopic.ACTIVITY) }, Modifier.weight(1f))
+            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / PROTEIN_MIN_G).toFloat(), "Protein", "target 120 g", FoodStart, FoodEnd, { onOpen(VitalsTopic.FOOD) }, Modifier.weight(1f))
         }
         TrendCard(
-            title = "Coração",
+            title = "Heart",
             value = formatBpm(day.heart.restingBpm),
-            caption = listOfNotNull("em repouso", day.heart.hrvMs?.let { "HRV ${it.roundToInt()} ms" }).joinToString(" · "),
+            caption = listOfNotNull("resting", day.heart.hrvMs?.let { "HRV ${it.roundToInt()} ms" }).joinToString(" · "),
             values = week.map { (it.heart.restingBpm ?: 0).toFloat() },
             labels = weekLabels(week),
             start = HeartStart,
@@ -173,9 +173,9 @@ fun VitalsScreen(
             valueText = { "${it.roundToInt()} bpm" },
         )
         TrendCard(
-            title = "Corpo",
+            title = "Body",
             value = formatKg(day.body.weightKg),
-            caption = "${formatPercent(day.body.fatPercent)} gordura · ${formatKg(day.body.muscleKg)} músculo",
+            caption = "${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle",
             values = week.map { (it.body.weightKg ?: 0.0).toFloat() },
             labels = weekLabels(week),
             start = BodyStart,
@@ -183,7 +183,7 @@ fun VitalsScreen(
             onClick = { onOpen(VitalsTopic.BODY) },
             valueText = { formatKg(it.toDouble()) },
         )
-        Text("Desliza para os lados para mudar de dia.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
+        Text("Swipe sideways to change day.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -235,7 +235,7 @@ fun VitalsDetail(
             CloseButton(onClick = onBack)
         }
         com.myself.app.ui.theme.SegmentedTabs(
-            items = listOf("7 dias", "30 dias"),
+            items = listOf("7 days", "30 days"),
             selected = if (range == 30) 1 else 0,
             onSelect = { onRange(if (it == 1) 30 else 7) },
         )
@@ -244,33 +244,33 @@ fun VitalsDetail(
                 val day = series.last()
                 Headline(formatHours(day.sleep.hours), bedtimeNote(day.sleep.bedtime))
                 Stages(day.sleep)
-                ChartCard("Horas de sono", series.map { (it.sleep.hours ?: 0.0).toFloat() }, series, SleepStart, SleepEnd, SLEEP_TARGET_HOURS.toFloat(), "meta 7h") { formatHours(it.toDouble()) }
+                ChartCard("Hours of sleep", series.map { (it.sleep.hours ?: 0.0).toFloat() }, series, SleepStart, SleepEnd, SLEEP_TARGET_HOURS.toFloat(), "target 7h") { formatHours(it.toDouble()) }
             }
             VitalsTopic.ACTIVITY -> {
                 val day = series.last()
                 Headline(formatSteps(day.activity.steps), "${formatKcal(day.activity.activeKcal?.roundToInt())} · ${formatKm(day.activity.distanceKm)}")
-                ChartCard("Passos", series.map { (it.activity.steps ?: 0L).toFloat() }, series, ActivityStart, ActivityEnd, STEP_TARGET.toFloat(), "meta 9 000") { formatSteps(it.toLong()) }
+                ChartCard("Steps", series.map { (it.activity.steps ?: 0L).toFloat() }, series, ActivityStart, ActivityEnd, STEP_TARGET.toFloat(), "target 9,000") { formatSteps(it.toLong()) }
             }
             VitalsTopic.HEART -> {
                 val day = series.last()
                 Headline(formatBpm(day.heart.restingBpm), heartLine(day.heart))
-                ChartCard("FC em repouso", series.map { (it.heart.restingBpm ?: 0).toFloat() }, series, HeartStart, HeartEnd) { "${it.roundToInt()} bpm" }
+                ChartCard("Resting HR", series.map { (it.heart.restingBpm ?: 0).toFloat() }, series, HeartStart, HeartEnd) { "${it.roundToInt()} bpm" }
             }
             VitalsTopic.BODY -> {
                 val day = series.last()
-                Headline(formatKg(day.body.weightKg), "${formatPercent(day.body.fatPercent)} gordura · ${formatKg(day.body.muscleKg)} músculo")
-                ChartCard("Peso", series.map { (it.body.weightKg ?: 0.0).toFloat() }, series, BodyStart, BodyEnd, line = true) { formatKg(it.toDouble()) }
+                Headline(formatKg(day.body.weightKg), "${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle")
+                ChartCard("Weight", series.map { (it.body.weightKg ?: 0.0).toFloat() }, series, BodyStart, BodyEnd, line = true) { formatKg(it.toDouble()) }
             }
             VitalsTopic.FOOD -> {
                 val day = series.last()
-                Headline(formatKcal(day.food.kcal), "Proteína ${formatGrams(day.food.proteinG)} · meta 120–165 g")
+                Headline(formatKcal(day.food.kcal), "Protein ${formatGrams(day.food.proteinG)} · target 120–165 g")
                 if (!day.food.logged) {
-                    EmptyLine("Sem registo de alimentação neste dia.")
+                    EmptyLine("No food logged on this day.")
                 } else {
                     day.food.meals.forEach { MealRow(it) }
                 }
                 ChartCard("kcal", series.map { (it.food.kcal ?: 0).toFloat() }, series, FoodStart, FoodEnd) { "${it.roundToInt()} kcal" }
-                ChartCard("Proteína (g)", series.map { (it.food.proteinG ?: 0.0).toFloat() }, series, FoodStart, FoodEnd, PROTEIN_MIN_G.toFloat(), "meta 120 g") { "${it.roundToInt()} g" }
+                ChartCard("Protein (g)", series.map { (it.food.proteinG ?: 0.0).toFloat() }, series, FoodStart, FoodEnd, PROTEIN_MIN_G.toFloat(), "target 120 g") { "${it.roundToInt()} g" }
             }
         }
     }
@@ -278,7 +278,7 @@ fun VitalsDetail(
 
 @Composable
 private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
-    val names = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
+    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val scroll = rememberScrollState()
     LaunchedEffect(selected) {
         withFrameNanos { }
@@ -304,33 +304,33 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
 
 @Composable
 private fun SleepCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Sono", SleepStart, onClick) {
+    SectionCard("Sleep", SleepStart, onClick) {
         Text(formatHours(day.sleep.hours), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
         Text(
-            listOfNotNull(day.sleep.bedtime?.let { "Deitar $it" }, day.sleep.wake?.let { "Acordar $it" }).joinToString(" · ").ifBlank { "Sem sessão de sono" },
+            listOfNotNull(day.sleep.bedtime?.let { "Bed $it" }, day.sleep.wake?.let { "Wake $it" }).joinToString(" · ").ifBlank { "No sleep session" },
             color = Muted,
         )
         AccentChip(bedtimeNote(day.sleep.bedtime), SleepEnd)
         Stages(day.sleep)
-        GradientBars(week.map { (it.sleep.hours ?: 0.0).toFloat() }, weekLabels(week), SleepStart, SleepEnd, target = SLEEP_TARGET_HOURS.toFloat(), targetLabel = "meta 7h", valueText = { formatHours(it.toDouble()) })
+        GradientBars(week.map { (it.sleep.hours ?: 0.0).toFloat() }, weekLabels(week), SleepStart, SleepEnd, target = SLEEP_TARGET_HOURS.toFloat(), targetLabel = "target 7h", valueText = { formatHours(it.toDouble()) })
     }
 }
 
 @Composable
 private fun ActivityCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Atividade", ActivityStart, onClick) {
+    SectionCard("Activity", ActivityStart, onClick) {
         Text(formatSteps(day.activity.steps), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text("${formatKcal(day.activity.activeKcal?.roundToInt())} ativas · ${formatKm(day.activity.distanceKm)}", color = Muted)
-        GradientBars(week.map { (it.activity.steps ?: 0L).toFloat() }, weekLabels(week), ActivityStart, ActivityEnd, target = STEP_TARGET.toFloat(), targetLabel = "meta 9 000", valueText = { formatSteps(it.toLong()) })
+        Text("${formatKcal(day.activity.activeKcal?.roundToInt())} active · ${formatKm(day.activity.distanceKm)}", color = Muted)
+        GradientBars(week.map { (it.activity.steps ?: 0L).toFloat() }, weekLabels(week), ActivityStart, ActivityEnd, target = STEP_TARGET.toFloat(), targetLabel = "target 9,000", valueText = { formatSteps(it.toLong()) })
     }
 }
 
 @Composable
 private fun HeartCard(day: VitalsDay, onClick: () -> Unit) {
-    SectionCard("Coração", HeartStart, onClick) {
+    SectionCard("Heart", HeartStart, onClick) {
         Text(heartLine(day.heart), color = TextPrimary, style = MaterialTheme.typography.bodyLarge)
         if (day.heart.spo2Dip) {
-            AccentChip("SpO2 abaixo de 88%", HeartStart)
+            AccentChip("SpO2 below 88%", HeartStart)
         }
     }
 }
@@ -338,26 +338,26 @@ private fun HeartCard(day: VitalsDay, onClick: () -> Unit) {
 @Composable
 private fun BodyCard(week: List<VitalsDay>, onClick: () -> Unit) {
     val day = week.last()
-    SectionCard("Corpo", BodyStart, onClick) {
+    SectionCard("Body", BodyStart, onClick) {
         Text(formatKg(day.body.weightKg), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text("${formatPercent(day.body.fatPercent)} gordura · ${formatKg(day.body.muscleKg)} músculo", color = Muted)
+        Text("${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle", color = Muted)
         AreaChart(week.map { (it.body.weightKg ?: 0.0).toFloat() }, weekLabels(week), BodyStart, BodyEnd, valueText = { formatKg(it.toDouble()) })
     }
 }
 
 @Composable
 private fun FoodCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Alimentação", FoodStart, onClick) {
+    SectionCard("Food", FoodStart, onClick) {
         if (!day.food.logged) {
-            EmptyLine("Sem registo de alimentação neste dia.")
+            EmptyLine("No food logged on this day.")
         } else {
             Text(formatKcal(day.food.kcal), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-            Text("Proteína ${formatGrams(day.food.proteinG)} · meta 120–165 g", color = Muted)
+            Text("Protein ${formatGrams(day.food.proteinG)} · target 120–165 g", color = Muted)
             val protein = ((day.food.proteinG ?: 0.0) / PROTEIN_MAX_G).toFloat().coerceIn(0f, 1f)
             Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(SurfaceHigh)) {
                 Box(Modifier.fillMaxWidth(protein).height(8.dp).background(Brush.horizontalGradient(listOf(FoodStart, FoodEnd))))
             }
-            Text("${formatGrams(day.food.carbsG)} hidratos · ${formatGrams(day.food.fatG)} gordura", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("${formatGrams(day.food.carbsG)} carbs · ${formatGrams(day.food.fatG)} fat", color = Muted, style = MaterialTheme.typography.bodySmall)
             day.food.meals.take(3).forEach { MealRow(it) }
         }
         GradientBars(week.map { (it.food.kcal ?: 0).toFloat() }, weekLabels(week), FoodStart, FoodEnd, valueText = { "${it.roundToInt()} kcal" })
@@ -393,7 +393,7 @@ private fun Stages(sleep: SleepView) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Profundo" to Color(0xFF7C6CFF), "Leve" to SleepEnd, "REM" to BodyStart, "Acordado" to FoodStart).forEach { (name, color) ->
+            listOf("Deep" to Color(0xFF7C6CFF), "Light" to SleepEnd, "REM" to BodyStart, "Awake" to FoodStart).forEach { (name, color) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(6.dp).background(color, CircleShape))
                     Text(name, color = TextTertiary, style = MaterialTheme.typography.labelSmall)
@@ -437,7 +437,7 @@ private fun ChartCard(
 }
 
 private fun weekLabels(days: List<VitalsDay>): List<String> {
-    val names = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
+    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     return if (days.size > 10) days.map { if (it.date.day == 1 || it.date.dayOfWeek.isoDayNumber == 1) names[it.date.dayOfWeek.isoDayNumber - 1] else "" }
     else days.map { names[it.date.dayOfWeek.isoDayNumber - 1] }
 }
@@ -456,7 +456,7 @@ private fun EmptyLine(text: String) {
 }
 
 private fun heartLine(heart: HeartView): String {
-    val range = if (heart.minBpm != null && heart.maxBpm != null) "${heart.minBpm}–${heart.maxBpm} bpm" else "sem intervalo"
-    val hrv = heart.hrvMs?.let { "${it.roundToInt()} ms${if (heart.hrvManual) " manual" else ""}" } ?: "sem HRV"
-    return "Repouso ${formatBpm(heart.restingBpm)} · sono ${formatBpm(heart.sleepBpm)} · $range · SpO2 ${formatPercent(heart.spo2)} · HRV $hrv"
+    val range = if (heart.minBpm != null && heart.maxBpm != null) "${heart.minBpm}–${heart.maxBpm} bpm" else "no range"
+    val hrv = heart.hrvMs?.let { "${it.roundToInt()} ms${if (heart.hrvManual) " manual" else ""}" } ?: "no HRV"
+    return "Resting ${formatBpm(heart.restingBpm)} · sleep ${formatBpm(heart.sleepBpm)} · $range · SpO2 ${formatPercent(heart.spo2)} · HRV $hrv"
 }

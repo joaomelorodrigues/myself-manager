@@ -19,28 +19,28 @@ class BackupParseTest {
 
     @Test
     fun notJsonIsRefused() {
-        assertTrue(rejected("olá").contains("não é uma cópia"))
-        assertTrue(rejected("[1,2]").contains("não é uma cópia"))
+        assertTrue(rejected("hello").contains("not a Myself backup"))
+        assertTrue(rejected("[1,2]").contains("not a Myself backup"))
     }
 
     @Test
     fun missingVersionIsRefused() {
-        assertTrue(rejected("""{"workouts": []}""").contains("não é uma cópia"))
+        assertTrue(rejected("""{"workouts": []}""").contains("not a Myself backup"))
     }
 
     @Test
     fun newerVersionAsksForAnUpdate() {
-        assertTrue(rejected("""{"version": 99, "workouts": []}""").contains("Atualiza"))
+        assertTrue(rejected("""{"version": 99, "workouts": []}""").contains("Update"))
     }
 
     @Test
     fun emptyObjectIsRefused() {
-        assertTrue(rejected("""{"version": 2}""").contains("vazia"))
+        assertTrue(rejected("""{"version": 2}""").contains("empty"))
     }
 
     @Test
     fun brokenFieldIsRefused() {
-        assertTrue(rejected("""{"version": 2, "workouts": "x"}""").contains("danificada"))
+        assertTrue(rejected("""{"version": 2, "workouts": "x"}""").contains("damaged"))
     }
 
     @Test
@@ -62,14 +62,14 @@ class BackupParseTest {
     fun summaryCountsWhatCameIn() {
         val file = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         val line = importSummary(file, needsPassword = true)
-        assertTrue(line.startsWith("Cópia importada: 0 treinos"))
-        assertTrue(line.contains("palavra-passe"))
+        assertTrue(line.startsWith("Backup imported: 0 workouts"))
+        assertTrue(line.contains("password"))
     }
 
     @Test
     fun summaryOnlyAsksForThePasswordWhenItIsMissing() {
         val file = parseBackup("""{"version": 2, "workouts": []}""")
-        assertFalse(importSummary(file, needsPassword = false).contains("palavra-passe"))
+        assertFalse(importSummary(file, needsPassword = false).contains("password"))
     }
 
     private val phone = NasSettings(

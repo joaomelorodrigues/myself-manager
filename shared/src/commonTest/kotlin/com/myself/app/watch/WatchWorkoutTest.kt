@@ -28,23 +28,23 @@ import kotlin.test.assertTrue
 class WatchWorkoutTest {
     private val plan = CustomPlan(
         id = "my-watch1",
-        name = "Ginásio",
+        name = "Gym",
         weeks = 12,
         days = listOf(
             CustomDay(
                 "UA",
-                "Treino A",
+                "Workout A",
                 listOf(
                     CustomItem(
-                        "0025", "Supino com barra", datasetName = "barbell bench press", target = "Peitorais", secondary = "tríceps, ombros",
-                        equip = "Barra", steps = listOf("Desce devagar.", "Empurra."), gif = "0025-EIeI8Vf.gif",
-                        sets = 3, reps = "8–10", rest = "2 min", rpe = "7", note = "Pega média",
+                        "0025", "Barbell bench press", datasetName = "barbell bench press", target = "Chest", secondary = "triceps, shoulders",
+                        equip = "Barbell", steps = listOf("Lower it slowly.", "Press."), gif = "0025-EIeI8Vf.gif",
+                        sets = 3, reps = "8–10", rest = "2 min", rpe = "7", note = "Medium grip",
                     ),
-                    CustomItem("0464", "Prancha", equip = "Peso corporal", sets = 2, reps = "30 s por lado", rest = "60 s"),
-                    CustomItem("0662", "Flexões", equip = "Peso corporal", sets = 3, reps = "12", rest = "—"),
+                    CustomItem("0464", "Plank", equip = "Body weight", sets = 2, reps = "30 s per side", rest = "60 s"),
+                    CustomItem("0662", "Push-ups", equip = "Body weight", sets = 3, reps = "12", rest = "—"),
                 ),
             ),
-            CustomDay("UB", "Treino B", listOf(CustomItem("0293", "Remada com halteres", equip = "Halteres", sets = 3, reps = "10–12", rest = "90 s"))),
+            CustomDay("UB", "Workout B", listOf(CustomItem("0293", "Dumbbell row", equip = "Dumbbells", sets = 3, reps = "10–12", rest = "90 s"))),
         ),
     )
     private val active = ActivePlan(plan.id, "2026-11-09")
@@ -70,7 +70,7 @@ class WatchWorkoutTest {
         planName = plan.name,
         startedAt = "${date}T18:00:00+00:00",
         finishedAt = finishedAt,
-        exercises = listOf(LoggedExercise("0025", "Supino com barra", "barbell bench press", sets = List(3) { LoggedSet(kg = kg, reps = reps, done = true) })),
+        exercises = listOf(LoggedExercise("0025", "Barbell bench press", "barbell bench press", sets = List(3) { LoggedSet(kg = kg, reps = reps, done = true) })),
     )
 
     @Test
@@ -85,10 +85,10 @@ class WatchWorkoutTest {
     fun everyWorkoutOfThePlanWithItsDoses() {
         val sent = wearPlanFor(active, emptyList(), today, "2026-11-25T08:00:00+00:00")
         assertEquals(plan.id, sent.planId)
-        assertEquals("Ginásio", sent.planName)
+        assertEquals("Gym", sent.planName)
         assertEquals(3, sent.week)
         assertEquals(listOf("UA", "UB"), sent.days.map { it.id })
-        assertEquals(listOf("Treino A", "Treino B"), sent.days.map { it.label })
+        assertEquals(listOf("Workout A", "Workout B"), sent.days.map { it.label })
         assertEquals("UA", sent.suggestedDay)
         assertTrue(sent.doneToday.isEmpty())
         assertTrue((sent.days[0].minutes ?: 0) > 0)
@@ -96,16 +96,16 @@ class WatchWorkoutTest {
         val (bench, plank, pushUps) = sent.days[0].exercises
         assertEquals("8–10", bench.reps)
         assertEquals(120, bench.restSeconds)
-        assertEquals("Esforço 7/10", bench.effort)
-        assertEquals("Pega média", bench.note)
+        assertEquals("Effort 7/10", bench.effort)
+        assertEquals("Medium grip", bench.note)
         assertTrue(bench.load)
         assertNull(bench.timedSeconds)
         assertEquals(3, bench.sets.size)
         assertEquals("0025-EIeI8Vf.gif", bench.gif)
-        assertEquals("Peitorais · tríceps, ombros", bench.muscles)
-        assertEquals(listOf("Desce devagar.", "Empurra."), bench.steps)
+        assertEquals("Chest · triceps, shoulders", bench.muscles)
+        assertEquals(listOf("Lower it slowly.", "Press."), bench.steps)
 
-        // "30 s por lado": one minute per set, buzz halfway; nothing to load.
+        // "30 s per side": one minute per set, buzz halfway; nothing to load.
         assertEquals(60, plank.timedSeconds)
         assertEquals(2, plank.sides)
         assertFalse(plank.load)
@@ -125,7 +125,7 @@ class WatchWorkoutTest {
         val sent = wearPlanFor(active, history, today, "2026-11-25T08:00:00+00:00")
         val bench = sent.days[0].exercises[0]
         assertEquals(List(3) { WearSet(kg = 60.0, reps = 10) }, bench.sets)
-        assertEquals("Sobe para 62,5 kg (+2,5).", bench.hint)
+        assertEquals("Go up to 62.5 kg (+2.5).", bench.hint)
         assertEquals("UB", sent.suggestedDay)
         assertTrue(sent.doneToday.isEmpty())
 
@@ -139,13 +139,13 @@ class WatchWorkoutTest {
         date = "2026-11-25",
         day = "UA",
         planId = plan.id,
-        planName = "Ginásio (relógio)",
+        planName = "Gym (watch)",
         week = 1,
         startedAt = "2026-11-25T18:00:10+00:00",
         finishedAt = finishedAt,
         exercises = listOf(
-            WearLogged("0025", "Supino com barra", "barbell bench press", listOf(WearSet(62.5, 10, true), WearSet(62.5, 9, true), WearSet(62.5, 8, false))),
-            WearLogged("0464", "Prancha", "", listOf(WearSet(seconds = 60, done = true), WearSet(done = false))),
+            WearLogged("0025", "Barbell bench press", "barbell bench press", listOf(WearSet(62.5, 10, true), WearSet(62.5, 9, true), WearSet(62.5, 8, false))),
+            WearLogged("0464", "Plank", "", listOf(WearSet(seconds = 60, done = true), WearSet(done = false))),
         ),
     )
 
@@ -154,7 +154,7 @@ class WatchWorkoutTest {
         val saved = assertNotNull(sessionFromWatch(fromWatch(), existing = null, active = active))
         assertEquals("workout_2026-11-25_UA.json", saved.fileName())
         assertEquals(3, saved.week, "the week counts from the plan's start, not the watch's copy")
-        assertEquals("Ginásio", saved.planName)
+        assertEquals("Gym", saved.planName)
         assertEquals(52, saved.durationMinutes)
         assertEquals("2026-11-25T18:52:30+00:00", saved.finishedAt)
         assertFalse(saved.uploaded)
@@ -164,9 +164,9 @@ class WatchWorkoutTest {
 
     @Test
     fun whatThePhoneAlreadyHadIsKeptOrWins() {
-        val open = WorkoutSession(date = "2026-11-25", week = 3, day = "UA", planId = plan.id, notes = "Ombro esquerdo", hrvMs = 61.0, startedAt = "2026-11-25T17:00:00+00:00")
+        val open = WorkoutSession(date = "2026-11-25", week = 3, day = "UA", planId = plan.id, notes = "Left shoulder", hrvMs = 61.0, startedAt = "2026-11-25T17:00:00+00:00")
         val merged = assertNotNull(sessionFromWatch(fromWatch(), existing = open, active = active))
-        assertEquals("Ombro esquerdo", merged.notes)
+        assertEquals("Left shoulder", merged.notes)
         assertEquals(61.0, merged.hrvMs)
 
         // Finished on the phone at the same time or later: the phone's stays.
@@ -180,9 +180,9 @@ class WatchWorkoutTest {
 
     @Test
     fun aPlanThatIsNoLongerActiveKeepsTheWatchsWeekAndName() {
-        val gone = fromWatch().copy(planId = "my-deleted", planName = "Antigo", week = 5)
+        val gone = fromWatch().copy(planId = "my-deleted", planName = "Old plan", week = 5)
         val saved = assertNotNull(sessionFromWatch(gone, existing = null, active = active))
         assertEquals(5, saved.week)
-        assertEquals("Antigo", saved.planName)
+        assertEquals("Old plan", saved.planName)
     }
 }

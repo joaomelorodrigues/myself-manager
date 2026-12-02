@@ -42,25 +42,25 @@ private fun RationaleScreen() {
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
     ) {
-        Text("Porque é que o Myself lê dados de saúde", style = MaterialTheme.typography.headlineSmall)
+        Text("Why Myself reads health data", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
         Text(
-            "É uma cópia pessoal, só neste telemóvel. Lê o que o Samsung Health já pôs no Health Connect " +
-                "e grava um ficheiro JSON por dia de Lisboa numa pasta do NAS Synology.",
+            "It is a personal copy, on this phone only. It reads what Samsung Health has already put in Health Connect " +
+                "and saves one JSON file per Lisbon day in a folder on the Synology NAS.",
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "O ficheiro inclui passos, distância, calorias, treinos sem rota GPS, frequência cardíaca, " +
-                "variabilidade, sono, peso, gordura, massa magra, altura, oxigénio, tensão, respiração, " +
-                "nutrição e hidratação. Cada registo guarda a hora, a unidade e a aplicação de origem.",
+            "The file includes steps, distance, calories, workouts without GPS routes, heart rate, " +
+                "heart rate variability, sleep, weight, body fat, lean mass, height, oxygen, blood pressure, breathing, " +
+                "nutrition and hydration. Each record keeps its time, unit and source app.",
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "A leitura em segundo plano deixa a sincronização correr com a aplicação fechada. " +
-                "O histórico deixa recuperar dias anteriores a 30 dias. Sem isso, o Health Connect esconde esses dados. " +
-                "Nada sai do telemóvel além do NAS que configurares. A palavra-passe fica no cofre do Android.",
+            "Background read lets the sync run with the app closed. " +
+                "History lets it recover days older than 30 days. Without it, Health Connect hides that data. " +
+                "Nothing leaves the phone except to the NAS you set up. The password stays in the Android keystore.",
             style = MaterialTheme.typography.bodyLarge,
         )
     }

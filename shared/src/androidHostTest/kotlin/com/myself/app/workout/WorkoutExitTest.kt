@@ -132,13 +132,13 @@ class CancelSheetTest {
                 )
             }
         }
-        // The button sits under "Terminar treino", always visible while the workout runs.
+        // The button sits under "Finish workout", always visible while the workout runs.
         rule.onNodeWithTag("cancel-workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("Cancelar treino?").assertExists()
-        rule.onNodeWithText("O progresso deste treino não será guardado.").assertExists()
-        rule.onNodeWithText("Continuar").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Cancel workout?").assertExists()
+        rule.onNodeWithText("This workout's progress won't be saved.").assertExists()
+        rule.onNodeWithText("Continue").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertFalse(cancelled)
@@ -172,20 +172,20 @@ class CancelSheetTest {
                 )
             }
         }
-        rule.onNodeWithText("Terminar treino").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Finish workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertEquals(0, finished)
-        rule.onNodeWithText("Terminar treino?").assertExists()
-        rule.onNodeWithText("Faltam ${openSets(session)} séries", substring = true).assertExists()
-        rule.onNodeWithText("Continuar").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Finish workout?").assertExists()
+        rule.onNodeWithText("${openSets(session)} sets left", substring = true).assertExists()
+        rule.onNodeWithText("Continue").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertEquals(0, finished)
-        rule.onNodeWithText("Terminar treino").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Finish workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("Terminar").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Finish").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, finished)
     }
 }

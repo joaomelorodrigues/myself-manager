@@ -107,7 +107,7 @@ val PROJECT_COLORS: List<Color> = listOf(
 
 fun projectColor(index: Int): Color = PROJECT_COLORS[index.mod(PROJECT_COLORS.size)]
 
-/** How long a task just ticked stays in its list before it leaves for "Concluídas". */
+/** How long a task just ticked stays in its list before it leaves for "Completed". */
 private const val LINGER_MS = 1100L
 
 /** Drops each id from [ids] a moment after it was added: the tick shows, then the task leaves the list. */
@@ -163,7 +163,7 @@ internal fun CheckCircle(
 }
 
 internal fun tickLabel(task: Task): String =
-    if (task.done) "Reabrir ${task.name.ifBlank { "tarefa" }}" else "Concluir ${task.name.ifBlank { "tarefa" }}"
+    if (task.done) "Reopen ${task.name.ifBlank { "task" }}" else "Complete ${task.name.ifBlank { "task" }}"
 
 @Composable
 internal fun dueColor(due: LocalDate, today: LocalDate, done: Boolean): Color = when {
@@ -200,13 +200,13 @@ internal fun TaskMeta(task: Task, project: Project?, modifier: Modifier = Modifi
         }
         if (task.subtasks.isNotEmpty()) {
             Text(
-                "${task.subtasks.count { it.done }}/${task.subtasks.size} subtarefas",
+                "${task.subtasks.count { it.done }}/${task.subtasks.size} subtasks",
                 color = TextTertiary,
                 style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
             )
         }
-        if (task.repeat != null) Text("Repete", color = TextTertiary, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        if (task.repeat != null) Text("Repeats", color = TextTertiary, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         if (priority != null) {
             val color = priorityColor(task.priority)
             Text(
@@ -240,8 +240,8 @@ internal fun TaskRow(
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .combinedClickable(
-                onClickLabel = "Abrir tarefa",
-                onLongClickLabel = if (onLongClick != null) "Mover ou apagar" else null,
+                onClickLabel = "Open task",
+                onLongClickLabel = if (onLongClick != null) "Move or delete" else null,
                 onLongClick = onLongClick,
                 onClick = onOpen,
             )
@@ -252,7 +252,7 @@ internal fun TaskRow(
         CheckCircle(task.done, tickLabel(task), onToggle)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                task.name.ifBlank { "Sem nome" },
+                task.name.ifBlank { "Untitled" },
                 color = if (task.done) TextTertiary else TextPrimary,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2,
@@ -310,7 +310,7 @@ internal fun GroupHeader(
                 .weight(1f)
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .clickable(onClickLabel = if (open) "Fechar $title" else "Abrir $title", role = Role.Button, onClick = onToggle)
+                .clickable(onClickLabel = if (open) "Collapse $title" else "Expand $title", role = Role.Button, onClick = onToggle)
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -367,7 +367,7 @@ internal fun ProjectTile(color: Int, modifier: Modifier = Modifier, size: Dp = 4
     }
 }
 
-/** A choice in the "Nova tarefa" sheet: lit once something is chosen. */
+/** A choice in the "New task" sheet: lit once something is chosen. */
 @Composable
 internal fun PickChip(
     text: String,
@@ -399,7 +399,7 @@ internal fun PickChip(
 }
 
 /**
- * "Nova tarefa": a sheet over the list with the name, the due day and the project. It is drawn in
+ * "New task": a sheet over the list with the name, the due day and the project. It is drawn in
  * the screen itself (not a window of its own), above the keyboard.
  */
 @Composable
@@ -421,7 +421,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClickLabel = "Fechar",
+                    onClickLabel = "Close",
                     onClick = on::cancelAdd,
                 ),
         )
@@ -433,7 +433,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Nova tarefa", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                        Text("New task", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                         if (project != null) {
                             Text(
                                 listOfNotNull(project.name, section?.name).joinToString(" · "),
@@ -452,7 +452,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                         name = it
                         on.editAdd(draft.copy(name = it))
                     },
-                    placeholder = { Text("O que há para fazer?") },
+                    placeholder = { Text("What needs doing?") },
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -465,19 +465,19 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PickChip(
-                        text = due?.let { dueLabel(it, today) } ?: "Prazo",
+                        text = due?.let { dueLabel(it, today) } ?: "Due date",
                         onClick = { picking = true },
                         active = due != null,
                         icon = Res.drawable.ic_event,
                         modifier = Modifier.testTag("quick-add-due"),
                     )
                     if (due == null) {
-                        PickChip("Hoje", onClick = { on.editAdd(draft.copy(name = name, due = today.toString())) })
-                        PickChip("Amanhã", onClick = { on.editAdd(draft.copy(name = name, due = today.plusDays(1).toString())) })
+                        PickChip("Today", onClick = { on.editAdd(draft.copy(name = name, due = today.toString())) })
+                        PickChip("Tomorrow", onClick = { on.editAdd(draft.copy(name = name, due = today.plusDays(1).toString())) })
                     }
                     Box {
                         PickChip(
-                            text = project?.name ?: "Projeto",
+                            text = project?.name ?: "Project",
                             onClick = { projectMenu = true },
                             active = project != null,
                             dot = project?.let { projectColor(it.color) },
@@ -485,7 +485,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                             modifier = Modifier.testTag("quick-add-project"),
                         )
                         AppMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, offset = DpOffset(0.dp, 4.dp)) {
-                            AppMenuItem("Sem projeto", onClick = {
+                            AppMenuItem("No project", onClick = {
                                 projectMenu = false
                                 on.editAdd(draft.copy(name = name, projectId = null))
                             })
@@ -503,7 +503,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                     enabled = name.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("quick-add-create"),
                 ) {
-                    Text("Criar tarefa", style = MaterialTheme.typography.titleMedium)
+                    Text("Create task", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -511,7 +511,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
     if (picking) {
         DateDialog(
             initial = due,
-            title = "Prazo",
+            title = "Due date",
             onPick = { on.editAdd(draft.copy(name = name, due = it.toString())) },
             onDismiss = { picking = false },
             shownMonth = today,
@@ -538,13 +538,13 @@ internal fun ProjectDialog(
         confirm = {
             TextButton(onClick = { onConfirm(name, color) }, enabled = name.isNotBlank()) { Text(confirm) }
         },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nome do projeto") },
+                label = { Text("Project name") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().testTag("project-name"),
@@ -561,7 +561,7 @@ internal fun ProjectDialog(
                             .clip(CircleShape)
                             .background(swatch)
                             .toggleable(value = on, role = Role.RadioButton, onValueChange = { color = index })
-                            .semantics { contentDescription = "Cor ${index + 1}" },
+                            .semantics { contentDescription = "Colour ${index + 1}" },
                     )
                 }
             }
@@ -584,7 +584,7 @@ internal fun NameDialog(
         onDismiss = onDismiss,
         title = title,
         confirm = { TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text(confirm) } },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         OutlinedTextField(
             value = name,
@@ -598,14 +598,14 @@ internal fun NameDialog(
     }
 }
 
-/** "Apagar…?" with what goes, a coral confirm and "Cancelar". */
+/** "Delete…?" with what goes, a coral confirm and "Cancel". */
 @Composable
 internal fun DeleteDialog(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     DismissDialog(
         onDismiss = onDismiss,
         title = title,
-        confirm = { TextButton(onClick = onConfirm) { Text("Apagar", color = HeartStart) } },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirm = { TextButton(onClick = onConfirm) { Text("Delete", color = HeartStart) } },
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
         Text(body, color = TextSecondary)
     }

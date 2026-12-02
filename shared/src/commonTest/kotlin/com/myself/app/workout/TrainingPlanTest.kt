@@ -42,7 +42,7 @@ class TrainingPlanTest {
         assertEquals(2, deload.sets)
         assertEquals("6", deload.rpe)
         val split = planExercise(DayKey.B, "0410")!!
-        assertEquals("8–10 por perna", prescription(5, split, DayKey.B, false).reps)
+        assertEquals("8–10 per leg", prescription(5, split, DayKey.B, false).reps)
         val zone = prescription(9, PLAN_DAYS.getValue(DayKey.Z).exercises.single(), DayKey.Z, false)
         assertEquals("40 min", zone.reps)
         assertEquals("30 min", prescription(9, PLAN_DAYS.getValue(DayKey.Z).exercises.single(), DayKey.Z, true).reps)
@@ -55,7 +55,7 @@ class TrainingPlanTest {
         val topBench = List(3) { LoggedSet(kg = 40.0, reps = 10, done = true) }
         val benchHint = progressionHint(bench, "8–10", topBench)!!
         assertEquals(2.5, benchHint.addKg)
-        assertTrue(benchHint.message.contains("42,5"))
+        assertTrue(benchHint.message.contains("42.5"))
         val short = listOf(
             LoggedSet(kg = 60.0, reps = 10, done = true),
             LoggedSet(kg = 60.0, reps = 8, done = true),
@@ -63,7 +63,7 @@ class TrainingPlanTest {
         )
         val keep = progressionHint(squat, "8–10", short)!!
         assertNull(keep.addKg)
-        assertTrue(keep.message.contains("Mantém"))
+        assertTrue(keep.message.contains("Keep"))
         val legs = progressionHint(squat, "8–10", List(3) { LoggedSet(60.0, 10, true) })!!
         assertEquals(5.0, legs.addKg)
         assertNull(progressionHint(bench, "30 min", topBench))
@@ -82,7 +82,7 @@ class TrainingPlanTest {
             exercises = listOf(
                 LoggedExercise(
                     id = "0043",
-                    name = "Agachamento com barra",
+                    name = "Barbell squat",
                     datasetName = "barbell full squat",
                     sets = listOf(LoggedSet(kg = 20.0, reps = 8, done = true), LoggedSet(kg = 20.0, reps = 8, done = false)),
                 ),

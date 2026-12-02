@@ -92,7 +92,7 @@ import org.jetbrains.compose.resources.painterResource
 /**
  * Your plan: its workouts, each workout's exercises with their dose, the catalogue picker and the
  * exercise detail. Back closes the innermost layer first; leaving with unsaved changes asks first.
- * "Guardar" saves it as the plan Workout trains and calls [onSaved]; [onClose] leaves without saving.
+ * "Save" saves it as the plan Workout trains and calls [onSaved]; [onClose] leaves without saving.
  */
 @Composable
 fun PlanEditor(
@@ -144,22 +144,22 @@ fun PlanEditor(
     if (confirmLeave) {
         DismissDialog(
             onDismiss = { confirmLeave = false },
-            title = "Sair sem guardar?",
+            title = "Leave without saving?",
             confirm = {
                 TextButton(onClick = {
                     confirmLeave = false
                     onClose()
-                }) { Text("Sair") }
+                }) { Text("Leave") }
             },
             dismiss = {
                 TextButton(onClick = {
                     confirmLeave = false
                     // Saved: back to Workout. Something missing: stay, with the list of what.
                     if (model.save()) onSaved()
-                }) { Text("Guardar") }
+                }) { Text("Save") }
             },
         ) {
-            Text(if (ui.stored) "As mudanças ao plano perdem-se." else "O plano ainda não foi guardado.")
+            Text(if (ui.stored) "Your changes to the plan will be lost." else "The plan hasn't been saved yet.")
         }
     }
     layers.SaveableStateProvider(EDITOR_LAYER) {
@@ -198,16 +198,16 @@ private fun EditorBody(
         } else {
             DismissDialog(
                 onDismiss = { dropDay = null },
-                title = "Tirar ${day.label.ifBlank { "este treino" }}?",
+                title = "Remove ${day.label.ifBlank { "this workout" }}?",
                 confirm = {
                     TextButton(onClick = {
                         dropDay = null
                         model.removeDay(dayId)
-                    }) { Text("Tirar", color = HeartStart) }
+                    }) { Text("Remove", color = HeartStart) }
                 },
-                dismiss = { TextButton(onClick = { dropDay = null }) { Text("Cancelar") } },
+                dismiss = { TextButton(onClick = { dropDay = null }) { Text("Cancel") } },
             ) {
-                Text("Os seus ${day.items.size} exercícios saem do plano.")
+                Text(if (day.items.size == 1) "Its exercise leaves the plan." else "Its ${day.items.size} exercises leave the plan.")
             }
         }
     }
@@ -247,16 +247,16 @@ private fun EditorBody(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "topo") {
+            item(key = "top") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "O teu plano",
+                            "Your plan",
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            if (ui.dirty && ui.stored) "Mudanças por guardar" else "Os teus treinos. Na hora escolhes qual fazer.",
+                            if (ui.dirty && ui.stored) "Unsaved changes" else "Your workouts. Pick which one to do when it's time.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (ui.dirty && ui.stored) Lilac else Muted,
                         )
@@ -265,7 +265,7 @@ private fun EditorBody(
                 }
             }
             draft.days.forEachIndexed { position, day ->
-                item(key = "dia-${day.id}") {
+                item(key = "day-${day.id}") {
                     val exercises = program.days.firstOrNull { it.id == day.id }?.exercises.orEmpty()
                     DayCard(
                         day = day,
@@ -290,11 +290,11 @@ private fun EditorBody(
                 ) {
                     Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Adicionar treino")
+                    Text("Add workout")
                 }
             }
-            item(key = "credito") { GifCreditLine(Modifier.padding(top = 4.dp)) }
-            item(key = "fim") { Spacer(Modifier.height(8.dp)) }
+            item(key = "credit") { GifCreditLine(Modifier.padding(top = 4.dp)) }
+            item(key = "end") { Spacer(Modifier.height(8.dp)) }
         }
     }
 }
@@ -355,8 +355,8 @@ private fun DayCard(
                 OutlinedTextField(
                     value = day.label,
                     onValueChange = onRename,
-                    label = { Text("Nome do treino") },
-                    placeholder = { Text("Ex.: Pernas, Treino A") },
+                    label = { Text("Workout name") },
+                    placeholder = { Text("E.g. Legs, Workout A") },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.titleMedium,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -364,30 +364,30 @@ private fun DayCard(
                 )
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções de ${day.label}", tint = MaterialTheme.colorScheme.onBackground)
+                        Icon(painterResource(Res.drawable.ic_more), contentDescription = "Options for ${day.label}", tint = MaterialTheme.colorScheme.onBackground)
                     }
                     AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("day-menu")) {
                         AppMenuItem(
-                            "Duplicar treino",
+                            "Duplicate workout",
                             icon = Res.drawable.ic_copy,
                             onClick = { menu = false; onDuplicate() },
                         )
                         if (!first) {
-                            AppMenuItem("Subir", icon = Res.drawable.ic_arrow_up, onClick = { menu = false; onMoveDay(-1) })
+                            AppMenuItem("Move up", icon = Res.drawable.ic_arrow_up, onClick = { menu = false; onMoveDay(-1) })
                         }
                         if (!last) {
-                            AppMenuItem("Descer", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
+                            AppMenuItem("Move down", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
                         }
                         // Easy cardio is not a gym day for nutrition, nor part of the average session length.
                         AppMenuItem(
-                            if (day.easy) "Deixar de ser cardio leve" else "Marcar como cardio leve",
+                            if (day.easy) "No longer easy cardio" else "Mark as easy cardio",
                             icon = Res.drawable.ic_check,
                             onClick = { menu = false; onEasy() },
                         )
                         AppMenuDivider()
-                        // A workout with exercises only leaves after "Tirar Treino A?"; an empty one goes at once.
+                        // A workout with exercises only leaves after "Remove Workout A?"; an empty one goes at once.
                         AppMenuItem(
-                            "Tirar do plano",
+                            "Remove from plan",
                             icon = Res.drawable.ic_delete,
                             destructive = true,
                             onClick = { menu = false; onRemove() },
@@ -395,7 +395,7 @@ private fun DayCard(
                     }
                 }
             }
-            val facts = listOfNotNull(durationLabel(seconds).takeIf { day.items.isNotEmpty() }, "Cardio leve".takeIf { day.easy })
+            val facts = listOfNotNull(durationLabel(seconds).takeIf { day.items.isNotEmpty() }, "Easy cardio".takeIf { day.easy })
             if (facts.isNotEmpty()) {
                 Text(
                     facts.joinToString(" · "),
@@ -406,7 +406,7 @@ private fun DayCard(
             }
             if (day.items.isEmpty()) {
                 Text(
-                    "Ainda sem exercícios. Junta-os do catálogo: procura por nome ou filtra por zona, material e músculo.",
+                    "No exercises yet. Add them from the catalogue: search by name or filter by area, equipment and muscle.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Muted,
                     modifier = Modifier.padding(end = 12.dp),
@@ -428,7 +428,7 @@ private fun DayCard(
             ) {
                 Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Adicionar exercícios")
+                Text("Add exercises")
             }
         }
     }
@@ -441,7 +441,7 @@ private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: ()
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClickLabel = "Mudar séries e repetições", onClick = onClick)
+            .clickable(onClickLabel = "Change sets and reps", onClick = onClick)
             .padding(vertical = 4.dp)
             .testTag("item-${item.exerciseId}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -452,7 +452,7 @@ private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: ()
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull("${dose.sets} × ${compactReps(dose.reps)}", restSeconds(dose.rest)?.let { "descanso ${dose.rest}" }).joinToString(" · "),
+                listOfNotNull("${dose.sets} × ${compactReps(dose.reps)}", restSeconds(dose.rest)?.let { "rest ${dose.rest}" }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
                 color = Muted,
                 maxLines = 1,
@@ -463,15 +463,15 @@ private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: ()
             }
         }
         IconButton(onClick = onUp, enabled = !first, modifier = Modifier.size(44.dp)) {
-            Icon(painterResource(Res.drawable.ic_arrow_up), contentDescription = "Subir ${item.name}", tint = if (first) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
+            Icon(painterResource(Res.drawable.ic_arrow_up), contentDescription = "Move ${item.name} up", tint = if (first) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
         }
         IconButton(onClick = onDown, enabled = !last, modifier = Modifier.size(44.dp)) {
-            Icon(painterResource(Res.drawable.ic_arrow_down), contentDescription = "Descer ${item.name}", tint = if (last) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
+            Icon(painterResource(Res.drawable.ic_arrow_down), contentDescription = "Move ${item.name} down", tint = if (last) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
         }
     }
 }
 
-private val REPS_CHOICES = listOf("5", "8–10", "10–12", "12–15", "8/lado", "30 s", "45 s", "30 s por lado", "1 min", "10 min")
+private val REPS_CHOICES = listOf("5", "8–10", "10–12", "12–15", "8/side", "30 s", "45 s", "30 s per side", "1 min", "10 min")
 private val REST_CHOICES = listOf("—", "30 s", "45 s", "60 s", "90 s", "2 min", "3 min")
 
 /** A layer over the editor with a title, a close button, a scrolling body and a fixed bottom row. */
@@ -521,13 +521,13 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
                 OutlinedButton(onClick = onRemove, modifier = Modifier.height(56.dp).testTag("item-remove")) {
                     Icon(painterResource(Res.drawable.ic_delete), contentDescription = null, modifier = Modifier.size(18.dp), tint = HeartStart)
                     Spacer(Modifier.width(6.dp))
-                    Text("Tirar", color = HeartStart)
+                    Text("Remove", color = HeartStart)
                 }
                 GlowButton(
                     onClick = { onSave(item.copy(sets = sets, reps = normalizeReps(reps), rest = normalizeRest(rest), note = note.trim())) },
                     enabled = repsOk,
                     modifier = Modifier.weight(1f).height(56.dp).testTag("item-ok"),
-                ) { Text("Guardar", style = MaterialTheme.typography.titleMedium) }
+                ) { Text("Save", style = MaterialTheme.typography.titleMedium) }
             }
         },
     ) {
@@ -536,20 +536,20 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
             if (hasExerciseMedia(item.gif)) GifCreditOverlay(Modifier.align(Alignment.BottomEnd))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Séries", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            StepButton("−", "Menos uma série", enabled = sets > 1) { sets = (sets - 1).coerceAtLeast(1) }
+            Text("Sets", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            StepButton("−", "One set fewer", enabled = sets > 1) { sets = (sets - 1).coerceAtLeast(1) }
             Text("$sets", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(36.dp).testTag("item-sets"), textAlign = TextAlign.Center)
-            StepButton("+", "Mais uma série", enabled = sets < 20) { sets = (sets + 1).coerceAtMost(20) }
+            StepButton("+", "One more set", enabled = sets < 20) { sets = (sets + 1).coerceAtMost(20) }
         }
-        Text("Repetições ou tempo", style = MaterialTheme.typography.titleMedium)
+        Text("Reps or time", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = reps,
             onValueChange = { reps = it },
-            placeholder = { Text("8–10, 12, 30 s, 30 s por lado") },
+            placeholder = { Text("8–10, 12, 30 s, 30 s per side") },
             isError = !repsOk,
             supportingText = {
                 Text(
-                    if (repsOk) "Segundos (30 s) ou minutos (5 min) contam no cronómetro." else "Escreve um número de repetições, segundos (30 s) ou minutos (5 min).",
+                    if (repsOk) "Seconds (30 s) or minutes (5 min) run on the timer." else "Write a number of reps, seconds (30 s) or minutes (5 min).",
                 )
             },
             singleLine = true,
@@ -560,13 +560,13 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
                 FilterChip(selected = normalizeReps(reps) == choice, onClick = { reps = choice }, label = { Text(choice) }, shape = RoundedCornerShape(20.dp), colors = chipColors())
             }
         }
-        Text("Descanso entre séries", style = MaterialTheme.typography.titleMedium)
+        Text("Rest between sets", style = MaterialTheme.typography.titleMedium)
         FlowRow(Modifier.testTag("item-rest"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             REST_CHOICES.forEach { choice ->
                 FilterChip(
                     selected = normalizeRest(rest) == choice,
                     onClick = { rest = choice },
-                    label = { Text(if (choice == "—") "Sem descanso" else choice) },
+                    label = { Text(if (choice == "—") "No rest" else choice) },
                     shape = RoundedCornerShape(20.dp),
                     colors = chipColors(),
                 )
@@ -575,8 +575,8 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
         OutlinedTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Nota (opcional)") },
-            placeholder = { Text("Ex.: pega larga, banco a 30°") },
+            label = { Text("Note (optional)") },
+            placeholder = { Text("E.g. wide grip, bench at 30°") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().testTag("item-note"),
@@ -584,7 +584,7 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    listOfNotNull("${preview.sets} × ${preview.reps}", restSeconds(preview.rest)?.let { "descanso ${preview.rest}" }).joinToString(" · "),
+                    listOfNotNull("${preview.sets} × ${preview.reps}", restSeconds(preview.rest)?.let { "rest ${preview.rest}" }).joinToString(" · "),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
@@ -594,7 +594,7 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
     }
 }
 
-/** What is missing, and "Guardar" while there is something to save. Saved and unchanged, nothing. */
+/** What is missing, and "Save" while there is something to save. Saved and unchanged, nothing. */
 @Composable
 private fun EditorBottomBar(ui: BuilderUi, onSave: () -> Unit) {
     if (!ui.dirty && ui.stored && ui.problems.isEmpty()) return
@@ -605,9 +605,9 @@ private fun EditorBottomBar(ui: BuilderUi, onSave: () -> Unit) {
         if (ui.problems.isNotEmpty()) {
             Surface(shape = RoundedCornerShape(16.dp), color = HeartStart.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().testTag("plan-problems")) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Falta pouco", style = MaterialTheme.typography.titleSmall, color = HeartStart)
+                    Text("Almost there", style = MaterialTheme.typography.titleSmall, color = HeartStart)
                     ui.problems.take(4).forEach { Text("· $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground) }
-                    if (ui.problems.size > 4) Text("· e mais ${ui.problems.size - 4}.", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    if (ui.problems.size > 4) Text("· and ${ui.problems.size - 4} more.", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
         }
@@ -615,14 +615,14 @@ private fun EditorBottomBar(ui: BuilderUi, onSave: () -> Unit) {
         GlowButton(onClick = onSave, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("plan-save")) {
             Icon(painterResource(Res.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Guardar", style = MaterialTheme.typography.titleMedium)
+            Text("Save", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 /**
  * Speaks up only when animations of the plan are missing from the phone and nothing is fetching
- * them (offline, or never downloaded), with "Tentar de novo" or "Descarregar". Ready, or still
+ * them (offline, or never downloaded), with "Try again" or "Download". Ready, or still
  * downloading in the background, it shows nothing.
  */
 @Composable
@@ -642,14 +642,17 @@ internal fun OfflineReadiness(plan: CustomPlan, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth().testTag("offline-ready"), verticalAlignment = Alignment.CenterVertically) {
         Text(
             if (failed) {
-                "Sem ligação: faltam ${status.total - status.ready} animações. Ficam prontas quando houver internet."
+                "No connection: ${animations(status.total - status.ready)} missing. They'll be ready once you're online."
             } else {
-                "Faltam ${status.total - status.ready} animações para treinar sem internet."
+                "${animations(status.total - status.ready)} missing to train offline."
             },
             style = MaterialTheme.typography.bodySmall,
             color = Muted,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (failed) "Tentar de novo" else "Descarregar") }
+        TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (failed) "Try again" else "Download") }
     }
 }
+
+/** "1 animation", "3 animations". */
+private fun animations(count: Int): String = if (count == 1) "1 animation" else "$count animations"

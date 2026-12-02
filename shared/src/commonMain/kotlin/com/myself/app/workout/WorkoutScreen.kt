@@ -177,11 +177,11 @@ private fun NoPlan(history: Int, onCreate: () -> Unit) {
             .testTag("workout-no-plan"),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Treino", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text("Workout", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         NoPlanCard(onCreate = onCreate)
         if (history > 0) {
             Text(
-                "Os treinos já feitos continuam em Progresso.",
+                "Workouts you've done stay in Progress.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = Muted,
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -230,12 +230,12 @@ private fun UserList(
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Treino",
+                "Workout",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            PlanAction("Editar plano", Res.drawable.ic_edit, onEditPlan, Modifier.testTag("workout-edit"))
+            PlanAction("Edit plan", Res.drawable.ic_edit, onEditPlan, Modifier.testTag("workout-edit"))
         }
         // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
         if (program.days.size > 1) {
@@ -246,8 +246,8 @@ private fun UserList(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${dayExercises.size} ${if (dayExercises.size == 1) "exercício" else "exercícios"} · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
-                            if (state.light) " · leve" else "",
+                        "${dayExercises.size} ${if (dayExercises.size == 1) "exercise" else "exercises"} · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
+                            if (state.light) " · light" else "",
                         color = Ink.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -259,10 +259,10 @@ private fun UserList(
                 }
             }
             val label = when {
-                resume -> "Retomar treino"
-                done -> "Ver resumo"
-                state.readiness.suggestWalk -> "Registar caminhada"
-                else -> "Começar"
+                resume -> "Resume workout"
+                done -> "View summary"
+                state.readiness.suggestWalk -> "Log a walk"
+                else -> "Start"
             }
             Surface(
                 onClick = {
@@ -277,7 +277,7 @@ private fun UserList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .semantics { contentDescription = if (resume) "Retomar treino" else "Começar treino" },
+                    .semantics { contentDescription = if (resume) "Resume workout" else "Start workout" },
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Lime, modifier = Modifier.size(18.dp))
@@ -289,15 +289,15 @@ private fun UserList(
         if (!done) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Esforço de hoje", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+                    Text("Today's effort", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        if (state.light) "Menos uma série e menos esforço." else "Como o plano manda.",
+                        if (state.light) "One set fewer, less effort." else "As the plan says.",
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 com.myself.app.ui.theme.SegmentedTabs(
-                    items = listOf("Normal", "Leve"),
+                    items = listOf("Normal", "Light"),
                     selected = if (state.light) 1 else 0,
                     onSelect = { onLight(it == 1) },
                     modifier = Modifier.width(180.dp),
@@ -306,11 +306,11 @@ private fun UserList(
         }
         if (state.readiness.suggestWalk) {
             com.myself.app.ui.theme.AccentCard(color = Lilac, modifier = Modifier.fillMaxWidth()) {
-                Text("Dois sinais de cansaço", style = MaterialTheme.typography.titleSmall)
-                Text("Hoje uma caminhada rende mais. Se treinares, escolhe o esforço Leve.", style = MaterialTheme.typography.bodySmall)
+                Text("Two signs of tiredness", style = MaterialTheme.typography.titleSmall)
+                Text("A walk does more for you today. If you train, choose Light effort.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        com.myself.app.ui.theme.SectionLabel("Exercícios")
+        com.myself.app.ui.theme.SectionLabel("Exercises")
         com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
             dayExercises.forEachIndexed { index, exercise ->
                 val rx = prescriptionFor(program, state.week, exercise, state.light)
@@ -319,7 +319,7 @@ private fun UserList(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClickLabel = "Ver exercício") { preview = index },
+                        .clickable(onClickLabel = "View exercise") { preview = index },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -330,7 +330,7 @@ private fun UserList(
                         Text("${index + 1}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                     }
                     Text(
-                        exercise.pt,
+                        exercise.title,
                         color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
@@ -444,7 +444,7 @@ private fun SessionPage(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Exercício ${current + 1} de ${exercises.size}",
+                    "Exercise ${current + 1} of ${exercises.size}",
                     color = Muted,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -488,12 +488,12 @@ private fun SessionPage(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "feito" else null).joinToString(" · ")
+                    val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "done" else null).joinToString(" · ")
                     if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Lime else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Without loads to read, the target is the dose itself. A plan of yours shows the dose you wrote.
                     if ((program.home || program.custom) && dose != null) {
                         Text(
-                            listOfNotNull("${dose.sets} × ${dose.reps}", restSeconds(dose.rest)?.let { "descanso ${dose.rest}" }).joinToString(" · "),
+                            listOfNotNull("${dose.sets} × ${dose.reps}", restSeconds(dose.rest)?.let { "rest ${dose.rest}" }).joinToString(" · "),
                             color = Lilac,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
@@ -512,7 +512,7 @@ private fun SessionPage(
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(Res.drawable.ic_more), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(18.dp))
-                        Text("Mais", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge)
+                        Text("More", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -547,12 +547,12 @@ private fun SessionPage(
                         onKg = { delta -> onBumpKg(current, setIndex, delta) },
                         onReps = { delta -> onBumpReps(current, setIndex, delta) },
                         // Nothing to load at home, nor in a body-weight exercise at the gym.
-                        showKg = !program.home && plan?.equip != "Peso corporal",
+                        showKg = !program.home && plan?.equip != "Body weight",
                     )
                 }
             }
         }
-        // Fixed bottom bar: the exercise pills sit just above Terminar, so they stay in the same
+        // Fixed bottom bar: the exercise pills sit just above Finish, so they stay in the same
         // place whatever the number of sets.
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
@@ -570,14 +570,14 @@ private fun SessionPage(
                 onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
                 enabled = !state.busy && state.session.finishedAt == null,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text(if (state.busy) "A guardar…" else "Terminar treino", style = MaterialTheme.typography.titleMedium) }
+            ) { Text(if (state.busy) "Saving…" else "Finish workout", style = MaterialTheme.typography.titleMedium) }
             if (state.session.finishedAt == null) {
                 // The X keeps the session to resume later; this throws it away (after asking).
                 TextButton(
                     onClick = { confirmCancel = true },
                     enabled = !state.busy,
                     modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 40.dp).testTag("cancel-workout"),
-                ) { Text("Cancelar treino", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.labelLarge) }
+                ) { Text("Cancel workout", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.labelLarge) }
             }
         }
         if (moreActions) {
@@ -585,13 +585,13 @@ private fun SessionPage(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ExerciseInfo(cue, dose, chipColor = com.myself.app.ui.theme.SurfaceHigh)
                     Spacer(Modifier.height(8.dp))
-                    ActionRow("Adicionar série") { onAddSet(current) }
-                    if (current < exercises.lastIndex) ActionRow("Saltar") { moreActions = false; onSkip() }
+                    ActionRow("Add set") { onAddSet(current) }
+                    if (current < exercises.lastIndex) ActionRow("Skip") { moreActions = false; onSkip() }
                     var notes by rememberSaveable { mutableStateOf(state.session.notes) }
                     androidx.compose.material3.OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it; onNotes(it) },
-                        label = { Text("Notas do treino") },
+                        label = { Text("Workout notes") },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
                 }
@@ -601,35 +601,35 @@ private fun SessionPage(
         if (confirmCancel) {
             com.myself.app.ui.theme.DismissDialog(
                 onDismiss = { confirmCancel = false },
-                title = "Cancelar treino?",
+                title = "Cancel workout?",
                 confirm = {
                     TextButton(onClick = {
                         confirmCancel = false
                         onStopRest()
                         onCancel()
-                    }, modifier = Modifier.testTag("cancel-workout-confirm")) { Text("Cancelar treino", color = com.myself.app.ui.theme.HeartStart) }
+                    }, modifier = Modifier.testTag("cancel-workout-confirm")) { Text("Cancel workout", color = com.myself.app.ui.theme.HeartStart) }
                 },
                 dismiss = {
-                    TextButton(onClick = { confirmCancel = false }) { Text("Continuar") }
+                    TextButton(onClick = { confirmCancel = false }) { Text("Continue") }
                 },
-            ) { Text("O progresso deste treino não será guardado.") }
+            ) { Text("This workout's progress won't be saved.") }
         }
         if (confirmFinish) {
             com.myself.app.ui.theme.DismissDialog(
                 onDismiss = { confirmFinish = false },
-                title = "Terminar treino?",
+                title = "Finish workout?",
                 confirm = {
                     TextButton(onClick = {
                         confirmFinish = false
                         onFinish(false)
-                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Terminar") }
+                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Finish") }
                 },
                 dismiss = {
-                    TextButton(onClick = { confirmFinish = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continuar") }
+                    TextButton(onClick = { confirmFinish = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continue") }
                 },
             ) {
                 Text(
-                    if (open == 1) "Falta 1 série. Fica guardado o que já marcaste." else "Faltam $open séries. Fica guardado o que já marcaste.",
+                    if (open == 1) "1 set left. What you've ticked is saved." else "$open sets left. What you've ticked is saved.",
                 )
             }
         }
@@ -658,25 +658,25 @@ private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -
             .clip(RoundedCornerShape(24.dp))
             .background(Lilac)
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-            .semantics(mergeDescendants = false) { contentDescription = "Descanso ${formatClock(left)}" + if (paused) ", em pausa" else "" },
+            .semantics(mergeDescendants = false) { contentDescription = "Rest ${formatClock(left)}" + if (paused) ", paused" else "" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(if (paused) "Descanso em pausa" else "Descanso", color = Ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
+            Text(if (paused) "Rest paused" else "Rest", color = Ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
             Text(formatClock(left), color = Ink, style = MaterialTheme.typography.headlineSmall)
         }
         IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
             Icon(
                 painterResource(if (paused) Res.drawable.ic_play else Res.drawable.ic_pause),
-                contentDescription = if (paused) "Retomar descanso" else "Pausar descanso",
+                contentDescription = if (paused) "Resume rest" else "Pause rest",
                 tint = Ink,
             )
         }
-        TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Mais 15 segundos" }) {
+        TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "15 more seconds" }) {
             Text("+15 s", color = Ink, style = MaterialTheme.typography.labelLarge)
         }
         IconButton(onClick = onSkip, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(Res.drawable.ic_skip), contentDescription = "Saltar descanso", tint = Ink)
+            Icon(painterResource(Res.drawable.ic_skip), contentDescription = "Skip rest", tint = Ink)
         }
     }
 }
@@ -695,10 +695,10 @@ private class WorkActions(
 @Composable
 private fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit, onStop: () -> Unit) {
     val label = buildString {
-        append("Série ${work.set + 1}")
-        if (work.sides == 2) append(" · lado ${work.side}")
+        append("Set ${work.set + 1}")
+        if (work.sides == 2) append(" · side ${work.side}")
         if (exerciseName != null) append(" · $exerciseName")
-        if (work.paused) append(" · em pausa")
+        if (work.paused) append(" · paused")
     }
     Column(
         Modifier
@@ -707,7 +707,7 @@ private fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit,
             .background(Lime)
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)
             .testTag("work-bar")
-            .semantics(mergeDescendants = false) { contentDescription = "$label, faltam ${formatClock(work.sideLeft)}" },
+            .semantics(mergeDescendants = false) { contentDescription = "$label, ${formatClock(work.sideLeft)} left" },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -717,12 +717,12 @@ private fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit,
             IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
                 Icon(
                     painterResource(if (work.paused) Res.drawable.ic_play else Res.drawable.ic_pause),
-                    contentDescription = if (work.paused) "Retomar série" else "Pausar série",
+                    contentDescription = if (work.paused) "Resume set" else "Pause set",
                     tint = Ink,
                 )
             }
             TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Parar", color = Ink, style = MaterialTheme.typography.labelLarge)
+                Text("Stop", color = Ink, style = MaterialTheme.typography.labelLarge)
             }
         }
         LinearProgressIndicator(
@@ -763,7 +763,7 @@ private fun TimedSetRow(
         )
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(timedLabel(work), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(if (work.sides == 2) "por lado" else "contra o relógio", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(if (work.sides == 2) "per side" else "against the clock", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
         Surface(
             onClick = onStart,
@@ -776,7 +776,7 @@ private fun TimedSetRow(
             },
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = "Começar série ${index + 1}, ${timedSpoken(work)}" },
+                .semantics { contentDescription = "Start set ${index + 1}, ${timedSpoken(work)}" },
         ) {
             Row(
                 Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -788,9 +788,9 @@ private fun TimedSetRow(
                 }
                 Text(
                     when {
-                        running -> "A contar"
-                        done -> "Feita"
-                        else -> "Começar"
+                        running -> "Counting"
+                        done -> "Done"
+                        else -> "Start"
                     },
                     color = if (running || done) Lime else Ink,
                     style = MaterialTheme.typography.labelLarge,
@@ -803,8 +803,13 @@ private fun TimedSetRow(
 }
 
 private fun timedSpoken(work: TimedWork): String {
-    val amount = if (work.seconds >= 60 && work.seconds % 60 == 0) "${work.seconds / 60} minutos" else "${work.seconds} segundos"
-    return if (work.sides == 2) "$amount por lado" else amount
+    val amount = if (work.seconds >= 60 && work.seconds % 60 == 0) {
+        val minutes = work.seconds / 60
+        if (minutes == 1) "1 minute" else "$minutes minutes"
+    } else {
+        if (work.seconds == 1) "1 second" else "${work.seconds} seconds"
+    }
+    return if (work.sides == 2) "$amount per side" else amount
 }
 
 @Composable
@@ -852,8 +857,8 @@ private fun SetCheck(index: Int, done: Boolean, onToggle: () -> Unit) {
             .border(2.dp, if (done) Blue else Muted, CircleShape)
             .clickable(onClick = onToggle)
             .semantics {
-                contentDescription = if (done) "Série ${index + 1} feita" else "Marcar série ${index + 1}"
-                onClick(if (done) "Desmarcar série" else "Marcar série") {
+                contentDescription = if (done) "Set ${index + 1} done" else "Tick set ${index + 1}"
+                onClick(if (done) "Untick set" else "Tick set") {
                     onToggle()
                     true
                 }
@@ -869,14 +874,14 @@ private fun SetCheck(index: Int, done: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun SetStepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = minus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Menos $label" }) {
+        IconButton(onClick = minus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Decrease $label" }) {
             Text("−", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(40.dp)) {
             Text(value, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
         }
-        IconButton(onClick = plus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Mais $label" }) {
+        IconButton(onClick = plus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Increase $label" }) {
             Text("+", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
         }
     }
@@ -901,14 +906,14 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Resumo", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            Text("Summary", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             com.myself.app.ui.theme.CloseButton(onClick = onBack)
         }
         com.myself.app.ui.theme.AccentCard(color = Lime, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
                 Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Lime, modifier = Modifier.size(24.dp))
             }
-            Text("Treino feito", style = MaterialTheme.typography.headlineSmall, color = Ink)
+            Text("Workout done", style = MaterialTheme.typography.headlineSmall, color = Ink)
             Text(
                 listOfNotNull(
                     sessionPlan.days.firstOrNull { it.id == state.session.day }?.label,
@@ -920,17 +925,17 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             when {
-                homeSummary == null -> StatTile(formatKg(summary.volumeKg), "kg de volume", Modifier.weight(1f))
-                homeSummary.reps > 0 -> StatTile("${homeSummary.reps}", "repetições", Modifier.weight(1f))
-                else -> StatTile(formatClock(homeSummary.seconds), "de trabalho", Modifier.weight(1f))
+                homeSummary == null -> StatTile(formatKg(summary.volumeKg), "kg volume", Modifier.weight(1f))
+                homeSummary.reps > 0 -> StatTile("${homeSummary.reps}", if (homeSummary.reps == 1) "rep" else "reps", Modifier.weight(1f))
+                else -> StatTile(formatClock(homeSummary.seconds), "of work", Modifier.weight(1f))
             }
-            StatTile("${summary.setsDone}/${summary.setsPlanned}", "séries", Modifier.weight(1f))
-            StatTile("${records.size}", if (records.size == 1) "recorde" else "recordes", Modifier.weight(1f))
+            StatTile("${summary.setsDone}/${summary.setsPlanned}", "sets", Modifier.weight(1f))
+            StatTile("${records.size}", if (records.size == 1) "record" else "records", Modifier.weight(1f))
         }
         AppCard(modifier = Modifier.fillMaxWidth()) {
-            Text("Recordes", style = MaterialTheme.typography.titleMedium)
+            Text("Records", style = MaterialTheme.typography.titleMedium)
             if (records.isEmpty()) {
-                Text("Sem recordes novos. A consistência conta mais.", color = Muted)
+                Text("No new records. Consistency counts for more.", color = Muted)
             } else {
                 records.forEach { pr ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -941,7 +946,7 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
             }
         }
         state.banner?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
-        GlowButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Voltar ao treino") }
+        GlowButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Back to workout") }
     }
 }
 

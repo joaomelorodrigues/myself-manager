@@ -99,7 +99,7 @@ import org.jetbrains.compose.resources.painterResource
 @Composable
 internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack: () -> Unit) {
     if (list == null) {
-        NotFound("Lista não encontrada.", onBack)
+        NotFound("List not found.", onBack)
         return
     }
     var menu by remember { mutableStateOf(false) }
@@ -116,10 +116,10 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
             }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Opções da lista", tint = TextPrimary)
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "List options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    AppMenuItem("Editar lista", icon = Res.drawable.ic_edit, detail = "Nome e cor", onClick = {
+                    AppMenuItem("Edit list", icon = Res.drawable.ic_edit, detail = "Name and colour", onClick = {
                         menu = false
                         editing = true
                     })
@@ -130,7 +130,7 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
                             AppMenuItem(
                                 label,
                                 icon = if (current) Res.drawable.ic_check else Res.drawable.ic_sort,
-                                detail = if (current) "Ordem atual" else null,
+                                detail = if (current) "Current order" else null,
                                 onClick = {
                                     menu = false
                                     on.sortList(list.id, key)
@@ -139,7 +139,7 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
                         }
                     }
                     AppMenuDivider()
-                    AppMenuItem("Apagar lista", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+                    AppMenuItem("Delete list", icon = Res.drawable.ic_delete, destructive = true, onClick = {
                         menu = false
                         deleting = true
                     })
@@ -149,7 +149,7 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
         }
         AddField(
             query = state.searchUi.query,
-            hint = kind?.hint ?: "Adicionar um item ou colar um link",
+            hint = kind?.hint ?: "Add an item or paste a link",
             simple = kind == null,
             loading = state.searchUi.loading,
             onChange = on::search,
@@ -167,8 +167,8 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
     }
     if (editing) {
         ProjectDialog(
-            title = "Editar lista",
-            confirm = "Guardar",
+            title = "Edit list",
+            confirm = "Save",
             initialName = list.name,
             initialColor = list.color,
             onDismiss = { editing = false },
@@ -180,8 +180,8 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
     }
     if (deleting) {
         DeleteDialog(
-            title = "Apagar esta lista?",
-            body = if (count == 0) "«${list.name}» sai deste telemóvel." else "«${list.name}» e ${countLabel(count, "itens")} saem deste telemóvel.",
+            title = "Delete this list?",
+            body = if (count == 0) "“${list.name}” is removed from this phone." else "“${list.name}” and its ${itemCount(count)} are removed from this phone.",
             onDismiss = { deleting = false },
             onConfirm = {
                 deleting = false
@@ -200,7 +200,7 @@ internal fun NotFound(message: String, onBack: () -> Unit) {
 }
 
 /**
- * The one field of a list. In a simple list "Enter" adds the line and keeps the keyboard up for the
+ * The one field of a list. In a simple list Enter adds the line and keeps the keyboard up for the
  * next one; in a collection it only searches (the results do the adding).
  */
 @Composable
@@ -243,7 +243,7 @@ internal fun AddField(
                     text = ""
                     onClear()
                 }) {
-                    Icon(painterResource(Res.drawable.ic_close), contentDescription = "Limpar", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_close), contentDescription = "Clear", tint = TextSecondary, modifier = Modifier.size(18.dp))
                 }
             })
             else -> null
@@ -277,9 +277,9 @@ private fun Collection(state: ListsUi, list: UserList, kind: ListKind, on: Lists
     if (mine.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             EmptyState(
-                "${list.name}: ainda nada",
-                "Escreve um nome acima: um toque num resultado junta a capa, o ano e a sinopse. Também podes colar um link, " +
-                    "ou partilhar uma página de outra app para o Myself.",
+                "${list.name}: nothing yet",
+                "Type a name above: tapping a result adds the cover, year and synopsis. You can also paste a link, " +
+                    "or share a page from another app to Myself.",
                 icon = kindIcon(kind),
             )
         }
@@ -295,20 +295,20 @@ private fun Collection(state: ListsUi, list: UserList, kind: ListKind, on: Lists
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }, key = "filtros") {
+        item(span = { GridItemSpan(maxLineSpan) }, key = "filters") {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PickChip("Todos ${mine.size}", onClick = { on.filter(null) }, active = filter == null, modifier = Modifier.testTag("filter-all"))
+                PickChip("All ${mine.size}", onClick = { on.filter(null) }, active = filter == null, modifier = Modifier.testTag("filter-all"))
                 kind.states.forEach { itemState ->
                     val n = mine.count { it.status == itemState.key }
                     if (n > 0 || filter == itemState.key) {
-                        PickChip("${itemState.label} $n", onClick = { on.filter(itemState.key) }, active = filter == itemState.key, modifier = Modifier.testTag("filtro-${itemState.key}"))
+                        PickChip("${itemState.label} $n", onClick = { on.filter(itemState.key) }, active = filter == itemState.key, modifier = Modifier.testTag("filter-${itemState.key}"))
                     }
                 }
             }
         }
         if (shown.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "nada") {
-                Text("Nada em «${kind.itemState(filter)?.label}».", color = TextSecondary, modifier = Modifier.padding(top = 24.dp))
+            item(span = { GridItemSpan(maxLineSpan) }, key = "nothing") {
+                Text("Nothing in “${kind.itemState(filter)?.label}”.", color = TextSecondary, modifier = Modifier.padding(top = 24.dp))
             }
         }
         items(shown, key = { it.id }) { item ->
@@ -322,7 +322,7 @@ private fun Collection(state: ListsUi, list: UserList, kind: ListKind, on: Lists
 private fun Poster(item: Item, kind: ListKind, tint: Color, showState: Boolean, fetching: Boolean, onClick: () -> Unit) {
     Column(
         // No clip on the cell: a rounded corner would cut the year under the cover.
-        Modifier.clickable(onClickLabel = "Abrir", onClick = onClick).testTag("item-${item.id}"),
+        Modifier.clickable(onClickLabel = "Open", onClick = onClick).testTag("item-${item.id}"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f)) {
@@ -414,26 +414,26 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (kind != null && forItem == null) {
-            item(key = "como") {
+            item(key = "add-as") {
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Juntar como", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text("Add as", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                     kind.states.filter { it.key != STATE_DROPPED }.forEach { itemState ->
                         PickChip(
                             itemState.label,
                             onClick = { on.addAs(list.id, itemState.key) },
                             active = list.newItemState() == itemState.key,
-                            modifier = Modifier.testTag("como-${itemState.key}"),
+                            modifier = Modifier.testTag("add-as-${itemState.key}"),
                         )
                     }
                 }
             }
         }
         if (searchUi.loading && searchUi.results.isEmpty()) {
-            item(key = "carregar") { LoadingCard(lines = 2) }
+            item(key = "loading") { LoadingCard(lines = 2) }
         }
         val file = state.file
         itemsIndexed(searchUi.results, key = { index, it -> "${it.record.source}-${it.record.sourceId}-$index" }) { _, hit ->
@@ -449,9 +449,9 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
         if (searchUi.error != null) {
             item(key = "error") { Text(searchUi.error, color = HeartStart, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 4.dp)) }
         } else if (finished && searchUi.results.isEmpty()) {
-            item(key = "nada") {
+            item(key = "nothing") {
                 Text(
-                    if (link) "Não consegui ler esse link." else "Nada encontrado para «$query».",
+                    if (link) "Couldn't read that link." else "Nothing found for “$query”.",
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -471,9 +471,9 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
                         Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
                         Text(
                             when {
-                                link -> "Juntar só o link"
-                                kind == null -> "Adicionar «$query»"
-                                else -> "Adicionar «$query» sem ficha"
+                                link -> "Add just the link"
+                                kind == null -> "Add “$query”"
+                                else -> "Add “$query” without details"
                             },
                             color = TextSecondary,
                             style = MaterialTheme.typography.labelLarge,
@@ -491,7 +491,7 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
 @Composable
 private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Unit) {
     val record = hit.record
-    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = CardColor, modifier = Modifier.fillMaxWidth().testTag("resultado")) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = CardColor, modifier = Modifier.fillMaxWidth().testTag("result")) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(record, hit.title, tint, RoundedCornerShape(10.dp), Modifier.width(56.dp).aspectRatio(2f / 3f))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -501,9 +501,9 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
                     Text(line, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (kept != null) {
-                    val where = kept.list.listKind?.itemState(kept.item.status)?.label ?: if (kept.item.done) "feito" else null
+                    val where = kept.list.listKind?.itemState(kept.item.status)?.label ?: if (kept.item.done) "done" else null
                     Text(
-                        listOfNotNull("Já está em ${kept.list.name}", where).joinToString(" · "),
+                        listOfNotNull("Already in ${kept.list.name}", where).joinToString(" · "),
                         color = Lime,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
@@ -521,7 +521,7 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
             ) {
                 Icon(
                     painterResource(if (kept != null) Res.drawable.ic_check else Res.drawable.ic_add),
-                    contentDescription = if (kept != null) "Abrir" else "Adicionar",
+                    contentDescription = if (kept != null) "Open" else "Add",
                     tint = if (kept != null) Lime else Ink,
                     modifier = Modifier.size(20.dp),
                 )
@@ -532,7 +532,7 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
 
 // ---------------------------------------------------------------- Simple list
 
-/** What is still open, in the order it was added, then "Feitos" (folded away by a tap). */
+/** What is still open, in the order it was added, then "Done" (folded away by a tap). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
@@ -547,8 +547,8 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
     if (open.isEmpty() && finished.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
             EmptyState(
-                "Lista vazia",
-                "Escreve acima e carrega em Enter: cada linha é um item, e o teclado fica aberto para o seguinte. Um link mostra a pré-visualização.",
+                "Empty list",
+                "Type above and press Enter: each line is an item, and the keyboard stays open for the next. A link shows its preview.",
                 icon = kindIcon(null),
             )
         }
@@ -569,7 +569,7 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
         }
         if (finished.isNotEmpty()) {
             item(key = "done-items") {
-                GroupHeader("Feitos", finished.size, showDone, onToggle = { showDone = !showDone }, modifier = Modifier.padding(top = 12.dp))
+                GroupHeader("Done", finished.size, showDone, onToggle = { showDone = !showDone }, modifier = Modifier.padding(top = 12.dp))
             }
             if (showDone) {
                 itemsIndexed(finished, key = { _, it -> it.id }) { index, item ->
@@ -588,15 +588,15 @@ private fun SimpleRow(item: Item, tint: Color, fetching: Boolean, onOpen: () -> 
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(onClickLabel = "Abrir", onClick = onOpen)
+            .clickable(onClickLabel = "Open", onClick = onOpen)
             .padding(start = 4.dp, end = 12.dp)
             .testTag("item-${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CheckCircle(item.done, if (item.done) "Desmarcar ${item.title}" else "Marcar ${item.title}", onToggle)
+        CheckCircle(item.done, if (item.done) "Untick ${item.title}" else "Tick ${item.title}", onToggle)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                item.title.ifBlank { "Sem nome" },
+                item.title.ifBlank { "Untitled" },
                 color = if (item.done) TextTertiary else TextPrimary,
                 style = MaterialTheme.typography.bodyLarge,
                 textDecoration = if (item.done) TextDecoration.LineThrough else null,

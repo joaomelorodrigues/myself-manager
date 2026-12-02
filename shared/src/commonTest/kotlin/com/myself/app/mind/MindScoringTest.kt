@@ -1,5 +1,6 @@
 package com.myself.app.mind
 
+import com.myself.app.migration.englishMindDetail
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,9 +10,25 @@ import kotlin.test.assertTrue
 
 class MindScoringTest {
     @Test
-    fun decimalsUseAComma() {
-        assertEquals("1,5", ptDecimal(1.5))
-        assertEquals("0,0", ptDecimal(0.0))
+    fun decimalsUseAPoint() {
+        assertEquals("1.5", oneDecimal(1.5))
+        assertEquals("0.0", oneDecimal(0.0))
+    }
+
+    @Test
+    fun oldPortugueseDetailsAreShownInEnglish() {
+        assertEquals("N 2 · 80% · 12/16 right", englishMindDetail("N 2 · 80 % · 12/16 certas"))
+        assertEquals("1,240 points · streak 6 · level 7 · 88%", englishMindDetail("1\u202F240 pontos · série 6 · nível 7 · 88 %"))
+        assertEquals("12.3 s · 1 error", englishMindDetail("12,3 s · 1 erro"))
+        assertEquals("K 2.4", englishMindDetail("K 2,4"))
+        assertEquals("3 min · 1 distraction noticed", englishMindDetail("3 min · 1 distrações notadas"))
+        assertEquals("3 min · 11 distractions noticed", englishMindDetail("3 min · 11 distrações notadas"))
+        assertEquals("Red taps 1 · missed greens 2 · right 10/18", englishMindDetail("Erros no vermelho 1 · falhas no verde 2 · certos 10/18"))
+        assertEquals("0.5 min · 1 note · 2 ideas", englishMindDetail("0,5 min · 1 nota · 2 ideias"))
+        assertEquals("Mood 4", englishMindDetail("Humor 4"))
+        // English lines, thousands commas included, come back as they are.
+        assertEquals("1,240 points · streak 6 · level 7 · 88%", englishMindDetail("1,240 points · streak 6 · level 7 · 88%"))
+        assertEquals("12.3 s · 2 errors", englishMindDetail("12.3 s · 2 errors"))
     }
 
     @Test
@@ -32,9 +49,9 @@ class MindScoringTest {
     @Test
     fun typedRecallIgnoresAccentsCaseAndSpaces() {
         assertTrue(sameAnswer("  CAFÉ  ", "cafe"))
-        assertTrue(sameAnswer("pão  de ló", "Pão de Ló"))
+        assertTrue(sameAnswer("crème  brûlée", "Crème Brûlée"))
         assertFalse(sameAnswer("", ""))
-        assertFalse(sameAnswer("chá", "café"))
+        assertFalse(sameAnswer("tea", "café"))
     }
 
     @Test
@@ -59,8 +76,8 @@ class MindScoringTest {
 
     @Test
     fun pluralMatchesTheCount() {
-        assertEquals("1 nota", plural(1, "nota", "notas"))
-        assertEquals("0 notas", plural(0, "nota", "notas"))
+        assertEquals("1 note", plural(1, "note", "notes"))
+        assertEquals("0 notes", plural(0, "note", "notes"))
     }
 
     @Test

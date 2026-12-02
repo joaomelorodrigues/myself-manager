@@ -15,16 +15,16 @@ import org.junit.Test
 class WorkoutTest {
     private val bench = WearExercise(
         id = "0025",
-        name = "Supino com barra",
+        name = "Bench press",
         reps = "8–10",
         rest = "2 min",
         restSeconds = 120,
         sets = listOf(WearSet(60.0, 10), WearSet(60.0, 9), WearSet(60.0, 8)),
     )
-    private val plank = WearExercise(id = "0464", name = "Prancha", reps = "30 s por lado", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2, load = false, sets = listOf(WearSet(), WearSet()))
-    private val pushUps = WearExercise(id = "0662", name = "Flexões", reps = "12", load = false, sets = listOf(WearSet(reps = 12)))
-    private val day = WearDay("UA", "Treino A", exercises = listOf(bench, plank, pushUps))
-    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Ginásio", week = 3, days = listOf(day))
+    private val plank = WearExercise(id = "0464", name = "Plank", reps = "30 s per side", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2, load = false, sets = listOf(WearSet(), WearSet()))
+    private val pushUps = WearExercise(id = "0662", name = "Push-ups", reps = "12", load = false, sets = listOf(WearSet(reps = 12)))
+    private val day = WearDay("UA", "Workout A", exercises = listOf(bench, plank, pushUps))
+    private val plan = WearPlan(generatedAt = "2026-11-25T08:00:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Gym", week = 3, days = listOf(day))
     private val t0 = 1_000_000L
 
     private fun fresh(recent: List<WearSession> = emptyList()) =
@@ -44,9 +44,9 @@ class WorkoutTest {
     fun aWorkoutFinishedOnTheWatchAfterTheCopyIsNewer() {
         val later = WearSession(
             date = "2026-11-25", day = "UA", planId = "my-1", startedAt = "2026-11-25T09:00:00+00:00", finishedAt = "2026-11-25T10:00:00+00:00",
-            exercises = listOf(WearLogged("0025", "Supino", sets = listOf(WearSet(62.5, 10, true), WearSet(62.5, 10, true), WearSet(62.5, 7, false)))),
+            exercises = listOf(WearLogged("0025", "Bench press", sets = listOf(WearSet(62.5, 10, true), WearSet(62.5, 10, true), WearSet(62.5, 7, false)))),
         )
-        val older = later.copy(finishedAt = "2026-11-24T10:00:00+00:00", exercises = listOf(WearLogged("0025", "Supino", sets = listOf(WearSet(40.0, 5, true)))))
+        val older = later.copy(finishedAt = "2026-11-24T10:00:00+00:00", exercises = listOf(WearLogged("0025", "Bench press", sets = listOf(WearSet(40.0, 5, true)))))
         val sets = fresh(listOf(later, older)).exercises[0].sets
         // Sets done then are taken; the one not done keeps the phone's.
         assertEquals(listOf(WearSet(62.5, 10), WearSet(62.5, 10), WearSet(60.0, 8)), sets)
@@ -211,9 +211,9 @@ class WorkoutTest {
 
     @Test
     fun theStartScreenMovesTheSuggestionOn() {
-        val twoDays = plan.copy(days = listOf(day, WearDay("UB", "Treino B")), suggestedDay = "UA", doneToday = emptyList())
+        val twoDays = plan.copy(days = listOf(day, WearDay("UB", "Workout B")), suggestedDay = "UA", doneToday = emptyList())
         assertEquals(listOf(true, false), dayRows(twoDays, emptyList(), "2026-11-25").map { it.suggested })
-        val doneHere = Finished(fresh().toSession("2026-11-25T19:00:00+00:00"), "Treino A")
+        val doneHere = Finished(fresh().toSession("2026-11-25T19:00:00+00:00"), "Workout A")
         val rows = dayRows(twoDays, listOf(doneHere), "2026-11-25")
         assertEquals(listOf(false, true), rows.map { it.suggested })
         assertEquals(listOf(true, false), rows.map { it.doneToday })
@@ -230,6 +230,6 @@ class WorkoutTest {
         assertEquals("2026-11-25", Lisbon.today(1795629600000L))
         assertEquals(52, Lisbon.minutes("2026-11-25T18:00:10+00:00", "2026-11-25T18:52:30+00:00"))
         assertEquals("1:05", clockText(65))
-        assertEquals("62,5", formatKg(62.5))
+        assertEquals("62.5", formatKg(62.5))
     }
 }

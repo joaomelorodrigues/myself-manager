@@ -21,6 +21,7 @@ import com.myself.app.tasks.TasksStore
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import com.myself.app.workout.CustomPlanRegistry
+import com.myself.app.workout.CustomPlanStore
 import com.myself.app.workout.HOME_PLAN_ID
 import com.myself.app.workout.WorkoutStore
 import com.myself.app.workout.programById
@@ -94,6 +95,46 @@ class LegacyNamesTest {
         listOf("tarefas", "listas", "mente", "rede", "treino-active.json", "treino-planos.json").forEach {
             assertFalse((root / it).exists(), it)
         }
+    }
+
+    @Test
+    fun aPlanAndWorkoutsSavedWithPortugueseTextReadInEnglish() {
+        val root = useFakeFileSystem()
+        (root / "workout-plans.json").writeText(
+            """{"version":1,"plans":[{"id":"meu-abc","name":"O meu plano","days":[{"id":"U1","label":"Treino A","items":[""" +
+                """{"exerciseId":"0001","name":"3/4 sit-up","datasetName":"3/4 sit-up","target":"Abdominais","secondary":"flexores da anca, lombar",""" +
+                """"equip":"Peso corporal","reps":"30 s por lado","rest":"60 s"},""" +
+                """{"exerciseId":"0314","name":"Supino inclinado com halteres","datasetName":"dumbbell incline bench press",""" +
+                """"target":"Peitorais","secondary":"ombros, tríceps","equip":"Halteres","steps":["Deita-te no banco."],"reps":"8/lado"}]},""" +
+                """{"id":"U2","label":"Pernas e glúteos","items":[]}]}]}""",
+        )
+        val plan = CustomPlanStore(root).all().single()
+        assertEquals("My plan", plan.name)
+        assertEquals(listOf("Workout A", "Pernas e glúteos"), plan.days.map { it.label })
+        val (sitUp, press) = plan.days.first().items
+        assertEquals(listOf("Abs", "hip flexors, lower back", "Body weight", "30 s per side"), listOf(sitUp.target, sitUp.secondary, sitUp.equip, sitUp.reps))
+        // A catalogue exercise keeps its name and steps; one copied from a built-in plan takes the plan's English.
+        assertEquals("3/4 sit-up", sitUp.name)
+        assertEquals("Incline dumbbell press", press.name)
+        assertTrue(press.steps.size > 1 && "Deita-te no banco." !in press.steps)
+        assertEquals(listOf("Chest", "shoulders, triceps", "Dumbbells", "8/side"), listOf(press.target, press.secondary, press.equip, press.reps))
+
+        (root / "workouts").mkdirs()
+        (root / "workouts" / "workout_2026-11-13_GC.json").writeText(
+            """{"date":"2026-11-13","week":1,"day":"GC","planId":"ginasio-12","planName":"Corpo inteiro no ginásio","exercises":[""" +
+                """{"id":"0314","name":"Supino inclinado com halteres","datasetName":"dumbbell incline bench press","sets":[]},""" +
+                """{"id":"0739","name":"Leg press 45°","datasetName":"sled 45° leg press","sets":[]}]}""",
+        )
+        (root / "workouts" / "workout_2026-11-25_U1.json").writeText(
+            """{"date":"2026-11-25","week":1,"day":"U1","planId":"meu-abc","planName":"Plano do João","exercises":[""" +
+                """{"id":"0001","name":"3/4 sit-up","datasetName":"3/4 sit-up","sets":[]}]}""",
+        )
+        val (gym, mine) = WorkoutStore(root).list().sortedBy { it.date }
+        assertEquals("gym-12", gym.planId)
+        assertEquals(programById("gym-12").name, gym.planName)
+        assertEquals(listOf("Incline dumbbell press", "Leg press 45°"), gym.exercises.map { it.name })
+        // A plan of yours keeps the name you gave it.
+        assertEquals("Plano do João" to listOf("3/4 sit-up"), mine.planName to mine.exercises.map { it.name })
     }
 
     @Test

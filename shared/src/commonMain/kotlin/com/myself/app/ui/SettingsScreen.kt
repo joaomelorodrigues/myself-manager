@@ -114,122 +114,123 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Definições", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onBack != null) CloseButton(onClick = onBack)
         }
         SyncStatusCard(state, onSync, onTest)
         ProfileCard()
-        SettingsCard("Lembretes", detail = "Treino, refeições, jejum, sono e Mente", icon = Res.drawable.ic_bell) {
+        SettingsCard("Reminders", detail = "Workout, meals, fasting, sleep and Mind", icon = Res.drawable.ic_bell) {
             NotificationSettings()
         }
-        SettingsCard(state.healthStore, detail = "${state.grantedCount} de ${state.requiredCount} permissões", icon = Res.drawable.ic_health) {
+        SettingsCard(state.healthStore, detail = permissionsLabel(state.grantedCount, state.requiredCount), icon = Res.drawable.ic_health) {
             Text(state.healthStatus)
-            Text("${state.grantedCount} de ${state.requiredCount} permissões")
+            Text(permissionsLabel(state.grantedCount, state.requiredCount))
             if (!state.healthAvailable) {
                 // iOS has nothing to install: Health is part of the system.
                 if (!isIos) {
                     Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.healthNeedsUpdate) "Atualizar o Health Connect" else "Instalar o Health Connect")
+                        Text(if (state.healthNeedsUpdate) "Update Health Connect" else "Install Health Connect")
                     }
                 }
             } else {
-                Button(onClick = onGrant, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Rever permissões") }
-                OutlinedButton(onClick = onHealthSettings, modifier = Modifier.fillMaxWidth()) { Text("Abrir o ${state.healthStore}") }
+                Button(onClick = onGrant, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Review permissions") }
+                OutlinedButton(onClick = onHealthSettings, modifier = Modifier.fillMaxWidth()) { Text("Open ${state.healthStore}") }
                 if (!state.historyGranted || !state.historyFeatureAvailable) {
                     Text(historyAccessMessage(state.historyFeatureAvailable), color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = onAllowPast, modifier = Modifier.fillMaxWidth()) { Text("Permitir dados antigos") }
+                    OutlinedButton(onClick = onAllowPast, modifier = Modifier.fillMaxWidth()) { Text("Allow past data") }
                 }
             }
         }
-        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Configurado" } else "Opcional · por configurar", icon = Res.drawable.ic_cloud) {
+        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Set up" } else "Optional · not set up", icon = Res.drawable.ic_cloud) {
             Text(
-                "A palavra-passe fica no ${if (isIos) "porta-chaves do iPhone" else "cofre do Android"}. " +
-                    "Se a conta tiver código de uso único, pedimos uma vez e o telemóvel fica autorizado.",
+                "The password is kept in the ${if (isIos) "iPhone keychain" else "Android keystore"}. " +
+                    "If the account uses one-time codes, we ask once and the phone is then trusted.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Endereço") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.address())
-            OutlinedTextField(username, { username = it }, label = { Text("Utilizador") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.user())
+            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Address") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.address())
+            OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.user())
             OutlinedTextField(
                 password,
                 { password = it },
-                label = { Text("Palavra-passe") },
-                supportingText = { Text(if (state.hasPassword) "Em branco mantém a que já está guardada." else "Fica cifrada neste telemóvel.") },
+                label = { Text("Password") },
+                supportingText = { Text(if (state.hasPassword) "Leave blank to keep the saved one." else "It's stored encrypted on this phone.") },
                 singleLine = true,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = NasKeyboards.password(),
                 modifier = Modifier.fillMaxWidth(),
                 trailingIcon = {
                     TextButton(onClick = { showPassword = !showPassword }, modifier = Modifier.height(48.dp)) {
-                        Text(if (showPassword) "Ocultar" else "Mostrar")
+                        Text(if (showPassword) "Hide" else "Show")
                     }
                 },
             )
-            OutlinedTextField(folder, { folder = it }, label = { Text("Pasta base") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.folder())
-            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Nome do dispositivo") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.device())
+            OutlinedTextField(folder, { folder = it }, label = { Text("Base folder") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.folder())
+            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Device name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.device())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Confiar no certificado deste NAS", modifier = Modifier.weight(1f))
-                Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Confiar no certificado deste NAS" })
+                Text("Trust this NAS's certificate", modifier = Modifier.weight(1f))
+                Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Trust this NAS's certificate" })
             }
-            note?.let { Text(simpleMessage(it), color = MaterialTheme.colorScheme.error) }
+            // onSave's answer is ready to show (a NAS error was already put in plain words).
+            note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(
                 onClick = {
-                    val error = onSave(baseUrl, username, password, folder, trust, deviceName)
-                    note = error?.let { simpleMessage(it) }
+                    note = onSave(baseUrl, username, password, folder, trust, deviceName)
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Guardar") }
+            ) { Text("Save") }
             if (state.settingsComplete) {
-                OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Testar ligação") }
+                OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test connection") }
             }
             if (state.otpNeeded) {
-                OutlinedButton(onClick = onOtp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Introduzir código") }
+                OutlinedButton(onClick = onOtp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter code") }
             }
             if (state.settingsComplete) {
                 Text(
-                    if (state.deviceTrusted) "Este telemóvel já está autorizado no NAS." else "Ainda sem autorização guardada.",
+                    if (state.deviceTrusted) "This phone is already trusted on the NAS." else "Not trusted on the NAS yet.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         if (state.settingsComplete) {
             SettingsCard(
-                "Sincronizar",
+                "Sync",
                 detail = when {
-                    state.syncRunning -> "Em curso"
-                    rows.isEmpty() -> "Dias para trás e registo"
-                    else -> "Dias para trás · ${rows.size} registos"
+                    state.syncRunning -> "In progress"
+                    rows.isEmpty() -> "Past days and log"
+                    rows.size == 1 -> "Past days · 1 entry"
+                    else -> "Past days · ${rows.size} entries"
                 },
                 icon = Res.drawable.ic_stat_sync,
             ) {
-                Text("Enviar dias para trás. Os dias sem dados não são enviados.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Send past days. Days without data aren't sent.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(7, 30, 90, 365).forEach { days ->
-                        FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days dias") })
+                        FilterChip(selected = false, onClick = { onBackfill(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
                     }
-                    FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("Tudo") })
+                    FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
                 }
                 if (state.history.running || state.history.paused || state.history.finished) {
                     Text(
                         buildString {
-                            if (state.history.running) append("Histórico em curso. ")
-                            append("${state.history.done} de ${state.history.total}. ${state.history.uploaded} ficheiros.")
+                            if (state.history.running) append("History in progress. ")
+                            append("${state.history.done} of ${state.history.total}. ${state.history.uploaded} ${if (state.history.uploaded == 1) "file" else "files"}.")
                             if (state.history.alreadyOnNas > 0) {
-                                append(" ${state.history.alreadyOnNas} já estavam no NAS.")
+                                append(" ${state.history.alreadyOnNas} ${if (state.history.alreadyOnNas == 1) "was" else "were"} already on the NAS.")
                             }
                         },
                     )
                 }
                 if (hasBatteryOptimization && !state.batteryUnrestricted) {
-                    OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Permitir em segundo plano") }
+                    OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow in the background") }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Registo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("Log", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     if (rows.isNotEmpty()) {
-                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.height(48.dp)) { Text("Limpar") }
+                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.height(48.dp)) { Text("Clear") }
                     }
                 }
                 if (rows.isEmpty()) {
-                    Text("Ainda não há tentativas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No attempts yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 rows.forEach { row ->
                     var open by rememberSaveable(row.key) { mutableStateOf(false) }
@@ -240,11 +241,11 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(translateTime(row.timeLabel) + if (row.count > 1) "  ×${row.count}" else "")
+                            Text(row.timeLabel + if (row.count > 1) "  ×${row.count}" else "")
                             Text("${statusLabel(row.status)} · ${originLabel(row.trigger)}", style = MaterialTheme.typography.labelLarge)
                             Text(simpleMessage(row.summary))
                             if (open && row.detail != null) {
-                                Text("Detalhe técnico", style = MaterialTheme.typography.labelLarge)
+                                Text("Technical detail", style = MaterialTheme.typography.labelLarge)
                                 Text(row.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                             }
                         }
@@ -257,12 +258,12 @@ fun SettingsScreen(
         if (confirmClear) {
             DismissDialog(
                 onDismiss = { confirmClear = false },
-                title = "Limpar a lista?",
+                title = "Clear the log?",
                 confirm = {
-                    Button(onClick = { confirmClear = false; onClearLog() }) { Text("Limpar") }
+                    Button(onClick = { confirmClear = false; onClearLog() }) { Text("Clear") }
                 },
-                dismiss = { TextButton(onClick = { confirmClear = false }) { Text("Cancelar") } },
-            ) { Text("A última vez que correu bem e o último aviso mantêm-se.") }
+                dismiss = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            ) { Text("The last success and the last warning are kept.") }
         }
     }
 }
@@ -289,7 +290,7 @@ private fun SettingsCard(
                     .clickable { open = !open }
                     .heightIn(min = 64.dp)
                     .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .semantics { contentDescription = title + if (open) ", aberto" else ", fechado" },
+                    .semantics { contentDescription = title + if (open) ", open" else ", closed" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -312,11 +313,11 @@ private fun SettingsCard(
 private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Unit) {
     val error = state.lastError
     val (title, body, tint) = when {
-        !state.settingsComplete -> Triple("Só neste telemóvel", "Sem NAS configurado. Tudo fica guardado aqui.", com.myself.app.ui.theme.Lilac)
-        error != null -> Triple("O NAS falhou", simpleMessage(error), com.myself.app.ui.theme.HeartStart)
-        state.syncRunning -> Triple("A sincronizar", "Os dados vão para o NAS.", com.myself.app.ui.theme.Lilac)
-        state.pendingCount > 0 -> Triple("Por enviar", "${state.pendingCount} dias à espera do NAS.", com.myself.app.ui.theme.FoodStart)
-        else -> Triple("Tudo em dia", state.lastSuccess?.let { "Última vez: ${formatWhen(it)}" } ?: "Ainda sem envios.", com.myself.app.ui.theme.Lime)
+        !state.settingsComplete -> Triple("Only on this phone", "No NAS set up. Everything is saved here.", com.myself.app.ui.theme.Lilac)
+        error != null -> Triple("The NAS failed", simpleMessage(error), com.myself.app.ui.theme.HeartStart)
+        state.syncRunning -> Triple("Syncing", "Your data is going to the NAS.", com.myself.app.ui.theme.Lilac)
+        state.pendingCount > 0 -> Triple("To send", "${state.pendingCount} ${if (state.pendingCount == 1) "day" else "days"} waiting for the NAS.", com.myself.app.ui.theme.FoodStart)
+        else -> Triple("All up to date", state.lastSuccess?.let { "Last time: ${formatWhen(it)}" } ?: "Nothing sent yet.", com.myself.app.ui.theme.Lime)
     }
     com.myself.app.ui.theme.AccentCard(color = tint, modifier = Modifier.fillMaxWidth()) {
         Text(title, style = MaterialTheme.typography.titleLarge)
@@ -331,7 +332,7 @@ private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Uni
                     modifier = Modifier.weight(1f).height(48.dp),
                 ) {
                     androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                        Text(if (state.syncRunning) "Em curso" else "Sincronizar agora", color = tint, style = MaterialTheme.typography.labelLarge)
+                        Text(if (state.syncRunning) "In progress" else "Sync now", color = tint, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 if (error != null) {
@@ -342,7 +343,7 @@ private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Uni
                         modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                            Text("Testar ligação", style = MaterialTheme.typography.labelLarge)
+                            Text("Test connection", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -353,22 +354,21 @@ private fun SyncStatusCard(state: UiState, onSync: () -> Unit, onTest: () -> Uni
 
 internal fun formatWhen(iso: String): String = runCatching {
     val time = Instant.parse(iso).toLocalDateTime(com.myself.app.export.LisbonTime.zone)
-    val months = listOf("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+    val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     "${time.day} ${months[time.month.number - 1]}, ${pad2(time.hour)}:${pad2(time.minute)}"
 }.getOrDefault(iso)
 
 private fun statusLabel(status: SyncLogStatus) = when (status) {
-    SyncLogStatus.SUCCESS -> "Feito"
-    SyncLogStatus.FAILED -> "Falhou"
-    SyncLogStatus.PARTIAL -> "Parcial"
+    SyncLogStatus.SUCCESS -> "Done"
+    SyncLogStatus.FAILED -> "Failed"
+    SyncLogStatus.PARTIAL -> "Partial"
 }
 
-private fun originLabel(trigger: String) = when (trigger) {
-    "Manual" -> "Manual"
-    "Scheduled" -> "Agendado"
-    "Backfill" -> "Histórico"
-    else -> trigger
-}
+private fun originLabel(trigger: String) = if (trigger == "Backfill") "History" else trigger
+
+/** "3 of 7 permissions". */
+private fun permissionsLabel(granted: Int, required: Int) =
+    "$granted of $required ${if (required == 1) "permission" else "permissions"}"
 
 @Composable
 private fun ProfileCard() {
@@ -381,25 +381,25 @@ private fun ProfileCard() {
     var birth by rememberSaveable { mutableStateOf(saved.birthDate) }
     var height by rememberSaveable { mutableStateOf(saved.heightCm) }
     var weight by rememberSaveable { mutableStateOf(saved.weightKg) }
-    var goal by rememberSaveable { mutableStateOf(saved.goal) }
+    var goal by rememberSaveable { mutableStateOf(currentGoal(saved.goal)) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
     var problem by rememberSaveable { mutableStateOf(false) }
-    SettingsCard("Perfil", detail = shownName.ifBlank { "Nome, medidas e objetivo" }, icon = Res.drawable.ic_person) {
-        OutlinedTextField(name, { name = it; note = null }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    SettingsCard("Profile", detail = shownName.ifBlank { "Name, measurements and goal" }, icon = Res.drawable.ic_person) {
+        OutlinedTextField(name, { name = it; note = null }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         com.myself.app.ui.theme.SegmentedTabs(
-            items = listOf("Prefiro não dizer", "M", "F"),
+            items = listOf("Prefer not to say", "M", "F"),
             selected = listOf("", "M", "F").indexOf(sex).coerceAtLeast(0),
             onSelect = { sex = listOf("", "M", "F")[it]; note = null },
         )
         DateField(
-            birth, { birth = it; note = null }, "Data de nascimento", Modifier.fillMaxWidth(),
+            birth, { birth = it; note = null }, "Date of birth", Modifier.fillMaxWidth(),
             shownMonth = LocalDate(1990, 1, 1), latest = LisbonTime.today(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(height, { height = it.filter { ch -> ch.isDigit() }.take(3); note = null }, label = { Text("Altura (cm)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            OutlinedTextField(weight, { weight = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(5); note = null }, label = { Text("Peso (kg)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            OutlinedTextField(height, { height = it.filter { ch -> ch.isDigit() }.take(3); note = null }, label = { Text("Height (cm)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(weight, { weight = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' }.take(5); note = null }, label = { Text("Weight (kg)") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
-        OutlinedTextField(goal, { goal = it; note = null }, label = { Text("Objetivo") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(goal, { goal = it; note = null }, label = { Text("Goal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         note?.let { Text(it, color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
         Button(
             onClick = {
@@ -416,11 +416,11 @@ private fun ProfileCard() {
                         ),
                     )
                     shownName = name.trim()
-                    note = "Perfil guardado."
+                    note = "Profile saved."
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { Text("Guardar perfil") }
+        ) { Text("Save profile") }
     }
 }
 
@@ -434,16 +434,16 @@ private fun BackupCard(onImported: () -> Unit) {
         // null: the person closed the picker.
         result?.onSuccess {
             failed = false
-            note = "Cópia guardada. Não inclui a palavra-passe do NAS."
+            note = "Backup saved. It doesn't include the NAS password."
         }?.onFailure {
             failed = true
-            note = "Não consegui guardar a cópia."
+            note = "Couldn't save the backup."
         }
     }
     val import = rememberDocumentOpener(listOf("application/json", "text/*")) { result ->
         if (result == null) return@rememberDocumentOpener
         runCatching {
-            val bytes = result.getOrElse { throw BackupRejected("Não consegui ler o ficheiro.") }
+            val bytes = result.getOrElse { throw BackupRejected("Couldn't read the file.") }
             importBackup(context, bytes.decodeToString())
         }.onSuccess { file ->
             failed = false
@@ -453,43 +453,33 @@ private fun BackupCard(onImported: () -> Unit) {
             onImported()
         }.onFailure {
             failed = true
-            note = (it as? BackupRejected)?.message ?: "A cópia está danificada. Nada foi alterado."
+            note = (it as? BackupRejected)?.message ?: "The backup is damaged. Nothing was changed."
         }
     }
-    SettingsCard("Cópia", detail = "Exportar ou importar um ficheiro JSON", icon = Res.drawable.ic_layers) {
-        Text("Um ficheiro JSON neste telemóvel. Contactos, tarefas, treinos, Mente, nutrição e perfil. Sem a palavra-passe do NAS.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingsCard("Backup", detail = "Export or import a JSON file", icon = Res.drawable.ic_layers) {
+        Text("A JSON file on this phone. Contacts, tasks, workouts, Mind, nutrition and profile. Without the NAS password.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { export.save("myself-backup.json") { exportBackup(context).encodeToByteArray() } },
                 modifier = Modifier.weight(1f).height(48.dp),
-            ) { Text("Exportar") }
-            OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Importar") }
+            ) { Text("Export") }
+            OutlinedButton(onClick = { confirmImport = true }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Import") }
         }
         note?.let { Text(it, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
     }
     if (confirmImport) {
         DismissDialog(
             onDismiss = { confirmImport = false },
-            title = "Importar cópia?",
+            title = "Import backup?",
             confirm = {
                 Button(onClick = {
                     confirmImport = false
                     import.open()
-                }) { Text("Escolher ficheiro") }
+                }) { Text("Choose file") }
             },
-            dismiss = { TextButton(onClick = { confirmImport = false }) { Text("Cancelar") } },
+            dismiss = { TextButton(onClick = { confirmImport = false }) { Text("Cancel") } },
         ) {
-            Text("Os treinos, a Mente, os contactos e o perfil deste telemóvel são substituídos pelos da cópia. Um ficheiro inválido não altera nada.")
+            Text("The workouts, Mind, contacts and profile on this phone are replaced by the backup's. An invalid file changes nothing.")
         }
     }
-}
-
-private fun translateTime(label: String): String {
-    val months = mapOf(
-        "Jan" to "jan", "Feb" to "fev", "Mar" to "mar", "Apr" to "abr", "May" to "mai", "Jun" to "jun",
-        "Jul" to "jul", "Aug" to "ago", "Sep" to "set", "Oct" to "out", "Nov" to "nov", "Dec" to "dez",
-    )
-    var text = label.replace("Today", "Hoje").replace("Yesterday", "Ontem")
-    months.forEach { (en, pt) -> text = text.replace(" $en ", " $pt ") }
-    return text
 }

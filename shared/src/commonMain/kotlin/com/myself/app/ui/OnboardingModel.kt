@@ -1,7 +1,7 @@
 package com.myself.app.ui
 
+import com.myself.app.migration.LegacyUiTexts
 import com.myself.app.platform.formatFixed
-import com.myself.app.platform.formatFixedPt
 import com.myself.app.platform.monthValue
 import com.myself.app.settings.UserProfile
 import com.myself.app.ui.theme.rulerSnap
@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 enum class OnboardingStep {
     Welcome, Name, Sex, Birth, Weight, Height, Goal, Nas;
 
-    /** Screens with a question that "Saltar" can skip (everything between the welcome and the NAS). */
+    /** Screens with a question that "Skip" can skip (everything between the welcome and the NAS). */
     val skippable: Boolean get() = this != Welcome && this != Nas
 
     companion object {
@@ -24,7 +24,7 @@ enum class OnboardingStep {
 /**
  * What the person has confirmed so far, in the stored [UserProfile] format: `birth`
  * as `yyyy-MM-dd`, `heightCm`/`weightKg` as plain numbers with a dot, `sex` "", "M" or "F".
- * The pickers keep their own position; only "Continuar" copies it here.
+ * The pickers keep their own position; only "Continue" copies it here.
  */
 data class OnboardingAnswers(
     val name: String = "",
@@ -34,7 +34,7 @@ data class OnboardingAnswers(
     val heightCm: String = "",
     val goal: String = "",
 ) {
-    /** "Saltar": the question is left unanswered, even if it was answered before. */
+    /** "Skip": the question is left unanswered, even if it was answered before. */
     fun skip(step: OnboardingStep): OnboardingAnswers = when (step) {
         OnboardingStep.Name -> copy(name = "")
         OnboardingStep.Sex -> copy(sex = "")
@@ -67,7 +67,7 @@ fun ageOn(birth: LocalDate, today: LocalDate): Int {
     return (today.year - birth.year - if (beforeBirthday) 1 else 0).coerceAtLeast(0)
 }
 
-fun ageLabel(years: Int): String = if (years == 1) "1 ano" else "$years anos"
+fun ageLabel(years: Int): String = if (years == 1) "1 year" else "$years years"
 
 const val WEIGHT_MIN = 30f
 const val WEIGHT_MAX = 200f
@@ -86,15 +86,12 @@ fun weightStored(kg: Float): String {
     return if (snapped == snapped.roundToInt().toFloat()) snapped.roundToInt().toString() else formatFixed(snapped.toDouble(), 1)
 }
 
-/** Weight as shown: "74" or "74,5". */
-fun weightShown(kg: Float): String {
-    val snapped = rulerSnap(kg, WEIGHT_MIN, WEIGHT_MAX, WEIGHT_STEP)
-    return if (snapped == snapped.roundToInt().toFloat()) snapped.roundToInt().toString() else formatFixedPt(snapped.toDouble(), 1)
-}
+/** Weight as shown: the same as stored, "74" or "74.5". */
+fun weightShown(kg: Float): String = weightStored(kg)
 
 /**
  * A weight typed by hand ("74,5", "74.5", " 81 "), on the ruler's 0.5 kg marks
- * (74,3 → 74,5). Null when it is not a number or falls outside 30–200 kg.
+ * (74.3 → 74.5). Null when it is not a number or falls outside 30–200 kg.
  */
 fun typedWeight(text: String?): Float? {
     val value = typedNumber(text ?: return null, decimals = true) ?: return null
@@ -114,12 +111,12 @@ fun weightInputAllowed(text: String): Boolean = WEIGHT_INPUT.matches(text)
 /** What the height field lets through while typing: up to three digits. */
 fun heightInputAllowed(text: String): Boolean = HEIGHT_INPUT.matches(text)
 
-const val WEIGHT_PROBLEM = "O peso vai de 30 a 200 kg."
-const val HEIGHT_PROBLEM = "A altura vai de 120 a 220 cm."
+const val WEIGHT_PROBLEM = "Weight must be 30 to 200 kg."
+const val HEIGHT_PROBLEM = "Height must be 120 to 220 cm."
 
 /**
  * The line under a typed weight: the range in grey, or [WEIGHT_PROBLEM] in red once it
- * is clear the number cannot be used ([tried]: the person pressed OK or "Continuar").
+ * is clear the number cannot be used ([tried]: the person pressed OK or "Continue").
  * A number still being typed ("7" on the way to "74") is not an error yet.
  */
 fun typedWeightProblem(text: String, tried: Boolean): String? = when {
@@ -161,19 +158,28 @@ fun heightIndex(cm: Int): Int = cm.coerceIn(HEIGHT_RANGE) - HEIGHT_RANGE.first
 
 fun heightAt(index: Int): Int = (HEIGHT_RANGE.first + index).coerceIn(HEIGHT_RANGE)
 
-/** The ready-made goals; "Outro" lets the person type one. The label is what gets saved. */
-val GOAL_OPTIONS = listOf("Ganhar músculo", "Perder gordura", "Ganhar força", "Manter a forma")
+/** The ready-made goals; "Other" lets the person type one. The label is what gets saved. */
+val GOAL_OPTIONS = listOf("Build muscle", "Lose fat", "Get stronger", "Stay fit")
 
-/** Which card a saved goal selects: one of [GOAL_OPTIONS], "Outro" for anything else, "" for none. */
-fun goalChoice(saved: String): String = when {
-    saved.isBlank() -> ""
-    saved.trim() in GOAL_OPTIONS -> saved.trim()
-    else -> GOAL_OTHER
+/**
+ * A saved goal as it reads now: a ready-made goal saved in Portuguese by an older version
+ * becomes its English label ([LegacyUiTexts.goals]); anything else is kept, trimmed.
+ */
+fun currentGoal(saved: String): String = saved.trim().let { LegacyUiTexts.goals[it] ?: it }
+
+/** Which card a saved goal selects: one of [GOAL_OPTIONS], "Other" for anything else, "" for none. */
+fun goalChoice(saved: String): String {
+    val goal = currentGoal(saved)
+    return when {
+        goal.isEmpty() -> ""
+        goal in GOAL_OPTIONS -> goal
+        else -> GOAL_OTHER
+    }
 }
 
-const val GOAL_OTHER = "Outro"
+const val GOAL_OTHER = "Other"
 
-/** The goal "Continuar" saves, or "" when nothing usable is chosen yet. */
+/** The goal "Continue" saves, or "" when nothing usable is chosen yet. */
 fun goalValue(choice: String, other: String): String = when (choice) {
     GOAL_OTHER -> other.trim()
     in GOAL_OPTIONS -> choice

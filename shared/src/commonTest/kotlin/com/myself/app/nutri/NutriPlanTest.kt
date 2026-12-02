@@ -18,6 +18,10 @@ class NutriPlanTest {
         assertEquals(17, plan.recipes.size)
         assertTrue(plan.day("Seg")!!.training)
         assertEquals("overnight-oats-skyr", plan.day("Seg")!!.meals.first().recipeId)
+        // The document's day codes stay as they are; the screen shows English weekdays.
+        assertEquals("Seg", dayCode(LocalDate.parse("2026-11-09")))
+        assertEquals("Mon", dayCodeLabel("Seg"))
+        assertEquals("Sun", dayCodeLabel("Dom"))
         val next = nextMeal(plan, LocalDate.parse("2026-11-09"), LocalTime(9, 0))
         assertEquals("lanche", next!!.meal.slot)
         assertEquals("fruta-frutos-secos", next.meal.recipeId)

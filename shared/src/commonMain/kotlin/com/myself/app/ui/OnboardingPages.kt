@@ -122,7 +122,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-/** "Como te *chamas*?": the word between asterisks is drawn in lime. */
+/** "What's your *name*?": the word between asterisks is drawn in lime. */
 internal fun accentTitle(text: String, accent: Color = Lime): AnnotatedString = buildAnnotatedString {
     text.split('*').forEachIndexed { i, part ->
         if (i % 2 == 1) withStyle(SpanStyle(color = accent)) { append(part) } else append(part)
@@ -180,17 +180,17 @@ internal fun WelcomePage() {
             WelcomeArt(Modifier.size(side))
         }
         Text(
-            "Olá!",
+            "Hello!",
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 50.sp),
             color = Lime,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(6.dp))
-        Text("Bem-vindo ao Myself", style = MaterialTheme.typography.headlineSmall, color = TextPrimary, textAlign = TextAlign.Center)
+        Text("Welcome to Myself", style = MaterialTheme.typography.headlineSmall, color = TextPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Treino, nutrição, mente e saúde num só sítio, com uma cópia de tudo no teu NAS.",
+            "Workouts, nutrition, mind and health in one place, with a copy of everything on your NAS.",
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
             textAlign = TextAlign.Center,
@@ -198,7 +198,7 @@ internal fun WelcomePage() {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            "Umas perguntas rápidas e fica à tua medida.",
+            "A few quick questions and it's made to fit you.",
             style = MaterialTheme.typography.bodyMedium,
             color = TextTertiary,
             textAlign = TextAlign.Center,
@@ -217,12 +217,12 @@ internal fun NamePage(name: String, onName: (String) -> Unit, onDone: () -> Unit
         delay(360)
         runCatching { focus.requestFocus() }
     }
-    QuestionPage("Como te *chamas*?", "Usamos o teu primeiro nome para te cumprimentar no ecrã inicial.", top = true) {
+    QuestionPage("What's your *name*?", "We use your first name to greet you on the home screen.", top = true) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             NameField(name, onName, onDone, focus, focused) { focused = it }
             Spacer(Modifier.height(32.dp))
             // A preview of the greeting on the home screen, as it will read.
-            Text("No ecrã inicial", style = MaterialTheme.typography.labelMedium, color = TextTertiary)
+            Text("On the home screen", style = MaterialTheme.typography.labelMedium, color = TextTertiary)
             Spacer(Modifier.height(6.dp))
             val first = name.trim().substringBefore(' ').replace("*", "")
             Text(
@@ -258,7 +258,7 @@ private fun NameField(
             .fillMaxWidth()
             .focusRequester(focus)
             .onFocusChanged { onFocused(it.isFocused) }
-            .semantics { contentDescription = "Nome" },
+            .semantics { contentDescription = "Name" },
         decorationBox = { inner ->
             Box(
                 Modifier
@@ -271,7 +271,7 @@ private fun NameField(
                 contentAlignment = Alignment.Center,
             ) {
                 if (name.isEmpty()) {
-                    Text("O teu nome", style = MaterialTheme.typography.titleLarge, color = TextTertiary, textAlign = TextAlign.Center)
+                    Text("Your name", style = MaterialTheme.typography.titleLarge, color = TextTertiary, textAlign = TextAlign.Center)
                 }
                 inner()
             }
@@ -282,15 +282,15 @@ private fun NameField(
 @Composable
 internal fun SexPage(sex: String, greetName: String, onPick: (String) -> Unit, onPreferNot: () -> Unit) {
     val first = greetName.trim().substringBefore(' ')
-    val hello = if (first.isEmpty()) "" else "Prazer, $first! "
-    QuestionPage("Fala-nos de *ti*", "${hello}Ajuda a acertar as calorias, a proteína e as cargas de treino.") {
+    val hello = if (first.isEmpty()) "" else "Nice to meet you, $first! "
+    QuestionPage("Tell us about *you*", "${hello}It helps get calories, protein and training loads right.") {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val circle = minOf(164.dp, (maxHeight - 72.dp) / 2)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SexCircle("Masculino", male = true, tint = BodyStart, selected = sex == "M", dimmed = sex == "F", size = circle) { onPick("M") }
-                SexCircle("Feminino", male = false, tint = Lilac, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
+                SexCircle("Male", male = true, tint = BodyStart, selected = sex == "M", dimmed = sex == "F", size = circle) { onPick("M") }
+                SexCircle("Female", male = false, tint = Lilac, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
                 TextButton(onClick = onPreferNot, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Prefiro não dizer", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+                    Text("Prefer not to say", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -351,7 +351,7 @@ private fun SexSymbol(male: Boolean, colour: Color, modifier: Modifier) {
 @Composable
 internal fun BirthPage(date: LocalDate, today: LocalDate, onDate: (LocalDate) -> Unit, onTick: () -> Unit) {
     val range = remember(today) { birthRange(today) }
-    QuestionPage("Quando *nasceste*?", "A tua idade ajuda a ajustar as metas de calorias e de treino.") {
+    QuestionPage("When were you *born*?", "Your age helps set calorie and training targets.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             DateWheelPicker(
                 date = date,
@@ -375,7 +375,7 @@ internal fun BirthPage(date: LocalDate, today: LocalDate, onDate: (LocalDate) ->
 }
 
 /**
- * The weight on a ruler. Tapping the big number (or "escreve o peso") turns it into a
+ * The weight on a ruler. Tapping the big number (or "type your weight") turns it into a
  * field: [typed] is the text in it, null while the number is shown. [onTyped] gets
  * each edit (and the current value when typing starts); [problem] is the line in red
  * under a number that cannot be used; [onTypedDone] is OK on the keyboard or the page.
@@ -389,7 +389,7 @@ internal fun WeightPage(
     problem: String? = null,
     onTypedDone: () -> Unit = {},
 ) {
-    QuestionPage("Qual é o teu *peso*?", "Serve para as metas de proteína e para veres a tua evolução.") {
+    QuestionPage("What's your *weight*?", "It sets protein targets and lets you see your progress.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val big = MaterialTheme.typography.displaySmall.copy(fontSize = 76.sp, lineHeight = 80.sp)
             val unit = MaterialTheme.typography.headlineSmall
@@ -397,7 +397,7 @@ internal fun WeightPage(
                 Row(
                     Modifier
                         .clip(NumberShape)
-                        .clickable(onClickLabel = "Escrever o peso", role = Role.Button) { onTyped(weightShown(kg)) }
+                        .clickable(onClickLabel = "Type the weight", role = Role.Button) { onTyped(weightShown(kg)) }
                         .padding(horizontal = 20.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -410,7 +410,7 @@ internal fun WeightPage(
                     onText = onTyped,
                     allowed = ::weightInputAllowed,
                     onDone = onTypedDone,
-                    label = "Peso em quilos",
+                    label = "Weight in kilograms",
                     unit = " kg",
                     keyboardType = KeyboardType.Decimal,
                     style = big,
@@ -425,16 +425,16 @@ internal fun WeightPage(
                 min = WEIGHT_MIN,
                 max = WEIGHT_MAX,
                 step = WEIGHT_STEP,
-                label = "Peso",
+                label = "Weight",
                 valueText = { "${weightShown(it)} kg" },
                 modifier = Modifier.fillMaxWidth(),
             )
             TypingLine(
                 typing = typed != null,
-                hint = "Arrasta a régua ou",
-                link = "escreve o peso",
+                hint = "Drag the ruler or",
+                link = "type your weight",
                 onLink = { onTyped(weightShown(kg)) },
-                range = "Entre 30 e 200 kg",
+                range = "Between 30 and 200 kg",
                 problem = problem,
                 onDone = onTypedDone,
             )
@@ -443,7 +443,7 @@ internal fun WeightPage(
 }
 
 /**
- * The height on a wheel. Tapping the centred row (or "escreve a altura") puts a field
+ * The height on a wheel. Tapping the centred row (or "type your height") puts a field
  * over it, with the same [typed], [onTyped], [problem] and [onTypedDone] as [WeightPage];
  * the wheel turns under the field to each height that can be used.
  */
@@ -459,7 +459,7 @@ internal fun HeightPage(
 ) {
     val items = remember { HEIGHT_RANGE.map { it.toString() } }
     val rowHeight = 60.dp
-    QuestionPage("Qual é a tua *altura*?", "Junto com o peso, ajuda a calcular as calorias de que precisas.") {
+    QuestionPage("What's your *height*?", "With your weight, it helps work out the calories you need.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // The wheel gives way first when the keyboard leaves little room.
             Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
@@ -467,7 +467,7 @@ internal fun HeightPage(
                     items = items,
                     selectedIndex = heightIndex(cm),
                     onSelect = { onCm(heightAt(it)) },
-                    label = "Altura",
+                    label = "Height",
                     suffix = "cm",
                     itemHeight = rowHeight,
                     textStyle = MaterialTheme.typography.displaySmall,
@@ -491,7 +491,7 @@ internal fun HeightPage(
                             onText = onTyped,
                             allowed = ::heightInputAllowed,
                             onDone = onTypedDone,
-                            label = "Altura em centímetros",
+                            label = "Height in centimetres",
                             unit = " cm",
                             keyboardType = KeyboardType.Number,
                             style = MaterialTheme.typography.displaySmall,
@@ -503,10 +503,10 @@ internal fun HeightPage(
             }
             TypingLine(
                 typing = typed != null,
-                hint = "Desliza a roda ou",
-                link = "escreve a altura",
+                hint = "Spin the wheel or",
+                link = "type your height",
                 onLink = { onTyped(cm.toString()) },
-                range = "Entre 120 e 220 cm",
+                range = "Between 120 and 220 cm",
                 problem = problem,
                 onDone = onTypedDone,
             )
@@ -582,7 +582,7 @@ private fun NumberEntry(
 }
 
 /**
- * Under the ruler or the wheel: "Arrasta a régua ou *escreve o peso*" while the picker
+ * Under the ruler or the wheel: "Drag the ruler or *type your weight*" while the picker
  * is in use; the range (or what is wrong) and OK while typing. OK matters on iPhone,
  * whose number pads have no return key.
  */
@@ -630,18 +630,18 @@ private fun LinkText(text: String, onClick: () -> Unit) {
 private data class GoalCardInfo(val title: String, val detail: String, val icon: DrawableResource, val tint: Color)
 
 private val GOAL_CARDS = listOf(
-    GoalCardInfo("Ganhar músculo", "Mais massa muscular.", Res.drawable.ic_fitness, Lime),
-    GoalCardInfo("Perder gordura", "Sem perder o músculo.", Res.drawable.ic_nutri, FoodStart),
-    GoalCardInfo("Ganhar força", "Levantar mais peso.", Res.drawable.ic_level, Lilac),
-    GoalCardInfo("Manter a forma", "Treino, comida e descanso.", Res.drawable.ic_health, HeartStart),
-    GoalCardInfo(GOAL_OTHER, "Escreve o teu objetivo.", Res.drawable.ic_more, BodyStart),
+    GoalCardInfo(GOAL_OPTIONS[0], "More muscle mass.", Res.drawable.ic_fitness, Lime),
+    GoalCardInfo(GOAL_OPTIONS[1], "Without losing muscle.", Res.drawable.ic_nutri, FoodStart),
+    GoalCardInfo(GOAL_OPTIONS[2], "Lift more weight.", Res.drawable.ic_level, Lilac),
+    GoalCardInfo(GOAL_OPTIONS[3], "Training, food and rest.", Res.drawable.ic_health, HeartStart),
+    GoalCardInfo(GOAL_OTHER, "Type your goal.", Res.drawable.ic_more, BodyStart),
 )
 
 @Composable
 internal fun GoalPage(choice: String, other: String, onChoice: (String) -> Unit, onOther: (String) -> Unit, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(12.dp))
-        QuestionHeader("Qual é o teu *objetivo*?", "Escolhe o que mais te importa agora. Podes mudar quando quiseres.")
+        QuestionHeader("What's your *goal*?", "Pick what matters most to you now. You can change it any time.")
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val minHeight = maxHeight
             val scroll = rememberScrollState()
@@ -723,7 +723,7 @@ private fun OtherGoalField(value: String, onValue: (String) -> Unit, onDone: () 
         cursorBrush = SolidColor(Lime),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "O teu objetivo" },
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Your goal" },
         decorationBox = { inner ->
             Box(
                 Modifier
@@ -732,7 +732,7 @@ private fun OtherGoalField(value: String, onValue: (String) -> Unit, onDone: () 
                     .background(SurfaceLow)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                if (value.isEmpty()) Text("Ex.: correr uma meia maratona", color = TextTertiary, style = MaterialTheme.typography.bodyLarge)
+                if (value.isEmpty()) Text("E.g. run a half marathon", color = TextTertiary, style = MaterialTheme.typography.bodyLarge)
                 inner()
             }
         },
@@ -778,12 +778,12 @@ internal fun NasPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Spacer(Modifier.height(0.dp))
-        QuestionHeader("Liga o teu *NAS*", "Opcional. Guarda uma cópia dos teus dados no teu NAS Synology. Sem NAS, tudo fica só neste telemóvel.")
+        QuestionHeader("Connect your *NAS*", "Optional. Keeps a copy of your data on your Synology NAS. Without a NAS, everything stays on this phone.")
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             url, onUrl,
             enabled = enabled,
-            label = { Text("Endereço do NAS") },
+            label = { Text("NAS address") },
             placeholder = { Text("https://nas.example.com:5001") },
             singleLine = true,
             keyboardOptions = NasKeyboards.address(),
@@ -792,7 +792,7 @@ internal fun NasPage(
         OutlinedTextField(
             user, onUser,
             enabled = enabled,
-            label = { Text("Utilizador DSM") },
+            label = { Text("DSM username") },
             singleLine = true,
             keyboardOptions = NasKeyboards.user(),
             modifier = Modifier.fillMaxWidth(),
@@ -800,19 +800,19 @@ internal fun NasPage(
         OutlinedTextField(
             password, onPassword,
             enabled = enabled,
-            label = { Text("Palavra-passe DSM") },
+            label = { Text("DSM password") },
             singleLine = true,
             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = NasKeyboards.password(),
             trailingIcon = {
-                TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Ocultar" else "Mostrar") }
+                TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") }
             },
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             base, onBase,
             enabled = enabled,
-            label = { Text("Pasta base") },
+            label = { Text("Base folder") },
             singleLine = true,
             keyboardOptions = NasKeyboards.folder(),
             modifier = Modifier.fillMaxWidth(),
@@ -820,7 +820,7 @@ internal fun NasPage(
         OutlinedTextField(
             device, onDevice,
             enabled = enabled,
-            label = { Text("Nome do dispositivo") },
+            label = { Text("Device name") },
             singleLine = true,
             keyboardOptions = NasKeyboards.device(),
             modifier = Modifier.fillMaxWidth(),
@@ -849,14 +849,14 @@ internal fun NasCodePage(
     ) {
         Spacer(Modifier.height(12.dp))
         QuestionHeader(
-            "Só falta o *código*",
-            "Escreve o código da app de autenticação. Só o pedimos desta vez: depois, este telemóvel fica autorizado no NAS.",
+            "Just the *code* left",
+            "Type the code from your authenticator app. We only ask this once: after that, this phone is trusted on the NAS.",
         )
         Spacer(Modifier.height(32.dp))
         CodeField(code, onCode, onSubmit, enabled)
         Spacer(Modifier.height(12.dp))
         TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Alterar os dados do NAS", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+            Text("Change the NAS details", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -887,7 +887,7 @@ private fun CodeField(code: String, onCode: (String) -> Unit, onSubmit: () -> Un
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
             .semantics {
-                contentDescription = "Código de $NAS_CODE_LENGTH dígitos"
+                contentDescription = "$NAS_CODE_LENGTH-digit code"
                 contentType = ContentType.SmsOtpCode
             },
         decorationBox = { inner ->
@@ -943,6 +943,6 @@ internal fun NasConnectedPage() {
             Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(56.dp))
         }
         Spacer(Modifier.height(28.dp))
-        QuestionHeader("Ligado ao *NAS*", "Este telemóvel fica autorizado. A partir de agora, os teus dados têm uma cópia no teu NAS.")
+        QuestionHeader("Connected to the *NAS*", "This phone is now trusted. From now on, your data has a copy on your NAS.")
     }
 }

@@ -20,27 +20,27 @@ internal val TASKS_TODAY: LocalDate = LocalDate(2026, 11, 13)
 
 /** Two projects and a dozen tasks: late, for today, for the week, later, with no day, and completed. */
 internal fun sampleTasks(): TasksFile {
-    val home = Project("casa", "Casa nova", 0, listOf(TaskSection("c1", "Por fazer"), TaskSection("c2", "Em curso"), TaskSection("c3", "Feito")))
-    val site = Project("site", "Site da loja", 2, listOf(TaskSection("w1", "Ideias"), TaskSection("w2", "A fazer"), TaskSection("w3", "Em revisão")))
-    val holidays = Project("ferias", "Férias de verão", 4, listOf(TaskSection("f1", "Por fazer")))
+    val home = Project("home", "New home", 0, listOf(TaskSection("c1", "To do"), TaskSection("c2", "In progress"), TaskSection("c3", "Done")))
+    val site = Project("site", "Shop website", 2, listOf(TaskSection("w1", "Ideas"), TaskSection("w2", "Doing"), TaskSection("w3", "In review")))
+    val holidays = Project("holidays", "Summer holidays", 4, listOf(TaskSection("f1", "To do")))
     return TasksFile(
         projects = listOf(home, site, holidays),
         tasks = listOf(
-            Task("t1", "Enviar o contrato assinado", due = "2026-11-11", projectId = "casa", sectionId = "c2", priority = "high", createdOn = "2026-11-02"),
+            Task("t1", "Send the signed contract", due = "2026-11-11", projectId = "home", sectionId = "c2", priority = "high", createdOn = "2026-11-02"),
             Task(
-                "t2", "Escolher a tinta da sala", due = "2026-11-13", projectId = "casa", sectionId = "c1", createdOn = "2026-11-05",
-                notes = "Branco quente nas paredes, teto mais claro.",
-                subtasks = listOf(Subtask("a", "Pedir amostras", true), Subtask("b", "Testar junto à janela"), Subtask("c", "Comprar rolos e fita")),
+                "t2", "Choose the living room paint", due = "2026-11-13", projectId = "home", sectionId = "c1", createdOn = "2026-11-05",
+                notes = "Warm white on the walls, a lighter ceiling.",
+                subtasks = listOf(Subtask("a", "Ask for samples", true), Subtask("b", "Try them by the window"), Subtask("c", "Buy rollers and tape")),
             ),
-            Task("t3", "Pagar a conta da luz", due = "2026-11-13", repeat = "monthly", createdOn = "2026-10-13"),
-            Task("t4", "Rever os textos da página inicial", due = "2026-11-14", projectId = "site", sectionId = "w2", priority = "medium", createdOn = "2026-11-10"),
-            Task("t5", "Marcar a vistoria do gás", due = "2026-11-17", projectId = "casa", sectionId = "c1", createdOn = "2026-11-10"),
-            Task("t6", "Fotografias dos produtos novos", due = "2026-11-19", projectId = "site", sectionId = "w1", createdOn = "2026-11-10"),
-            Task("t7", "Comprar bilhetes de avião", due = "2026-12-05", projectId = "ferias", sectionId = "f1", priority = "low", createdOn = "2026-11-10"),
-            Task("t8", "Ligar ao canalizador", projectId = "casa", sectionId = "c1", createdOn = "2026-11-12"),
-            Task("t9", "Ler o livro que a Marta emprestou", createdOn = "2026-11-12"),
-            Task("t10", "Medir a cozinha", done = true, completedOn = "2026-11-12", projectId = "casa", sectionId = "c3", createdOn = "2026-11-01"),
-            Task("t11", "Registar o domínio", done = true, completedOn = "2026-11-09", projectId = "site", sectionId = "w3", createdOn = "2026-11-01"),
+            Task("t3", "Pay the electricity bill", due = "2026-11-13", repeat = "monthly", createdOn = "2026-10-13"),
+            Task("t4", "Review the home page copy", due = "2026-11-14", projectId = "site", sectionId = "w2", priority = "medium", createdOn = "2026-11-10"),
+            Task("t5", "Book the gas inspection", due = "2026-11-17", projectId = "home", sectionId = "c1", createdOn = "2026-11-10"),
+            Task("t6", "Photos of the new products", due = "2026-11-19", projectId = "site", sectionId = "w1", createdOn = "2026-11-10"),
+            Task("t7", "Buy plane tickets", due = "2026-12-05", projectId = "holidays", sectionId = "f1", priority = "low", createdOn = "2026-11-10"),
+            Task("t8", "Call the plumber", projectId = "home", sectionId = "c1", createdOn = "2026-11-12"),
+            Task("t9", "Read the book Marta lent me", createdOn = "2026-11-12"),
+            Task("t10", "Measure the kitchen", done = true, completedOn = "2026-11-12", projectId = "home", sectionId = "c3", createdOn = "2026-11-01"),
+            Task("t11", "Register the domain", done = true, completedOn = "2026-11-09", projectId = "site", sectionId = "w3", createdOn = "2026-11-01"),
         ),
     )
 }
@@ -71,10 +71,10 @@ class TasksShots {
     fun projectsEmpty() = shot("tasks-projects-empty", TasksUi(tab = 1))
 
     @Test
-    fun projectList() = shot("tasks-project-list", sampleUi().copy(stack = listOf(TasksPage.OpenProject("casa")), showDone = true))
+    fun projectList() = shot("tasks-project-list", sampleUi().copy(stack = listOf(TasksPage.OpenProject("home")), showDone = true))
 
     @Test
-    fun projectBoard() = shot("tasks-project-board", sampleUi().copy(stack = listOf(TasksPage.OpenProject("casa")), projectView = 1))
+    fun projectBoard() = shot("tasks-project-board", sampleUi().copy(stack = listOf(TasksPage.OpenProject("home")), projectView = 1))
 
     @Test
     fun taskDetail() = shot("tasks-detail", sampleUi().copy(stack = listOf(TasksPage.OpenTask("t2"))))
@@ -83,7 +83,7 @@ class TasksShots {
     fun taskDetailDone() = shot("tasks-detail-done", sampleUi().copy(stack = listOf(TasksPage.OpenTask("t10"))))
 
     @Test
-    fun quickAdd() = shot("tasks-new", sampleUi().copy(quickAdd = QuickAdd(name = "Comprar tinta", due = "2026-11-14", projectId = "casa", sectionId = "c1")))
+    fun quickAdd() = shot("tasks-new", sampleUi().copy(quickAdd = QuickAdd(name = "Buy paint", due = "2026-11-14", projectId = "home", sectionId = "c1")))
 
     @Test
     fun quickAddEmpty() = shot("tasks-new-empty", sampleUi().copy(quickAdd = QuickAdd()))

@@ -19,8 +19,8 @@ class OnboardingModelTest {
         // Born on 29 February: in a common year the birthday counts from 1 March.
         assertEquals(25, ageOn(LocalDate(2000, 2, 29), LocalDate(2026, 2, 28)))
         assertEquals(26, ageOn(LocalDate(2000, 2, 29), LocalDate(2026, 3, 1)))
-        assertEquals("1 ano", ageLabel(1))
-        assertEquals("35 anos", ageLabel(35))
+        assertEquals("1 year", ageLabel(1))
+        assertEquals("35 years", ageLabel(35))
     }
 
     @Test
@@ -44,7 +44,7 @@ class OnboardingModelTest {
         assertEquals("74.5", weightStored(74.5f))
         assertEquals("74.5", weightStored(74.3f))
         assertEquals("200", weightStored(230f))
-        assertEquals("74,5", weightShown(74.5f))
+        assertEquals("74.5", weightShown(74.5f))
         assertEquals("30", weightShown(10f))
     }
 
@@ -86,7 +86,7 @@ class OnboardingModelTest {
         assertEquals(null, typedWeight("1e2"))
         assertEquals(null, typedWeight(null))
         // What the typed value shows and saves.
-        assertEquals("74,5", weightShown(typedWeight("74.3")!!))
+        assertEquals("74.5", weightShown(typedWeight("74.3")!!))
         assertEquals("74.5", weightStored(typedWeight("74,5")!!))
     }
 
@@ -120,7 +120,7 @@ class OnboardingModelTest {
         assertEquals(null, typedWeightProblem("7", tried = false))
         assertEquals(null, typedWeightProblem("", tried = false))
         assertEquals(null, typedWeightProblem("74,5", tried = true))
-        // Too big already, or OK / "Continuar" pressed on it.
+        // Too big already, or OK / "Continue" pressed on it.
         assertEquals(WEIGHT_PROBLEM, typedWeightProblem("250", tried = false))
         assertEquals(WEIGHT_PROBLEM, typedWeightProblem("7", tried = true))
         assertEquals(WEIGHT_PROBLEM, typedWeightProblem("", tried = true))
@@ -128,24 +128,35 @@ class OnboardingModelTest {
         assertEquals(null, typedHeightProblem("178", tried = true))
         assertEquals(HEIGHT_PROBLEM, typedHeightProblem("230", tried = false))
         assertEquals(HEIGHT_PROBLEM, typedHeightProblem("17", tried = true))
-        assertEquals("O peso vai de 30 a 200 kg.", WEIGHT_PROBLEM)
-        assertEquals("A altura vai de 120 a 220 cm.", HEIGHT_PROBLEM)
+        assertEquals("Weight must be 30 to 200 kg.", WEIGHT_PROBLEM)
+        assertEquals("Height must be 120 to 220 cm.", HEIGHT_PROBLEM)
     }
 
     @Test
     fun goalIsTheCardLabelOrWhatWasTyped() {
-        assertEquals("Ganhar força", goalValue("Ganhar força", "ignorado"))
-        assertEquals("Correr 10 km", goalValue(GOAL_OTHER, "  Correr 10 km "))
+        assertEquals("Get stronger", goalValue("Get stronger", "ignored"))
+        assertEquals("Run 10 km", goalValue(GOAL_OTHER, "  Run 10 km "))
         assertEquals("", goalValue(GOAL_OTHER, "   "))
-        assertEquals("", goalValue("", "algo"))
-        assertEquals("Perder gordura", goalChoice("Perder gordura"))
-        assertEquals(GOAL_OTHER, goalChoice("correr"))
+        assertEquals("", goalValue("", "something"))
+        assertEquals("Lose fat", goalChoice("Lose fat"))
+        assertEquals(GOAL_OTHER, goalChoice("running"))
         assertEquals("", goalChoice(" "))
     }
 
     @Test
+    fun aGoalSavedInPortugueseByAnOlderVersionSelectsItsEnglishCard() {
+        assertEquals("Lose fat", goalChoice("Perder gordura"))
+        assertEquals("Build muscle", goalChoice(" Ganhar músculo "))
+        assertEquals("Get stronger", currentGoal("Ganhar força"))
+        assertEquals("Stay fit", currentGoal("Manter a forma"))
+        // Typed goals are the person's own words and stay as they are.
+        assertEquals("correr", currentGoal(" correr "))
+        assertEquals(GOAL_OTHER, goalChoice("correr"))
+    }
+
+    @Test
     fun skippingLeavesOnlyThatQuestionBlank() {
-        val answered = OnboardingAnswers("Ana", "F", "1985-03-15", "81.5", "168", "Ganhar força")
+        val answered = OnboardingAnswers("Ana", "F", "1985-03-15", "81.5", "168", "Get stronger")
         assertEquals(answered.copy(name = ""), answered.skip(OnboardingStep.Name))
         assertEquals(answered.copy(sex = ""), answered.skip(OnboardingStep.Sex))
         assertEquals(answered.copy(birth = ""), answered.skip(OnboardingStep.Birth))
@@ -158,13 +169,13 @@ class OnboardingModelTest {
 
     @Test
     fun savedProfileKeepsTheStoredFormat() {
-        val profile = OnboardingAnswers("  Ana Lima ", "F", "1985-03-15", weightStored(81.5f), "168", "Ganhar força").toProfile()
+        val profile = OnboardingAnswers("  Ana Lima ", "F", "1985-03-15", weightStored(81.5f), "168", "Get stronger").toProfile()
         assertEquals("Ana Lima", profile.name)
         assertEquals("F", profile.sex)
         assertEquals("1985-03-15", profile.birthDate)
         assertEquals("81.5", profile.weightKg)
         assertEquals("168", profile.heightCm)
-        assertEquals("Ganhar força", profile.goal)
+        assertEquals("Get stronger", profile.goal)
         assertTrue(profile.onboarded)
 
         val skipped = OnboardingAnswers().toProfile()
@@ -183,10 +194,10 @@ class OnboardingModelTest {
 
     @Test
     fun accentTitleColoursTheStarredWord() {
-        val title = accentTitle("Como te *chamas*?")
-        assertEquals("Como te chamas?", title.text)
+        val title = accentTitle("What's your *name*?")
+        assertEquals("What's your name?", title.text)
         assertEquals(1, title.spanStyles.size)
-        assertEquals(8, title.spanStyles[0].start)
-        assertEquals(14, title.spanStyles[0].end)
+        assertEquals(12, title.spanStyles[0].start)
+        assertEquals(16, title.spanStyles[0].end)
     }
 }

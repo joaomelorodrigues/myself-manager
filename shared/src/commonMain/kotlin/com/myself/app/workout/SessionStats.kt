@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.migration.LegacySyncWords
 import com.myself.app.platform.isAfter
 import com.myself.app.platform.isIos
 import com.myself.app.platform.isBefore
@@ -100,15 +101,15 @@ data class WeekDot(val label: String, val state: String, val today: Boolean = fa
  * saved with), and with a plan today is marked. Nothing is planned: you pick when to train.
  */
 fun weekStrip(today: LocalDate, finished: List<WorkoutSession>, hasPlan: Boolean): List<WeekDot> {
-    val labels = listOf("2ª", "3ª", "4ª", "5ª", "6ª", "Sá", "D")
+    val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val monday = today.mondayOfWeek()
     val done = trainedDates(finished)
     return labels.mapIndexed { index, label ->
         val date = monday.plusDays(index.toLong())
         val state = when {
-            date.toString() in done -> "feito"
-            hasPlan && date == today -> "hoje"
-            else -> "sem treino"
+            date.toString() in done -> "done"
+            hasPlan && date == today -> "today"
+            else -> "no workout"
         }
         WeekDot(label, state, today = date == today)
     }
@@ -143,9 +144,25 @@ fun trainedCalendar(finished: List<WorkoutSession>): List<CalendarCell> =
 /** Health store named in [simpleMessage]: Health Connect on Android, Apple Health on iOS. */
 private val HEALTH_STORE: String get() = if (isIos) "Apple Health" else "Health Connect"
 
-/** Short Portuguese line for banners. Technical NAS text stays out of the main screens. */
+/** Words of NAS and network errors: a line with one of them is not shown as it is. */
+private val TECHNICAL_WORDS = listOf(
+    "synology", "dsm", "error", "exception", "json", "http", "host", "upload", "session", "token",
+    "timeout", "timed out", "refused", "socket", "ssl", "certif",
+)
+
+private fun String.hasAny(words: List<String>): Boolean = words.any { contains(it, ignoreCase = true) }
+
+/**
+ * A line the app wrote for people (a full sentence with no NAS or network jargon), shown as it is.
+ * Old Portuguese lines count too.
+ */
+private fun plainLine(raw: String, head: String): Boolean =
+    LegacySyncWords.isPortuguese(head) ||
+        (head.trimEnd().lastOrNull()?.let { it in ".…!?" } == true && !raw.hasAny(TECHNICAL_WORDS))
+
+/** Short plain line for banners. Technical NAS text stays out of the main screens. */
 fun simpleMessage(raw: String?): String {
-    if (raw.isNullOrBlank()) return "Sem novidades."
+    if (raw.isNullOrBlank()) return "Nothing new."
     val head = raw
         .substringBefore(" DSM response:")
         .substringBefore(" Earlier attempt")
@@ -153,46 +170,46 @@ fun simpleMessage(raw: String?): String {
         .replace(Regex("(?i)error \\d+"), "")
         .trim()
     return when {
-        head.contains("OpenVPN", true) || head.contains("unreachable", true) || head.contains("não está acessível", true) ->
-            "O NAS não está acessível. Os dados ficam no telemóvel."
-        head.contains("revoked", true) || head.contains("device token", true) || head.contains("já não reconhece", true) ->
-            "O NAS já não reconhece este telemóvel. É preciso um código novo."
-        head.contains("one-time", true) || head.contains("autenticador", true) ->
-            "O NAS pediu o código do autenticador."
-        head.contains("password", true) || head.contains("palavra-passe", true) || head.contains("username", true) ->
-            "O NAS não aceitou o nome ou a palavra-passe."
-        head.contains("permission", true) || head.contains("permissão", true) ->
-            "Falta permissão no $HEALTH_STORE."
-        head.contains("not installed", true) || head.contains("not available", true) || head.contains("não está instalado", true) ->
-            "O $HEALTH_STORE não está disponível."
+        // The app's own progress lines ("Connected. …", "Talking to the NAS…") stay as they are.
+        head.startsWith("Connected.") || head.endsWith("…") || head.contains("settings saved", true) ||
+            LegacySyncWords.isProgressLine(head) ->
+            head.take(180)
+        head.hasAny(listOf("OpenVPN", "unreachable", "can't be reached") + LegacySyncWords.unreachable) ->
+            "The NAS can't be reached. Your data stays on the phone."
+        head.hasAny(listOf("revoked", "device token", "no longer recognises") + LegacySyncWords.revoked) ->
+            "The NAS no longer recognises this phone. A new code is needed."
+        head.hasAny(listOf("one-time", "authenticator code") + LegacySyncWords.oneTimeCode) ->
+            "The NAS asked for the authenticator code."
+        head.hasAny(listOf("password", "username") + LegacySyncWords.password) ->
+            "The NAS didn't accept the username or password."
+        head.hasAny(listOf("permission") + LegacySyncWords.permission) ->
+            "Missing $HEALTH_STORE permission."
+        head.hasAny(listOf("not installed", "not available", "isn't installed", "isn't available") + LegacySyncWords.notInstalled) ->
+            "$HEALTH_STORE isn't available."
         head.contains("needs an update", true) ->
-            "O $HEALTH_STORE precisa de uma atualização."
-        head.contains("incomplete", true) || head.contains("Falta configurar", true) || head.contains("Save NAS", true) ->
-            "Falta configurar o NAS."
-        head.contains("empty days", true) ->
-            head.replace("Skipped ", "").replace(" empty days.", " dias sem dados foram ignorados.")
-        head.contains("history cleared", true) || head.contains("limpo", true) ->
-            "Histórico de sincronização limpo."
-        head.contains("Connected", true) || head.contains("Ligação ao NAS", true) ->
-            "Ligação ao NAS confirmada."
-        head.contains("Uploaded", true) || head.contains("concluída", true) || head.contains("Treinos enviados", true) ->
-            "Sincronização concluída."
-        head.contains("Ligado.") || head.contains("Definições do NAS") || head.startsWith("A falar") || head.startsWith("A entrar") ->
+            "$HEALTH_STORE needs an update."
+        head.hasAny(listOf("incomplete", "Save NAS", "isn't set up", "not set up") + LegacySyncWords.notSetUp) ->
+            "The NAS isn't set up yet."
+        // "Skipped 3 empty days." already says it plainly.
+        head.contains("empty day", true) ->
             head.take(180)
-        head.contains("queued", true) || head.contains("fila", true) ->
-            "Fica na fila e tenta outra vez quando houver rede."
-        head.contains("Nothing to upload", true) || head.contains("Nothing was uploaded", true) ->
-            "Nada novo para enviar."
+        head.hasAny(listOf("history cleared") + LegacySyncWords.logCleared) ->
+            "Sync history cleared."
+        head.hasAny(listOf("Connected") + LegacySyncWords.connected) ->
+            "Connected to the NAS."
+        head.hasAny(listOf("Uploaded", "Workouts sent") + LegacySyncWords.finished) ->
+            "Sync finished."
+        head.hasAny(listOf("queued") + LegacySyncWords.queued) ->
+            "Queued: it tries again when there's a connection."
+        head.hasAny(listOf("Nothing to upload", "Nothing was uploaded", "Nothing new to send")) ->
+            "Nothing new to send."
         head.contains("Sync finished", true) ->
-            "Sincronização concluída."
+            "Sync finished."
         head.contains("folder", true) ->
-            "A pasta do NAS não é válida. Confirma em Definições."
-        head.contains("NAS URL", true) ->
-            if (head.contains("http")) "O endereço do NAS tem de começar por http:// ou https://." else "O endereço do NAS não é válido."
-        else -> if (head.any { it.isLetter() && it.code > 127 } || head.contains("O ") || head.contains("A ")) {
-            head.take(180)
-        } else {
-            "Não foi possível terminar. Os dados ficam no telemóvel."
-        }
+            "The NAS folder isn't valid. Check it in Settings."
+        head.hasAny(listOf("NAS URL", "NAS address")) ->
+            if (head.contains("http")) "The NAS address must start with http:// or https://." else "The NAS address isn't valid."
+        plainLine(raw, head) -> head.take(180)
+        else -> "Couldn't finish. Your data stays on the phone."
     }
 }

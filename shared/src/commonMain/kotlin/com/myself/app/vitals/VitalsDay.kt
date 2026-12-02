@@ -1,6 +1,6 @@
 package com.myself.app.vitals
 
-import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.formatFixed
 import com.myself.app.platform.minusDays
 import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
@@ -78,19 +78,19 @@ data class VitalsDay(
 }
 
 enum class VitalsTopic(val title: String) {
-    SLEEP("Sono"),
-    ACTIVITY("Atividade"),
-    HEART("Coração"),
-    BODY("Corpo"),
-    FOOD("Alimentação"),
+    SLEEP("Sleep"),
+    ACTIVITY("Activity"),
+    HEART("Heart"),
+    BODY("Body"),
+    FOOD("Food"),
 }
 
 fun mealLabel(raw: String?): String = when (raw?.trim()?.lowercase()) {
-    "breakfast" -> "Pequeno-almoço"
-    "lunch" -> "Almoço"
-    "dinner" -> "Jantar"
-    "snack" -> "Lanche"
-    null, "" -> "Refeição"
+    "breakfast" -> "Breakfast"
+    "lunch" -> "Lunch"
+    "dinner" -> "Dinner"
+    "snack" -> "Snack"
+    null, "" -> "Meal"
     else -> raw.trim().replaceFirstChar { it.uppercase() }
 }
 
@@ -106,21 +106,21 @@ fun formatGrams(value: Double?): String = value?.let { "${it.roundToInt()} g" } 
 
 fun formatKcal(value: Int?): String = value?.let { "${grouped(it.toLong())} kcal" } ?: "—"
 
-fun formatKm(value: Double?): String = value?.let { "${comma(it)} km" } ?: "—"
+fun formatKm(value: Double?): String = value?.let { "${oneDecimal(it)} km" } ?: "—"
 
 fun formatBpm(value: Int?): String = value?.let { "$it bpm" } ?: "—"
 
-fun formatKg(value: Double?): String = value?.let { "${comma(it)} kg" } ?: "—"
+fun formatKg(value: Double?): String = value?.let { "${oneDecimal(it)} kg" } ?: "—"
 
-fun formatPercent(value: Double?): String = value?.let { "${comma(it)}%" } ?: "—"
+fun formatPercent(value: Double?): String = value?.let { "${oneDecimal(it)}%" } ?: "—"
 
 fun bedtimeNote(bedtime: String?): String {
-    val minutes = clockMinutes(bedtime) ?: return "Sem hora de deitar"
+    val minutes = clockMinutes(bedtime) ?: return "No bedtime"
     val delta = minutes - BED_TARGET_MINUTES
     return when {
-        delta > 15 -> "$bedtime · ${delta} min depois das 23:30"
-        delta < -15 -> "$bedtime · ${-delta} min antes das 23:30"
-        else -> "$bedtime · dentro da meta das 23:30"
+        delta > 15 -> "$bedtime · ${delta} min after 23:30"
+        delta < -15 -> "$bedtime · ${-delta} min before 23:30"
+        else -> "$bedtime · within the 23:30 target"
     }
 }
 
@@ -142,6 +142,6 @@ fun windowEnding(days: List<VitalsDay>, end: LocalDate, count: Int): List<Vitals
 }
 
 private fun grouped(value: Long): String =
-    value.toString().reversed().chunked(3).joinToString("\u202f").reversed()
+    value.toString().reversed().chunked(3).joinToString(",").reversed()
 
-private fun comma(value: Double): String = formatFixedPt(value, 1)
+private fun oneDecimal(value: Double): String = formatFixed(value, 1)

@@ -78,7 +78,7 @@ fun wearPlanFor(active: ActivePlan?, sessions: List<WorkoutSession>, today: Loca
                     effort = effortTextOrNull(dose.rpe),
                     note = plan.note?.takeIf { it.isNotBlank() },
                     // As on the phone: nothing to load at home, in body-weight work or against the clock.
-                    load = work == null && !program.home && cue.equip != "Peso corporal",
+                    load = work == null && !program.home && cue.equip != "Body weight",
                     sets = logged.sets.map { WearSet(kg = it.kg, reps = it.reps) },
                     hint = hints[logged.id],
                     gif = cue.gif,
@@ -156,4 +156,4 @@ private fun minutesBetween(start: String, end: String): Int? {
 }
 
 /** What Workout says when a workout from the watch was saved. */
-const val WATCH_SAVED = "Treino do relógio guardado."
+const val WATCH_SAVED = "Workout from the watch saved."

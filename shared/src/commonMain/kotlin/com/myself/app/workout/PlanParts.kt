@@ -45,10 +45,10 @@ internal fun MetaChip(
     }
 }
 
-/** "8–12 por perna" fits a row as "8–12/perna"; "30 s por lado" as "30 s/lado". Other doses stay as they are. */
+/** "8–12 per leg" fits a row as "8–12/leg"; "30 s per side" as "30 s/side". Other doses stay as they are. */
 internal fun compactReps(reps: String): String =
-    reps.replace(" por perna", "/perna").replace(" por lado", "/lado")
+    reps.replace(" per leg", "/leg").replace(" per side", "/side")
 
-/** "Sem. 1–3", or "Sem. 8" for a single week. */
+/** "Wk 1–3", or "Wk 8" for a single week. */
 internal fun weeksLabel(weeks: IntRange): String =
-    if (weeks.first == weeks.last) "Sem. ${weeks.first}" else "Sem. ${weeks.first}–${weeks.last}"
+    if (weeks.first == weeks.last) "Wk ${weeks.first}" else "Wk ${weeks.first}–${weeks.last}"

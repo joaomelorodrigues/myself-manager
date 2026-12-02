@@ -39,7 +39,7 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel() {
             _ui.update { it.copy(loading = true, selected = it.selected, days = it.days.ifEmpty { dates.map(VitalsDay::empty) }) }
             val loaded = withContext(Dispatchers.IO) {
                 runCatching { loadVitals(app, dates) }.getOrElse { error ->
-                    VitalsLoad(dates.map(VitalsDay::empty), error.message ?: "Não consegui ler o histórico.")
+                    VitalsLoad(dates.map(VitalsDay::empty), error.message ?: "Couldn't read the history.")
                 }
             }
             _ui.update {

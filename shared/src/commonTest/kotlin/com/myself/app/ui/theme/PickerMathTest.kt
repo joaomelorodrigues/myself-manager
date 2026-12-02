@@ -28,10 +28,10 @@ class PickerMathTest {
     }
 
     @Test
-    fun monthNamesAreShortAndInPortuguese() {
-        assertEquals(12, PT_MONTHS_SHORT.size)
-        assertEquals("jan", PT_MONTHS_SHORT.first())
-        assertEquals("dez", PT_MONTHS_SHORT.last())
+    fun monthNamesAreShortAndInEnglish() {
+        assertEquals(12, MONTHS_SHORT.size)
+        assertEquals("Jan", MONTHS_SHORT.first())
+        assertEquals("Dec", MONTHS_SHORT.last())
     }
 
     @Test

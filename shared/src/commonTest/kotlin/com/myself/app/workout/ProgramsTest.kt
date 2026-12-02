@@ -18,41 +18,41 @@ class ProgramsTest {
     /** Main muscle groups a plan must train every week, with the share of each exercise's hard set. */
     private val groups: Map<String, Map<String, Double>> = mapOf(
         // Gym
-        "0043" to mapOf("quadríceps" to 1.0, "glúteos" to 1.0),
-        "0739" to mapOf("quadríceps" to 1.0, "glúteos" to 0.5),
-        "0743" to mapOf("quadríceps" to 1.0, "glúteos" to 0.5),
-        "0085" to mapOf("isquiotibiais" to 1.0, "glúteos" to 1.0),
-        "0032" to mapOf("isquiotibiais" to 1.0, "glúteos" to 1.0, "costas" to 0.5),
-        "0336" to mapOf("quadríceps" to 1.0, "glúteos" to 1.0),
-        "0410" to mapOf("quadríceps" to 1.0, "glúteos" to 1.0),
-        "0586" to mapOf("isquiotibiais" to 1.0),
-        "0599" to mapOf("isquiotibiais" to 1.0),
-        "0605" to mapOf("gémeos" to 1.0),
-        "1385" to mapOf("gémeos" to 1.0),
-        "0025" to mapOf("peito" to 1.0, "tríceps" to 0.5, "ombros" to 0.5),
-        "0314" to mapOf("peito" to 1.0, "tríceps" to 0.5, "ombros" to 0.5),
-        "1299" to mapOf("peito" to 1.0, "tríceps" to 0.5, "ombros" to 0.5),
-        "0188" to mapOf("peito" to 1.0),
-        "0405" to mapOf("ombros" to 1.0, "tríceps" to 0.5),
-        "0603" to mapOf("ombros" to 1.0, "tríceps" to 0.5),
-        "1456" to mapOf("ombros" to 1.0, "tríceps" to 0.5),
-        "0334" to mapOf("ombros" to 1.0),
-        "0178" to mapOf("ombros" to 1.0),
-        "0200" to mapOf("tríceps" to 1.0),
-        "0201" to mapOf("tríceps" to 1.0),
-        "0194" to mapOf("tríceps" to 1.0),
-        "0198" to mapOf("costas" to 1.0, "bíceps" to 0.5),
-        "0017" to mapOf("costas" to 1.0, "bíceps" to 0.5),
-        "0861" to mapOf("costas" to 1.0, "bíceps" to 0.5, "ombros" to 0.25),
-        "1350" to mapOf("costas" to 1.0, "bíceps" to 0.5, "ombros" to 0.25),
-        "0027" to mapOf("costas" to 1.0, "bíceps" to 0.5, "ombros" to 0.25),
-        "0293" to mapOf("costas" to 1.0, "bíceps" to 0.5, "ombros" to 0.25),
-        "0327" to mapOf("costas" to 1.0, "bíceps" to 0.5, "ombros" to 0.25),
-        "0203" to mapOf("ombros" to 1.0, "costas" to 0.5),
-        "2292" to mapOf("ombros" to 1.0),
-        "0294" to mapOf("bíceps" to 1.0),
-        "0315" to mapOf("bíceps" to 1.0),
-        "0313" to mapOf("bíceps" to 1.0),
+        "0043" to mapOf("quads" to 1.0, "glutes" to 1.0),
+        "0739" to mapOf("quads" to 1.0, "glutes" to 0.5),
+        "0743" to mapOf("quads" to 1.0, "glutes" to 0.5),
+        "0085" to mapOf("hamstrings" to 1.0, "glutes" to 1.0),
+        "0032" to mapOf("hamstrings" to 1.0, "glutes" to 1.0, "back" to 0.5),
+        "0336" to mapOf("quads" to 1.0, "glutes" to 1.0),
+        "0410" to mapOf("quads" to 1.0, "glutes" to 1.0),
+        "0586" to mapOf("hamstrings" to 1.0),
+        "0599" to mapOf("hamstrings" to 1.0),
+        "0605" to mapOf("calves" to 1.0),
+        "1385" to mapOf("calves" to 1.0),
+        "0025" to mapOf("chest" to 1.0, "triceps" to 0.5, "shoulders" to 0.5),
+        "0314" to mapOf("chest" to 1.0, "triceps" to 0.5, "shoulders" to 0.5),
+        "1299" to mapOf("chest" to 1.0, "triceps" to 0.5, "shoulders" to 0.5),
+        "0188" to mapOf("chest" to 1.0),
+        "0405" to mapOf("shoulders" to 1.0, "triceps" to 0.5),
+        "0603" to mapOf("shoulders" to 1.0, "triceps" to 0.5),
+        "1456" to mapOf("shoulders" to 1.0, "triceps" to 0.5),
+        "0334" to mapOf("shoulders" to 1.0),
+        "0178" to mapOf("shoulders" to 1.0),
+        "0200" to mapOf("triceps" to 1.0),
+        "0201" to mapOf("triceps" to 1.0),
+        "0194" to mapOf("triceps" to 1.0),
+        "0198" to mapOf("back" to 1.0, "biceps" to 0.5),
+        "0017" to mapOf("back" to 1.0, "biceps" to 0.5),
+        "0861" to mapOf("back" to 1.0, "biceps" to 0.5, "shoulders" to 0.25),
+        "1350" to mapOf("back" to 1.0, "biceps" to 0.5, "shoulders" to 0.25),
+        "0027" to mapOf("back" to 1.0, "biceps" to 0.5, "shoulders" to 0.25),
+        "0293" to mapOf("back" to 1.0, "biceps" to 0.5, "shoulders" to 0.25),
+        "0327" to mapOf("back" to 1.0, "biceps" to 0.5, "shoulders" to 0.25),
+        "0203" to mapOf("shoulders" to 1.0, "back" to 0.5),
+        "2292" to mapOf("shoulders" to 1.0),
+        "0294" to mapOf("biceps" to 1.0),
+        "0315" to mapOf("biceps" to 1.0),
+        "0313" to mapOf("biceps" to 1.0),
         "0276" to mapOf("core" to 1.0),
         "0472" to mapOf("core" to 1.0),
         "0175" to mapOf("core" to 1.0),
@@ -83,7 +83,7 @@ class ProgramsTest {
         assertTrue(home.home)
         PROGRAMS.forEach { program ->
             assertEquals(12, program.weeks, program.id)
-            assertEquals("3 dias + cardio", program.rhythm(), program.id)
+            assertEquals("3 days + cardio", program.rhythm(), program.id)
             assertEquals(program.daysPerWeek, program.pattern.count { it >= 0 }, program.id)
             assertNotNull(program.dosing, program.id)
             assertTrue(program.staged, program.id)
@@ -94,7 +94,7 @@ class ProgramsTest {
         // Retired plans are not offered, but still resolve by id.
         assertTrue(LEGACY_PROGRAMS.none { it in PROGRAMS })
         assertEquals("upper-lower", programById("upper-lower").id)
-        assertEquals(GYM_PLAN_ID, programById("nao-existe").id)
+        assertEquals(GYM_PLAN_ID, programById("does-not-exist").id)
     }
 
     @Test
@@ -113,10 +113,10 @@ class ProgramsTest {
                 (listOf(day.exercises) + day.stages).forEach { list ->
                     val warmUp = list.takeWhile { it.fixed != null }
                     assertEquals(2, warmUp.size, "${program.id} ${day.id}")
-                    assertTrue(timedWork(warmUp.first().fixed!!.reps)!!.total >= 240, "${program.id} ${day.id} aquecimento")
-                    assertNotNull(list.last().fixed, "${program.id} ${day.id} alongamento final")
+                    assertTrue(timedWork(warmUp.first().fixed!!.reps)!!.total >= 240, "${program.id} ${day.id} warm-up")
+                    assertNotNull(list.last().fixed, "${program.id} ${day.id} final stretch")
                     assertTrue(list.filter { it.fixed == null }.size >= 7, "${program.id} ${day.id}")
-                    assertEquals(list.size, list.map { it.id }.toSet().size, "${program.id} ${day.id} repete exercício")
+                    assertEquals(list.size, list.map { it.id }.toSet().size, "${program.id} ${day.id} repeats an exercise")
                 }
             }
         }
@@ -130,12 +130,12 @@ class ProgramsTest {
                     weeks.forEach { week ->
                         val minutes = minutes(program, week, day.id)
                         when {
-                            day.zone2 -> assertTrue(minutes in 30..45, "${program.id} ${day.id} sem. $week: $minutes min")
+                            day.zone2 -> assertTrue(minutes in 30..45, "${program.id} ${day.id} week $week: $minutes min")
                             band.key == "D" -> assertTrue(minutes in 25..50, "${program.id} ${day.id} deload: $minutes min")
-                            else -> assertTrue(minutes in 45..65, "${program.id} ${day.id} sem. $week (${band.name}): $minutes min")
+                            else -> assertTrue(minutes in 45..65, "${program.id} ${day.id} week $week (${band.name}): $minutes min")
                         }
                         val light = sessionSeconds(program, week, exercisesFor(program, day.id, week), light = true) / 60
-                        assertTrue(light <= minutes, "${program.id} ${day.id} sem. $week leve")
+                        assertTrue(light <= minutes, "${program.id} ${day.id} week $week light")
                     }
                 }
                 println(
@@ -144,16 +144,16 @@ class ProgramsTest {
                 )
             }
             val card = programSessionSeconds(program) / 60
-            assertTrue(card in 50..62, "${program.id} cartão: $card min")
+            assertTrue(card in 50..62, "${program.id} card: $card min")
         }
     }
 
     @Test
     fun gymWeekCoversEveryMuscleGroupWithEnoughHardSets() {
-        val major = listOf("peito", "costas", "ombros", "quadríceps", "isquiotibiais", "glúteos")
+        val major = listOf("chest", "back", "shoulders", "quads", "hamstrings", "glutes")
         phaseWeeks(gym).forEach { (band, weeks) ->
             val sets = weeklySets(gym, weeks.first, groups)
-            println("ginásio · ${band.name}: " + sets.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${formatKg(it.value)}" })
+            println("gym · ${band.name}: " + sets.entries.sortedBy { it.key }.joinToString(", ") { "${it.key} ${formatKg(it.value)}" })
             // Base starts near the minimum, the test week is light on purpose, the deload halves it.
             val floor = when (band.key) {
                 "D" -> 5.0
@@ -162,11 +162,11 @@ class ProgramsTest {
                 else -> 10.0
             }
             major.forEach { group -> assertTrue((sets[group] ?: 0.0) in floor..20.0, "${band.name} $group: ${sets[group]}") }
-            listOf("bíceps", "tríceps", "gémeos", "core").forEach { group -> assertTrue((sets[group] ?: 0.0) > 0.0, "${band.name} $group") }
+            listOf("biceps", "triceps", "calves", "core").forEach { group -> assertTrue((sets[group] ?: 0.0) > 0.0, "${band.name} $group") }
         }
         // Every exercise of the gym plan is in the table above, so nothing escapes the count.
         val unknown = gym.days.flatMap { it.allExercises() }.filter { it.fixed == null && it.id !in groups }
-        assertTrue(unknown.isEmpty(), unknown.joinToString { it.pt })
+        assertTrue(unknown.isEmpty(), unknown.joinToString { it.title })
     }
 
     @Test
@@ -174,13 +174,13 @@ class ProgramsTest {
         fun week(n: Int) = gym.days.flatMap { exercisesFor(gym, it.id, n) }.map { it.id }.toSet()
         listOf(1, 5, 9).forEach { n ->
             val ids = week(n)
-            assertTrue(ids.any { it in setOf("0043", "0739", "0743") }, "agachamento, sem. $n")
-            assertTrue(ids.any { it in setOf("0085", "0032") }, "peso morto, sem. $n")
-            assertTrue(ids.any { it in setOf("0336", "0410") }, "unilateral, sem. $n")
-            assertTrue(ids.any { it in setOf("0025", "0314", "1299") }, "empurrar horizontal, sem. $n")
-            assertTrue(ids.any { it in setOf("0405", "0603", "1456") }, "empurrar vertical, sem. $n")
-            assertTrue(ids.any { it in setOf("0861", "1350", "0027", "0293", "0327") }, "puxar horizontal, sem. $n")
-            assertTrue(ids.any { it in setOf("0198", "0017") }, "puxar vertical, sem. $n")
+            assertTrue(ids.any { it in setOf("0043", "0739", "0743") }, "squat, week $n")
+            assertTrue(ids.any { it in setOf("0085", "0032") }, "hinge, week $n")
+            assertTrue(ids.any { it in setOf("0336", "0410") }, "single leg, week $n")
+            assertTrue(ids.any { it in setOf("0025", "0314", "1299") }, "horizontal push, week $n")
+            assertTrue(ids.any { it in setOf("0405", "0603", "1456") }, "vertical push, week $n")
+            assertTrue(ids.any { it in setOf("0861", "1350", "0027", "0293", "0327") }, "horizontal pull, week $n")
+            assertTrue(ids.any { it in setOf("0198", "0017") }, "vertical pull, week $n")
         }
         // Compound lifts first: right after the warm-up comes a main lift.
         gym.days.filter { !it.zone2 }.forEach { day ->
@@ -188,7 +188,7 @@ class ProgramsTest {
                 val lifts = list.filter { it.fixed == null }
                 assertEquals(Role.P, lifts[0].role, day.id)
                 assertEquals(Role.P, lifts[1].role, day.id)
-                assertEquals(lifts.sortedBy { it.role.ordinal }, lifts, "${day.id}: principais, depois secundários, depois acessórios")
+                assertEquals(lifts.sortedBy { it.role.ordinal }, lifts, "${day.id}: main lifts, then secondary, then accessories")
             }
         }
     }
@@ -213,7 +213,7 @@ class ProgramsTest {
         assertEquals("0032", exercisesFor(gym, "GB", 9).first { it.fixed == null }.id)
         assertEquals("0085", exercisesFor(gym, "GB", 8).first { it.fixed == null }.id)
         assertTrue(exercisesFor(gym, "GA", 9).any { it.id == "0027" })
-        // Double progression: +5 kg on legs, +2,5 kg on the upper body.
+        // Double progression: +5 kg on legs, +2.5 kg on the upper body.
         assertEquals(5.0, progressionHint(squat, "8–10", List(3) { LoggedSet(60.0, 10, true) })!!.addKg)
         val bench = exercisesFor(gym, "GA", 1).first { it.id == "0025" }
         assertEquals(2.5, progressionHint(bench, "8–10", List(3) { LoggedSet(40.0, 10, true) })!!.addKg)
@@ -224,15 +224,15 @@ class ProgramsTest {
     fun gymExercisesAreCompleteAndNeverPointAtAnother() {
         val byId = mutableMapOf<String, PlanExercise>()
         gym.days.flatMap { it.allExercises() }.forEach { exercise ->
-            assertTrue(exercise.pt.isNotBlank() && exercise.pt != exercise.name, exercise.id)
-            assertTrue(exercise.target.isNotBlank() && exercise.secondary.isNotBlank(), exercise.pt)
-            assertTrue(exercise.steps.size in 3..6, "${exercise.pt}: ${exercise.steps.size}")
-            exercise.steps.forEach { step -> assertTrue(step.trimEnd().last() in ".?!", "${exercise.pt}: $step") }
+            assertTrue(exercise.title.isNotBlank() && exercise.title != exercise.name, exercise.id)
+            assertTrue(exercise.target.isNotBlank() && exercise.secondary.isNotBlank(), exercise.title)
+            assertTrue(exercise.steps.size in 3..6, "${exercise.title}: ${exercise.steps.size}")
+            exercise.steps.forEach { step -> assertTrue(step.trimEnd().last() in ".?!", "${exercise.title}: $step") }
             assertTrue(exercise.gif.startsWith("${exercise.id}-") && exercise.gif.endsWith(".gif"), exercise.gif)
             // The old swap is gone: an exercise's substitute is itself, so a logged id names one exercise.
-            assertEquals(exercise.id, exercise.substitute.id, exercise.pt)
+            assertEquals(exercise.id, exercise.substitute.id, exercise.title)
             val seen = byId.getOrPut(exercise.id) { exercise }
-            assertEquals(seen.pt, exercise.pt)
+            assertEquals(seen.title, exercise.title)
             assertEquals(seen.steps, exercise.steps)
         }
     }
@@ -245,7 +245,7 @@ class ProgramsTest {
         """.trimIndent()
         val decoded = decodeWorkoutSession(legacy)
         assertEquals(FULL_BODY_PLAN_ID, decoded.planId)
-        assertEquals("Corpo inteiro 12 semanas", decoded.planName)
+        assertEquals("Full body 12 weeks", decoded.planName)
         assertEquals("workout_2026-11-09_A.json", decoded.fileName())
     }
 }

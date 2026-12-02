@@ -22,8 +22,8 @@ class MindStoreTest {
         assertEquals(MindFile(), store.read())
         val data = MindFile(
             attempts = listOf(MindAttempt("nback", "2026-11-11T10:00:00Z", 2.0, "N 2", 2)),
-            places = listOf("porta"),
-            cards = listOf(RecallCard("a", "Capital", "Lisboa", 1, "2026-11-12")),
+            places = listOf("front door"),
+            cards = listOf(RecallCard("a", "Capital", "Lisbon", 1, "2026-11-12")),
         )
         store.write(data)
         assertEquals(data, store.read())

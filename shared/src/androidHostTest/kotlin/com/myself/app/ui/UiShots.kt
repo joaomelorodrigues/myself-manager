@@ -79,14 +79,14 @@ class UiShots {
         val monday = WorkoutSession(date = "2026-11-09", week = 1, day = "UA", finishedAt = "2026-11-09T19:00:00Z")
         HomeScreen(
             week = weekStrip(today, listOf(monday), hasPlan = true),
-            greeting = "Bom dia",
-            dateLabel = "segunda, 9 de novembro",
-            todayVitals = TodayVitals(sleep = "7h12", steps = "8 420", protein = "142 g"),
+            greeting = "Good morning",
+            dateLabel = "Monday, 9 November",
+            todayVitals = TodayVitals(sleep = "7h12", steps = "8,420", protein = "142 g"),
             next = NextMeal(
                 "Overnight oats de skyr e frutos vermelhos",
                 "527 kcal · 29 g",
                 "img/overnight-oats-skyr.jpg",
-                fasting = "16:8 · Em jejum",
+                fasting = "16:8 · Fasting",
             ),
             network = NetworkToday(
                 listOf(
@@ -97,9 +97,9 @@ class UiShots {
             onSettings = {},
             onHealth = {},
             dayRows = listOf(
-                DayRow("Treino", false),
-                DayRow("Almoço", true),
-                DayRow("Mente", false),
+                DayRow("Workout", false),
+                DayRow("Lunch", true),
+                DayRow("Mind", false),
             ),
         )
     }
@@ -109,11 +109,11 @@ class UiShots {
     fun todayNoPlan() = shot("home-no-plan") {
         HomeScreen(
             week = emptyList(),
-            greeting = "Boa tarde, Ana",
-            dateLabel = "quinta, 12 de novembro",
-            next = NextMeal("Frango com arroz e brócolos", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg"),
+            greeting = "Good afternoon, Ana",
+            dateLabel = "Thursday, 12 November",
+            next = NextMeal("Chicken with rice and broccoli", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg"),
             onSettings = {},
-            dayRows = listOf(DayRow("Almoço", true), DayRow("Lanche", false), DayRow("Jantar", false)),
+            dayRows = listOf(DayRow("Lunch", true), DayRow("Snack", false), DayRow("Dinner", false)),
         )
     }
 
@@ -155,7 +155,7 @@ class UiShots {
         val program = programById(com.myself.app.workout.GYM_PLAN_ID)
         val day = program.days.first()
         ExercisePreview(
-            title = "${day.label} · Semana 1",
+            title = "${day.label} · Week 1",
             exercises = day.exercises,
             doses = day.exercises.map { prescriptionFor(program, 1, it, light = false) },
             index = 3,
@@ -177,7 +177,7 @@ class UiShots {
                 planName = program.name,
                 startDate = start,
                 date = start,
-                phaseName = "Fase 1 · Base e técnica",
+                phaseName = "Phase 1 · Base and technique",
                 light = false,
                 page = "list",
             ),
@@ -213,7 +213,7 @@ class UiShots {
                 planName = program.name,
                 startDate = start,
                 date = start,
-                phaseName = "Fase 1 · Base e técnica",
+                phaseName = "Phase 1 · Base and technique",
                 exerciseIndex = 2,
                 session = blankSession(start, 1, "GA", false, program).let { session ->
                     session.copy(
@@ -258,7 +258,7 @@ class UiShots {
                 planName = program.name,
                 startDate = start,
                 date = start,
-                phaseName = "Fase 1 · Base e técnica",
+                phaseName = "Phase 1 · Base and technique",
                 exerciseIndex = 2,
                 session = blankSession(start, 1, "GA", false, program).let { session ->
                     session.copy(
@@ -328,14 +328,14 @@ class UiShots {
                 week = 1,
                 day = "A",
                 finishedAt = "2026-11-09T19:00:00+00:00",
-                exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = sets)),
+                exercises = listOf(LoggedExercise("0043", "Barbell squat", "squat", sets = sets)),
             ),
             WorkoutSession(
                 date = "2026-11-11",
                 week = 1,
                 day = "B",
                 finishedAt = "2026-11-11T19:00:00+00:00",
-                exercises = listOf(LoggedExercise("0085", "Peso morto romeno", "rdl", sets = sets)),
+                exercises = listOf(LoggedExercise("0085", "Romanian deadlift", "rdl", sets = sets)),
             ),
             WorkoutSession(
                 date = "2026-11-16",
@@ -343,7 +343,7 @@ class UiShots {
                 day = "GA",
                 planId = com.myself.app.workout.GYM_PLAN_ID,
                 finishedAt = "2026-11-16T19:00:00+00:00",
-                exercises = listOf(LoggedExercise("0043", "Agachamento com barra", "squat", sets = listOf(LoggedSet(70.0, 6, true), LoggedSet(70.0, 6, true)))),
+                exercises = listOf(LoggedExercise("0043", "Barbell squat", "squat", sets = listOf(LoggedSet(70.0, 6, true), LoggedSet(70.0, 6, true)))),
             ),
         )
         ProgressScreen(history = history, program = programById(com.myself.app.workout.GYM_PLAN_ID), start = LocalDate.parse("2026-11-09"))
@@ -362,7 +362,7 @@ class UiShots {
         SettingsScreen(
             state = UiState(
                 healthAvailable = true,
-                healthStatus = "Health Connect ligado.",
+                healthStatus = "Health Connect is ready.",
                 grantedCount = 18,
                 requiredCount = 18,
                 historyGranted = true,
@@ -470,7 +470,7 @@ class UiShots {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Text(
-                    "Hoje",
+                    "Today",
                     modifier = Modifier.padding(24.dp),
                     color = TextPrimary,
                     style = MaterialTheme.typography.headlineMedium,
@@ -478,10 +478,10 @@ class UiShots {
                 Spacer(Modifier.weight(1f))
                 NavBar(
                     items = listOf(
-                        "Hoje" to Res.drawable.ic_nav_home,
-                        "Treino" to Res.drawable.ic_fitness,
-                        "Saúde" to Res.drawable.ic_health,
-                        "Progresso" to Res.drawable.ic_nav_chart,
+                        "Today" to Res.drawable.ic_nav_home,
+                        "Workout" to Res.drawable.ic_fitness,
+                        "Health" to Res.drawable.ic_health,
+                        "Progress" to Res.drawable.ic_nav_chart,
                     ),
                     selected = 2,
                     onSelect = {},
@@ -492,14 +492,14 @@ class UiShots {
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(48.dp).background(Color(0xE6000000)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("navegação do sistema", color = Color.White)
+                Text("system navigation", color = Color.White)
             }
         }
     }
 
     @Test
     fun mindList() = shot("mind-list") {
-        com.myself.app.mind.MindHub(emptyList(), {}, {}, {}, {}, initialFilter = "essenciais")
+        com.myself.app.mind.MindHub(emptyList(), {}, {}, {}, {}, initialFilter = "essentials")
     }
 
     @Test
@@ -577,9 +577,9 @@ class UiShots {
     }
 
     private fun samplePeople() = listOf(
-        com.myself.app.network.Person("1", "Alex Rivera", "Product at Northwind", "+1 555 010 1001", "alex@example.com", "Northwind", listOf("trabalho"), "2026-11-02", "Talked about the training plan."),
-        com.myself.app.network.Person("2", "Sam Ortiz", "Engineering at Northwind", "", "sam@example.com", "Northwind", listOf("trabalho"), "2026-10-20", ""),
-        com.myself.app.network.Person("3", "Riley Chen", "", "+1 555 010 1003", "", "Workshop", listOf("evento"), "2026-09-14", ""),
+        com.myself.app.network.Person("1", "Alex Rivera", "Product at Northwind", "+1 555 010 1001", "alex@example.com", "Northwind", listOf("work"), "2026-11-02", "Talked about the training plan."),
+        com.myself.app.network.Person("2", "Sam Ortiz", "Engineering at Northwind", "", "sam@example.com", "Northwind", listOf("work"), "2026-10-20", ""),
+        com.myself.app.network.Person("3", "Riley Chen", "", "+1 555 010 1003", "", "Workshop", listOf("event"), "2026-09-14", ""),
         com.myself.app.network.Person("4", "Jordan Lee", "", "", "", "Friend", emptyList(), null, "Met at a class."),
     )
 
@@ -592,7 +592,7 @@ class UiShots {
     @Test
     fun onboardingNameTyped() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Name, SHOT_TODAY) } }
-        rule.onNodeWithContentDescription("Nome").performTextInput("Alex Rivera")
+        rule.onNodeWithContentDescription("Name").performTextInput("Alex Rivera")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-name-typed.png"))
     }
@@ -604,7 +604,7 @@ class UiShots {
     fun onboardingSexChosen() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Sex, SHOT_TODAY) } }
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Feminino").performClick()
+        rule.onNodeWithText("Female").performClick()
         rule.mainClock.advanceTimeBy(260)
         rule.onRoot().captureRoboImage(File(dir, "onboarding-sex-chosen.png"))
     }
@@ -624,9 +624,9 @@ class UiShots {
     @Test
     fun onboardingGoalOther() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Goal, SHOT_TODAY) } }
-        rule.onNodeWithText("Outro").performClick()
+        rule.onNodeWithText("Other").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("O teu objetivo").performTextInput("Correr uma meia maratona")
+        rule.onNodeWithContentDescription("Your goal").performTextInput("Run a half marathon")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-goal-other.png"))
     }
@@ -645,7 +645,7 @@ class UiShots {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Weight, SHOT_TODAY) } }
         rule.onNodeWithText("70").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Peso em quilos").performTextReplacement("74,5")
+        rule.onNodeWithContentDescription("Weight in kilograms").performTextReplacement("74.5")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-weight-typed.png"))
     }
@@ -653,9 +653,9 @@ class UiShots {
     @Test
     fun onboardingWeightOutOfRange() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Weight, SHOT_TODAY) } }
-        rule.onNodeWithText("escreve o peso").performClick()
+        rule.onNodeWithText("type your weight").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Peso em quilos").performTextReplacement("250")
+        rule.onNodeWithContentDescription("Weight in kilograms").performTextReplacement("250")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-weight-out-of-range.png"))
     }
@@ -664,9 +664,9 @@ class UiShots {
     @Test
     fun onboardingHeightTyped() {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Height, SHOT_TODAY) } }
-        rule.onNodeWithText("escreve a altura").performClick()
+        rule.onNodeWithText("type your height").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Altura em centímetros").performTextReplacement("183")
+        rule.onNodeWithContentDescription("Height in centimetres").performTextReplacement("183")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-height-typed.png"))
     }
@@ -677,9 +677,9 @@ class UiShots {
         val nas = FakeNas { com.myself.app.sync.NasSignIn.OtpRequired("Synology needs a one-time code.", revoked = false) }
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
         fillNas()
-        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.onNodeWithText("Connect and start").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Código de 6 dígitos").performTextInput("482")
+        rule.onNodeWithContentDescription("6-digit code").performTextInput("482")
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-code.png"))
     }
@@ -691,7 +691,7 @@ class UiShots {
         val nas = FakeNas { never.await() }
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
         fillNas()
-        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.onNodeWithText("Connect and start").performClick()
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-connecting.png"))
     }
@@ -702,7 +702,7 @@ class UiShots {
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
         fillNas()
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.onNodeWithText("Connect and start").performClick()
         rule.mainClock.advanceTimeBy(700)
         rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-connected.png"))
     }
@@ -714,15 +714,15 @@ class UiShots {
         }
         rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
         fillNas()
-        rule.onNodeWithText("Ligar e começar").performClick()
+        rule.onNodeWithText("Connect and start").performClick()
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-error.png"))
     }
 
     private fun fillNas() {
-        rule.onNodeWithText("Endereço do NAS").performTextInput("https://nas.example.com:5001")
-        rule.onNodeWithText("Utilizador DSM").performTextInput("alex")
-        rule.onNodeWithText("Palavra-passe DSM").performTextInput("segredo")
+        rule.onNodeWithText("NAS address").performTextInput("https://nas.example.com:5001")
+        rule.onNodeWithText("DSM username").performTextInput("alex")
+        rule.onNodeWithText("DSM password").performTextInput("secret")
         rule.waitForIdle()
     }
 

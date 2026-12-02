@@ -51,7 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
-import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.formatFixed
 import com.myself.app.platform.hhmm
 import com.myself.app.platform.localTimeNow
 import com.myself.app.platform.readBundledBytes
@@ -117,7 +117,7 @@ fun NutriTab(model: NutriViewModel = nutriViewModel()) {
     )
 }
 
-private val SECTIONS = listOf("plan" to "Plano", "recipes" to "Receitas", "shopping" to "Compras", "tips" to "Dicas")
+private val SECTIONS = listOf("plan" to "Plan", "recipes" to "Recipes", "shopping" to "Shopping", "tips" to "Tips")
 
 @Composable
 fun NutriScreen(
@@ -148,7 +148,7 @@ fun NutriScreen(
                 return@Column
             }
         }
-        Text("Nutrição", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+        Text("Nutrition", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         SegmentedTabs(
             items = SECTIONS.map { it.second },
             selected = SECTIONS.indexOfFirst { it.first == state.section }.coerceAtLeast(0),
@@ -159,7 +159,7 @@ fun NutriScreen(
                 LoadingCard()
                 LoadingCard()
             } else {
-                EmptyState("Plano indisponível", "Não consegui ler o plano de nutrição. Tenta de novo mais tarde.", icon = Res.drawable.ic_nutri)
+                EmptyState("Plan unavailable", "Couldn't read the nutrition plan. Try again later.", icon = Res.drawable.ic_nutri)
             }
             return@Column
         }
@@ -203,11 +203,11 @@ private fun DayPlan(
                     .clip(RoundedCornerShape(23.dp))
                     .background(if (on) Lime else com.myself.app.ui.theme.Surface)
                     .clickable { onDay(item.day) }
-                    .semantics { contentDescription = item.day + if (gym) ", dia de treino" else "" },
+                    .semantics { contentDescription = dayCodeLabel(item.day) + if (gym) ", workout day" else "" },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(item.day, color = if (on) Ink else TextPrimary, style = MaterialTheme.typography.labelLarge)
+                Text(dayCodeLabel(item.day), color = if (on) Ink else TextPrimary, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.size(6.dp).clip(CircleShape).background(if (gym) (if (on) Ink else Lilac) else Color.Transparent))
             }
@@ -230,33 +230,33 @@ private fun DayPlan(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    (if (targetType == "trainingDay") "Dia de treino" else "Dia de descanso") + " · meta ${target.kcal} kcal",
+                    (if (targetType == "trainingDay") "Workout day" else "Rest day") + " · target ${target.kcal} kcal",
                     color = FoodEnd,
                     style = MaterialTheme.typography.labelLarge,
                 )
                 // What the ring counts: today what was eaten; otherwise the plan, which needs no label.
-                if (showEaten) Text("Comido hoje", color = Muted, style = MaterialTheme.typography.bodySmall)
-                MacroBar("Proteína", totals.protein_g, target.protein_g.toDouble())
+                if (showEaten) Text("Eaten today", color = Muted, style = MaterialTheme.typography.bodySmall)
+                MacroBar("Protein", totals.protein_g, target.protein_g.toDouble())
             }
         }
     }
-    // One card for the eating window. The mode (free, 14:10, 16:8) and the times live behind "Ajustar".
+    // One card for the eating window. The mode (off, 14:10, 16:8) and the times live behind "Adjust".
     val window = fastMode?.let { windowOf(it, choice) }
     AccentCard(color = Lilac, onClick = { onEditWindow(!state.editingWindow) }, modifier = Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (window != null) "Janela para comer · ${fastMode?.id}" else "Jejum",
+                    if (window != null) "Eating window · ${fastMode?.id}" else "Fasting",
                     style = MaterialTheme.typography.labelLarge,
                     color = Ink.copy(alpha = 0.72f),
                 )
                 Text(
-                    if (window != null) "${fmt(window.first)}–${fmt(window.second)}" else "Livre",
+                    if (window != null) "${fmt(window.first)}–${fmt(window.second)}" else "Off",
                     style = MaterialTheme.typography.headlineSmall,
                     color = Ink,
                 )
             }
-            Text(if (state.editingWindow) "Feito" else "Ajustar", style = MaterialTheme.typography.labelLarge, color = Ink)
+            Text(if (state.editingWindow) "Done" else "Adjust", style = MaterialTheme.typography.labelLarge, color = Ink)
         }
         // Only today says where the window is; the meal times are in the list below.
         if (window != null && today) {
@@ -264,7 +264,7 @@ private fun DayPlan(
         }
         if (state.editingWindow) {
             SegmentedTabs(
-                items = listOf("Livre", "14:10", "16:8"),
+                items = listOf("Off", "14:10", "16:8"),
                 selected = listOf(FREE_MODE, "14:10", "16:8").indexOf(state.mode).coerceAtLeast(0),
                 onSelect = { onMode(listOf(FREE_MODE, "14:10", "16:8")[it]) },
                 accent = Ink,
@@ -288,9 +288,9 @@ private fun DayPlan(
             }
         }
     }
-    SectionLabel(if (today) "Refeições de hoje" else "Refeições")
+    SectionLabel(if (today) "Today's meals" else "Meals")
     if (items.isEmpty()) {
-        EmptyState("Sem refeições", "Este dia não tem refeições no plano.")
+        EmptyState("No meals", "This day has no meals in the plan.")
     }
     items.forEach { item ->
         val recipe = plan.recipe(item.recipeId)
@@ -308,7 +308,7 @@ private fun DayPlan(
                     )
                     Text(item.recipeName, color = if (done) Muted else TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        "${macros?.kcal?.roundToInt() ?: "—"} kcal · ${macros?.protein_g?.roundToInt() ?: "—"} g proteína",
+                        "${macros?.kcal?.roundToInt() ?: "—"} kcal · ${macros?.protein_g?.roundToInt() ?: "—"} g protein",
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -318,7 +318,7 @@ private fun DayPlan(
                         .size(48.dp)
                         .clip(CircleShape)
                         .clickable { onEaten(item.key) }
-                        .semantics { contentDescription = if (done) "Comido: ${item.recipeName}" else "Marcar comido: ${item.recipeName}" },
+                        .semantics { contentDescription = if (done) "Eaten: ${item.recipeName}" else "Mark eaten: ${item.recipeName}" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -362,11 +362,12 @@ private fun RecipeGrid(
     onTag: (String?) -> Unit,
     onOpen: (String) -> Unit,
 ) {
-    val tags = listOf("<15min", "batch", "forno", "bowl")
+    // Tag as the plan document writes it (matched in the recipes' tags) to the label shown.
+    val tags = listOf("<15min" to "<15min", "batch" to "batch", "forno" to "oven", "bowl" to "bowl")
     OutlinedTextField(
         query,
         onSearch,
-        label = { Text("Procurar receita") },
+        label = { Text("Search recipes") },
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         shape = RoundedCornerShape(24.dp),
@@ -378,15 +379,15 @@ private fun RecipeGrid(
         },
     )
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = tag == null, onClick = { onTag(null) }, label = { Text("Tudo") })
-        tags.forEach { item -> FilterChip(selected = tag == item, onClick = { onTag(item) }, label = { Text(item) }) }
+        FilterChip(selected = tag == null, onClick = { onTag(null) }, label = { Text("All") })
+        tags.forEach { (item, label) -> FilterChip(selected = tag == item, onClick = { onTag(item) }, label = { Text(label) }) }
     }
     val shown = plan.recipes.filter { recipe ->
         (tag == null || recipe.tags.any { it.equals(tag, true) || it.contains(tag, true) }) &&
             (query.isBlank() || recipe.name.contains(query, true))
     }
     if (shown.isEmpty()) {
-        EmptyState("Nada encontrado", "Experimenta outra palavra ou tira o filtro.", action = "Limpar", onAction = { onSearch(""); onTag(null) })
+        EmptyState("Nothing found", "Try another word or remove the filter.", action = "Clear", onAction = { onSearch(""); onTag(null) })
     }
     shown.chunked(2).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -407,7 +408,7 @@ private fun Shopping(plan: NutriPlan, checked: Set<String>, onShop: (String) -> 
     val keys = plan.shoppingList.flatMap { section -> section.items.map { "${section.section}|${it.item}" } }
     val got = keys.count { it in checked }
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Text("$got de ${keys.size} no cesto", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text("$got of ${keys.size} in the basket", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(SurfaceHigh)) {
             Box(
                 Modifier
@@ -441,9 +442,9 @@ private fun Shopping(plan: NutriPlan, checked: Set<String>, onShop: (String) -> 
 private fun Tips(plan: NutriPlan) {
     Text(plan.disclaimer, color = FoodEnd, style = MaterialTheme.typography.bodyMedium)
     if (plan.fasting.guidance.isNotEmpty()) {
-        Text("Jejum intermitente", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text("Intermittent fasting", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Com as mesmas calorias e a mesma proteína, o jejum não é superior para ganhar músculo. Serve para escolher o horário.",
+            "With the same calories and protein, fasting is no better for building muscle. It only sets when you eat.",
             color = TextPrimary,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -457,14 +458,14 @@ private fun Tips(plan: NutriPlan) {
             }
         }
     }
-    Text("Princípios", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+    Text("Principles", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
     plan.principles.forEach { item ->
         AppCard(accent = FoodStart, modifier = Modifier.fillMaxWidth()) {
             Text(item.title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
             Text(item.text, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
-    Text("Suplementos", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+    Text("Supplements", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
     plan.supplements.forEach { item ->
         AppCard(accent = FoodStart, modifier = Modifier.fillMaxWidth()) {
             Text(item.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
@@ -472,14 +473,14 @@ private fun Tips(plan: NutriPlan) {
             Text(item.why, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
-    Text("Domingo de preparação · ${plan.batchCookSunday.durationMin} min", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+    Text("Sunday prep · ${plan.batchCookSunday.durationMin} min", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
     plan.batchCookSunday.steps.forEach { step ->
         Text("${step.order}. ${step.task}", color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
     }
     plan.batchCookSunday.midweek.forEach { task ->
         Text("${task.day}: ${task.task}", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
-    Text("Fontes", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+    Text("Sources", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
     plan.sources.forEach { source ->
         Text(source.citation, color = Muted, style = MaterialTheme.typography.bodySmall)
     }
@@ -513,9 +514,9 @@ private fun RecipeDetail(
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
             "${macros.kcal.roundToInt()}" to "kcal",
-            "${macros.protein_g.roundToInt()} g" to "proteína",
-            "${macros.carbs_g.roundToInt()} g" to "hidratos",
-            "${macros.fat_g.roundToInt()} g" to "gordura",
+            "${macros.protein_g.roundToInt()} g" to "protein",
+            "${macros.carbs_g.roundToInt()} g" to "carbs",
+            "${macros.fat_g.roundToInt()} g" to "fat",
         ).forEachIndexed { index, (value, label) ->
             Column(
                 Modifier
@@ -534,22 +535,22 @@ private fun RecipeDetail(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(com.myself.app.ui.theme.Surface).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Doses", color = TextPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text("Servings", color = TextPrimary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         IconButton(onClick = { onServings(servings - 0.25) }, modifier = Modifier.size(48.dp)) {
-            Text("−", color = TextPrimary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "Menos doses" })
+            Text("−", color = TextPrimary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "Fewer servings" })
         }
         Text(
-            if (servings % 1.0 == 0.0) servings.toInt().toString() else formatFixedPt(servings, 2),
+            if (servings % 1.0 == 0.0) servings.toInt().toString() else formatFixed(servings, 2),
             color = TextPrimary,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.width(44.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         IconButton(onClick = { onServings(servings + 0.25) }, modifier = Modifier.size(48.dp)) {
-            Text("+", color = TextPrimary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "Mais doses" })
+            Text("+", color = TextPrimary, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = "More servings" })
         }
     }
-    SectionLabel("Ingredientes")
+    SectionLabel("Ingredients")
     recipe.ingredients.forEach { ingredient ->
         val key = "${recipe.id}|${ingredient.item}"
         val amount = ingredient.qty?.let { it * servings }
@@ -558,7 +559,7 @@ private fun RecipeDetail(
             Text("${ingredient.item} · ${qtyText(amount, ingredient.unit)}", color = TextPrimary)
         }
     }
-    SectionLabel("Passos")
+    SectionLabel("Steps")
     recipe.steps.forEachIndexed { index, step ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(FoodStart.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -569,7 +570,7 @@ private fun RecipeDetail(
     }
     if (recipe.mealPrepTip.isNotBlank()) {
         AppCard(accent = FoodStart, modifier = Modifier.fillMaxWidth()) {
-            Text("Preparação", color = FoodEnd, style = MaterialTheme.typography.labelLarge)
+            Text("Meal prep", color = FoodEnd, style = MaterialTheme.typography.labelLarge)
             Text(recipe.mealPrepTip, color = TextPrimary)
         }
     }

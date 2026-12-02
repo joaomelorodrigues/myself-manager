@@ -16,7 +16,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 
-/** Test helpers for "Criar o meu plano" on Robolectric: the real catalogue, no network. */
+/** Test helpers for creating your own plan on Robolectric: the real catalogue, no network. */
 object CustomPlanFixtures {
     private val resources: File by lazy {
         listOf("src/commonMain/composeResources/files", "shared/src/commonMain/composeResources/files").map(::File).first { it.isDirectory }
@@ -55,7 +55,7 @@ object CustomPlanFixtures {
                     val rx = prescriptionFor(program, 1, exercise, light = false)
                     CustomItem(
                         exerciseId = exercise.id,
-                        name = exercise.pt,
+                        name = exercise.title,
                         datasetName = exercise.name,
                         target = exercise.target,
                         secondary = exercise.secondary,
@@ -83,7 +83,7 @@ object CustomPlanFixtures {
     /** Downloads succeed at once ([online]) or fail as without a connection. */
     fun installGifs(context: PlatformContext, online: Boolean): GifCache {
         val engine = MockEngine { request ->
-            if (!online) throw IOException("Sem rede")
+            if (!online) throw IOException("No network")
             respond(gifFor(request.url.toString()), HttpStatusCode.OK)
         }
         val cache = GifCache(
@@ -101,20 +101,20 @@ object CustomPlanFixtures {
     /** Three workouts from the catalogue, some animations bundled and some not (goblet squats, swing). */
     fun plan(catalog: ExerciseCatalog = catalog()): CustomPlan = CustomPlan(
         id = "my-strength3d",
-        name = "Força 3 dias",
+        name = "Strength 3 days",
         weeks = 8,
         days = listOf(
             CustomDay(
-                "Uforca1", "Treino A",
+                "Uforca1", "Workout A",
                 listOf(
-                    item(catalog, "0534", 4, "8–10", "90 s", note = "Desce até a anca passar os joelhos."),
+                    item(catalog, "0534", 4, "8–10", "90 s", note = "Go down until your hips pass your knees."),
                     item(catalog, "0025", 3, "8–10", "2 min"),
                     item(catalog, "0861", 3, "10–12", "90 s"),
                     item(catalog, "0334", 3, "12–15", "60 s"),
                 ),
             ),
             CustomDay(
-                "Uforca2", "Treino B",
+                "Uforca2", "Workout B",
                 listOf(
                     item(catalog, "1459", 3, "8–10", "2 min"),
                     item(catalog, "0198", 3, "10–12", "90 s"),
@@ -122,7 +122,7 @@ object CustomPlanFixtures {
                 ),
             ),
             CustomDay(
-                "Uforca3", "Treino C",
+                "Uforca3", "Workout C",
                 listOf(
                     item(catalog, "0314", 3, "8–10", "90 s"),
                     item(catalog, "1760", 3, "10–12", "90 s"),

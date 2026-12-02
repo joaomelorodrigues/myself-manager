@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
-/** A page above the start page ("As minhas tarefas" and "Projetos"). */
+/** A page above the start page ("My tasks" and "Projects"). */
 sealed interface TasksPage {
     /** Names the page's saved scroll positions. */
     val key: String
@@ -33,7 +33,7 @@ sealed interface TasksPage {
     }
 }
 
-/** The "Nova tarefa" sheet. */
+/** The "New task" sheet. */
 data class QuickAdd(
     val name: String = "",
     val due: String? = null,
@@ -55,7 +55,7 @@ data class TasksUi(
     val collapsed: Set<String> = emptySet(),
     val query: String = "",
     val quickAdd: QuickAdd? = null,
-    /** A short confirmation ("Tarefa criada."). */
+    /** A short confirmation ("Task created."). */
     val note: String? = null,
     /** The open task came from Today: closing it goes back there. */
     val fromHome: Boolean = false,
@@ -233,7 +233,7 @@ class TasksViewModel(
             createdOn = today().toString(),
         )
         change { TaskEdits.add(it, task) }
-        _ui.update { it.copy(quickAdd = null, note = "Tarefa criada.") }
+        _ui.update { it.copy(quickAdd = null, note = "Task created.") }
     }
 
     // ------------------------------------------------------------------ Tasks
@@ -261,7 +261,7 @@ class TasksViewModel(
 
     override fun delete(id: String) {
         change { TaskEdits.delete(it, id) }
-        _ui.update { it.copy(note = "Tarefa apagada.") }
+        _ui.update { it.copy(note = "Task deleted.") }
     }
 
     override fun addSubtask(id: String, name: String) = change { TaskEdits.addSubtask(it, id, Subtask(randomUuid(), name)) }
@@ -294,7 +294,7 @@ class TasksViewModel(
             val gone = state.stack.filter { page ->
                 page == TasksPage.OpenProject(id) || (page is TasksPage.OpenTask && state.tasks.none { it.id == page.id })
             }
-            state.copy(stack = state.stack - gone.toSet(), note = "Projeto apagado.")
+            state.copy(stack = state.stack - gone.toSet(), note = "Project deleted.")
         }
     }
 

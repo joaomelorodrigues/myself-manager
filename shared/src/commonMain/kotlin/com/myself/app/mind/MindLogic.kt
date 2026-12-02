@@ -1,7 +1,7 @@
 package com.myself.app.mind
 
 import com.myself.app.export.LisbonTime
-import com.myself.app.platform.formatFixedPt
+import com.myself.app.platform.formatFixed
 import com.myself.app.platform.stripAccents
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +18,7 @@ internal object MindPace {
     private val steps = MutableSharedFlow<Int>(replay = 1, extraBufferCapacity = 8)
 
     /**
-     * True while the "Sair do exercício?" dialog is open or the app is not on screen.
+     * True while the "Leave the exercise?" dialog is open or the app is not on screen.
      * Every game clock goes through [hold], so a round cannot finish (and be saved) behind the dialog.
      */
     val paused = MutableStateFlow(false)
@@ -174,11 +174,11 @@ fun chartScoreLabel(shown: Float, scores: List<Float>): String {
     val floor = (scores.minOrNull() ?: 0f).coerceAtMost(0f)
     val pad = if (floor < 0f) 1f else 0f
     val original = shown + floor - pad
-    return if (original % 1f == 0f) original.toInt().toString() else ptDecimal(original.toDouble())
+    return if (original % 1f == 0f) original.toInt().toString() else oneDecimal(original.toDouble())
 }
 
-/** One decimal with a comma, as written in Portugal. */
-fun ptDecimal(value: Double): String = formatFixedPt(value, 1)
+/** One decimal place, with a point: "1.5". */
+fun oneDecimal(value: Double): String = formatFixed(value, 1)
 
 /** Mean of the slow condition minus the fast one. Null when either side has no correct answers yet. */
 fun reactionCost(slow: List<Long>, fast: List<Long>): Double? {
@@ -188,7 +188,7 @@ fun reactionCost(slow: List<Long>, fast: List<Long>): Double? {
 
 /**
  * Cowan's K for single-probe change detection: set size × (hit rate − false-alarm rate).
- * Hits are "Mudou" on a changed trial; false alarms are "Mudou" on an unchanged one.
+ * Hits are "Changed" on a changed trial; false alarms are "Changed" on an unchanged one.
  */
 fun cowanK(setSize: Int, hits: Int, changeTrials: Int, falseAlarms: Int, sameTrials: Int): Double {
     val hitRate = if (changeTrials == 0) 0.0 else hits.toDouble() / changeTrials

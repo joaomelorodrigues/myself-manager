@@ -70,18 +70,18 @@ class ReminderPlanTest {
     fun mealNoticeLeadsAndSkipsAClusterAlreadyDue() {
         val now = LocalDateTime(2026, 11, 9, 10, 0)
         val slots = listOf(
-            MealSlot(LocalDateTime(2026, 11, 9, 13, 0), "Almoço"),
-            MealSlot(LocalDateTime(2026, 11, 9, 13, 8), "Lanche"),
-            MealSlot(LocalDateTime(2026, 11, 9, 16, 30), "Jantar"),
+            MealSlot(LocalDateTime(2026, 11, 9, 13, 0), "Lunch"),
+            MealSlot(LocalDateTime(2026, 11, 9, 13, 8), "Snack"),
+            MealSlot(LocalDateTime(2026, 11, 9, 16, 30), "Dinner"),
         )
         val notice = nextMealNotice(slots, now, 15)
-        assertEquals("Próximas refeições", notice?.title)
-        assertEquals("Almoço às 13:00 · Lanche às 13:08", notice?.body)
+        assertEquals("Next meals", notice?.title)
+        assertEquals("Lunch at 13:00 · Snack at 13:08", notice?.body)
         assertEquals(12, notice?.at?.hour)
         assertEquals(45, notice?.at?.minute)
         val later = LocalDateTime(2026, 11, 9, 12, 50)
         val next = nextMealNotice(slots, later, 15)
-        assertEquals("Jantar às 16:30", next?.title)
+        assertEquals("Dinner at 16:30", next?.title)
     }
 
     @Test
@@ -95,7 +95,7 @@ class ReminderPlanTest {
         assertEquals(30, note?.at?.minute)
         assertEquals("16:8 · 12:00–20:00", note?.body)
         val open = nextWindowAlert(now, listOf(tomorrow), closing = false)
-        assertEquals("Janela 16:8 abre às 12:00", open?.title)
+        assertEquals("16:8 window opens at 12:00", open?.title)
         assertEquals(10, open?.at?.day)
         assertEquals(11, open?.at?.hour)
         assertEquals(55, open?.at?.minute)
@@ -103,8 +103,8 @@ class ReminderPlanTest {
 
     @Test
     fun workoutCopyNamesTheSession() {
-        val (title, body) = workoutCopy("Corpo inteiro 12 semanas", "Treino A", afternoon = true)
-        assertEquals("Treino daqui a pouco", title)
-        assertEquals("Corpo inteiro 12 semanas · Treino A", body)
+        val (title, body) = workoutCopy("Full body 12 weeks", "Workout A", afternoon = true)
+        assertEquals("Workout soon", title)
+        assertEquals("Full body 12 weeks · Workout A", body)
     }
 }

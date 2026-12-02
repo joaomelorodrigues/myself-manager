@@ -118,12 +118,12 @@ class NoPlanTest {
     fun aDamagedFileIsReadAsNoFile() {
         val root = withPlan()
         val store = WorkoutStore(root)
-        (root / "workout-active.json").writeText("{ não é json")
+        (root / "workout-active.json").writeText("{ not json")
         assertEquals(MINE, store.readActive(today)?.planId)
         // Without a plan of yours, a damaged file is no plan.
         val bare = useFakeFileSystem()
         CustomPlanRegistry.clear()
-        (bare / "workout-active.json").writeText("{ não é json")
+        (bare / "workout-active.json").writeText("{ not json")
         assertNull(WorkoutStore(bare).readActive(today))
     }
 
@@ -172,7 +172,7 @@ class NoPlanTest {
         val now = LocalDateTime(LocalDate(2026, 11, 16), LocalTime(9, 0))
         assertNull(nextTrainingReminder(null, now, 18, 0))
         // An id the app does not know, or a ready-made plan: no reminder either.
-        assertNull(nextTrainingReminder(ActivePlan("plano-x", "2026-11-09"), now, 18, 0))
+        assertNull(nextTrainingReminder(ActivePlan("plan-x", "2026-11-09"), now, 18, 0))
         withPlan()
         val mine = nextTrainingReminder(ActivePlan(MINE, "2026-11-09"), now, 18, 0)
         assertNotNull(mine)
@@ -184,7 +184,7 @@ class NoPlanTest {
     fun withoutAPlanTheWeekShowsOnlyWhatWasDone() {
         val monday = LocalDate(2026, 11, 9)
         val strip = weekStrip(monday.plusDays(2), listOf(workout("2026-11-10", GYM_PLAN_ID)), hasPlan = false)
-        assertEquals(listOf("sem treino", "feito", "sem treino", "sem treino", "sem treino", "sem treino", "sem treino"), strip.map { it.state })
+        assertEquals(listOf("no workout", "done", "no workout", "no workout", "no workout", "no workout", "no workout"), strip.map { it.state })
         val cells = trainedCalendar(listOf(workout("2026-11-10", GYM_PLAN_ID), workout("2026-11-10", GYM_PLAN_ID, day = "GB")))
         assertEquals(listOf(LocalDate(2026, 11, 10)), cells.map { it.date })
         assertTrue(cells.all { it.mark == DayMark.DONE })

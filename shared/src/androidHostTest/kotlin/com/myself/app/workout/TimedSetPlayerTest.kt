@@ -77,24 +77,24 @@ class TimedSetPlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Polichinelos").assertExists()
+        rule.onNodeWithText("Jumping jacks").assertExists()
         rule.onNodeWithTag("gif-credit").assertExists()
-        rule.onNodeWithText("5 × 30 s · descanso 30 s").assertExists()
-        rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        rule.onNodeWithContentDescription("Começar série 2, 30 segundos").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("5 × 30 s · rest 30 s").assertExists()
+        rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        rule.onNodeWithContentDescription("Start set 2, 30 seconds").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertEquals(2 to 1, started)
         rule.onNodeWithTag("work-bar").assertExists()
         rule.onNodeWithText("0:30").assertExists()
-        rule.onNodeWithText("A contar").assertExists()
+        rule.onNodeWithText("Counting").assertExists()
 
         state = state.copy(work = state.work!!.copy(left = 12))
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onNodeWithText("0:12").assertExists()
 
-        rule.onNodeWithContentDescription("Marcar série 1").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Tick set 1").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(2 to 0, toggled)
     }
 
@@ -124,10 +124,10 @@ class TimedSetPlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Bicicleta estática").assertExists()
+        rule.onNodeWithText("Stationary bike").assertExists()
         rule.onNodeWithText("5 min").assertExists()
-        rule.onNodeWithContentDescription("Começar série 1, 5 minutos").assertExists()
-        assertTrue(rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithContentDescription("Start set 1, 5 minutes").assertExists()
+        assertTrue(rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -157,10 +157,10 @@ class TimedSetPlayerTest {
                 )
             }
         }
-        rule.onNodeWithText("Flexão").assertExists()
-        rule.onNodeWithText("3 × 8–12 · descanso 75 s").assertExists()
-        assertTrue(rule.onAllNodesWithContentDescription("Mais kg").fetchSemanticsNodes().isEmpty())
-        assertEquals(3, rule.onAllNodesWithContentDescription("Mais reps").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Push-up").assertExists()
+        rule.onNodeWithText("3 × 8–12 · rest 75 s").assertExists()
+        assertTrue(rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().isEmpty())
+        assertEquals(3, rule.onAllNodesWithContentDescription("Increase reps").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -169,13 +169,13 @@ class TimedSetPlayerTest {
         // A plan of yours with intervals: the third exercise is done against the clock.
         val plan = CustomPlan(
             id = "my-intervals",
-            name = "Intervalos",
+            name = "Intervals",
             days = listOf(
-                CustomDay("UF", "Força", listOf(CustomItem("0043", "Agachamento"))),
+                CustomDay("UF", "Strength", listOf(CustomItem("0043", "Squat"))),
                 CustomDay(
-                    "UI", "Cardio e core",
+                    "UI", "Cardio and core",
                     listOf(
-                        CustomItem("1001", "Aquecimento", sets = 1, reps = "5 min", rest = "—"),
+                        CustomItem("1001", "Warm-up", sets = 1, reps = "5 min", rest = "—"),
                         CustomItem("1002", "Walk out", sets = 2, reps = "8", rest = "30 s"),
                         CustomItem("3220", "Jumping jacks", sets = 3, reps = "30 s", rest = "30 s"),
                     ),

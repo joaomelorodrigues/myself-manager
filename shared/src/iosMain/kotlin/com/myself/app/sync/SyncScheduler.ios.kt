@@ -114,7 +114,7 @@ actual object SyncScheduler {
     }
 
     /**
-     * One sync, then the same "O NAS precisa de ti" notice as Android's `SyncWorker`:
+     * One sync, then the same "The NAS needs you" notice as Android's `SyncWorker`:
      * only when a new NAS problem appeared during this run. A run that failed because
      * the iPhone got locked is not a NAS problem, so it stays quiet.
      */
@@ -127,8 +127,8 @@ actual object SyncScheduler {
             Notifier.show(
                 context,
                 NAS_ALERT_ID,
-                "O NAS precisa de ti",
-                "$after Abre Definições para resolver.",
+                "The NAS needs you",
+                "$after Open Settings to fix it.",
                 openWorkout = false,
                 channel = NoticeChannel.NAS,
             )

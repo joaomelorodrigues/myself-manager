@@ -46,8 +46,8 @@ class ListsStore(root: Path) {
 }
 
 /**
- * The TMDB key, when the person pasted one: films and series are then searched there, with
- * Portuguese titles. It stays on the phone and out of the backup.
+ * The TMDB key, when the person pasted one: films and series are then searched there. It stays on
+ * the phone and out of the backup.
  */
 object ListsPrefs {
     private const val FILE = "lists"

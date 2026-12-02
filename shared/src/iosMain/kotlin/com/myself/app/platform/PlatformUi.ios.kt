@@ -81,7 +81,7 @@ actual fun rememberDocumentSaver(mimeType: String, onResult: (Result<Unit>?) -> 
                 val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + name)
                 val bytes = content()
                 val ok = bytes.toNSData().writeToURL(url, atomically = true)
-                if (!ok) error("Não consegui preparar o ficheiro.")
+                if (!ok) error("Couldn't prepare the file.")
                 url
             }
             val url = written.getOrElse {
@@ -120,7 +120,7 @@ actual fun rememberDocumentOpener(mimeTypes: List<String>, onResult: (Result<Byt
                             runCatching {
                                 val access = url.startAccessingSecurityScopedResource()
                                 try {
-                                    NSData.dataWithContentsOfURL(url)?.toByteArray() ?: error("Não consegui ler o ficheiro.")
+                                    NSData.dataWithContentsOfURL(url)?.toByteArray() ?: error("Couldn't read the file.")
                                 } finally {
                                     if (access) url.stopAccessingSecurityScopedResource()
                                 }

@@ -34,7 +34,7 @@ class ListsFlowTest {
 
     @Before
     fun setUp() {
-        (app.filesPath / "listas").deleteRecursively()
+        (app.filesPath / "lists").deleteRecursively()
     }
 
     private fun model(): ListsViewModel {
@@ -45,7 +45,7 @@ class ListsFlowTest {
         )
         var next = 0
         return ListsViewModel(app, sources, today = { "2026-12-01" }, newId = { "id${next++}" }).also { model ->
-            model.createList("Filmes", ListKind.FILMS, color = 0)
+            model.createList("Films", ListKind.FILMS, color = 0)
             model.open(model.ui.value.lists.single().id)
         }
     }
@@ -71,8 +71,8 @@ class ListsFlowTest {
     @Test
     fun wordsTypedIntoACollectionSayTheyHaveNoRecord() {
         val model = model()
-        model.addText("Aquele filme que a Rita disse")
-        assertEquals("«Aquele filme que a Rita disse» adicionado sem ficha.", model.ui.value.note)
+        model.addText("That film Rita mentioned")
+        assertEquals("“That film Rita mentioned” added without details.", model.ui.value.note)
         assertNull(model.ui.value.items.single().record)
     }
 

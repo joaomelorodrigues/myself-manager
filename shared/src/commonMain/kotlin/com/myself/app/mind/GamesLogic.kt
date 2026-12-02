@@ -33,33 +33,33 @@ data class Game(
 
 val GAMES: List<Game> = listOf(
     Game(
-        "game-tone", "Tom certo",
-        "Memoriza uma cor e refá-la de cabeça.",
-        "Fixa a cor enquanto está no ecrã. Depois acerta o tom com os controlos: quanto mais perto, mais pontos.",
+        "game-tone", "True colour",
+        "Memorise a colour and make it again from memory.",
+        "Study the colour while it is on screen. Then match it with the sliders: the closer you get, the more points.",
         lives = null, rounds = 5,
     ),
     Game(
-        "game-odd-one-out", "O intruso",
-        "Um quadrado não é igual aos outros.",
-        "Toca no quadrado diferente antes de a barra acabar. A cada nível há mais quadrados e a diferença encolhe.",
+        "game-odd-one-out", "Odd one out",
+        "One square is not like the others.",
+        "Tap the square that is different before the bar runs out. Each level has more squares and a smaller difference.",
         lives = 3, rounds = null,
     ),
     Game(
-        "game-rain", "Chuva de pontos",
-        "Os pontos caem um a um. Quantos foram?",
-        "Conta os pontos à medida que caem e escolhe o total. Cada nível é mais rápido e as opções ficam mais próximas.",
+        "game-rain", "Dot rain",
+        "Dots fall one by one. How many were there?",
+        "Count the dots as they fall and pick the total. Each level is faster and the options get closer together.",
         lives = 3, rounds = null,
     ),
     Game(
-        "game-echo", "Eco",
-        "As teclas acendem por ordem. Repete-as.",
-        "Vê as teclas a acender e toca nelas pela mesma ordem. Cada acerto junta mais uma à cadeia.",
+        "game-echo", "Echo",
+        "The keys light up in order. Repeat them.",
+        "Watch the keys light up and tap them in the same order. Each success adds one more to the chain.",
         lives = 3, rounds = null,
     ),
     Game(
-        "game-clock-hand", "Ponteiro",
-        "Fixa uma inclinação e devolve-a de memória.",
-        "Vês um ponteiro inclinado durante uns segundos. Depois roda-o até ao mesmo ângulo.",
+        "game-clock-hand", "Clock hand",
+        "Memorise a tilt and set it again from memory.",
+        "You see a tilted hand for a few seconds. Then turn it to the same angle.",
         lives = null, rounds = 5,
     ),
 )
@@ -158,39 +158,39 @@ fun GameBest?.updatedWith(outcome: GameOutcome): GameBest {
     )
 }
 
-/** "Novo recorde!" when the old best is beaten, "Primeiro recorde!" on a first scoring game, else null. */
+/** "New record!" when the old best is beaten, "First record!" on a first scoring game, else null. */
 fun recordLabel(best: GameBest?, points: Int): String? = when {
     points <= 0 -> null
-    best == null || best.plays == 0 -> "Primeiro recorde!"
-    points > best.points -> "Novo recorde!"
+    best == null || best.plays == 0 -> "First record!"
+    points > best.points -> "New record!"
     else -> null
 }
 
-/** One line for the attempt history, e.g. "1 240 pontos · série 6 · nível 7". */
+/** One line for the attempt history, e.g. "1,240 points · streak 6 · level 7". */
 fun gameDetail(outcome: GameOutcome): String = buildString {
-    append(ptPoints(outcome.points))
-    append(if (outcome.points == 1) " ponto" else " pontos")
-    append(" · série ${outcome.bestStreak}")
-    append(" · nível ${outcome.level}")
-    outcome.accuracy?.let { append(" · $it %") }
+    append(formatPoints(outcome.points))
+    append(if (outcome.points == 1) " point" else " points")
+    append(" · streak ${outcome.bestStreak}")
+    append(" · level ${outcome.level}")
+    outcome.accuracy?.let { append(" · $it%") }
 }
 
 /** Headline on the results card (a record gets its own badge on top). */
 fun resultsTitle(outcome: GameOutcome): String = when {
     outcome.accuracy != null -> when {
-        outcome.accuracy >= 90 -> "Precisão de relojoeiro."
-        outcome.accuracy >= 75 -> "Bela pontaria."
-        outcome.accuracy >= 50 -> "Bom aquecimento."
-        else -> "Amanhã há mais."
+        outcome.accuracy >= 90 -> "Watchmaker's precision."
+        outcome.accuracy >= 75 -> "Nice aim."
+        outcome.accuracy >= 50 -> "Good warm-up."
+        else -> "More tomorrow."
     }
-    outcome.level >= 10 -> "Que corrida."
-    outcome.level >= 5 -> "Boa partida."
-    else -> "Bom aquecimento."
+    outcome.level >= 10 -> "What a run."
+    outcome.level >= 5 -> "Good game."
+    else -> "Good warm-up."
 }
 
-/** Thousands with a narrow no-break space, as elsewhere in the app. */
-fun ptPoints(value: Int): String {
-    val digits = abs(value).toString().reversed().chunked(3).joinToString(" ").reversed()
+/** Thousands with a comma: "1,240". */
+fun formatPoints(value: Int): String {
+    val digits = abs(value).toString().reversed().chunked(3).joinToString(",").reversed()
     return if (value < 0) "-$digits" else digits
 }
 
@@ -203,31 +203,31 @@ enum class Tone { TOP, GOOD, OK, MISS }
 data class Verdict(val text: String, val tone: Tone)
 
 fun accuracyVerdict(accuracy: Int): Verdict = when {
-    accuracy >= 97 -> Verdict("Na mouche.", Tone.TOP)
-    accuracy >= 90 -> Verdict("Cirúrgico.", Tone.TOP)
-    accuracy >= 80 -> Verdict("Olho de lince.", Tone.GOOD)
-    accuracy >= 65 -> Verdict("Bem perto.", Tone.OK)
-    accuracy >= 50 -> Verdict("Quase.", Tone.OK)
-    accuracy >= 25 -> Verdict("Desviaste-te.", Tone.MISS)
-    else -> Verdict("Noutra freguesia.", Tone.MISS)
+    accuracy >= 97 -> Verdict("Bullseye.", Tone.TOP)
+    accuracy >= 90 -> Verdict("Surgical.", Tone.TOP)
+    accuracy >= 80 -> Verdict("Eagle eye.", Tone.GOOD)
+    accuracy >= 65 -> Verdict("Very close.", Tone.OK)
+    accuracy >= 50 -> Verdict("Almost.", Tone.OK)
+    accuracy >= 25 -> Verdict("Off target.", Tone.MISS)
+    else -> Verdict("Miles off.", Tone.MISS)
 }
 
-private val HIT_WORDS = listOf("Certeiro.", "Apanhado.", "Isso mesmo.", "Bem visto.")
+private val HIT_WORDS = listOf("Spot on.", "Got it.", "That's it.", "Well spotted.")
 
 /** [timeLeft] is the share of the time bar still left (0–1), null for untimed rounds; [streak] is after the hit. */
 fun hitVerdict(timeLeft: Float?, streak: Int, round: Int): Verdict = when {
-    streak >= 5 && streak % 5 == 0 -> Verdict("Imparável.", Tone.TOP)
-    timeLeft != null && timeLeft >= 0.7f -> Verdict("Relâmpago.", Tone.TOP)
+    streak >= 5 && streak % 5 == 0 -> Verdict("Unstoppable.", Tone.TOP)
+    timeLeft != null && timeLeft >= 0.7f -> Verdict("Lightning.", Tone.TOP)
     else -> Verdict(HIT_WORDS[round.mod(HIT_WORDS.size)], Tone.GOOD)
 }
 
 enum class Miss { WRONG, CLOSE, TIMEOUT, ORDER }
 
 fun missVerdict(miss: Miss): Verdict = when (miss) {
-    Miss.WRONG -> Verdict("Não era esse.", Tone.MISS)
-    Miss.CLOSE -> Verdict("Por um triz.", Tone.MISS)
-    Miss.TIMEOUT -> Verdict("O tempo voou.", Tone.MISS)
-    Miss.ORDER -> Verdict("Trocaste a ordem.", Tone.MISS)
+    Miss.WRONG -> Verdict("Not that one.", Tone.MISS)
+    Miss.CLOSE -> Verdict("So close.", Tone.MISS)
+    Miss.TIMEOUT -> Verdict("Time's up.", Tone.MISS)
+    Miss.ORDER -> Verdict("Wrong order.", Tone.MISS)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -340,34 +340,34 @@ fun deltaE(a: Hsv, b: Hsv): Double = deltaE00(a.toLab(), b.toLab())
 fun colourAccuracy(target: Hsv, guess: Hsv): Int = (100 - 4 * deltaE(target, guess)).roundToInt().coerceIn(0, 100)
 
 // ---------------------------------------------------------------------------------------------
-// Tom certo
+// True colour
 // ---------------------------------------------------------------------------------------------
 
 enum class Dial { HUE, SAT, VAL }
 
-data class TomRound(val level: Int, val target: Hsv, val start: Hsv, val dials: List<Dial>, val memorizeMs: Long)
+data class ToneRound(val level: Int, val target: Hsv, val start: Hsv, val dials: List<Dial>, val memorizeMs: Long)
 
 /** Level 1–2: hue only. Level 3: hue and intensity. Level 4+: hue, intensity and brightness. Less time to look as it goes. */
-fun tomDials(level: Int): List<Dial> = when {
+fun toneDials(level: Int): List<Dial> = when {
     level <= 2 -> listOf(Dial.HUE)
     level == 3 -> listOf(Dial.HUE, Dial.SAT)
     else -> listOf(Dial.HUE, Dial.SAT, Dial.VAL)
 }
 
-fun tomMemorizeMs(level: Int): Long = when (level) {
+fun toneMemorizeMs(level: Int): Long = when (level) {
     1 -> 3000L
     2, 3 -> 2500L
     4 -> 2000L
     else -> 1500L
 }
 
-fun tomRound(level: Int, random: Random): TomRound {
+fun toneRound(level: Int, random: Random): ToneRound {
     val target = Hsv(
         h = random.nextFloat() * 360f,
         s = 0.45f + random.nextFloat() * 0.45f,
         v = 0.55f + random.nextFloat() * 0.4f,
     )
-    val dials = tomDials(level)
+    val dials = toneDials(level)
     val shift = 60f + random.nextFloat() * 240f
     val s = if (Dial.SAT in dials) {
         if (target.s > 0.67f) 0.25f + random.nextFloat() * 0.15f else 0.8f + random.nextFloat() * 0.15f
@@ -375,7 +375,7 @@ fun tomRound(level: Int, random: Random): TomRound {
     val v = if (Dial.VAL in dials) {
         if (target.v > 0.75f) 0.4f + random.nextFloat() * 0.15f else 0.85f + random.nextFloat() * 0.12f
     } else target.v
-    return TomRound(level, target, Hsv((target.h + shift) % 360f, s, v), dials, tomMemorizeMs(level))
+    return ToneRound(level, target, Hsv((target.h + shift) % 360f, s, v), dials, toneMemorizeMs(level))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -527,23 +527,23 @@ fun rainRound(level: Int, random: Random): RainRound {
 fun rainPoints(level: Int): Int = 10 + 5 * level
 
 // ---------------------------------------------------------------------------------------------
-// Eco
+// Echo
 // ---------------------------------------------------------------------------------------------
 
-fun ecoPads(level: Int): Int = when {
+fun echoPads(level: Int): Int = when {
     level <= 3 -> 4
     level <= 7 -> 6
     else -> 9
 }
 
-fun ecoLength(level: Int): Int = level + 2
+fun echoLength(level: Int): Int = level + 2
 
-fun ecoOnMs(level: Int): Long = max(240, 560 - 30 * (level - 1)).toLong()
+fun echoOnMs(level: Int): Long = max(240, 560 - 30 * (level - 1)).toLong()
 
-fun ecoGapMs(level: Int): Long = max(100, 220 - 12 * (level - 1)).toLong()
+fun echoGapMs(level: Int): Long = max(100, 220 - 12 * (level - 1)).toLong()
 
 /** A chain over [pads] keys that never lights the same key twice in a row. */
-fun ecoChain(length: Int, pads: Int, random: Random): List<Int> {
+fun echoChain(length: Int, pads: Int, random: Random): List<Int> {
     val chain = mutableListOf<Int>()
     while (chain.size < length) {
         val next = random.nextInt(pads)
@@ -552,7 +552,7 @@ fun ecoChain(length: Int, pads: Int, random: Random): List<Int> {
     return chain
 }
 
-fun ecoPoints(length: Int): Int = 10 * length
+fun echoPoints(length: Int): Int = 10 * length
 
 // ---------------------------------------------------------------------------------------------
 // Clock hand

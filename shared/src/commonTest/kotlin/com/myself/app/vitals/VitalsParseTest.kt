@@ -8,7 +8,7 @@ import com.myself.app.export.decodeHealthDay
 
 class VitalsParseTest {
     @Test
-    fun foodLogUsesPortugueseMealsAndSurvivesMissingFields() {
+    fun foodLogNamesMealsAndSurvivesMissingFields() {
         val parsed = parseFoodLog(
             """
             {"date":"2026-10-22","timezone":"Europe/Lisbon","source":"log",
@@ -23,9 +23,9 @@ class VitalsParseTest {
         )
         assertEquals(809, parsed.kcal)
         assertEquals(36.0, parsed.proteinG!!, 0.01)
-        assertEquals("Almoço", parsed.meals[0].meal)
+        assertEquals("Lunch", parsed.meals[0].meal)
         assertEquals("14:45", parsed.meals[0].time)
-        assertEquals("Lanche", parsed.meals[1].meal)
+        assertEquals("Snack", parsed.meals[1].meal)
         assertEquals(null, parsed.meals[1].kcal)
         assertEquals(FoodView(), parseFoodLog("{"))
     }
@@ -42,9 +42,9 @@ class VitalsParseTest {
         assertEquals(62.0, vitalsFromHealth(decodeHealthDay(healthJson(86.0)), manualHrv = 62.0).heart.hrvMs!!, 0.01)
         assertTrue(vitalsFromHealth(decodeHealthDay(healthJson(86.0)), 62.0).heart.hrvManual)
         assertFalse(vitalsFromHealth(decodeHealthDay(healthJson(97.0))).heart.spo2Dip)
-        assertEquals("23:48 · 18 min depois das 23:30", bedtimeNote("23:48"))
-        assertEquals("Pequeno-almoço", mealLabel("breakfast"))
-        assertEquals("Jantar", mealLabel("dinner"))
+        assertEquals("23:48 · 18 min after 23:30", bedtimeNote("23:48"))
+        assertEquals("Breakfast", mealLabel("breakfast"))
+        assertEquals("Dinner", mealLabel("dinner"))
         assertTrue(decodeHealthDay(healthJson(97.0)).worthKeeping())
     }
 

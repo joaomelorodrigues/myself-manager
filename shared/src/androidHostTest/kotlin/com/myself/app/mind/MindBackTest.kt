@@ -36,22 +36,22 @@ class MindBackTest {
     @Test
     fun backArrowLeavesAnUnstartedExerciseWithoutAScore() {
         rule.setContent { HealthSyncTheme { MindScreen(onClose = {}) } }
-        rule.onNodeWithText("Campo visual").performScrollTo().performClick()
-        rule.onNodeWithContentDescription("Fechar").performClick()
-        rule.onNodeWithText("Começar").assertExists()
-        rule.onNodeWithText("limiar").assertDoesNotExist()
+        rule.onNodeWithText("Visual field").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Close").performClick()
+        rule.onNodeWithText("Start").assertExists()
+        rule.onNodeWithText("threshold").assertDoesNotExist()
     }
 
     @Test
     fun systemBackDuringARunAsksBeforeLeaving() {
         rule.setContent { HealthSyncTheme { MindScreen(onClose = {}) } }
-        rule.onNodeWithText("Campo visual").performScrollTo().performClick()
-        rule.onNodeWithText("Começar").performClick()
+        rule.onNodeWithText("Visual field").performScrollTo().performClick()
+        rule.onNodeWithText("Start").performClick()
         rule.waitForIdle()
         rule.activity.onBackPressedDispatcher.onBackPressed()
-        rule.onNodeWithText("Sair do exercício?").assertExists()
-        rule.onNodeWithText("Sair").performClick()
-        rule.onNodeWithText("Começar").assertExists()
-        rule.onNodeWithText("limiar").assertDoesNotExist()
+        rule.onNodeWithText("Leave the exercise?").assertExists()
+        rule.onNodeWithText("Leave").performClick()
+        rule.onNodeWithText("Start").assertExists()
+        rule.onNodeWithText("threshold").assertDoesNotExist()
     }
 }

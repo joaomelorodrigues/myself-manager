@@ -11,26 +11,26 @@ class WearProtocolTest {
             generatedAt = "2026-11-25T18:00:00+00:00",
             date = "2026-11-25",
             planId = "my-1",
-            planName = "O meu plano",
+            planName = "My plan",
             week = 3,
             suggestedDay = "U1",
             doneToday = listOf("U2"),
             days = listOf(
                 WearDay(
                     id = "U1",
-                    label = "Treino A",
+                    label = "Workout A",
                     minutes = 55,
                     exercises = listOf(
                         WearExercise(
                             id = "0025",
-                            name = "Supino com barra",
+                            name = "Bench press",
                             reps = "8–10",
                             rest = "2 min",
                             restSeconds = 120,
                             sets = listOf(WearSet(kg = 60.0, reps = 10), WearSet(kg = 60.0, reps = 9)),
-                            hint = "Mantém 60 kg e soma reps.",
+                            hint = "Stay at 60 kg and add reps.",
                         ),
-                        WearExercise(id = "0001", name = "Prancha", reps = "30 s por lado", timedSeconds = 60, sides = 2, load = false),
+                        WearExercise(id = "0001", name = "Plank", reps = "30 s per side", timedSeconds = 60, sides = 2, load = false),
                     ),
                 ),
             ),
@@ -44,11 +44,11 @@ class WearProtocolTest {
             date = "2026-11-25",
             day = "U1",
             planId = "my-1",
-            planName = "O meu plano",
+            planName = "My plan",
             week = 3,
             startedAt = "2026-11-25T18:00:00+00:00",
             finishedAt = "2026-11-25T18:52:10+00:00",
-            exercises = listOf(WearLogged("0025", "Supino com barra", "barbell bench press", listOf(WearSet(60.0, 10, done = true)))),
+            exercises = listOf(WearLogged("0025", "Bench press", "barbell bench press", listOf(WearSet(60.0, 10, done = true)))),
         )
         assertEquals(session, WearJson.decodeSession(WearJson.encodeSession(session)))
     }
