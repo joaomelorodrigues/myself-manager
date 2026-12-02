@@ -267,8 +267,9 @@ private fun NoticeGroup(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** A switch with its title and a line under it, and a hairline below. */
 @Composable
-private fun NoticeRow(
+internal fun NoticeRow(
     title: String,
     subtitle: String,
     checked: Boolean,

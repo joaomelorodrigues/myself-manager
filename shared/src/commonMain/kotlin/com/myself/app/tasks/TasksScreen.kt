@@ -58,6 +58,11 @@ import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.Toast
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.LingerEffects
+import com.myself.app.ui.theme.GroupSlice
+import com.myself.app.ui.theme.GroupHeader
+import com.myself.app.ui.theme.AddFab
+import com.myself.app.ui.theme.NameColorDialog
 
 /** The Tasks model: one for the whole app, so Today and Tasks show the same tasks. */
 @Composable
@@ -162,8 +167,9 @@ private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClos
         }
     }
     if (newProject) {
-        ProjectDialog(
+        NameColorDialog(
             title = "New project",
+            label = "Project name",
             confirm = "Create",
             initialColor = state.projects.size,
             onDismiss = { newProject = false },

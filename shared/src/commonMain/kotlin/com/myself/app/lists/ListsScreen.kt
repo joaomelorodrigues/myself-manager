@@ -74,10 +74,6 @@ import com.myself.app.resources.ic_movie
 import com.myself.app.resources.ic_sparkle
 import com.myself.app.resources.ic_tune
 import com.myself.app.resources.ic_tv
-import com.myself.app.tasks.AddFab
-import com.myself.app.tasks.PROJECT_COLORS
-import com.myself.app.tasks.PickChip
-import com.myself.app.tasks.projectColor
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.CloseButton
@@ -93,6 +89,10 @@ import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.Toast
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.SWATCHES
+import com.myself.app.ui.theme.swatchColor
+import com.myself.app.ui.theme.AddFab
+import com.myself.app.ui.theme.PickChip
 
 /** The pink of Lists in More. */
 val ListsTint = Color(0xFFF2A0C8)
@@ -173,7 +173,7 @@ fun kindIcon(kind: ListKind?): DrawableResource = when (kind) {
 @Composable
 internal fun ListTile(list: UserList, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(projectColor(list.color)),
+        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(swatchColor(list.color)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(kindIcon(list.listKind)), contentDescription = null, tint = Ink, modifier = Modifier.size(size * 0.5f))
@@ -254,7 +254,7 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
 /** One list on the start page: a collection shows its latest covers; a simple list its first open items. */
 @Composable
 private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
-    val color = projectColor(list.color)
+    val color = swatchColor(list.color)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(24.dp),
@@ -356,8 +356,8 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
             style = MaterialTheme.typography.bodySmall,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            PROJECT_COLORS.forEachIndexed { index, swatch ->
-                val on = index == color.mod(PROJECT_COLORS.size)
+            SWATCHES.forEachIndexed { index, swatch ->
+                val on = index == color.mod(SWATCHES.size)
                 Box(
                     Modifier
                         .size(32.dp)

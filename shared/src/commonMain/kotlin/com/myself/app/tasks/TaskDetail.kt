@@ -70,6 +70,9 @@ import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.swatchColor
+import com.myself.app.ui.theme.CheckCircle
+import com.myself.app.ui.theme.DeleteDialog
 
 @Composable
 internal fun NotFound(message: String, onBack: () -> Unit) {
@@ -156,7 +159,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                     label = "Project",
                     value = project?.name ?: "No project",
                     valueColor = if (project == null) TextTertiary else TextPrimary,
-                    dot = project?.let { projectColor(it.color) },
+                    dot = project?.let { swatchColor(it.color) },
                 ) { close ->
                     AppMenuItem("No project", onClick = {
                         close()

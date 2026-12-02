@@ -20,6 +20,27 @@ are replaced, so new code stays portable.
 Package names are the same as before the move (`com.myself.app.*`), so WorkManager
 job names, receivers, preference files and files on disk carry over on Android.
 
+## Modules
+
+A part of the app that can be turned off in **Settings → Modules** is a module: it implements
+`AppModule` (`com.myself.app.modules`) and is listed in `Modules.all`, the one place that names
+the modules. The app shell, Settings and the backup only go through that interface:
+
+| `AppModule` | What the app does with it |
+| --- | --- |
+| `id`, `title`, `summary`, `icon`, `tint` | Its row in More and its switch in Settings → Modules. Never change `id`: it keys the switch. |
+| `Screen(onClose)` | Its page, opened from More. |
+| `controller()` | Its live side (usually its view model, implementing `ModuleController`): `openStart` from More, `receiveShared` for **Share → Myself** when `takesShares`, `reload` after a backup import. Asked for whether the module is on or off, so an import reaches it either way. |
+| `moreNote()` | Its line in More once there is something to count. |
+| `hidesNavBar` | The bottom bar hides on its page (pages typed into all the time). |
+| `backup` | A `BackupSection`: its own top-level field of the backup, read, written and renamed (`oldKeys`, `upgrade`) by the module. Kept whether the module is on or off. |
+
+`ModuleSwitches` keeps which modules are off; every module is on until turned off. Pieces two
+modules share (grouped rows, the round tick, chips, the name-and-colour dialog) live in
+`ui/theme/ListParts.kt`, so a module does not import another. Lists is the first module; Tasks,
+Network, Mind, Health, Nutrition, Workout and the watch still go straight into `AppShell`, and the
+hooks they need (a card on Today, reminders, work during a sync) join `AppModule` with them.
+
 ## Checking that common code is really common
 
 `compileAndroidMain` builds common code for the JVM, so `String.format` and `java.*`

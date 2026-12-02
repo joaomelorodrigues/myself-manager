@@ -92,75 +92,9 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-
-/** What a project can be coloured with. A project stores the index. */
-val PROJECT_COLORS: List<Color> = listOf(
-    TaskStart,
-    Lime,
-    Lilac,
-    BodyStart,
-    FoodStart,
-    HeartStart,
-    Color(0xFFF2A0C8),
-    Color(0xFFFFAE70),
-)
-
-fun projectColor(index: Int): Color = PROJECT_COLORS[index.mod(PROJECT_COLORS.size)]
-
-/** How long a task just ticked stays in its list before it leaves for "Completed". */
-private const val LINGER_MS = 1100L
-
-/** Drops each id from [ids] a moment after it was added: the tick shows, then the task leaves the list. */
-@Composable
-internal fun LingerEffects(ids: SnapshotStateList<String>) {
-    ids.toList().forEach { id ->
-        key(id) {
-            LaunchedEffect(id) {
-                delay(LINGER_MS)
-                ids.remove(id)
-            }
-        }
-    }
-}
-
-/**
- * The round tick of a task: an outline with a faint check while open, filled in lime once done.
- * The touch target is 48dp whatever the [size] of the circle.
- */
-@Composable
-internal fun CheckCircle(
-    done: Boolean,
-    label: String,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 26.dp,
-) {
-    val fill by animateColorAsState(if (done) Lime else Color.Transparent, tween(160), label = "tick")
-    Box(
-        modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggle() })
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(fill)
-                .then(if (done) Modifier else Modifier.border(2.dp, TextTertiary, CircleShape)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painterResource(Res.drawable.ic_check),
-                contentDescription = null,
-                tint = if (done) Ink else TextTertiary,
-                modifier = Modifier.size(size * 0.58f),
-            )
-        }
-    }
-}
+import com.myself.app.ui.theme.swatchColor
+import com.myself.app.ui.theme.CheckCircle
+import com.myself.app.ui.theme.PickChip
 
 internal fun tickLabel(task: Task): String =
     if (task.done) "Reopen ${task.name.ifBlank { "task" }}" else "Complete ${task.name.ifBlank { "task" }}"
@@ -188,7 +122,7 @@ internal fun TaskMeta(task: Task, project: Project?, modifier: Modifier = Modifi
     if (project == null && task.subtasks.isEmpty() && priority == null && task.repeat == null) return
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (project != null) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(projectColor(project.color)))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(swatchColor(project.color)))
             Text(
                 project.name,
                 color = TextSecondary,
@@ -272,129 +206,14 @@ internal fun TaskRow(
     }
 }
 
-/** Rows of one group share a card: the first and last rows carry its rounded corners. */
-internal fun groupShape(index: Int, count: Int): Shape = when {
-    count <= 1 -> RoundedCornerShape(22.dp)
-    index == 0 -> RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    index == count - 1 -> RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
-    else -> RectangleShape
-}
-
-/** A row's slice of its group's card, with a hairline under every row but the last. */
-@Composable
-internal fun GroupSlice(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxWidth().clip(groupShape(index, count)).background(CardColor)) {
-        content()
-        if (index < count - 1) {
-            Box(Modifier.align(Alignment.BottomStart).padding(start = 52.dp).fillMaxWidth().height(1.dp).background(Hairline))
-        }
-    }
-}
-
-/** The title of a group or section: a caret, the name and how many tasks. A tap folds it. */
-@Composable
-internal fun GroupHeader(
-    title: String,
-    count: Int,
-    open: Boolean,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClickLabel = if (open) "Collapse $title" else "Expand $title", role = Role.Button, onClick = onToggle)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "›",
-                color = TextTertiary,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(20.dp).rotate(if (open) 90f else 0f),
-            )
-            Text(
-                title,
-                color = TextPrimary,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
-            )
-            Text(count.toString(), color = TextTertiary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
-        }
-        trailing?.invoke()
-    }
-}
-
-/** The lime pill that adds something, bottom-right of a list. */
-@Composable
-internal fun AddFab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
-        color = Lime,
-        shadowElevation = 8.dp,
-        modifier = modifier.height(56.dp),
-    ) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
-            Text(label, color = Ink, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
 /** The project's coloured square. */
 @Composable
 internal fun ProjectTile(color: Int, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     Box(
-        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(projectColor(color)),
+        modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(swatchColor(color)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(Res.drawable.ic_layers), contentDescription = null, tint = Ink, modifier = Modifier.size(size * 0.5f))
-    }
-}
-
-/** A choice in the "New task" sheet: lit once something is chosen. */
-@Composable
-internal fun PickChip(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    active: Boolean = false,
-    icon: DrawableResource? = null,
-    dot: Color? = null,
-) {
-    Surface(
-        onClick = onClick,
-        shape = ChipShape,
-        color = if (active) Lime.copy(alpha = 0.16f) else Color.Transparent,
-        border = BorderStroke(1.dp, if (active) Lime.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
-        modifier = modifier.heightIn(min = 44.dp),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (dot != null) Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-            if (icon != null) {
-                Icon(painterResource(icon), contentDescription = null, tint = if (active) Lime else TextSecondary, modifier = Modifier.size(18.dp))
-            }
-            Text(text, color = if (active) Lime else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
     }
 }
 
@@ -480,7 +299,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                             text = project?.name ?: "Project",
                             onClick = { projectMenu = true },
                             active = project != null,
-                            dot = project?.let { projectColor(it.color) },
+                            dot = project?.let { swatchColor(it.color) },
                             icon = if (project == null) Res.drawable.ic_layers else null,
                             modifier = Modifier.testTag("quick-add-project"),
                         )
@@ -520,55 +339,6 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
     }
 }
 
-/** A name and a colour, for a new project or to change one. */
-@Composable
-internal fun ProjectDialog(
-    title: String,
-    confirm: String,
-    initialName: String = "",
-    initialColor: Int = 0,
-    onDismiss: () -> Unit,
-    onConfirm: (String, Int) -> Unit,
-) {
-    var name by remember { mutableStateOf(initialName) }
-    var color by remember { mutableStateOf(initialColor) }
-    DismissDialog(
-        onDismiss = onDismiss,
-        title = title,
-        confirm = {
-            TextButton(onClick = { onConfirm(name, color) }, enabled = name.isNotBlank()) { Text(confirm) }
-        },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Project name") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().testTag("project-name"),
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PROJECT_COLORS.forEachIndexed { index, swatch ->
-                    val on = index == color.mod(PROJECT_COLORS.size)
-                    Box(
-                        Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .then(if (on) Modifier.border(2.dp, TextPrimary, CircleShape) else Modifier)
-                            .padding(4.dp)
-                            .clip(CircleShape)
-                            .background(swatch)
-                            .toggleable(value = on, role = Role.RadioButton, onValueChange = { color = index })
-                            .semantics { contentDescription = "Colour ${index + 1}" },
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** One line of text to name something (a section). */
 @Composable
 internal fun NameDialog(
@@ -595,19 +365,6 @@ internal fun NameDialog(
             keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onConfirm(name) }),
             modifier = Modifier.fillMaxWidth().testTag("name-field"),
         )
-    }
-}
-
-/** "Delete…?" with what goes, a coral confirm and "Cancel". */
-@Composable
-internal fun DeleteDialog(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    DismissDialog(
-        onDismiss = onDismiss,
-        title = title,
-        confirm = { TextButton(onClick = onConfirm) { Text("Delete", color = HeartStart) } },
-        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) {
-        Text(body, color = TextSecondary)
     }
 }
 

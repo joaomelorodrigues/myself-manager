@@ -67,14 +67,6 @@ import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_search
 import com.myself.app.resources.ic_sort
 import com.myself.app.resources.ic_star
-import com.myself.app.tasks.CheckCircle
-import com.myself.app.tasks.DeleteDialog
-import com.myself.app.tasks.GroupHeader
-import com.myself.app.tasks.GroupSlice
-import com.myself.app.tasks.LingerEffects
-import com.myself.app.tasks.PickChip
-import com.myself.app.tasks.ProjectDialog
-import com.myself.app.tasks.projectColor
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
@@ -91,6 +83,14 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.swatchColor
+import com.myself.app.ui.theme.LingerEffects
+import com.myself.app.ui.theme.CheckCircle
+import com.myself.app.ui.theme.GroupSlice
+import com.myself.app.ui.theme.GroupHeader
+import com.myself.app.ui.theme.PickChip
+import com.myself.app.ui.theme.NameColorDialog
+import com.myself.app.ui.theme.DeleteDialog
 
 /**
  * One list. On top, the one field: in a collection it searches the list's sites (a tap on a result
@@ -166,8 +166,9 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
         }
     }
     if (editing) {
-        ProjectDialog(
+        NameColorDialog(
             title = "Edit list",
+            label = "List name",
             confirm = "Save",
             initialName = list.name,
             initialColor = list.color,
@@ -287,7 +288,7 @@ private fun Collection(state: ListsUi, list: UserList, kind: ListKind, on: Lists
     }
     val filter = state.filter?.takeIf { kind.itemState(it) != null }
     val shown = collection(state.items, list, filter)
-    val tint = projectColor(list.color)
+    val tint = swatchColor(list.color)
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize().testTag("collection"),
@@ -407,7 +408,7 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
     val query = searchUi.query.trim()
     val kind = list.listKind
     val link = isLink(query)
-    val tint = projectColor(list.color)
+    val tint = swatchColor(list.color)
     LazyColumn(
         modifier.fillMaxSize().testTag("results"),
         contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
@@ -564,7 +565,7 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
     ) {
         itemsIndexed(open, key = { _, it -> it.id }) { index, item ->
             GroupSlice(index, open.size, Modifier.animateItem()) {
-                SimpleRow(item, projectColor(list.color), item.id in state.fetching, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
+                SimpleRow(item, swatchColor(list.color), item.id in state.fetching, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
             }
         }
         if (finished.isNotEmpty()) {
@@ -574,7 +575,7 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
             if (showDone) {
                 itemsIndexed(finished, key = { _, it -> it.id }) { index, item ->
                     GroupSlice(index, finished.size, Modifier.animateItem()) {
-                        SimpleRow(item, projectColor(list.color), false, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
+                        SimpleRow(item, swatchColor(list.color), false, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
                     }
                 }
             }

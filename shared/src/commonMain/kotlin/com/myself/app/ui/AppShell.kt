@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,10 +64,9 @@ import org.jetbrains.compose.resources.DrawableResource
 import com.myself.app.mind.MindScreen
 import com.myself.app.nutri.NutriTab
 import com.myself.app.network.NetworkTab
-import com.myself.app.lists.ListsTab
-import com.myself.app.lists.ListsTint
-import com.myself.app.lists.listsModel
-import com.myself.app.resources.ic_collections
+import com.myself.app.modules.AppModule
+import com.myself.app.modules.Modules
+import com.myself.app.modules.moduleSwitches
 import com.myself.app.tasks.TasksTab
 import com.myself.app.tasks.tasksModel
 import com.myself.app.tasks.tasksForToday
@@ -170,18 +170,29 @@ fun AppShell(
     // The same model as the Tasks screens, so the home card always shows what they show.
     val tasksModel = tasksModel()
     val tasks by tasksModel.ui.collectAsStateWithLifecycle()
-    val listsModel = listsModel()
-    val lists by listsModel.ui.collectAsStateWithLifecycle()
-    // "Share → Myself" from another app: Lists opens and asks which list it goes into.
+    // Modules: each one's live side whether it is on or off, so an import reaches them all.
+    val switches = remember(ctx) { ctx.moduleSwitches() }
+    val modulesOff by switches.off.collectAsStateWithLifecycle()
+    val controllers = Modules.all.associate { it.id to it.controller() }
+    val modules = Modules.all.filter { it.id !in modulesOff }
+    val openModule = if (destination == Destination.MORE) modules.firstOrNull { it.id == more } else null
+    var shellNote by remember { mutableStateOf<String?>(null) }
+    val clearShellNote = { shellNote = null }
+    // "Share → Myself" from another app: the module that takes shares opens and asks where it goes.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
         val text = shared ?: return@LaunchedEffect
         AppEvents.shared.value = null
-        listsModel.receiveShared(text)
+        val taker = modules.firstOrNull { it.takesShares }
+        if (taker == null) {
+            shellNote = Modules.all.firstOrNull { it.takesShares }?.let { "Turn on ${it.title} in Settings → Modules to keep what you share." }
+            return@LaunchedEffect
+        }
+        controllers[taker.id]?.receiveShared(text)
         settings = false
         mind = false
         destination = Destination.MORE
-        more = "lists"
+        more = taker.id
     }
     LaunchedEffect(workout.page) {
         if (workout.page == "session" || workout.page == "plans" || workout.page == "detail" || workout.page == "editor") {
@@ -204,9 +215,9 @@ fun AppShell(
             else -> destination = Destination.TODAY
         }
     }
-    // Tasks and Lists are typed into all the time: without the bar, the page ends at the keyboard.
-    val inTasks = destination == Destination.MORE && (more == "tasks" || more == "lists")
-    val hideNav = settings || mind || inTasks || workout.page == "session" || workout.page == "editor"
+    // Tasks and some modules are typed into all the time: without the bar, the page ends at the keyboard.
+    val typing = (destination == Destination.MORE && more == "tasks") || openModule?.hidesNavBar == true
+    val hideNav = settings || mind || typing || workout.page == "session" || workout.page == "editor"
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (hideNav) WindowInsets.systemBars.union(WindowInsets.ime) else WindowInsets.statusBars.union(WindowInsets.ime),
@@ -248,8 +259,10 @@ fun AppShell(
                         nutriModel.refresh()
                         vitalsModel.refresh()
                         tasksModel.reload()
-                        listsModel.reload()
+                        controllers.values.forEach { it.reload() }
                     },
+                    modulesOff = modulesOff,
+                    onModule = switches::set,
                 )
             } else when (destination) {
                 Destination.TODAY -> {
@@ -361,7 +374,9 @@ fun AppShell(
                     onPlansChanged = onPlansChanged,
                 )
                 Destination.NUTRI -> NutriTab(nutriModel)
-                Destination.MORE -> when (more) {
+                Destination.MORE -> if (openModule != null) {
+                    key(openModule.id) { openModule.Screen(onClose = { more = null }) }
+                } else when (more) {
                     "vitals" -> VitalsTab(onClose = { more = null })
                     "tasks" -> TasksTab(
                         onClose = { more = null },
@@ -371,7 +386,6 @@ fun AppShell(
                             destination = Destination.TODAY
                         },
                     )
-                    "lists" -> ListsTab(onClose = { more = null })
                     "network" -> {
                         val open = networkPerson
                         NetworkTab(onClose = { more = null }, openPersonId = open)
@@ -384,11 +398,11 @@ fun AppShell(
                             more = "tasks"
                         },
                         tasksNote = tasks.tasks.count { !it.done }.takeIf { it > 0 }?.let { if (it == 1) "1 task to do" else "$it tasks to do" },
-                        onLists = {
-                            listsModel.openStart()
-                            more = "lists"
+                        modules = modules.map { module -> key(module.id) { module.moreEntry(module.moreNote()) } },
+                        onModule = { id ->
+                            controllers[id]?.openStart()
+                            more = id
                         },
-                        listsNote = lists.lists.size.takeIf { it > 0 }?.let { if (it == 1) "1 list" else "$it lists" },
                         onVitals = { more = "vitals" },
                         onNetwork = { more = "network" },
                         onMind = { mind = true },
@@ -411,8 +425,12 @@ fun AppShell(
             val workoutNote = workout.banner?.takeIf { workout.page != "summary" && workout.page != "session" && !workout.showSummary && !mind && !settings }
             val healthNote = health.banner
             Toast(
-                message = healthNote ?: workoutNote,
-                onDismiss = if (healthNote != null) onClearBanner else onClearWorkoutBanner,
+                message = healthNote ?: shellNote ?: workoutNote,
+                onDismiss = when {
+                    healthNote != null -> onClearBanner
+                    shellNote != null -> clearShellNote
+                    else -> onClearWorkoutBanner
+                },
                 error = healthNote != null && (health.bannerError || health.banner == health.lastError),
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
             )
@@ -442,9 +460,9 @@ internal fun MoreScreen(
     onTasks: () -> Unit = {},
     /** How many tasks are open, once there are some. */
     tasksNote: String? = null,
-    onLists: () -> Unit = {},
-    /** How many lists there are, once there are some. */
-    listsNote: String? = null,
+    /** The modules that are on, in their order, each with its line. */
+    modules: List<MoreEntry> = emptyList(),
+    onModule: (String) -> Unit = {},
 ) {
     Column(
         Modifier
@@ -454,7 +472,9 @@ internal fun MoreScreen(
     ) {
         Text("More", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
         ListRow("Tasks", detail = tasksNote ?: "Projects, deadlines and what's to do", icon = Res.drawable.ic_tasks, tint = com.myself.app.ui.theme.TaskStart, onClick = onTasks)
-        ListRow("Lists", detail = listsNote ?: "Films, series, books and checklists", icon = Res.drawable.ic_collections, tint = ListsTint, onClick = onLists)
+        modules.forEach { entry ->
+            ListRow(entry.title, detail = entry.detail, icon = entry.icon, tint = entry.tint, onClick = { onModule(entry.id) })
+        }
         ListRow("Health", detail = "Sleep, activity, heart and body", icon = Res.drawable.ic_health, tint = com.myself.app.ui.theme.HeartStart, onClick = onVitals)
         ListRow("Mind", detail = "Today's session and exercises", icon = Res.drawable.ic_mind, tint = com.myself.app.ui.theme.Lilac, onClick = onMind)
         ListRow("Network", detail = "People and contacts", icon = Res.drawable.ic_network, tint = com.myself.app.ui.theme.BodyStart, onClick = onNetwork)
@@ -467,6 +487,12 @@ internal fun MoreScreen(
         )
     }
 }
+
+/** A module's row in More. */
+internal data class MoreEntry(val id: String, val title: String, val detail: String, val icon: DrawableResource, val tint: Color)
+
+/** Its row in More, with [note] in place of its summary once there is one. */
+internal fun AppModule.moreEntry(note: String? = null) = MoreEntry(id, title, note ?: summary, icon, tint)
 
 /** One line for More: when the NAS last answered, or why it did not. Null without a NAS. */
 internal fun syncNote(health: UiState): String? = when {

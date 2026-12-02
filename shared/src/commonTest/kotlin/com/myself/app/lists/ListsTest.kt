@@ -1,6 +1,8 @@
 package com.myself.app.lists
 
 import com.myself.app.settings.BackupFile
+import com.myself.app.settings.BackupPart
+import com.myself.app.settings.BackupRejected
 import com.myself.app.settings.encodeBackup
 import com.myself.app.settings.importSummary
 import com.myself.app.settings.parseBackup
@@ -491,11 +493,28 @@ class ListsTest {
     @Test
     fun listsGoIntoTheBackupAndAnOldBackupLeavesThemAlone() {
         val data = ListsFile(listOf(films, shopping), listOf(Item("1", "f", "Dune")))
-        val parsed = parseBackup(encodeBackup(BackupFile(lists = data)))
-        assertEquals(data, parsed.lists)
-        assertTrue(importSummary(parsed, needsPassword = false).contains("2 lists"))
-        assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").lists)
-        assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "One"}]}}""").lists)
+        val text = encodeBackup(BackupFile(parts = listOf(BackupPart(ListsBackup, data))))
+        assertTrue("\"lists\"" in text)
+        val parsed = parseBackup(text)
+        assertEquals(data, parsed.valueOf(ListsBackup))
+        assertTrue(importSummary(parsed, needsPassword = false).endsWith("0 contacts, 2 lists."))
+        assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").valueOf(ListsBackup))
+        assertNull(parseBackup("""{"version": 2, "workouts": [], "lists": null}""").valueOf(ListsBackup))
+        assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "One"}]}}""").valueOf(ListsBackup))
+    }
+
+    @Test
+    fun aBackupWithOnlyListsIsNotEmptyAndBrokenListsChangeNothing() {
+        assertEquals("One", parseBackup("""{"version": 2, "lists": {"lists": [{"id": "x", "name": "One"}]}}""").valueOf(ListsBackup)?.lists?.single()?.name)
+        val refused = assertFailsWith<BackupRejected> { parseBackup("""{"version": 2, "workouts": [], "lists": "x"}""") }
+        assertTrue(refused.message.orEmpty().contains("damaged"))
+    }
+
+    @Test
+    fun aBuildWithoutListsKeepsTheRestOfTheBackup() {
+        val parsed = parseBackup("""{"version": 2, "workouts": [], "lists": {"lists": [{"id": "x", "name": "One"}]}}""", sections = emptyList())
+        assertTrue(parsed.parts.isEmpty())
+        assertEquals(emptyList(), parsed.workouts)
     }
 
     private companion object {

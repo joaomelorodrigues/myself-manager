@@ -68,6 +68,13 @@ import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.LingerEffects
+import com.myself.app.ui.theme.CheckCircle
+import com.myself.app.ui.theme.GroupSlice
+import com.myself.app.ui.theme.GroupHeader
+import com.myself.app.ui.theme.AddFab
+import com.myself.app.ui.theme.NameColorDialog
+import com.myself.app.ui.theme.DeleteDialog
 
 /** What the list and the board ask of the page: a tick, and the dialogs it owns. */
 private class ProjectAsks(
@@ -168,8 +175,9 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
         }
     }
     if (editing) {
-        ProjectDialog(
+        NameColorDialog(
             title = "Edit project",
+            label = "Project name",
             confirm = "Save",
             initialName = project.name,
             initialColor = project.color,

@@ -2,12 +2,11 @@ package com.myself.app.settings
 
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
-import com.myself.app.lists.ListsFile
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
-import com.myself.app.lists.ListsStore
 import com.myself.app.mind.MindFile
 import com.myself.app.mind.MindStore
+import com.myself.app.modules.Modules
 import com.myself.app.nutri.DayChoice
 import com.myself.app.nutri.NutriPrefs
 import com.myself.app.network.Person
@@ -21,10 +20,12 @@ import com.myself.app.workout.WorkoutSession
 import com.myself.app.workout.WorkoutStore
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import okio.Path
@@ -45,7 +46,8 @@ data class NutriBackup(
  * A version 2 file with no `activePlan` was made with no plan, and leaves no plan.
  * Files from before "Create my plan" have no `customPlans`; importing one keeps the plans on the phone.
  * Files from before Tasks have no `tasks`; importing one keeps the projects and tasks on the phone.
- * Files from before Lists have no `lists`; importing one keeps the lists on the phone.
+ * The modules' fields ([Modules], such as `lists`) are in [parts], each read and written by its
+ * module; a file without one leaves that module's data on the phone alone.
  * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
  * Older files may still carry `tennisDays`; that field is ignored.
  */
@@ -73,10 +75,14 @@ data class BackupFile(
     /** Projects and tasks. Null in older files. */
     @JsonNames(LegacyBackupFields.TASKS)
     val tasks: TasksFile? = null,
-    /** Lists and collections. Null in older files. */
-    @JsonNames(LegacyBackupFields.LISTS)
-    val lists: ListsFile? = null,
-)
+    /** The modules' fields, one per module that has one, after the fields above. */
+    @Transient
+    val parts: List<BackupPart<*>> = emptyList(),
+) {
+    /** What [section]'s module has in this backup, or null when the file has nothing for it. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> valueOf(section: BackupSection<T>): T? = parts.firstOrNull { it.section === section }?.value as T?
+}
 
 private const val BACKUP_APP = "myself"
 
@@ -84,7 +90,7 @@ private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true;
 
 class BackupRejected(message: String) : IllegalArgumentException(message)
 
-fun exportBackup(context: PlatformContext): String {
+fun exportBackup(context: PlatformContext, sections: List<BackupSection<*>> = Modules.backupSections): String {
     val settings = SettingsRepository(context).get()
     val file = BackupFile(
         profile = ProfileStore(context.filesPath).read(),
@@ -99,39 +105,44 @@ fun exportBackup(context: PlatformContext): String {
         activePlan = WorkoutStore(context.filesPath).readActive(),
         customPlans = CustomPlanStore(context.filesPath).all(),
         tasks = TasksStore(context.filesPath).read(),
-        lists = ListsStore(context.filesPath).read(),
         nutri = NutriBackup(
             choices = NutriPrefs.choices(context),
             eaten = NutriPrefs.eaten(context).sorted(),
             shop = NutriPrefs.shop(context).sorted(),
         ),
+        parts = sections.map { it.export(context) },
     )
     return encodeBackup(file)
 }
 
-internal fun encodeBackup(file: BackupFile): String = backupJson.encodeToString(file)
+internal fun encodeBackup(file: BackupFile): String {
+    val core = backupJson.encodeToJsonElement(BackupFile.serializer(), file).jsonObject
+    return backupJson.encodeToString(JsonObject.serializer(), JsonObject(core + file.parts.map { it.encode(backupJson) }))
+}
 
 /**
  * Reads and checks a backup before anything on the phone is touched.
  * A file that is not a Myself backup (no version, a newer version, or nothing inside) is refused.
  */
-fun parseBackup(text: String): BackupFile {
+fun parseBackup(text: String, sections: List<BackupSection<*>> = Modules.backupSections): BackupFile {
     val root = runCatching { backupJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
         ?: throw BackupRejected("This file is not a Myself backup.")
     val version = root["version"]?.jsonPrimitive?.intOrNull
         ?: throw BackupRejected("This file is not a Myself backup.")
     if (version < 1) throw BackupRejected("This file is not a Myself backup.")
     if (version > BACKUP_VERSION) throw BackupRejected("Backup from a newer version of the app. Update the app first.")
-    val known = setOf("profile", "workouts", "mind", "network", "activePlan", "nutri", "customPlans", "tasks", "lists") +
-        LegacyBackupFields.ALL
+    val known = setOf("profile", "workouts", "mind", "network", "activePlan", "nutri", "customPlans", "tasks") +
+        LegacyBackupFields.ALL + sections.flatMap { it.oldKeys + it.key }
     if (root.keys.none { it in known }) throw BackupRejected("The backup is empty. Nothing was changed.")
-    return runCatching { backupJson.decodeFromJsonElement(BackupFile.serializer(), root).inEnglish() }
-        .getOrElse { throw BackupRejected("The backup is damaged. Nothing was changed.") }
+    return runCatching {
+        val file = backupJson.decodeFromJsonElement(BackupFile.serializer(), root).inEnglish()
+        file.copy(parts = sections.mapNotNull { it.parse(backupJson, root) })
+    }.getOrElse { throw BackupRejected("The backup is damaged. Nothing was changed.") }
 }
 
 /** Returns what was restored, for the confirmation line. Throws [BackupRejected] and changes nothing on a bad file. */
-fun importBackup(context: PlatformContext, text: String): BackupFile {
-    val file = parseBackup(text)
+fun importBackup(context: PlatformContext, text: String, sections: List<BackupSection<*>> = Modules.backupSections): BackupFile {
+    val file = parseBackup(text, sections)
     ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
     val settings = SettingsRepository(context)
     settings.save(nasAfterImport(settings.get(), file))
@@ -139,8 +150,8 @@ fun importBackup(context: PlatformContext, text: String): BackupFile {
     MindStore(context.filesPath).write(file.mind)
     NetworkStore(context.filesPath).replaceAll(file.network)
     file.tasks?.let { TasksStore(context.filesPath).write(it) }
-    file.lists?.let { ListsStore(context.filesPath).write(it) }
     file.nutri?.let { NutriPrefs.restore(context, it.eaten.toSet(), it.shop.toSet(), it.choices) }
+    file.parts.forEach { it.restore(context) }
     return file
 }
 
@@ -191,15 +202,13 @@ private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String
 fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val plans = file.customPlans.orEmpty().count { !it.deleted }
     val tasks = file.tasks?.tasks.orEmpty().size
-    val lists = file.lists?.lists.orEmpty().size
     val parts = listOfNotNull(
         counted(file.workouts.size, "workout", "workouts"),
         counted(file.mind.attempts.size, "Mind entry", "Mind entries"),
         counted(file.network.size, "contact", "contacts"),
         if (plans > 0) counted(plans, "plan of yours", "plans of yours") else null,
         if (tasks > 0) counted(tasks, "task", "tasks") else null,
-        if (lists > 0) counted(lists, "list", "lists") else null,
-    )
+    ) + file.parts.mapNotNull { it.summary() }
     val tail = if (needsPassword) " Enter the NAS password again in Settings." else ""
     return "Backup imported: ${parts.joinToString(", ")}.$tail"
 }

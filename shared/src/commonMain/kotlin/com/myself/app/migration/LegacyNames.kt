@@ -234,14 +234,16 @@ fun CustomPlan.inEnglish(): CustomPlan = copy(id = englishPlanId(id), days = day
 
 fun DayChoice.inEnglish(): DayChoice = copy(mode = englishFastingMode(mode))
 
-/** Everything in a backup, with the ids of an older version renamed. Field names are read by [BackupFile] itself. */
+/**
+ * Everything in a backup, with the ids of an older version renamed. Field names are read by [BackupFile] itself;
+ * a module's field is renamed by its own [com.myself.app.settings.BackupSection].
+ */
 fun BackupFile.inEnglish(): BackupFile = copy(
     workouts = workouts.map { it.inEnglish() },
     mind = mind.inEnglish(),
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },
     tasks = tasks?.inEnglish(),
-    lists = lists?.inEnglish(),
     nutri = nutri?.let { backup ->
         backup.copy(
             choices = backup.choices.mapValues { it.value.inEnglish() },

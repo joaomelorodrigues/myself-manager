@@ -71,6 +71,8 @@ import com.myself.app.store.presentSyncLog
 import com.myself.app.workout.simpleMessage
 import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
+import com.myself.app.modules.Modules
+import com.myself.app.resources.ic_tune
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -95,6 +97,9 @@ fun SettingsScreen(
     onClearLog: () -> Unit,
     onBack: (() -> Unit)? = null,
     onImported: () -> Unit = {},
+    /** Ids of the modules that are off. */
+    modulesOff: Set<String> = emptySet(),
+    onModule: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var baseUrl by rememberSaveable { mutableStateOf(state.baseUrl) }
     var username by rememberSaveable { mutableStateOf(state.username) }
@@ -119,6 +124,7 @@ fun SettingsScreen(
         }
         SyncStatusCard(state, onSync, onTest)
         ProfileCard()
+        ModulesCard(modulesOff, onModule)
         SettingsCard("Reminders", detail = "Workout, meals, fasting, sleep and Mind", icon = Res.drawable.ic_bell) {
             NotificationSettings()
         }
@@ -421,6 +427,33 @@ private fun ProfileCard() {
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) { Text("Save profile") }
+    }
+}
+
+/** A switch per module. Off, a module leaves the app; what it keeps stays on the phone and in the backup. */
+@Composable
+private fun ModulesCard(off: Set<String>, onModule: (String, Boolean) -> Unit) {
+    if (Modules.all.isEmpty()) return
+    val offTitles = Modules.all.filter { it.id in off }.map { it.title }
+    SettingsCard(
+        "Modules",
+        detail = if (offTitles.isEmpty()) "All on" else "Off: ${offTitles.joinToString(", ")}",
+        icon = Res.drawable.ic_tune,
+    ) {
+        Text(
+            "A module turned off leaves the app. What it keeps stays on this phone and in the backup, and is there again when you turn it back on.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column {
+            Modules.all.forEach { module ->
+                NoticeRow(
+                    title = module.title,
+                    subtitle = module.summary,
+                    checked = module.id !in off,
+                    onChecked = { onModule(module.id, it) },
+                )
+            }
+        }
     }
 }
 

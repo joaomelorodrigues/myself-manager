@@ -1,5 +1,6 @@
 package com.myself.app.migration
 
+import com.myself.app.lists.ListsBackup
 import com.myself.app.lists.ListsStore
 import com.myself.app.lists.SOURCE_TMDB_MOVIE
 import com.myself.app.lists.STATE_DONE
@@ -172,7 +173,7 @@ class LegacyNamesTest {
         assertEquals("Ana", old.network.single().name)
         assertEquals("my-abc", old.activePlan?.planId)
         assertEquals("daily", old.tasks?.tasks?.single()?.repeat)
-        assertEquals("books", old.lists?.lists?.single()?.kind)
+        assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
         assertEquals(FREE_MODE, old.nutri?.choices?.values?.single()?.mode)
         assertEquals(listOf("2026-11-16|free|0|r1"), old.nutri?.eaten)
 

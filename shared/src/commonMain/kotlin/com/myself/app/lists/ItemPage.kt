@@ -64,9 +64,6 @@ import com.myself.app.resources.ic_remove
 import com.myself.app.resources.ic_search
 import com.myself.app.resources.ic_star
 import com.myself.app.resources.ic_star_outline
-import com.myself.app.tasks.DeleteDialog
-import com.myself.app.tasks.PickChip
-import com.myself.app.tasks.projectColor
 import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
@@ -85,6 +82,9 @@ import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.ui.theme.swatchColor
+import com.myself.app.ui.theme.PickChip
+import com.myself.app.ui.theme.DeleteDialog
 
 /**
  * One item. A collection's item shows its cover and record, its state, your stars, the episode or
@@ -103,7 +103,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
     var deleting by remember { mutableStateOf(false) }
     val kind = list.listKind
     val record = item.record
-    val tint = projectColor(list.color)
+    val tint = swatchColor(list.color)
     val fetching = item.id in state.fetching
     val context = LocalPlatformContext.current
     if (state.recordFor == item.id) {

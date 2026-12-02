@@ -7,6 +7,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
 import com.myself.app.platform.plainHttpClient
 import com.myself.app.platform.randomUuid
+import com.myself.app.modules.ModuleController
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -124,7 +125,7 @@ class ListsViewModel(
     sources: Sources? = null,
     private val today: () -> String = { localDateNow().toString() },
     private val newId: () -> String = { randomUuid() },
-) : ViewModel(), ListsActions {
+) : ViewModel(), ListsActions, ModuleController {
     private val store = ListsStore(app.filesPath)
     private val sources: Sources = sources ?: Sources(
         plainHttpClient {
@@ -170,7 +171,7 @@ class ListsViewModel(
     }
 
     /** Re-reads the file, for example after a backup import. */
-    fun reload() {
+    override fun reload() {
         pending?.cancel()
         pending = null
         val file = store.read()
@@ -180,7 +181,7 @@ class ListsViewModel(
     // ------------------------------------------------------------------ Where the person is
 
     /** Coming in from More: the start page, nothing left open from last time. */
-    fun openStart() {
+    override fun openStart() {
         searching?.cancel()
         _ui.update { it.copy(stack = emptyList(), searchUi = SearchUi(), recordFor = null, filter = null) }
     }
@@ -441,7 +442,7 @@ class ListsViewModel(
     // ------------------------------------------------------------------ Shared from another app
 
     /** Text or a link shared from another app: Lists asks which list it goes into. */
-    fun receiveShared(text: String) {
+    override fun receiveShared(text: String) {
         if (text.isBlank()) return
         searching?.cancel()
         _ui.update { it.copy(shared = text.trim(), stack = emptyList(), searchUi = SearchUi(), recordFor = null) }

@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.myself.app.lists.ListsModule
 import com.myself.app.nutri.NutriScreen
 import com.myself.app.nutri.NutriUi
 import com.myself.app.nutri.decodeNutriPlan
@@ -70,7 +71,7 @@ class UiShots {
 
     @Test
     fun more() = shot("more") {
-        MoreScreen(onVitals = {}, onNetwork = {}, onMind = {}, onSettings = {})
+        MoreScreen(onVitals = {}, onNetwork = {}, onMind = {}, onSettings = {}, modules = listOf(ListsModule.moreEntry()))
     }
 
     @Test
