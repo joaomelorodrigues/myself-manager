@@ -75,12 +75,8 @@ class ModulesFlowTest {
         ) { HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                onTest = {},
-                onBattery = {},
-                onOtp = {},
                 onDismissOtp = {},
                 onSubmitOtp = {},
-                onSave = { _, _, _, _, _, _ -> null },
             )
         } }
     }
@@ -310,7 +306,7 @@ class ModulesFlowTest {
         rule.onNodeWithText("Next meal").assertDoesNotExist()
         rule.onNodeWithText("Bedtime").assertDoesNotExist()
         // Its NAS group: without a NAS, it says Workout stays on the phone.
-        rule.onNodeWithText("No NAS set up: Workout stays only on this phone. Set up the NAS in Settings → NAS.").assertExists()
+        rule.onNodeWithText("No NAS for Workout: it stays only on this phone. Set one up to keep a copy there.").assertExists()
         shot("settings-workout-from-its-page")
         // Its X (and back) go to Workout's page, Workout's X Home.
         rule.onNodeWithContentDescription("Close").tap()
@@ -411,12 +407,13 @@ class ModulesFlowTest {
             .forEach { assertTrue(it, it in off) }
         assertFalse(VitalsReminders.ACTION_BED in off)
 
-        // Their settings (and reminders) go with them; the others' stay, and the NAS alerts are the skeleton's.
+        // Their settings (reminders, NAS and NAS alerts) go with them; the others' stay. Notifications
+        // only says what the system does: the NAS alerts are each module's.
         rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()
         rule.onNodeWithContentDescription("Nutrition settings").assertDoesNotExist()
         rule.onNodeWithContentDescription("Mind settings").assertExists()
         rule.onNodeWithContentDescription("Notifications, closed").tap()
-        rule.onNodeWithContentDescription("NAS alerts").assertExists()
+        rule.onNodeWithContentDescription("NAS alerts").assertDoesNotExist()
         rule.onNodeWithText("Training day reminder").assertDoesNotExist()
         rule.onNodeWithText("Next meal").assertDoesNotExist()
 

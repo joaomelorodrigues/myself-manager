@@ -22,6 +22,14 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
+import com.myself.app.notify.ReminderPrefs
+import com.myself.app.platform.batteryUnrestricted
+import com.myself.app.platform.hasBatteryOptimization
+import com.myself.app.platform.openBatteryOptimizationSettings
+import com.myself.app.ui.rememberReminderAccess
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.myself.app.sync.NOTHING_NEW
 import com.myself.app.sync.SyncRunner
 import com.myself.app.ui.NoticeGroup
@@ -40,16 +48,15 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * A module's NAS group on its settings page: whether it keeps a copy on the NAS (and in which
- * folder), when it last synced or what is wrong (its own problem or the connection's), "Send now"
- * for it alone and its history ([NasHistory]). [more] goes above the history, while it keeps a copy
- * (Health's past days). The connection itself (address, password, one-time code) is one for every
- * module, in Settings → NAS.
+ * A module's NAS group on its settings page: its own NAS ([NasConnection]: address, sign-in, base
+ * folder, one-time code), whether it keeps a copy there, when it last synced or what is wrong (its
+ * own problem or the connection's), "Send now" for it alone, its alerts and its history
+ * ([NasHistory]). [more] goes above the alerts, while it keeps a copy (Health's past days).
  */
 @Composable
 fun ModuleNasSettings(
     module: AppModule,
-    settings: NasSettings = rememberNasSettings(),
+    settings: NasSettings = rememberNasSettings(module),
     more: @Composable ColumnScope.() -> Unit = {},
 ) {
     val nas = module.nas ?: return
@@ -63,16 +70,17 @@ fun ModuleNasSettings(
     val synced = remember(tick, module.id) { problems.syncedAt(module.id) }
     val notes by ModuleSends.notes.collectAsState()
     val note = notes[module.id]
+    val access = rememberReminderAccess()
+    var alerts by remember(module.id) { mutableStateOf(ReminderPrefs.nasEnabled(context, module.id)) }
+    var background by remember(context) { mutableStateOf(context.batteryUnrestricted()) }
+    LifecycleResumeEffect(context) {
+        // Back from the system's battery screen.
+        background = context.batteryUnrestricted()
+        onPauseOrDispose { }
+    }
     NoticeGroup("NAS") {
-        if (!settings.isComplete) {
-            Text(
-                "No NAS set up: ${module.title} stays only on this phone. Set up the NAS in Settings → NAS.",
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 14.dp),
-            )
-            return@NoticeGroup
-        }
+        NasConnection(module, settings)
+        if (!settings.isComplete) return@NoticeGroup
         NoticeRow(
             "Keep a copy on the NAS",
             nas.folder?.let(settings::folder) ?: settings.baseFolderPath(),
@@ -98,25 +106,37 @@ fun ModuleNasSettings(
                 note?.takeIf { it != ModuleSends.SENDING }?.let {
                     Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
+                // Its syncs every 6 hours and around 06:00 run in the background.
+                if (hasBatteryOptimization && !background) {
+                    OutlinedButton(
+                        onClick = { openBatteryOptimizationSettings(context) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text("Allow in the background") }
+                }
                 more()
-                NasHistory(module)
             }
+            NoticeRow("NAS alerts", nas.alerts, alerts, { on ->
+                alerts = on
+                access.arm(on) { ReminderPrefs.setNas(context, module.id, it) }
+            })
+            Column(Modifier.padding(vertical = 12.dp)) { NasHistory(module) }
         }
     }
 }
 
 /**
  * The NAS the modules' NAS groups show, when one is given (a test or a preview, which have no
- * password store); the app gives none, so they read the one saved in Settings → NAS.
+ * password store); the app gives none, so each reads its own as saved.
  */
 val LocalNasSettings = staticCompositionLocalOf<NasSettings?> { null }
 
-/** The NAS as saved in Settings → NAS (or as [LocalNasSettings] gives it). */
+/** [module]'s NAS as saved (or as [LocalNasSettings] gives it), read again whenever a NAS changes. */
 @Composable
-fun rememberNasSettings(): NasSettings {
+fun rememberNasSettings(module: AppModule): NasSettings {
     val given = LocalNasSettings.current
     val context = LocalPlatformContext.current
-    return given ?: remember(context) { SettingsRepository(context).get() }
+    val tick by SettingsRepository.changes.collectAsState()
+    return given ?: remember(context, module.id, tick) { SettingsRepository(context, module.id).get() }
 }
 
 /**

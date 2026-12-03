@@ -68,7 +68,7 @@ fun simpleMessage(raw: String?): String {
         head.contains("Sync finished", true) ->
             "Sync finished."
         head.contains("folder", true) ->
-            "The NAS folder isn't valid. Check it in Settings."
+            "The NAS folder isn't valid. Check it in its settings, under NAS."
         head.hasAny(listOf("NAS URL", "NAS address")) ->
             if (head.contains("http")) "The NAS address must start with http:// or https://." else "The NAS address isn't valid."
         plainLine(raw, head) -> head.take(180)

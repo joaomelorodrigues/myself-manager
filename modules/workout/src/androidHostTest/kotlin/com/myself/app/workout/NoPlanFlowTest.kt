@@ -79,12 +79,8 @@ class NoPlanFlowTest {
         HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                onTest = {},
-                onBattery = {},
-                onOtp = {},
                 onDismissOtp = {},
                 onSubmitOtp = {},
-                onSave = { _, _, _, _, _, _ -> null },
             )
         }
     }

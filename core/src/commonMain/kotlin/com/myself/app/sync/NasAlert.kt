@@ -1,6 +1,14 @@
 package com.myself.app.sync
 
+import com.myself.app.modules.keepsNasCopy
+import com.myself.app.modules.modulesOn
+import com.myself.app.modules.nasProblems
 import com.myself.app.nas.simpleMessage
+import com.myself.app.notify.NoticeChannel
+import com.myself.app.notify.Notifier
+import com.myself.app.notify.ReminderPrefs
+import com.myself.app.platform.PlatformContext
+import com.myself.app.settings.nasSettings
 
 /**
  * A NAS problem the person has to act on (code, password, folder, address), in plain words.
@@ -37,3 +45,46 @@ private fun shape(line: String): String = line.replace(Regex("\\d+"), "#")
 
 /** Notify once per new problem: a background run that fails the same way again stays quiet. */
 fun shouldNotifyNas(before: String?, after: String?): Boolean = after != null && after != before
+
+/**
+ * Each module's NAS problem the person has to act on ([nasAlert]), by module id: only the modules
+ * that are on and keep a copy, each with its own NAS and its own problem.
+ */
+fun nasAlerts(context: PlatformContext): Map<String, String> {
+    val problems = context.nasProblems()
+    return context.modulesOn().filter { context.keepsNasCopy(it) }.mapNotNull { module ->
+        val settings = context.nasSettings(module.id).get()
+        nasAlert(settings.isComplete, problems.of(module.id), settings.otpNeeded)?.let { module.id to it }
+    }.toMap()
+}
+
+/**
+ * Runs a sync ([run]), then tells each module's new NAS problem in its own notification ("Workout:
+ * the NAS needs you"), when that module's NAS alerts are on. A problem it already had stays quiet;
+ * [canNotify] false (an iPhone locked during the run) tells nothing.
+ */
+suspend fun <T> withNasAlerts(context: PlatformContext, canNotify: () -> Boolean = { true }, run: suspend () -> T): T {
+    val before = runCatching { nasAlerts(context) }.getOrDefault(emptyMap())
+    val result = run()
+    val after = runCatching { nasAlerts(context) }.getOrDefault(emptyMap())
+    if (!canNotify()) return result
+    context.modulesOn().forEach { module ->
+        val line = after[module.id]
+        if (shouldNotifyNas(before[module.id], line) && ReminderPrefs.nasEnabled(context, module.id)) {
+            Notifier.show(
+                context,
+                nasAlertId(module.id),
+                "${module.title}: the NAS needs you",
+                "$line Open ${module.title}'s settings to fix it.",
+                openWorkout = false,
+                channel = NoticeChannel.NAS,
+            )
+        }
+    }
+    return result
+}
+
+/** Each module's NAS notification has its own id, so one does not replace another's. */
+internal fun nasAlertId(moduleId: String): Int = NAS_ALERT_BASE + (moduleId.hashCode() and 0x3FF)
+
+private const val NAS_ALERT_BASE = 24_000

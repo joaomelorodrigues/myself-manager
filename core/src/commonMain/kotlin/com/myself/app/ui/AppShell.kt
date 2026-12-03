@@ -64,12 +64,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppShell(
     health: UiState,
-    onTest: () -> Unit,
-    onBattery: () -> Unit,
-    onOtp: () -> Unit,
     onDismissOtp: () -> Unit,
     onSubmitOtp: (String) -> Unit,
-    onSave: (String, String, String, String, Boolean, String) -> String?,
     onClearBanner: () -> Unit = {},
     onImported: () -> Unit = {},
 ) {
@@ -160,11 +156,6 @@ fun AppShell(
                 }
                 settings -> pages.SaveableStateProvider("settings") {
                     SettingsScreen(
-                        state = health,
-                        onSave = onSave,
-                        onTest = onTest,
-                        onBattery = onBattery,
-                        onOtp = onOtp,
                         onBack = { settings = false },
                         onImported = {
                             onImported()

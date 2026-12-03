@@ -70,7 +70,7 @@ class BackupParseTest {
     fun summaryCountsWhatCameIn() {
         val file = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         val line = importSummary(file, needsPassword = true)
-        assertEquals("Backup imported: 0 workouts, 0 contacts. Enter the NAS password again in Settings.", line)
+        assertEquals("Backup imported: 0 workouts, 0 contacts. Enter the NAS password again in each module's settings.", line)
         assertTrue(line.contains("password"))
     }
 

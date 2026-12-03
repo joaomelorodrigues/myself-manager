@@ -78,13 +78,13 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
             cache.write(healthFileName(date), document.encode())
         }
     }
-    val settings = SettingsRepository(context).get()
+    val settings = SettingsRepository(context, VitalsModule.id).get()
     var note: String? = null
     val healthMissing = dates.filter { health[it]?.worthKeeping() != true }
     val foodMissing = dates.filter { it !in food }
     if (healthMissing.isNotEmpty() || foodMissing.isNotEmpty()) {
         if (!settings.isComplete) {
-            note = "Set up the NAS to read the history."
+            note = "Set up Health's NAS to read the history."
         } else {
             val fetchedHealth = downloadMissing(context, healthMissing, ::healthFileName, cache, HEALTH_FOLDER) { text ->
                 runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() }

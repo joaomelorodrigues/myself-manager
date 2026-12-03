@@ -10,6 +10,8 @@ import com.myself.app.platform.Prefs
 import com.myself.app.platform.preferences
 import com.myself.app.nas.sanitizeNasMessage
 import com.myself.app.nas.simpleMessage
+import com.myself.app.settings.modulesOnAccount
+import com.myself.app.settings.nasSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,9 +21,10 @@ import kotlinx.coroutines.flow.update
  * Each module's state with the NAS, which the module shows on its card on Home and in its
  * settings: when it last synced with the NAS, and its last problem. A problem is either its own (Health
  * Connect, its folder, its files) or the connection's when the module tried to send and could not
- * (sign-in, one-time code, the NAS out of reach): the connection is one for every module, but each
- * module that tried says so. The module's next NAS action that works clears both; a connection
- * that works again (any sign-in) clears every module's connection problem.
+ * (sign-in, one-time code, the NAS out of reach). Each module has its own NAS; modules on the
+ * same account share its sign-in. The module's next NAS action that works clears both; a sign-in
+ * that works clears the connection problem of every module on that account
+ * ([PlatformContext.connectionWorks]).
  */
 class NasProblems(private val prefs: Prefs) {
     /** What the module shows: its own problem, else the connection's. Null when there is none. */
@@ -55,9 +58,9 @@ class NasProblems(private val prefs: Prefs) {
         write(LINK + id, null)
     }
 
-    /** The connection works again (a sign-in did): no module shows its failure any more. */
-    fun connectionWorks() {
-        Modules.all.forEach { write(LINK + it.id, null) }
+    /** The connection works again for these modules (a sign-in on their account did): none shows its failure any more. */
+    fun connectionWorks(ids: Collection<String>) {
+        ids.forEach { write(LINK + it, null) }
     }
 
     private fun read(key: String): String? = prefs.getString(key, null)?.takeIf { it.isNotBlank() }
@@ -85,6 +88,12 @@ class NasProblems(private val prefs: Prefs) {
 
 fun PlatformContext.nasProblems(): NasProblems = NasProblems(preferences(NasProblems.FILE))
 
+/** A sign-in with [moduleId]'s NAS worked: no module on that account shows a connection problem any more. */
+fun PlatformContext.connectionWorks(moduleId: String) {
+    val ids = modulesOnAccount(nasSettings(moduleId).get()).ifEmpty { listOf(moduleId) }
+    nasProblems().connectionWorks(ids)
+}
+
 /** [module]'s problem with the NAS (its own, else the connection's), for its card on Home; null when there is none. */
 @Composable
 fun nasProblem(module: AppModule): String? {
@@ -107,7 +116,7 @@ fun nasProblemLine(raw: String?): String {
         head.contains("permission", true) || head.contains("refused this file operation", true) ->
             "The NAS account can't write to this folder."
         head.contains("folder", true) || head.contains("destination path", true) ->
-            "Its folder on the NAS isn't valid. Check the base folder in Settings."
+            "Its folder on the NAS isn't valid. Check the base folder in its settings, under NAS."
         else -> head.substringBefore(". ").trimEnd('.').take(120).ifBlank { "The NAS refused it" } + "."
     }
 }
@@ -118,5 +127,5 @@ fun nasProblemLine(raw: String?): String {
  */
 fun connectionProblemLine(raw: String?): String {
     val plain = simpleMessage(raw)
-    return if (plain.contains("can't be reached")) plain else "$plain Fix it in Settings → NAS."
+    return if (plain.contains("can't be reached")) plain else "$plain Fix it in its settings, under NAS."
 }

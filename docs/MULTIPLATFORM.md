@@ -89,9 +89,13 @@ Their build files say so: `:modules:nutri` depends on `:modules:workout` and `:m
 `:modules:workout`, which has the watch link, on `:wearlink`.
 The plain NAS message every part shows (`simpleMessage`) is the skeleton's, in `nas/NasMessages.kt`.
 
-The NAS is split the same way. The skeleton keeps the connection (`SettingsRepository`, `signInToNas`
-and the one-time code), the client (`nas/`), `SyncScheduler` and `SyncRunner`, and the log, status
-and the background notification (`LocalHealthStore`, `nasAlert`). `SyncRunner` runs `ModuleNas.sync` of each module that is
+The NAS is split the same way. Each module has its own NAS: `SettingsRepository(context, moduleId)`,
+one encrypted file per module (`nas_settings_<id>`), which takes the one NAS of older phones
+(`nas_settings`) the first time it is read. The phone's trust (DSM's device id, whether a code is
+needed) is kept per account (`NasTrust`, address and user), so modules on the same account share
+it; `signInToNas(context, moduleId, code)` signs in with a module's NAS. The skeleton keeps the
+client (`nas/`), `SyncScheduler` and `SyncRunner`, the log and status (`LocalHealthStore`) and the
+background notifications (`withNasAlerts`: one per module whose alerts are on, `ReminderPrefs.nasEnabled(context, id)`). `SyncRunner` runs `ModuleNas.sync` of each module that is
 on and keeps a copy (`keepsNasCopy`: its switch in `nasCopies()`, the same `ModuleSwitches` as the
 modules' own, in the prefs file `module_nas`) and tells the parts as one (`mergeSyncOutcomes`); Health writes its own line in the log with the
 days it sent, and a run nobody logged gets one from the runner. A module names its folder below the
@@ -101,15 +105,16 @@ closes the session, keeps the trusted phone, runs the folder renames first, and 
 the NAS is not set up or the module is off or keeps no copy. It also records each failure on the
 module (`NasProblems`, in plain words): a failed connection (`isConnectionProblem`: sign-in,
 one-time code, out of reach) as its connection problem (`setConnection`, via
-`connectionProblemLine`, which says to fix it in Settings → NAS), also in the sync status for the
-background notification; anything else as its own (`set`, via `nasProblemLine`). Its own comes
-first (`of`). A block that returns clears both and keeps when it synced (`worked`, `syncedAt`); any
-sign-in that works (a module's, `signInToNas`) clears every module's connection problem
-(`connectionWorks`). Each module shows its problem on its card on Home
+`connectionProblemLine`, which says to fix it in its settings, under NAS); anything else as its
+own (`set`, via `nasProblemLine`). Its own comes first (`of`). A block that returns clears both and
+keeps when it synced (`worked`, `syncedAt`); a sign-in that works clears the connection problem of
+every module on that account (`context.connectionWorks(moduleId)`). Each module shows its problem on its card on Home
 (`HomeItem(problem = nasProblem(this))`) and in its settings' NAS group, `ModuleNasSettings(module)`:
-its copy's switch and folder, when it last synced or the problem, and "Send now", which runs
+its own NAS (`NasConnection`: the form, "Same as …", "Test connection" and the code box, run in
+`ModuleSignIns`), its copy's switch and folder, when it last synced or the problem, its alerts, its
+history (`NasHistory`), and "Send now", which runs
 `SyncRunner(context, only = module.id)` in `ModuleSends` (so leaving the page does not stop it);
-with nothing new it says so (`NOTHING_NEW`). The group reads the NAS with `rememberNasSettings()`,
+with nothing new it says so (`NOTHING_NEW`). The group reads its NAS with `rememberNasSettings(module)`,
 which a test or a preview, without a password store, replaces with `LocalNasSettings`. Health, which has
 its own session, does the same split in `HealthSync` and `HistoryBackfillRunner`. Every line of the
 sync log names its module (`SyncLogEntry.module`). Each module's NAS code is in its `*Nas.kt` (Workout's in

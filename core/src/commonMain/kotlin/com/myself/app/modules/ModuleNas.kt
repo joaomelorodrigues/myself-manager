@@ -22,14 +22,18 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 
 /**
- * What a module keeps on the NAS. The skeleton holds the connection (address, sign-in, the trusted
- * phone), schedules the syncs and keeps their log; each module owns its folders below the base
- * folder, what it reads and writes there (through [withModuleNas]) and its part of its settings
- * page ([ModuleNasSettings]: its copy on or off, its folder, its state, "Send now"). A module that
- * is off, or whose copy is off ([nasCopies]), does not touch the NAS: its sync is skipped and
+ * What a module keeps on the NAS. Each module has its own NAS (address, sign-in, base folder:
+ * [com.myself.app.settings.SettingsRepository]), its folders below its base folder, what it reads
+ * and writes there (through [withModuleNas]) and its NAS group on its settings page
+ * ([ModuleNasSettings]: the connection, its copy on or off, its state, "Send now", its alerts and
+ * its history). The skeleton only schedules the syncs and keeps their log. A module that is off,
+ * or whose copy is off ([nasCopies]), does not touch the NAS: its sync is skipped and
  * [withModuleNas] does nothing for it.
  */
 interface ModuleNas {
+    /** What its NAS alerts tell, under their switch in its settings. */
+    val alerts: String get() = "When sending to the NAS needs you"
+
     /** Its folder below the base folder, shown in its settings; null when it keeps none of its own. */
     val folder: String? get() = null
 
@@ -88,7 +92,7 @@ suspend fun <T> withModuleNas(
     block: suspend (NasUploadSession) -> T,
 ): T? {
     if (!context.keepsNasCopy(module)) return null
-    val repository = SettingsRepository(context)
+    val repository = SettingsRepository(context, module.id)
     val settings = repository.get()
     val problems = context.nasProblems()
     if (!settings.isComplete) {
@@ -97,7 +101,7 @@ suspend fun <T> withModuleNas(
     }
     val status = LocalHealthStore(context.filesPath)
     val profile = repository.asProfile()
-    NasFolderMigration.ensure(context, settings)
+    NasFolderMigration.ensure(context, module.id, settings)
     val base = normalizeNasBaseUrl(settings.baseUrl)
     val session = try {
         SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned)).openSession(
@@ -116,9 +120,9 @@ suspend fun <T> withModuleNas(
         }
         throw e
     }
-    // Signed in: whatever was wrong with the connection no longer is, for every module.
+    // Signed in: whatever was wrong with the connection no longer is, for every module on this account.
     status.clearError()
-    problems.connectionWorks()
+    context.connectionWorks(module.id)
     try {
         val result = block(session)
         problems.worked(module.id, LisbonTime.format(Clock.System.now()))

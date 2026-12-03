@@ -9,6 +9,7 @@ import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.modules.connectionProblemLine
+import com.myself.app.modules.connectionWorks
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasCopies
 import com.myself.app.modules.nasProblems
@@ -54,12 +55,12 @@ import kotlin.time.Clock
  * Health Connect throttles background reads). iOS runs it while the app is open and
  * picks up from the cursor next time. Part of Health's NAS side: nothing while Health is off.
  */
-class HistoryBackfillRunner(context: PlatformContext) {
+class HistoryBackfillRunner(private val context: PlatformContext) {
     private val switches = context.moduleSwitches()
     private val copies = context.nasCopies()
     private val problems = context.nasProblems()
     private val gateway: HealthGateway = healthGateway(context)
-    private val settingsRepository = SettingsRepository(context)
+    private val settingsRepository = SettingsRepository(context, VitalsModule.id)
     private val store = LocalHealthStore(context.filesPath)
 
     /** Runs or resumes the full-history backfill from the cursor. retry=true means "try again later". */
@@ -159,7 +160,7 @@ class HistoryBackfillRunner(context: PlatformContext) {
             // Signed in: the phone is trusted again and the last error no longer applies.
             settingsRepository.updateSession(deviceId = session.deviceId, otpNeeded = false)
             store.clearError()
-            problems.connectionWorks()
+            context.connectionWorks(VitalsModule.id)
             val scan = try {
                 gateway.findEarliest()
             } catch (e: HealthPermissionException) {

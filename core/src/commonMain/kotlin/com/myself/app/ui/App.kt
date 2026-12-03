@@ -17,7 +17,6 @@ import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
-import com.myself.app.platform.openBatteryOptimizationSettings
 import com.myself.app.settings.ProfileStore
 import com.myself.app.health.LocalRequestHealthAccess
 import com.myself.app.ui.theme.HealthSyncTheme
@@ -99,14 +98,8 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
         CompositionLocalProvider(LocalRequestHealthAccess provides onRequestHealthAccess) {
             AppShell(
                 health = state,
-                onTest = { model.testNas() },
-                onBattery = { openBatteryOptimizationSettings(context) },
-                onOtp = { model.requestOtpPrompt() },
                 onDismissOtp = { model.dismissOtp() },
                 onSubmitOtp = { model.submitOtp(it) },
-                onSave = { url, user, password, folder, trust, device ->
-                    model.saveSettings(url, user, password, folder, trust, device)
-                },
                 onClearBanner = model::clearBanner,
                 // The modules (Workout among them) read their own data again in the shell.
                 onImported = { model.refresh() },

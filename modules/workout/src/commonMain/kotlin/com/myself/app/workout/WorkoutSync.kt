@@ -25,6 +25,7 @@ const val WORKOUT_FOLDER = "Workouts"
 object WorkoutNas : ModuleNas {
     override val folder = WORKOUT_FOLDER
     override val renames = listOf(WORKOUT_NAS_RENAME)
+    override val alerts = "Workout sent, and when sending needs you"
 
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? = try {
         // A session that does not go up now stays pending for the next sync.

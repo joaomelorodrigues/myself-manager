@@ -16,7 +16,7 @@ class ScreenHelpersTest {
             simpleMessage("NAS URL must start with http:// or https://."),
         )
         assertEquals("The NAS address isn't valid.", simpleMessage("NAS URL needs a host."))
-        assertEquals("The NAS folder isn't valid. Check it in Settings.", simpleMessage("Base folder is invalid"))
+        assertEquals("The NAS folder isn't valid. Check it in its settings, under NAS.", simpleMessage("Base folder is invalid"))
         assertEquals("Skipped 3 empty days.", simpleMessage("Skipped 3 empty days."))
     }
 

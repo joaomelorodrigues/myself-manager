@@ -1,16 +1,10 @@
 package com.myself.app.sync
 
 import com.myself.app.iosAppScope
-import com.myself.app.notify.NoticeChannel
-import com.myself.app.notify.Notifier
-import com.myself.app.notify.ReminderPrefs
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.PlatformContext
-import com.myself.app.platform.filesPath
 import com.myself.app.platform.onMain
 import com.myself.app.safely
-import com.myself.app.settings.SettingsRepository
-import com.myself.app.store.LocalHealthStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -50,7 +44,6 @@ actual object SyncScheduler {
     const val HISTORY_TASK = "com.myself.app.history"
 
     private const val PERIODIC_SECONDS = 6 * 3600.0
-    private const val NAS_ALERT_ID = 24
 
     private val state = MutableStateFlow(SyncActivity())
 
@@ -114,32 +107,13 @@ actual object SyncScheduler {
     }
 
     /**
-     * One sync, then the same "The NAS needs you" notice as Android's `SyncWorker`:
-     * only when a new NAS problem appeared during this run. A run that failed because
-     * the iPhone got locked is not a NAS problem, so it stays quiet.
+     * One sync, then each module's new NAS problem in its own notice, as Android's `SyncWorker`
+     * does. A run that failed because the iPhone got locked is not a NAS problem, so it stays quiet.
      */
-    private suspend fun runSync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome {
-        val before = nasAlertNow(context)
-        val outcome = SyncRunner(context).run(kind, backfillDays)
-        val after = nasAlertNow(context)
-        val unlocked = UIApplication.sharedApplication.isProtectedDataAvailable()
-        if (unlocked && shouldNotifyNas(before, after) && ReminderPrefs.nasEnabled(context)) {
-            Notifier.show(
-                context,
-                NAS_ALERT_ID,
-                "The NAS needs you",
-                "$after Open Settings to fix it.",
-                openWorkout = false,
-                channel = NoticeChannel.NAS,
-            )
+    private suspend fun runSync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome =
+        withNasAlerts(context, canNotify = { UIApplication.sharedApplication.isProtectedDataAvailable() }) {
+            SyncRunner(context).run(kind, backfillDays)
         }
-        return outcome
-    }
-
-    private fun nasAlertNow(context: PlatformContext): String? = runCatching {
-        val settings = SettingsRepository(context).get()
-        nasAlert(settings.isComplete, LocalHealthStore(context.filesPath).snapshot().lastError, settings.otpNeeded)
-    }.getOrNull()
 
     /** Main thread only. Becomes [historyJob]. */
     private fun startHistory(context: PlatformContext): Deferred<SyncOutcome> {

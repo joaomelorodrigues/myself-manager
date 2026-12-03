@@ -23,7 +23,9 @@ object ReminderPrefs {
     fun fastOpenEnabled(context: PlatformContext) = flag(context, "fastOpen", "fastWindow")
     fun fastCloseEnabled(context: PlatformContext) = flag(context, "fastClose", "fastWindow")
     fun fastSummaryEnabled(context: PlatformContext) = prefs(context).getBoolean("fastSummary", false)
-    fun nasEnabled(context: PlatformContext) = prefs(context).getBoolean("nas", true)
+    /** [moduleId]'s NAS alerts; until it is set, the one switch all modules had before (on). */
+    fun nasEnabled(context: PlatformContext, moduleId: String) =
+        prefs(context).getBoolean("nas_$moduleId", prefs(context).getBoolean("nas", true))
     fun mindEnabled(context: PlatformContext) = prefs(context).getBoolean("mind", false)
     fun mindHour(context: PlatformContext) = prefs(context).getInt("mindHour", 8)
     fun mindMinute(context: PlatformContext) = prefs(context).getInt("mindMinute", 0)
@@ -49,7 +51,8 @@ object ReminderPrefs {
     fun setFastOpen(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastOpen", enabled).apply()
     fun setFastClose(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastClose", enabled).apply()
     fun setFastSummary(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("fastSummary", enabled).apply()
-    fun setNas(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("nas", enabled).apply()
+    fun setNas(context: PlatformContext, moduleId: String, enabled: Boolean) =
+        prefs(context).edit().putBoolean("nas_$moduleId", enabled).apply()
     fun setMind(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mind", enabled).apply()
     fun setMindTime(context: PlatformContext, hour: Int, minute: Int) {
         prefs(context).edit().putInt("mindHour", hour).putInt("mindMinute", minute).apply()

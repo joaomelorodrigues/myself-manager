@@ -94,27 +94,7 @@ class UiShots {
 
     @Test
     fun settings() = shot("settings") {
-        SettingsScreen(
-            state = UiState(
-                healthAvailable = true,
-                healthStatus = "Health Connect is ready.",
-                grantedCount = 18,
-                requiredCount = 18,
-                historyGranted = true,
-                historyFeatureAvailable = true,
-                dataGranted = true,
-                settingsComplete = true,
-                baseUrl = "https://nas.example:5001",
-                username = "alex",
-                hasPassword = true,
-                deviceTrusted = true,
-                batteryUnrestricted = true,
-            ),
-            onSave = { _, _, _, _, _, _ -> null },
-            onTest = {},
-            onBattery = {},
-            onOtp = {},
-        )
+        SettingsScreen()
     }
 
     @Test

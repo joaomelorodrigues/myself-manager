@@ -39,8 +39,8 @@ class NasProblemsTest {
         // Its own problem says more, so it comes first.
         problems.set("workout", "1 workout isn't on the NAS yet. The NAS is out of space.")
         assertEquals("1 workout isn't on the NAS yet. The NAS is out of space.", problems.of("workout"))
-        // A sign-in that works clears every module's connection problem, and only that.
-        problems.connectionWorks()
+        // A sign-in that works clears the connection problem of the modules on that account, and only that.
+        problems.connectionWorks(listOf("workout", "vitals"))
         assertNull(problems.of("vitals"))
         assertEquals("1 workout isn't on the NAS yet. The NAS is out of space.", problems.of("workout"))
         // Its next NAS action that works clears the rest and says when.
@@ -60,7 +60,7 @@ class NasProblemsTest {
             connectionProblemLine("Could not reach the NAS at https://nas.example.com:5001. It is only available on home Wi-Fi or while OpenVPN is connected."),
         )
         assertEquals(
-            "The NAS asked for the authenticator code. Fix it in Settings → NAS.",
+            "The NAS asked for the authenticator code. Fix it in its settings, under NAS.",
             connectionProblemLine("Synology needs a one-time code for this account (error 403)."),
         )
     }
@@ -70,7 +70,7 @@ class NasProblemsTest {
         assertEquals("The NAS is out of space.", nasProblemLine("The NAS is out of disk space or quota (error 415)."))
         assertEquals("The NAS account can't write to this folder.", nasProblemLine("This Synology session does not have permission to upload (error 105)."))
         assertEquals(
-            "Its folder on the NAS isn't valid. Check the base folder in Settings.",
+            "Its folder on the NAS isn't valid. Check the base folder in its settings, under NAS.",
             nasProblemLine("Synology could not find that folder (error 408). DSM response: {\"code\":408}"),
         )
         assertEquals("A file with that name already exists and was not overwritten.", nasProblemLine("A file with that name already exists and was not overwritten (error 414)."))

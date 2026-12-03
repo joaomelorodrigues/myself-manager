@@ -30,7 +30,7 @@ object NasFolderMigration {
      * the next call tries again, and what the NAS refuses is left as it is (the old folder and
      * names are then still read).
      */
-    suspend fun ensure(context: PlatformContext, settings: NasSettings) {
+    suspend fun ensure(context: PlatformContext, moduleId: String, settings: NasSettings) {
         if (!settings.isComplete) return
         val prefs = context.preferences(PREFS)
         if (prefs.getBoolean(DONE, false)) return
@@ -55,7 +55,7 @@ object NasFolderMigration {
                     prefs.edit().putBoolean(DONE, true).commit()
                 } finally {
                     runCatching { session.close() }
-                    session.deviceId?.let { SettingsRepository(context).updateSession(it, otpNeeded = false) }
+                    session.deviceId?.let { SettingsRepository(context, moduleId).updateSession(it, otpNeeded = false) }
                 }
             } catch (e: CancellationException) {
                 throw e

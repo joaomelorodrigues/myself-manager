@@ -67,7 +67,7 @@ class HealthNasProblemsTest {
         val outcome = sync(FakeHealth(), nas).run("manual", null, now)
         assertFalse(outcome.success)
         assertNull(problem)
-        assertEquals("The NAS didn't accept the username or password. Fix it in Settings → NAS.", link)
+        assertEquals("The NAS didn't accept the username or password. Fix it in its settings, under NAS.", link)
         assertTrue(store.snapshot().lastError!!.contains("username or password"))
     }
 

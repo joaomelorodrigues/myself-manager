@@ -145,14 +145,25 @@ interface OnboardingNas {
     suspend fun signIn(code: String?): NasSignIn
 }
 
-/** The phone's own settings and NAS: the same [SettingsRepository] and [signInToNas] as Settings. */
+/**
+ * The phone's NAS: the one typed here goes to every module with a side on the NAS (each can change
+ * its own later, in its settings), through the same [SettingsRepository] and [signInToNas] as
+ * there. They are all on the same account, so one sign-in (and one code) is theirs.
+ */
 private class PhoneNas(private val context: PlatformContext) : OnboardingNas {
+    private val modules get() = Modules.all.filter { it.nas != null }.map { it.id }
+
     override fun save(change: (NasSettings) -> NasSettings) {
-        val repo = SettingsRepository(context)
-        repo.save(change(repo.get()))
+        modules.forEach { id ->
+            val repo = SettingsRepository(context, id)
+            repo.save(change(repo.get()))
+        }
     }
 
-    override suspend fun signIn(code: String?): NasSignIn = signInToNas(context, code)
+    override suspend fun signIn(code: String?): NasSignIn {
+        val first = modules.firstOrNull() ?: return NasSignIn.Failed("No module keeps anything on the NAS.")
+        return signInToNas(context, first, code)
+    }
 }
 
 /** What the NAS screen shows: the form, the boxes for the one-time code, or the tick once DSM said yes. */
@@ -354,7 +365,7 @@ fun OnboardingFlow(
         if (normalized != null) connect(code = null) else complete()
     }
 
-    /** "Not now": the app opens without (finishing) the NAS. What was saved stays for Settings. */
+    /** "Not now": the app opens without (finishing) the NAS. What was saved stays for each module's settings. */
     fun skipNas() {
         nasJob?.cancel()
         nasBusy = false
@@ -595,7 +606,7 @@ fun OnboardingFlow(
                         nasFilled -> TextButton(onClick = ::skipNas, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text("Not now", color = TextSecondary)
                         }
-                        else -> Text("You can connect the NAS later in Settings.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                        else -> Text("You can connect it later, in each module's settings.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

@@ -12,6 +12,7 @@ import com.myself.app.health.healthGateway
 import com.myself.app.modules.ModuleNas
 import com.myself.app.modules.connectionProblemLine
 import com.myself.app.modules.nasProblemLine
+import com.myself.app.modules.connectionWorks
 import com.myself.app.modules.nasProblems
 import com.myself.app.nas.simpleMessage
 import com.myself.app.nas.NamedBytes
@@ -70,13 +71,13 @@ object HealthNas : ModuleNas {
         val problems = context.nasProblems()
         return HealthSync(
             healthGateway(context),
-            SettingsRepository(context).asProfile(),
+            SettingsRepository(context, VitalsModule.id).asProfile(),
             LocalHealthStore(context.filesPath),
             problem = { problem ->
                 if (problem == null) problems.worked(VitalsModule.id, LisbonTime.format(Clock.System.now())) else problems.set(VitalsModule.id, problem)
             },
             connection = { problem ->
-                if (problem == null) problems.connectionWorks() else problems.setConnection(VitalsModule.id, problem)
+                if (problem == null) context.connectionWorks(VitalsModule.id) else problems.setConnection(VitalsModule.id, problem)
             },
         ).run(kind, backfillDays, Clock.System.now())
     }

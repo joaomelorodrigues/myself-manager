@@ -5,7 +5,7 @@ import com.myself.app.modules.ModuleNas
 import com.myself.app.modules.modulesOn
 import com.myself.app.modules.NasProblems
 import com.myself.app.modules.nasCopies
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.connectionWorks
 import com.myself.app.nas.SynologyAuthFailed
 import com.myself.app.nas.NasHttp
 import com.myself.app.nas.SynologyClient
@@ -140,7 +140,7 @@ sealed class NasSignIn {
     data class Failed(val message: String, val unreachable: Boolean = false) : NasSignIn()
 }
 
-/** What a sync or sign-in reads from and writes to the saved NAS profile ([SettingsRepository] in the app). */
+/** What a sync or sign-in reads from and writes to a module's saved NAS ([SettingsRepository] in the app). */
 interface NasProfile {
     fun get(): NasSettings
     fun updateSession(deviceId: String?, otpNeeded: Boolean)
@@ -159,19 +159,20 @@ fun defaultNasClient(baseUrl: String, trustSelfSigned: Boolean): SynologyClient 
     SynologyClient(baseUrl, NasHttp.client(baseUrl, trustSelfSigned))
 
 /**
- * Login and logout. When [otpCode] is set, DSM is asked to remember this phone
- * (`enable_device_token=yes`, device name from settings) and the returned `did`
- * is stored encrypted. Later calls omit the code and send `device_id`.
+ * Login and logout with [moduleId]'s NAS. When [otpCode] is set, DSM is asked to remember this
+ * phone (`enable_device_token=yes`, the module's device name) and the returned `did` is stored
+ * encrypted for that account. Later calls omit the code and send `device_id`.
  *
- * A successful sign-in clears the one-time-code flag, the last sync error and every module's
- * connection problem, so the modules stop showing a NAS failure that is now fixed.
+ * A successful sign-in clears the account's one-time-code flag, the last sync error and the
+ * connection problem of every module on that account, so they stop showing a failure that is now
+ * fixed.
  */
-suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn =
+suspend fun signInToNas(context: PlatformContext, moduleId: String, otpCode: String?): NasSignIn =
     signInToNas(
-        profile = SettingsRepository(context).asProfile(),
+        profile = SettingsRepository(context, moduleId).asProfile(),
         store = LocalHealthStore(context.filesPath),
         otpCode = otpCode,
-    ).also { if (it is NasSignIn.Success) context.nasProblems().connectionWorks() }
+    ).also { if (it is NasSignIn.Success) context.connectionWorks(moduleId) }
 
 internal suspend fun signInToNas(
     profile: NasProfile,

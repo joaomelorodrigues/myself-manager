@@ -144,7 +144,7 @@ fun finishOutcome(nasReady: Boolean, sent: Int?, error: String?): FinishOutcome 
     sent != null && sent > 0 -> FinishOutcome("Workout saved to the NAS", "The file was sent.", "Workout saved to the NAS.")
     error != null -> FinishOutcome(
         "Workout kept on the phone",
-        "The NAS didn't answer. Try again in Settings.",
+        "The NAS didn't answer. Try again in Workout's settings, under NAS.",
         "Saved on the phone. The NAS didn't answer ($error).",
     )
     else -> FinishOutcome(

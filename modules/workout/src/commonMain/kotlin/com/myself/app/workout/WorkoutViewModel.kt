@@ -573,13 +573,13 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         WatchLink.planChanged(app)
         viewModelScope.launch {
             val nasReady = withContext(Dispatchers.IO) {
-                runCatching { SettingsRepository(app).get().isComplete }.getOrDefault(false)
+                runCatching { SettingsRepository(app, WorkoutModule.id).get().isComplete }.getOrDefault(false)
             }
             val sent = withContext(Dispatchers.IO) {
                 runCatching { uploadPendingWorkouts(app) }
             }
             val outcome = finishOutcome(nasReady, sent.getOrNull(), sent.exceptionOrNull()?.message)
-            if (nasReady && ReminderPrefs.nasEnabled(app)) {
+            if (nasReady && ReminderPrefs.nasEnabled(app, WorkoutModule.id)) {
                 Notifier.show(
                     app,
                     14,

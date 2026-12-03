@@ -19,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,14 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.hasBatteryOptimization
-import com.myself.app.platform.isIos
 import com.myself.app.platform.pad2
 import com.myself.app.platform.rememberDocumentOpener
 import com.myself.app.platform.rememberDocumentSaver
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_bell
-import com.myself.app.resources.ic_cloud
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_person
 import com.myself.app.settings.ProfileStore
@@ -46,6 +42,7 @@ import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
 import com.myself.app.settings.importBackup
 import com.myself.app.settings.importSummary
+import com.myself.app.settings.nasNeedsPassword
 import com.myself.app.settings.BackupRejected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -56,8 +53,6 @@ import com.myself.app.ui.theme.DismissDialog
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
@@ -75,11 +70,6 @@ import kotlin.time.Instant
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
-    state: UiState,
-    onSave: (String, String, String, String, Boolean, String) -> String?,
-    onTest: () -> Unit,
-    onBattery: () -> Unit,
-    onOtp: () -> Unit,
     onBack: (() -> Unit)? = null,
     onImported: () -> Unit = {},
     /** Every module, in the order Home shows them. */
@@ -92,14 +82,6 @@ fun SettingsScreen(
     /** Opens a module's own settings page (its id). */
     onModuleSettings: (String) -> Unit = {},
 ) {
-    var baseUrl by rememberSaveable { mutableStateOf(state.baseUrl) }
-    var username by rememberSaveable { mutableStateOf(state.username) }
-    var password by rememberSaveable { mutableStateOf("") }
-    var folder by rememberSaveable { mutableStateOf(state.folder) }
-    var deviceName by rememberSaveable { mutableStateOf(state.deviceName) }
-    var trust by rememberSaveable { mutableStateOf(state.trustSelfSigned) }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
-    var note by rememberSaveable { mutableStateOf<String?>(null) }
     Column(
         Modifier
             .fillMaxSize()
@@ -113,63 +95,9 @@ fun SettingsScreen(
         }
         ProfileCard()
         ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
-        // Each module's reminders are on its own settings page; here, what is the skeleton's.
-        SettingsCard("Notifications", detail = "NAS alerts", icon = Res.drawable.ic_bell) {
+        // Each module's reminders, NAS and NAS alerts are on its own settings page; here, what the system does.
+        SettingsCard("Notifications", detail = "Allowed by the system", icon = Res.drawable.ic_bell) {
             NotificationSettings()
-        }
-        SettingsCard("NAS", detail = if (state.settingsComplete) state.username.ifBlank { "Set up" } else "Optional · not set up", icon = Res.drawable.ic_cloud) {
-            Text(
-                "The password is kept in the ${if (isIos) "iPhone keychain" else "Android keystore"}. " +
-                    "If the account uses one-time codes, we ask once and the phone is then trusted.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(baseUrl, { baseUrl = it }, label = { Text("Address") }, placeholder = { Text("https://nas.example.com:5001") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.address())
-            OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.user())
-            OutlinedTextField(
-                password,
-                { password = it },
-                label = { Text("Password") },
-                supportingText = { Text(if (state.hasPassword) "Leave blank to keep the saved one." else "It's stored encrypted on this phone.") },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = NasKeyboards.password(),
-                modifier = Modifier.fillMaxWidth(),
-                trailingIcon = {
-                    TextButton(onClick = { showPassword = !showPassword }, modifier = Modifier.height(48.dp)) {
-                        Text(if (showPassword) "Hide" else "Show")
-                    }
-                },
-            )
-            OutlinedTextField(folder, { folder = it }, label = { Text("Base folder") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.folder())
-            OutlinedTextField(deviceName, { deviceName = it }, label = { Text("Device name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = NasKeyboards.device())
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Trust this NAS's certificate", modifier = Modifier.weight(1f))
-                Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Trust this NAS's certificate" })
-            }
-            // onSave's answer is ready to show (a NAS error was already put in plain words).
-            note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
-                onClick = {
-                    note = onSave(baseUrl, username, password, folder, trust, deviceName)
-                },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Save") }
-            if (state.settingsComplete) {
-                OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Test connection") }
-            }
-            if (state.otpNeeded) {
-                OutlinedButton(onClick = onOtp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Enter code") }
-            }
-            if (state.settingsComplete) {
-                Text(
-                    if (state.deviceTrusted) "This phone is already trusted on the NAS." else "Not trusted on the NAS yet.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // The syncs every 6 hours and around 06:00 are the app's, for every module.
-                if (hasBatteryOptimization && !state.batteryUnrestricted) {
-                    OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow in the background") }
-                }
-            }
         }
         BackupCard(onImported)
         androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
@@ -387,8 +315,7 @@ private fun BackupCard(onImported: () -> Unit) {
             importBackup(context, bytes.decodeToString())
         }.onSuccess { file ->
             failed = false
-            val nas = com.myself.app.settings.SettingsRepository(context).get()
-            note = importSummary(file, needsPassword = nas.username.isNotBlank() && nas.password.isBlank())
+            note = importSummary(file, needsPassword = context.nasNeedsPassword())
             com.myself.app.notify.ReminderScheduler.reschedule(context)
             onImported()
         }.onFailure {

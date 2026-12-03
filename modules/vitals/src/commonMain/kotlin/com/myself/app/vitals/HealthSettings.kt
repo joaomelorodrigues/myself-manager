@@ -71,7 +71,7 @@ fun HealthSettingsContent(
     onRequestAccess: () -> Unit,
     onPastDays: (Int) -> Unit,
     onAllHistory: () -> Unit,
-    nas: NasSettings = rememberNasSettings(),
+    nas: NasSettings = rememberNasSettings(VitalsModule),
 ) {
     val context = LocalPlatformContext.current
     val access = rememberReminderAccess()

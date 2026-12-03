@@ -16,7 +16,8 @@ const val BACKUP_VERSION = 2
 
 /**
  * One JSON file the person keeps. It is not uploaded.
- * The NAS password is left out; type it again after import.
+ * Each module's NAS is in [nas], by module id, without its password: type it again after import.
+ * Files from before modules had their own NAS have one NAS in the `nas…` fields, for every module.
  * The modules' fields ([Modules]: Workout's `workouts`, `activePlan` and `customPlans`, then
  * `nutri`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and written by its
  * module; a file without one (made before that module, or by a build without it) leaves that
@@ -29,6 +30,9 @@ data class BackupFile(
     val version: Int = BACKUP_VERSION,
     val app: String = BACKUP_APP,
     val profile: UserProfile = UserProfile(),
+    /** Each module's NAS, by module id. */
+    val nas: Map<String, BackupNas> = emptyMap(),
+    /** The one NAS of files from before modules had their own: read, never written. */
     val nasBaseUrl: String = "",
     val nasUsername: String = "",
     val nasBaseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
@@ -45,19 +49,33 @@ data class BackupFile(
 
 private const val BACKUP_APP = "myself"
 
+/** A module's NAS in a backup: everything but the password and the phone's trust. */
+@Serializable
+data class BackupNas(
+    val baseUrl: String = "",
+    val username: String = "",
+    val baseFolder: String = NasSettings.DEFAULT_BASE_FOLDER,
+    val deviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
+    val trustSelfSigned: Boolean = true,
+)
+
+/** [moduleId]'s NAS in [file]: its own, or the one NAS of an older file. Null when the file has none for it. */
+internal fun BackupFile.nasOf(moduleId: String): BackupNas? =
+    nas[moduleId] ?: BackupNas(nasBaseUrl, nasUsername, nasBaseFolder, nasDeviceName, nasTrustSelfSigned)
+        .takeIf { nas.isEmpty() && (nasBaseUrl.isNotBlank() || nasUsername.isNotBlank()) }
+
 private val backupJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
 class BackupRejected(message: String) : IllegalArgumentException(message)
 
 fun exportBackup(context: PlatformContext, sections: List<BackupSection<*>> = Modules.backupSections): String {
-    val settings = SettingsRepository(context).get()
     val file = BackupFile(
         profile = ProfileStore(context.filesPath).read(),
-        nasBaseUrl = settings.baseUrl,
-        nasUsername = settings.username,
-        nasBaseFolder = settings.baseFolder,
-        nasDeviceName = settings.deviceName,
-        nasTrustSelfSigned = settings.trustSelfSigned,
+        nas = context.moduleNasSettings()
+            .filter { (_, settings) -> settings.baseUrl.isNotBlank() || settings.username.isNotBlank() }
+            .associate { (id, settings) ->
+                id to BackupNas(settings.baseUrl, settings.username, settings.baseFolder, settings.deviceName, settings.trustSelfSigned)
+            },
         parts = sections.map { it.export(context) },
     )
     return encodeBackup(file)
@@ -91,43 +109,47 @@ fun parseBackup(text: String, sections: List<BackupSection<*>> = Modules.backupS
 fun importBackup(context: PlatformContext, text: String, sections: List<BackupSection<*>> = Modules.backupSections): BackupFile {
     val file = parseBackup(text, sections)
     ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
-    val settings = SettingsRepository(context)
-    settings.save(nasAfterImport(settings.get(), file))
+    context.moduleNasSettings().forEach { (id, settings) ->
+        file.nasOf(id)?.let { nas -> context.nasSettings(id).save(nasAfterImport(settings, nas)) }
+    }
     file.parts.forEach { it.restore(context) }
     return file
 }
 
 /**
- * NAS settings after an import. A backup without a NAS leaves the phone's NAS alone.
- * The saved password and the trusted-phone id only stay for the same address and user;
- * for another account they would be wrong, so they are cleared and asked for again.
+ * A module's NAS after an import of [nas]. A module the backup has no NAS for keeps its own.
+ * The saved password only stays for the same address and user; for another account it would be
+ * wrong, so it is cleared and asked for again. (The phone's trust is the account's and stays with
+ * it.)
  */
-internal fun nasAfterImport(current: NasSettings, file: BackupFile): NasSettings {
-    if (file.nasBaseUrl.isBlank() && file.nasUsername.isBlank()) return current
-    val same = sameAccount(current.baseUrl, current.username, file.nasBaseUrl, file.nasUsername)
-    val folder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
+internal fun nasAfterImport(current: NasSettings, nas: BackupNas): NasSettings {
+    if (nas.baseUrl.isBlank() && nas.username.isBlank()) return current
+    val same = sameAccount(current.baseUrl, current.username, nas.baseUrl, nas.username)
+    val folder = nas.baseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
     return current.copy(
-        baseUrl = file.nasBaseUrl,
-        username = file.nasUsername,
+        baseUrl = nas.baseUrl,
+        username = nas.username,
         password = if (same) current.password else "",
-        deviceId = if (same) current.deviceId else null,
-        otpNeeded = if (same) current.otpNeeded else false,
         baseFolder = folder,
         destinationFolder = folder,
-        deviceName = file.nasDeviceName.ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
-        trustSelfSigned = file.nasTrustSelfSigned,
+        deviceName = nas.deviceName.ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
+        trustSelfSigned = nas.trustSelfSigned,
     )
 }
+
+/** A module whose NAS came from a backup has no password on this phone yet. */
+fun PlatformContext.nasNeedsPassword(): Boolean =
+    moduleNasSettings().any { (_, settings) -> settings.username.isNotBlank() && settings.password.isBlank() }
 
 private fun sameAccount(urlA: String, userA: String, urlB: String, userB: String): Boolean {
     fun norm(url: String) = runCatching { com.myself.app.nas.normalizeNasBaseUrl(url.trim()) }.getOrDefault(url.trim())
     return userA.trim().equals(userB.trim(), ignoreCase = true) && norm(urlA) == norm(urlB)
 }
 
-/** [needsPassword]: the NAS from the backup has no password on this phone yet. */
+/** [needsPassword]: a module's NAS from the backup has no password on this phone yet. */
 fun importSummary(file: BackupFile, needsPassword: Boolean): String {
     val parts = file.parts.mapNotNull { it.summary() }
-    val tail = if (needsPassword) " Enter the NAS password again in Settings." else ""
+    val tail = if (needsPassword) " Enter the NAS password again in each module's settings." else ""
     return if (parts.isEmpty()) "Backup imported.$tail" else "Backup imported: ${parts.joinToString(", ")}.$tail"
 }
 
