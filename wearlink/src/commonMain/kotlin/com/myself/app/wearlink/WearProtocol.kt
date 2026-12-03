@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * Phone ↔ watch over the Wearable Data Layer.
+ * Workout's part of the phone ↔ watch link, over the Wearable Data Layer (the skeleton's part,
+ * which modules are on, is [WearShellPaths]).
  *
  * The phone stays the source of truth: it holds the plan, the history, the NAS login and Health
  * Connect. It publishes [WearPlan] (the active plan, ready to train) as one data item. The watch
@@ -173,4 +174,8 @@ object WearJson {
     fun encodeSession(session: WearSession): String = json.encodeToString(WearSession.serializer(), session)
 
     fun decodeSession(text: String): WearSession = json.decodeFromString(WearSession.serializer(), text)
+
+    fun encodeModules(modules: WearModules): String = json.encodeToString(WearModules.serializer(), modules)
+
+    fun decodeModules(text: String): WearModules = json.decodeFromString(WearModules.serializer(), text)
 }

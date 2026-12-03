@@ -1,7 +1,7 @@
 import java.util.Properties
 
-// Myself on the Galaxy Watch (Wear OS): Workout on the wrist. It trains from the plan the phone
-// app publishes and sends each finished workout back to it (Wearable Data Layer, see :wearlink).
+// Myself on the Galaxy Watch (Wear OS): the app the skeleton (:wear:core) and the modules with a
+// side on the watch (Workout: :modules:workout:wear) are installed in, as :app is the phone's.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -91,35 +91,12 @@ android {
 }
 
 dependencies {
-    implementation(project(":wearlink"))
+    implementation(project(":wear:core"))
+    // The modules with a side on the watch.
+    implementation(project(":modules:workout:wear"))
 
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.foundation)
-    implementation(libs.wear.compose.material3)
-    implementation(libs.wear.compose.foundation)
-    implementation(libs.wear.compose.navigation)
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
-    implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.coroutines.android)
-    implementation(libs.coroutines.play.services)
-    implementation(libs.serialization.json)
-    implementation(libs.play.services.wearable)
-    // Play services bring fragment 1.2; the permission request (Activity Result API) needs 1.3 or later.
+    // Play services bring fragment 1.2; the Activity Result API needs 1.3 or later.
     implementation(libs.androidx.fragment)
-    implementation(libs.wear.ongoing)
-
-    testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.roborazzi)
-    testImplementation(libs.roborazzi.compose)
-    testImplementation(platform(libs.androidx.compose.bom))
-    testImplementation(libs.androidx.compose.ui.test.junit4)
-}
-
-tasks.withType<Test>().configureEach {
-    systemProperty("roborazzi.test.record", "true")
-    systemProperty("robolectric.graphicsMode", "NATIVE")
 }

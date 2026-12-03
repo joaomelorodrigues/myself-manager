@@ -1,0 +1,174 @@
+package com.myself.wear.workout
+
+import android.app.Application
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.wear.compose.material3.AppScaffold
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.myself.app.wearlink.WearDay
+import com.myself.app.wearlink.WearExercise
+import com.myself.app.wearlink.WearPlan
+import com.myself.app.wearlink.WearSet
+import com.myself.wear.workout.ui.DayScreen
+import com.myself.wear.workout.ui.ExerciseScreen
+import com.myself.wear.workout.ui.ExercisesScreen
+import com.myself.wear.workout.ui.HomeScreen
+import com.myself.wear.workout.ui.SessionActions
+import com.myself.wear.workout.ui.SessionScreen
+import com.myself.wear.workout.ui.SummaryScreen
+import com.myself.wear.core.MainScreen
+import com.myself.wear.core.WatchModule
+import com.myself.wear.core.ui.WatchTheme
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Rule
+import org.junit.rules.ExternalResource
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** The phone app's bundled animations (the tests run from modules/workout/wear/). */
+private val BUNDLED_GIFS = File("../src/commonMain/composeResources/files/gifs")
+
+/**
+ * The watch screens at the Galaxy Watch6 Classic 43 mm's size (432 px at 340 dpi: 203 dp), written
+ * to modules/workout/wear/build/outputs/roborazzi. The round edge is not clipped here: keep content inside the circle.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w203dp-h203dp-small-notlong-round-watch-340dpi")
+class WatchShots {
+    /** The compose rule's host activity, declared here rather than shipped in the watch APK. */
+    @get:Rule(order = 0)
+    val hostActivity = object : ExternalResource() {
+        override fun before() {
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+            // Two animations as the phone sends them; the row's has not arrived yet.
+            val gifs = File(app.filesDir, "gifs").apply { mkdirs() }
+            listOf(bench.gif, plank.gif).forEach { name -> File(BUNDLED_GIFS, name!!).copyTo(File(gifs, name), overwrite = true) }
+            WatchGifs.init(app)
+        }
+    }
+
+    @get:Rule(order = 1)
+    val compose = createComposeRule()
+
+    private val bench = WearExercise(
+        id = "0025", name = "Bench press", reps = "8–10", rest = "2 min", restSeconds = 120,
+        sets = listOf(WearSet(60.0, 10), WearSet(60.0, 10), WearSet(60.0, 10)), hint = "Go up to 62.5 kg (+2.5).",
+        gif = "0025-EIeI8Vf.gif", muscles = "Chest · triceps, shoulders",
+        steps = listOf(
+            "Lie back, feet on the floor, grip slightly wider than shoulders.",
+            "Lower the bar slowly to your chest, elbows close to your body.",
+            "Push up until your arms are straight.",
+        ),
+    )
+    private val row = WearExercise(
+        id = "0293", name = "Bent-over dumbbell row", reps = "10–12", rest = "90 s", restSeconds = 90,
+        sets = List(3) { WearSet(22.0, 12) }, gif = "0293-BJ0Hz5L.gif",
+    )
+    private val plank = WearExercise(
+        id = "0705", name = "Side plank", reps = "30 s per side", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2,
+        load = false, sets = List(2) { WearSet() }, gif = "0705-RKjH6Lt.gif", muscles = "Obliques · abs, glutes",
+    )
+    private val dayA = WearDay("UA", "Workout A", minutes = 55, exercises = listOf(bench, row, plank))
+    private val dayB = WearDay("UB", "Workout B", minutes = 48, exercises = listOf(row, plank))
+    private val dayC = WearDay("UC", "Easy cardio", easy = true, minutes = 30, exercises = listOf(plank))
+    private val plan = WearPlan(
+        generatedAt = "2026-11-25T14:32:00+00:00", date = "2026-11-25", planId = "my-1", planName = "Gym", week = 3,
+        suggestedDay = "UB", doneToday = listOf("UA"), days = listOf(dayA, dayB, dayC),
+    )
+    private val t0 = 1_795_629_600_000L
+    private val workout = startWorkout(plan, dayA, "2026-11-25", "2026-11-25T18:00:00+00:00")
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        compose.setContent {
+            WatchTheme {
+                AppScaffold(timeText = {}) { content() }
+            }
+        }
+        // The animations decode off the main thread.
+        Thread.sleep(300)
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/wear_$name.png")
+    }
+
+    @Test
+    fun home() = shot("home") {
+        HomeScreen(HomeState(plan = plan, asking = false, phoneInReach = true), dayRows(plan, emptyList(), "2026-11-25"), null, emptyList(), "2026-11-25", {}, {}, {})
+    }
+
+    /** The skeleton's main list, with Workout as it shows on it (a fixed line: no phone here). */
+    @Test
+    fun main() = shot("main") {
+        val workout = object : WatchModule by WorkoutWatch {
+            @Composable
+            override fun status() = workoutStatus(plan, null, emptyList(), "2026-11-25")
+        }
+        MainScreen(shown = listOf(workout), all = listOf(workout), onOpen = {})
+    }
+
+    @Test
+    fun mainWithNothingOn() = shot("main_none_on") { MainScreen(shown = emptyList(), all = listOf(WorkoutWatch), onOpen = {}) }
+
+    @Test
+    fun homeWaitingForThePhone() = shot("home_no_plan") {
+        HomeScreen(HomeState(plan = null, asking = false, phoneInReach = false), emptyList(), null, emptyList(), "2026-11-25", {}, {}, {})
+    }
+
+    @Test
+    fun day() = shot("day") { DayScreen(dayA, otherInProgress = false, onStart = {}) }
+
+    @Test
+    fun exercise() = shot("exercise") { ExerciseScreen(bench, onList = {}) }
+
+    @Test
+    fun set() = shot("set") { SessionScreen(workout, t0, SessionActions()) }
+
+    @Test
+    fun rest() = shot("rest") { SessionScreen(workout.completeSet(t0), t0 + 36_000, SessionActions()) }
+
+    @Test
+    fun timed() = shot("timed") { SessionScreen(workout.focus(2).startTimer(t0), t0 + 41_000, SessionActions()) }
+
+    @Test
+    fun pausedTimer() = shot("timed_paused") { SessionScreen(workout.focus(2).startTimer(t0).toggleTimer(t0 + 20_000), t0 + 41_000, SessionActions()) }
+
+    @Test
+    fun allDone() = shot("all_done") {
+        var done = workout
+        repeat(8) { done = done.copy(rest = null).completeSet(t0) }
+        SessionScreen(done, t0, SessionActions())
+    }
+
+    @Test
+    fun aDoneExerciseOpenedFromTheList() = shot("exercise_done") {
+        var done = workout
+        repeat(3) { done = done.copy(rest = null).completeSet(t0) }
+        SessionScreen(done.focus(0).copy(rest = null), t0, SessionActions())
+    }
+
+    @Test
+    fun list() = shot("exercises") {
+        var done = workout
+        repeat(3) { done = done.copy(rest = null).completeSet(t0) }
+        ExercisesScreen(done.focus(2).cancelExercise().focus(1).copy(rest = null), {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun summary() = shot("summary") {
+        var done = workout
+        repeat(8) { done = done.copy(rest = null).completeSet(t0) }
+        SummaryScreen(Finished(done.toSession("2026-11-25T18:52:00+00:00"), "Workout A", Finished.QUEUED), onClose = {})
+    }
+
+    @Test
+    fun restBeforeTheRowsAnimationArrives() = shot("rest_no_animation") {
+        SessionScreen(workout.completeSet(t0).completeSet(t0).completeSet(t0), t0 + 5_000, SessionActions())
+    }
+}

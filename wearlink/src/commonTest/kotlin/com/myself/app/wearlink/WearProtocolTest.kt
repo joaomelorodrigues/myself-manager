@@ -68,4 +68,12 @@ class WearProtocolTest {
         assertEquals("2026-11-25" to "U1", WearPaths.sessionKey("/myself/treino/sessao/2026-11-25_U1"))
         assertEquals(null, WearPaths.sessionKey(WearPaths.PLAN))
     }
+
+    @Test
+    fun modulesRoundTripAndSkipWhatTheWatchDoesNotKnow() {
+        val modules = WearModules(on = listOf("workout", "lists"))
+        assertEquals(modules, WearJson.decodeModules(WearJson.encodeModules(modules)))
+        // Fields a newer phone adds are skipped.
+        assertEquals(listOf("mind"), WearJson.decodeModules("""{"on":["mind"],"titles":{}}""").on)
+    }
 }

@@ -67,6 +67,8 @@ kotlin {
             implementation(libs.atomicfu)
             api(libs.okio)
             implementation(libs.ktor.client.core)
+            // Tells the watch which modules are on (WatchModulesLink).
+            implementation(project(":wearlink"))
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

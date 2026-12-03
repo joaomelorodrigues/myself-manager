@@ -105,7 +105,20 @@
             </intent-filter>
         </receiver>
 
-        <!-- The Galaxy Watch app (module :wear) sends finished workouts and asks for the plan. -->
+        <!-- The Galaxy Watch app (:wear) asks which modules are on, for its main list. -->
+        <service
+            android:name="com.myself.app.modules.WatchModulesService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:pathPrefix="/myself/modules"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <!-- Workout on the watch (:modules:workout:wear) sends finished workouts and asks for the plan. -->
         <service
             android:name="com.myself.app.watch.PhoneWearService"
             android:exported="true">

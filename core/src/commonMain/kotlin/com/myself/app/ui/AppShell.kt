@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.Modules
+import com.myself.app.modules.WatchModulesLink
 import com.myself.app.modules.inOrder
 import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
@@ -94,6 +95,9 @@ fun AppShell(
     val controllers = Modules.all.associate { it.id to it.controller() }
     val ordered = inOrder(Modules.all, placed)
     val modules = ordered.filter { it.id !in modulesOff }
+    // The watch's main list: the modules that are on, in this order.
+    val onIds = modules.map { it.id }
+    LaunchedEffect(onIds) { WatchModulesLink.publish(ctx, onIds) }
     val offModules = ordered.filter { it.id in modulesOff }
     // Nothing left to add: back Home.
     val addingOpen = adding && offModules.isNotEmpty()

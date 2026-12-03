@@ -12,7 +12,7 @@ are replaced, so new code stays portable.
 | `core/src/commonMain/composeResources` | The font (`font/`) and the icons the skeleton or more than one module uses (`drawable/`). Their `Res` class (`com.myself.app.resources`) is public, so every module uses it. |
 | `core/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
 | `core/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS. |
-| `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text), and the icons and files only it uses in `src/commonMain/composeResources/`, with their own `Res` (`com.myself.app.<name>.resources`): Workout's exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and GIFs (`files/gifs/`), read through `WorkoutFiles`; Nutrition's meal plan and recipe photos (`files/nutri/`), through `NutriFiles`. Workout also has the watch link (`watch`, with its Android and iOS pieces); Network has the phone's contacts on Android and iOS. |
+| `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text), and the icons and files only it uses in `src/commonMain/composeResources/`, with their own `Res` (`com.myself.app.<name>.resources`): Workout's exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and GIFs (`files/gifs/`), read through `WorkoutFiles`; Nutrition's meal plan and recipe photos (`files/nutri/`), through `NutriFiles`. Workout also has the watch link (`watch`, with its Android and iOS pieces) and its side on the watch in `wear/` (`:modules:workout:wear`); Network has the phone's contacts on Android and iOS. |
 | `build-logic/` | The `myself.module` Gradle plugin (`ModulePlugin`): how every module is built (Android and iOS, on `:core`, with Compose and the libraries they share) and tested. |
 | `shared/src/commonMain/kotlin` | `appModules` (`AppModules.kt`), the list of the modules this build has. |
 | `shared/src/iosMain/kotlin` | `MainViewController` and `IosApp`. |
@@ -25,7 +25,7 @@ are replaced, so new code stays portable.
 
 `:core`, each module (`:modules:<name>`) and `:shared` are Gradle modules. A module depends on
 `:core` (with `api`) and on the modules its build file names (see below); `:shared` depends on
-all of them, so `app/`, `wear/` and the `Shared` framework see every one, and the framework carries
+all of them, so `app/` and the `Shared` framework see every one, and the framework carries
 `:core`'s resources. `:core` depends on no module, and a module only on those it names, so the
 compiler itself refuses any other import. A test is in the Gradle module of what it checks, so it
 reaches that module's `internal` code; what another Gradle module uses (a module's tests,
@@ -87,6 +87,13 @@ food log, Health reads Workout's sessions, Mind reads Network's names, and the w
 Their build files say so: `:modules:nutri` depends on `:modules:workout` and `:modules:vitals`,
 `:modules:vitals` on `:modules:workout`, `:modules:mind` on `:modules:network`, and
 `:modules:workout`, which has the watch link, on `:wearlink`.
+
+The watch app is built the same way. `:wear:core` (`wear/core/`) is its skeleton: the main list,
+the theme, `WatchModule` and `PhoneModules`. A module's side on the watch is a Gradle module in the
+module's folder (`:modules:workout:wear`, in `modules/workout/wear/`) that implements
+`WatchModule`, and `:wear` is the app that installs them (`MainActivity`). The phone's shell tells
+the watch which modules are on (`WatchModulesLink`, at `/myself/modules`, and
+`WatchModulesService` when the watch asks); the watch lists those it has a side for, in that order.
 The plain NAS message every part shows (`simpleMessage`) is the skeleton's, in `nas/NasMessages.kt`.
 
 The NAS is split the same way. Each module has its own NAS: `SettingsRepository(context, moduleId)`,

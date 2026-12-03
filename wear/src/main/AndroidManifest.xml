@@ -3,10 +3,6 @@
 
     <uses-feature android:name="android.hardware.type.watch" />
 
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -14,7 +10,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 
-        <!-- Needs the phone app: the plan comes from it and the workouts go back to it. -->
+        <!-- Needs the phone app: which modules are on, and each module's data, come from it. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
             android:value="false" />
@@ -30,15 +26,5 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- Keeps the workout alive with the screen off: the rest timer, the icon on the watch face. -->
-        <service
-            android:name=".WorkoutService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Workout in progress: rest and set timers kept with the screen off, shown on the watch face." />
-        </service>
     </application>
 </manifest>
