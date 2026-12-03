@@ -102,7 +102,7 @@ fun importBackup(context: PlatformContext, text: String, sections: List<BackupSe
  * The saved password and the trusted-phone id only stay for the same address and user;
  * for another account they would be wrong, so they are cleared and asked for again.
  */
-fun nasAfterImport(current: NasSettings, file: BackupFile): NasSettings {
+internal fun nasAfterImport(current: NasSettings, file: BackupFile): NasSettings {
     if (file.nasBaseUrl.isBlank() && file.nasUsername.isBlank()) return current
     val same = sameAccount(current.baseUrl, current.username, file.nasBaseUrl, file.nasUsername)
     val folder = file.nasBaseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }

@@ -414,7 +414,7 @@ private val ANILIST_FORMATS = mapOf(
 )
 
 /** A search (`data.Page.media`) or one title (`data.Media`). The English title first, as most people know it. */
-fun parseAniList(text: String): List<Hit> {
+internal fun parseAniList(text: String): List<Hit> {
     val data = parseJson(text)["data"]
     val media = data["Page"]["media"].arr?.toList() ?: listOfNotNull(data["Media"]?.takeIf { it is JsonObject })
     return media.mapNotNull { m ->
@@ -445,11 +445,11 @@ fun parseAniList(text: String): List<Hit> {
 
 // ---------------------------------------------------------------- TVmaze
 
-fun parseTvmazeSearch(text: String): List<Hit> =
+internal fun parseTvmazeSearch(text: String): List<Hit> =
     parseJson(text).arr?.mapNotNull { tvmazeShow(it["show"]) }.orEmpty()
 
 /** One show; with `?embed=episodes` its episodes are counted. */
-fun parseTvmazeShow(text: String): Hit? = tvmazeShow(parseJson(text))
+internal fun parseTvmazeShow(text: String): Hit? = tvmazeShow(parseJson(text))
 
 private fun tvmazeShow(show: JsonElement?): Hit? {
     val name = show["name"].str ?: return null
@@ -476,18 +476,18 @@ private fun tvmazeShow(show: JsonElement?): Hit? {
 
 private const val TMDB_IMAGES = "https://image.tmdb.org/t/p/w500"
 
-fun parseTmdbSearch(text: String, tv: Boolean): List<Hit> =
+internal fun parseTmdbSearch(text: String, tv: Boolean): List<Hit> =
     parseJson(text)["results"].arr?.mapNotNull { tmdbItem(it, tv) }.orEmpty()
 
 /** `/find/{imdb id}`: a film first, a series otherwise. */
-fun parseTmdbFind(text: String): Hit? {
+internal fun parseTmdbFind(text: String): Hit? {
     val root = parseJson(text)
     return root["movie_results"].arr?.firstNotNullOfOrNull { tmdbItem(it, tv = false) }
         ?: root["tv_results"].arr?.firstNotNullOfOrNull { tmdbItem(it, tv = true) }
 }
 
 /** `/movie/{id}?append_to_response=credits` or `/tv/{id}`: the director or creator, the genres, the episodes. */
-fun parseTmdbDetails(text: String, tv: Boolean): Hit? {
+internal fun parseTmdbDetails(text: String, tv: Boolean): Hit? {
     val root = parseJson(text) ?: return null
     val base = tmdbItem(root, tv) ?: return null
     val director = root["credits"]["crew"].arr?.firstOrNull { it["job"].str == "Director" }["name"].str
@@ -534,7 +534,7 @@ private val GENERIC_KINDS = setOf(
 ) + LegacyWikipediaWords.GENERIC_KINDS
 
 /** "Dune (2021 film)" → "Dune" and 2021: the part in brackets only tells pages apart. */
-fun wikiTitle(title: String): Pair<String, Int?> {
+internal fun wikiTitle(title: String): Pair<String, Int?> {
     val match = TRAILING_PARENS.find(title) ?: return title to null
     val clean = title.substring(0, match.range.first).trim()
     return (clean.ifBlank { title }) to yearIn(match.groupValues[1])
@@ -545,7 +545,7 @@ fun wikiTitle(title: String): Pair<String, Int?> {
  * ("1972 film directed by Francis Ford Coppola" → "Francis Ford Coppola"), nothing when it only
  * says what it is ("2017 video game"), otherwise the description itself.
  */
-fun wikiSubtitle(description: String?): String? {
+internal fun wikiSubtitle(description: String?): String? {
     val text = description?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     MADE_BY.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
     AFTER_YEAR.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
@@ -558,7 +558,7 @@ fun wikiSubtitle(description: String?): String? {
 }
 
 /** Pages of the [lang] Wikipedia, in search order. Their ids name the language: "en:55473963". */
-fun parseWikipedia(text: String, lang: String): List<Hit> {
+internal fun parseWikipedia(text: String, lang: String): List<Hit> {
     val pages = parseJson(text)["query"]["pages"].arr ?: return emptyList()
     return pages
         .filter { it["missing"] == null && it["invalid"] == null }
@@ -586,7 +586,7 @@ fun parseWikipedia(text: String, lang: String): List<Hit> {
 
 // ---------------------------------------------------------------- Open Library
 
-fun parseOpenLibrary(text: String): List<Hit> =
+internal fun parseOpenLibrary(text: String): List<Hit> =
     parseJson(text)["docs"].arr?.mapNotNull { doc ->
         val title = doc["title"].str ?: return@mapNotNull null
         val key = doc["key"].str ?: return@mapNotNull null
@@ -607,7 +607,7 @@ fun parseOpenLibrary(text: String): List<Hit> =
     }.orEmpty()
 
 /** A work's page (`/works/OL…W.json`): its description, plain text or `{ "value": … }`, without Markdown marks. */
-fun parseOpenLibraryWork(text: String): SiteRecord? {
+internal fun parseOpenLibraryWork(text: String): SiteRecord? {
     val root = parseJson(text) ?: return null
     val description = (root["description"]["value"].str ?: root["description"].str)
         ?.replace(Regex("""\*{1,3}"""), "")
@@ -634,11 +634,11 @@ internal fun parseOpenLibraryWorkFull(text: String, id: String): Hit? {
 
 // ---------------------------------------------------------------- Deezer
 
-fun parseDeezerSearch(text: String): List<Hit> =
+internal fun parseDeezerSearch(text: String): List<Hit> =
     parseJson(text)["data"].arr?.mapNotNull { deezerAlbum(it) }.orEmpty()
 
 /** One album (`/album/{id}`): with its release date and genres. */
-fun parseDeezerAlbum(text: String): Hit? = deezerAlbum(parseJson(text))
+internal fun parseDeezerAlbum(text: String): Hit? = deezerAlbum(parseJson(text))
 
 private fun deezerAlbum(a: JsonElement?): Hit? {
     val title = a["title"].str ?: return null
@@ -663,7 +663,7 @@ private fun deezerAlbum(a: JsonElement?): Hit? {
 
 private const val STEAM_ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps"
 
-fun parseSteamSearch(text: String): List<Hit> =
+internal fun parseSteamSearch(text: String): List<Hit> =
     parseJson(text)["items"].arr?.mapNotNull { item ->
         if (item["type"].str != null && item["type"].str != "app") return@mapNotNull null
         val id = item["id"].str ?: return@mapNotNull null
@@ -675,7 +675,7 @@ fun parseSteamSearch(text: String): List<Hit> =
     }.orEmpty()
 
 /** `appdetails`: the developer, the release year, the genres and the short description. */
-fun parseSteamDetails(text: String, id: String): Hit? {
+internal fun parseSteamDetails(text: String, id: String): Hit? {
     val entry = parseJson(text)[id]
     if (entry["success"].str == "false") return null
     val data = entry["data"]

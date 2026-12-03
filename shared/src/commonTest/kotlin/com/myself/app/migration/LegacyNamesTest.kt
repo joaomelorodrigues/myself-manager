@@ -1,45 +1,45 @@
 package com.myself.app.migration
 
 import com.myself.app.installModules
-import com.myself.app.settings.workout
 import com.myself.app.lists.ListsBackup
-import com.myself.app.mind.MindBackup
-import com.myself.app.network.NetworkBackup
-import com.myself.app.nutri.NutriBackupSection
-import com.myself.app.tasks.TasksBackup
 import com.myself.app.lists.ListsStore
 import com.myself.app.lists.SOURCE_TMDB_MOVIE
 import com.myself.app.lists.STATE_DONE
 import com.myself.app.lists.STATE_ONGOING
+import com.myself.app.mind.MindBackup
 import com.myself.app.mind.MindStore
 import com.myself.app.nas.NamedBytes
 import com.myself.app.nas.NasUploadSession
 import com.myself.app.nas.SynologyUploadFailed
 import com.myself.app.nas.UploadOneResult
+import com.myself.app.network.NetworkBackup
 import com.myself.app.network.NetworkStore
 import com.myself.app.nutri.FREE_MODE
+import com.myself.app.nutri.NutriBackupSection
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.exists
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.writeText
 import com.myself.app.settings.encodeBackup
 import com.myself.app.settings.parseBackup
+import com.myself.app.tasks.TasksBackup
 import com.myself.app.tasks.TasksStore
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
 import com.myself.app.workout.CustomPlanRegistry
 import com.myself.app.workout.CustomPlanStore
 import com.myself.app.workout.HOME_PLAN_ID
+import com.myself.app.workout.WorkoutBackupSection
 import com.myself.app.workout.WorkoutStore
 import com.myself.app.workout.programById
-import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 /** Data saved by a version from before December 2026, with its Portuguese names, still loads. */
 class LegacyNamesTest {
@@ -179,10 +179,10 @@ class LegacyNamesTest {
                 """"listas":{"lists":[{"id":"l1","name":"Livros","modelo":"livros"}]},""" +
                 """"nutri":{"choices":{"2026-11-16":{"mode":"livre"}},"eaten":["2026-11-16|livre|0|r1"]}}""",
         )
-        assertEquals("full-body-12", old.workout()?.workouts?.single()?.planId)
+        assertEquals("full-body-12", old.valueOf(WorkoutBackupSection)?.workouts?.single()?.planId)
         assertEquals("breathe", old.valueOf(MindBackup)?.attempts?.single()?.exercise)
         assertEquals("Ana", old.valueOf(NetworkBackup)?.single()?.name)
-        assertEquals("my-abc", old.workout()?.activePlan?.planId)
+        assertEquals("my-abc", old.valueOf(WorkoutBackupSection)?.activePlan?.planId)
         assertEquals("daily", old.valueOf(TasksBackup)?.tasks?.single()?.repeat)
         assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
         assertEquals(FREE_MODE, old.valueOf(NutriBackupSection)?.choices?.values?.single()?.mode)

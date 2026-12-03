@@ -255,7 +255,7 @@ fun Cover(
 }
 
 /** "Dune: Part Two" → "DP": the first letters of the first two words. */
-fun initialsOf(title: String): String =
+internal fun initialsOf(title: String): String =
     title.split(' ', ':', '-', '–', '/')
         .filter { word -> word.firstOrNull()?.isLetterOrDigit() == true }
         .take(2)

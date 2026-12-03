@@ -13,11 +13,13 @@ are replaced, so new code stays portable.
 | `core/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
 | `core/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS. |
 | `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text). Workout also has the watch link (`watch`, with its Android and iOS pieces); Network has the phone's contacts on Android and iOS. |
-| `build-logic/` | The `myself.module` Gradle plugin (`ModulePlugin`): how every module is built (Android and iOS, on `:core`, with Compose and the libraries they share). |
+| `build-logic/` | The `myself.module` Gradle plugin (`ModulePlugin`): how every module is built (Android and iOS, on `:core`, with Compose and the libraries they share) and tested. |
 | `shared/src/commonMain/kotlin` | `appModules` (`AppModules.kt`), the list of the modules this build has. |
 | `shared/src/iosMain/kotlin` | `MainViewController` and `IosApp`. |
-| `shared/src/commonTest/kotlin` | Unit tests, the skeleton's and every module's. They run on the JVM and in the iOS simulator. |
-| `shared/src/androidHostTest/kotlin` | Robolectric + Compose UI tests and the Roborazzi screenshots (Android only). |
+| `core/src/commonTest/kotlin`, `modules/<name>/src/commonTest/kotlin` | Unit tests, in the Gradle module of what they check: the skeleton's in `core/`, each module's in its folder. They run on the JVM and in the iOS simulator. |
+| `modules/<name>/src/androidHostTest/kotlin` | A module's Robolectric + Compose UI tests and its Roborazzi screenshots (Android only), into `modules/<name>/build/outputs/roborazzi`. Its `TestApp` installs only that module. |
+| `shared/src/commonTest/kotlin`, `shared/src/androidHostTest/kotlin` | The tests of the whole app, with every module installed: the module list, onboarding, Home and Settings with every module, the backup and the old data of every module (`LegacyNamesTest`), a sync of two modules. |
+| `testing/` | What the tests share (`:testing`): a fake NAS (`FakeNas`), an in-memory file system, a health store, and stand-ins for modules a test does not have (`FakeModule`, `standInBackup`). |
 | `app/` | The Android application: `MainActivity`, `HealthSyncApp`, the manifest, the launcher icon. |
 | `iosApp/` | The Xcode project that embeds the `Shared` framework. |
 
@@ -25,8 +27,11 @@ are replaced, so new code stays portable.
 `:core` (with `api`) and on the modules its build file names (see below); `:shared` depends on
 all of them, so `app/`, `wear/` and the `Shared` framework see every one, and the framework carries
 `:core`'s resources. `:core` depends on no module, and a module only on those it names, so the
-compiler itself refuses any other import. The tests are all `:shared`'s, so what they check in a
-module or in `:core` is public. A new module is a folder under `modules/` with a build file that
+compiler itself refuses any other import. A test is in the Gradle module of what it checks, so it
+reaches that module's `internal` code; what another Gradle module uses (a module's tests,
+`:shared`'s tests of the whole app) is public. A module's tests install only that module
+(`Modules.install`), with a `FakeModule` in place of one it does not depend on when a backup or a
+list of modules needs it. A new module is a folder under `modules/` with a build file that
 applies `myself.module`, an `include` in `settings.gradle.kts`, a dependency in `:shared` and its
 object in `appModules`.
 
@@ -118,8 +123,9 @@ still compile there. Use one of these to catch them:
 ./gradlew :modules:lists:compileCommonMainKotlinMetadata  # the same, for one module
 ./gradlew :shared:compileCommonMainKotlinMetadata   # fast, common code only
 ./gradlew :shared:compileKotlinIosSimulatorArm64    # full iOS compile
-./gradlew :shared:testAndroidHostTest               # tests on the JVM (+ Robolectric UI tests)
-./gradlew :shared:iosSimulatorArm64Test             # the same common tests in the iOS simulator
+./gradlew testAndroidHostTest                       # every Gradle module's tests on the JVM (+ Robolectric UI tests)
+./gradlew iosSimulatorArm64Test                     # the same common tests in the iOS simulator
+./gradlew :modules:lists:testAndroidHostTest        # one module's tests
 ```
 
 ## Replacing Android and JVM APIs in common code

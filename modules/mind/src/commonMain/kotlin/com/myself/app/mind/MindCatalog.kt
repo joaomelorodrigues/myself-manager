@@ -315,7 +315,7 @@ fun evidenceLabel(evidence: Evidence) = when (evidence) {
 fun weekB(date: LocalDate): Boolean = isoWeekOfYear(date) % 2 == 1
 
 /** ISO-8601 week number (weeks start on Monday; week 1 holds the year's first Thursday). */
-fun isoWeekOfYear(date: LocalDate): Int {
+internal fun isoWeekOfYear(date: LocalDate): Int {
     val thursday = date.plus(DayOfWeek.THURSDAY.isoDayNumber - date.dayOfWeek.isoDayNumber, DateTimeUnit.DAY)
     return (thursday.dayOfYear - 1) / 7 + 1
 }

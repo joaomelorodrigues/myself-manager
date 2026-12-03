@@ -53,7 +53,7 @@ val WorkoutBackupSection = BackupSection(
  * A copy made with no plan (version 2, no `activePlan`) leaves no plan here either; a version 1
  * file never had one, so the phone keeps its own.
  */
-fun restoreWorkout(root: Path, backup: WorkoutBackup) {
+internal fun restoreWorkout(root: Path, backup: WorkoutBackup) {
     backup.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
     val workouts = WorkoutStore(root)
     workouts.replaceAll(backup.workouts)

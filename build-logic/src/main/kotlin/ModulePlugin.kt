@@ -2,23 +2,30 @@ import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
+import org.jetbrains.compose.ComposeExtension
+import org.jetbrains.compose.resources.ResourcesExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
  * One of the app's modules (`modules/<name>`, plugin id `myself.module`): a Kotlin Multiplatform
  * library for Android and iOS on top of `:core`, built the way `:core` is. Its Android namespace is
- * `com.myself.app.<name>`. It has no resources of its own (it uses `:core`'s `Res`) and no tests
- * (they are `:shared`'s). Its own build file adds only what it needs beyond the skeleton: another
- * module, the watch link.
+ * `com.myself.app.<name>`. It has no resources of its own (it uses `:core`'s `Res`). Its tests are
+ * its own: `commonTest` runs on the JVM and in the iOS simulator, `androidHostTest` holds the
+ * Robolectric and Roborazzi ones, and both use the fakes of `:testing`. Its own build file adds
+ * only what it needs beyond the skeleton: another module, the watch link. `:testing` is built
+ * with it too.
  */
 class ModulePlugin : Plugin<Project> {
     override fun apply(project: Project): Unit = with(project) {
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("com.android.kotlin.multiplatform.library")
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
+        // For :core's resources in its iOS tests; it makes no Res of its own.
+        pluginManager.apply("org.jetbrains.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
 
         val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -33,6 +40,14 @@ class ModulePlugin : Plugin<Project> {
                     }
                 }
                 minSdk = 28
+                // So its Robolectric tests find :core's resources.
+                androidResources {
+                    enable = true
+                }
+                withHostTest {
+                    isIncludeAndroidResources = true
+                    isReturnDefaultValues = true
+                }
                 compilerOptions {
                     jvmTarget.set(JvmTarget.JVM_17)
                 }
@@ -68,6 +83,27 @@ class ModulePlugin : Plugin<Project> {
             sourceSets.getByName("androidMain").dependencies {
                 listOf("core-ktx", "activity-compose", "coroutines-android").forEach { implementation(lib(it)) }
             }
+            sourceSets.getByName("commonTest").dependencies {
+                implementation(kotlin("test"))
+                listOf("coroutines-test", "ktor-client-mock", "okio-fakefilesystem").forEach { implementation(lib(it)) }
+                if (project.path != ":testing") implementation(project(":testing"))
+            }
+            sourceSets.getByName("androidHostTest").dependencies {
+                listOf(
+                    "junit", "robolectric", "roborazzi", "roborazzi-compose",
+                    "androidx-compose-ui-test-junit4", "androidx-compose-ui-test-manifest",
+                ).forEach { implementation(lib(it)) }
+                implementation(project.dependencies.platform(lib("androidx-compose-bom")))
+            }
+        }
+
+        extensions.getByType<ComposeExtension>().extensions.configure<ResourcesExtension>("resources") {
+            generateResClass = ResourcesExtension.ResourceClassGeneration.Never
+        }
+
+        tasks.withType(Test::class.java).configureEach {
+            systemProperty("roborazzi.test.record", "true")
+            systemProperty("robolectric.graphicsMode", "NATIVE")
         }
     }
 }

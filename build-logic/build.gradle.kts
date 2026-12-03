@@ -10,6 +10,7 @@ dependencies {
     // The root build puts these plugins on the classpath (`apply false`); here they are only compiled against.
     compileOnly(libs.plugins.kotlin.multiplatform.asDependency())
     compileOnly(libs.plugins.android.kmp.library.asDependency())
+    compileOnly(libs.plugins.compose.multiplatform.asDependency())
 }
 
 gradlePlugin {

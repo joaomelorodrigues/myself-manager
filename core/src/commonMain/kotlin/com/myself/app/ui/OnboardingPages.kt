@@ -126,7 +126,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /** "What's your *name*?": the word between asterisks is drawn in lime. */
-fun accentTitle(text: String, accent: Color = Lime): AnnotatedString = buildAnnotatedString {
+internal fun accentTitle(text: String, accent: Color = Lime): AnnotatedString = buildAnnotatedString {
     text.split('*').forEachIndexed { i, part ->
         if (i % 2 == 1) withStyle(SpanStyle(color = accent)) { append(part) } else append(part)
     }

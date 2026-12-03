@@ -12,7 +12,7 @@ import kotlin.random.Random
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-object MindPace {
+internal object MindPace {
     var fast: Boolean = false
     private var generation = 0
     private val steps = MutableSharedFlow<Int>(replay = 1, extraBufferCapacity = 8)

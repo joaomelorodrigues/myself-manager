@@ -235,4 +235,4 @@ fun suggestedDay(program: TrainingProgram, finished: List<WorkoutSession>): Stri
 }
 
 /** Monday of the ISO week holding this date (java `with(DayOfWeek.MONDAY)`). */
-fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)
+internal fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)

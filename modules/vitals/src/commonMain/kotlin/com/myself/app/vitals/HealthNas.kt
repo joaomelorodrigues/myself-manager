@@ -90,7 +90,7 @@ object HealthNas : ModuleNas {
  * the sync status); null when a sign-in worked. [HealthNas] runs it as Health's part of a sync;
  * tests drive it directly.
  */
-class HealthSync(
+internal class HealthSync(
     private val gateway: HealthGateway,
     private val profile: NasProfile,
     private val store: LocalHealthStore,
@@ -443,7 +443,7 @@ private val MODULE = VitalsModule.title
  * A failed Health sync on Health's card: the days it kept on the phone and why the NAS refused
  * them, or (none kept) what Health Connect or Apple Health said, in plain words.
  */
-fun healthProblem(message: String, waiting: Int): String = when {
+internal fun healthProblem(message: String, waiting: Int): String = when {
     waiting == 1 -> "1 day is on the phone, not on the NAS yet. ${nasProblemLine(message)}"
     waiting > 1 -> "$waiting days are on the phone, not on the NAS yet. ${nasProblemLine(message)}"
     else -> simpleMessage(message)

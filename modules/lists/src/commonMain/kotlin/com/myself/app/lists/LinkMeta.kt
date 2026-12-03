@@ -42,7 +42,7 @@ private val OG_TYPES = mapOf(
 )
 
 /** The preview of the page at [pageUrl] from its HTML. Null when it has no title at all. */
-fun parsePage(html: String, pageUrl: String): Hit? {
+internal fun parsePage(html: String, pageUrl: String): Hit? {
     val text = if (html.length > 2_000_000) html.substring(0, 2_000_000) else html
     val metas = metaTags(text)
     val ld = jsonLd(text)
@@ -152,7 +152,7 @@ private fun ldStrings(element: JsonElement?): List<String> = when (element) {
 }
 
 /** "//cdn/x.jpg" and "/x.jpg" made whole against the page's address. */
-fun absoluteUrl(src: String, pageUrl: String): String {
+internal fun absoluteUrl(src: String, pageUrl: String): String {
     val clean = decodeEntities(src.trim())
     val scheme = pageUrl.substringBefore("://", "https")
     return when {

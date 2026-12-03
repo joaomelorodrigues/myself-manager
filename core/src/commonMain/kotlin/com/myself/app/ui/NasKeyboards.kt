@@ -11,7 +11,7 @@ import androidx.compose.ui.text.input.KeyboardType
  * "https://" into "Https://" or "nas" into "NAS" breaks the login. Only the device
  * name, which DSM shows to people, keeps capitals on words.
  */
-object NasKeyboards {
+internal object NasKeyboards {
     fun address(ime: ImeAction = ImeAction.Next) = plain(KeyboardType.Uri, ime)
 
     fun user(ime: ImeAction = ImeAction.Next) = plain(KeyboardType.Ascii, ime)

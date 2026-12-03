@@ -96,7 +96,7 @@ class SyncRunner(
  * tried again when a part asks for it, and tells the logged part (the one with the days it sent)
  * first.
  */
-fun mergeSyncOutcomes(outcomes: List<SyncOutcome>): SyncOutcome {
+internal fun mergeSyncOutcomes(outcomes: List<SyncOutcome>): SyncOutcome {
     if (outcomes.isEmpty()) return SyncOutcome(success = true, retry = false, message = NOTHING_TO_SYNC)
     val ordered = outcomes.sortedByDescending { it.logged }
     val success = outcomes.all { it.success }
@@ -173,7 +173,7 @@ suspend fun signInToNas(context: PlatformContext, otpCode: String?): NasSignIn =
         otpCode = otpCode,
     ).also { if (it is NasSignIn.Success) context.nasProblems().connectionWorks() }
 
-suspend fun signInToNas(
+internal suspend fun signInToNas(
     profile: NasProfile,
     store: LocalHealthStore,
     otpCode: String?,

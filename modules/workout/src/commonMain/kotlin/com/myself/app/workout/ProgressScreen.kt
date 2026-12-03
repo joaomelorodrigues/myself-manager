@@ -201,7 +201,7 @@ private fun Metric(value: String, label: String, modifier: Modifier, highlight: 
 }
 
 /** Heaviest completed set per exercise, newest exercises first. */
-fun bestLifts(history: List<WorkoutSession>, limit: Int = 4): List<Pair<String, Double>> =
+internal fun bestLifts(history: List<WorkoutSession>, limit: Int = 4): List<Pair<String, Double>> =
     history.sortedByDescending { it.date }
         .flatMap { session -> session.exercises }
         .groupBy { it.name }

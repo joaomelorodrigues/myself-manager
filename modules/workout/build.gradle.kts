@@ -11,4 +11,9 @@ kotlin {
         implementation(libs.play.services.wearable)
         implementation(libs.coroutines.play.services)
     }
+    // The player's test draws the exercise GIFs the way the app does.
+    sourceSets.getByName("androidHostTest").dependencies {
+        implementation(libs.coil2.compose)
+        implementation(libs.coil2.gif)
+    }
 }

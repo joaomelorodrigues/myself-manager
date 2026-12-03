@@ -24,7 +24,7 @@ fun nasHost(baseUrl: String): String =
     parseNasUrl(normalizeNasBaseUrl(baseUrl))?.host ?: throw IllegalArgumentException("NAS URL needs a host.")
 
 /** Case-insensitive host match that ignores IPv6 brackets. */
-fun sameNasHost(left: String, right: String): Boolean =
+internal fun sameNasHost(left: String, right: String): Boolean =
     left.removePrefix("[").removeSuffix("]").equals(right.removePrefix("[").removeSuffix("]"), ignoreCase = true)
 
 /**

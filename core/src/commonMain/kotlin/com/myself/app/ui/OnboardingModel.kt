@@ -188,7 +188,7 @@ fun goalValue(choice: String, other: String): String = when (choice) {
 }
 
 /** "Health", "Health and Workout", "Health, Workout and Mind". */
-fun joinTitles(titles: List<String>): String = when (titles.size) {
+internal fun joinTitles(titles: List<String>): String = when (titles.size) {
     0 -> ""
     1 -> titles[0]
     else -> titles.dropLast(1).joinToString(", ") + " and " + titles.last()

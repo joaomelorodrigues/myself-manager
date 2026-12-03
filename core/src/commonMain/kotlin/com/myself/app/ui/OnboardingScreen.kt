@@ -91,7 +91,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.floor
 
 /** Returns the first problem with the profile fields, or null when they can be saved. */
-fun profileProblem(birth: String, height: String, weight: String): String? {
+internal fun profileProblem(birth: String, height: String, weight: String): String? {
     val b = birth.trim()
     if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Pick your date of birth on the calendar."
     val h = height.trim().replace(',', '.')
@@ -105,7 +105,7 @@ fun profileProblem(birth: String, height: String, weight: String): String? {
  * The profile as onboarding saves it. A value that [profileProblem] would refuse is
  * left blank instead of being stored.
  */
-fun onboardingProfile(
+internal fun onboardingProfile(
     name: String,
     sex: String,
     birth: String,
