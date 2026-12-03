@@ -35,6 +35,9 @@ list of modules needs it. A new module is a folder under `modules/` with a build
 applies `myself.module`, an `include` in `settings.gradle.kts`, a dependency in `:shared` and its
 object in `appModules`.
 
+After moving or deleting a resource, run `./gradlew clean` once: Compose Multiplatform's copy
+tasks leave the old file in `build/`, where it still ships and a test that reads it still passes.
+
 Package names are the same as before the move (`com.myself.app.*`), so WorkManager
 job names, receivers, preference files and files on disk carry over on Android.
 

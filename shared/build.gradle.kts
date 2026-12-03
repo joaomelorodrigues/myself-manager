@@ -61,45 +61,18 @@ kotlin {
             implementation(project(":modules:workout"))
             implementation(project(":modules:vitals"))
             implementation(project(":modules:nutri"))
+            // iOS's ComposeUIViewController around the app.
             implementation(libs.compose.runtime)
-            implementation(libs.compose.foundation)
-            implementation(libs.compose.animation)
             implementation(libs.compose.ui)
-            implementation(libs.compose.ui.backhandler)
-            implementation(libs.compose.material3)
-            implementation(libs.compose.resources)
-            implementation(libs.lifecycle.viewmodel.compose)
-            implementation(libs.lifecycle.runtime.compose)
-            implementation(libs.coroutines.core)
-            implementation(libs.serialization.json)
-            api(libs.datetime)
-            implementation(libs.atomicfu)
-            api(libs.okio)
-            implementation(libs.ktor.client.core)
-            implementation(project(":wearlink"))
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            // The fakes, with coroutines-test, Ktor's MockEngine and okio's FakeFileSystem.
             implementation(project(":testing"))
-            implementation(libs.coroutines.test)
-            implementation(libs.ktor.client.mock)
-            implementation(libs.okio.fakefilesystem)
-        }
-        androidMain.dependencies {
-            implementation(libs.core.ktx)
-            implementation(libs.activity.compose)
-            implementation(libs.coroutines.android)
-            implementation(libs.health.connect)
-            implementation(libs.work.runtime)
-            implementation(libs.security.crypto)
-            implementation(libs.okhttp)
-            implementation(libs.ktor.client.okhttp)
-            implementation(libs.coil2.compose)
-            implementation(libs.coil2.gif)
-            implementation(libs.play.services.wearable)
-            implementation(libs.coroutines.play.services)
         }
         getByName("androidHostTest").dependencies {
+            // The screenshots lay out a screen or two themselves.
+            implementation(libs.compose.foundation)
             implementation(libs.junit)
             implementation(libs.robolectric)
             implementation(libs.roborazzi)
@@ -108,13 +81,10 @@ kotlin {
             implementation(libs.androidx.compose.ui.test.junit4)
             implementation(libs.androidx.compose.ui.test.manifest)
         }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-        }
     }
 }
 
-// The resources (icons, fonts, the exercise animations) are :core's, in its public Res.
+// It has no resources: they are :core's and each module's. The plugin puts them all in the iOS framework.
 compose.resources {
     generateResClass = never
 }
