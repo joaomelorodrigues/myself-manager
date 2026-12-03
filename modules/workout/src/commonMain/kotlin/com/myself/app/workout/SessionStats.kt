@@ -3,7 +3,6 @@ package com.myself.app.workout
 import com.myself.app.platform.isAfter
 import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
-import com.myself.app.platform.plusDays
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.isoDayNumber
@@ -92,27 +91,6 @@ fun bestReps(history: List<WorkoutSession>, limit: Int = 4): List<Pair<String, I
         }
         .take(limit)
 
-data class WeekDot(val label: String, val state: String, val today: Boolean = false)
-
-/**
- * This week, Monday to Sunday: the days with a finished workout are done (whatever plan it was
- * saved with), and with a plan today is marked. Nothing is planned: you pick when to train.
- */
-fun weekStrip(today: LocalDate, finished: List<WorkoutSession>, hasPlan: Boolean): List<WeekDot> {
-    val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    val monday = today.mondayOfWeek()
-    val done = trainedDates(finished)
-    return labels.mapIndexed { index, label ->
-        val date = monday.plusDays(index.toLong())
-        val state = when {
-            date.toString() in done -> "done"
-            hasPlan && date == today -> "today"
-            else -> "no workout"
-        }
-        WeekDot(label, state, today = date == today)
-    }
-}
-
 fun currentStreak(finished: List<WorkoutSession>, today: LocalDate): Int {
     val dates = finished
         .filter { it.finishedAt != null }
@@ -127,10 +105,6 @@ fun currentStreak(finished: List<WorkoutSession>, today: LocalDate): Int {
     }
     return count
 }
-
-/** Dates (ISO text) with a finished workout. */
-private fun trainedDates(sessions: List<WorkoutSession>): Set<String> =
-    sessions.filter { it.finishedAt != null }.map { it.date }.toSet()
 
 /** Nothing is planned or missed: the calendar marks the days trained, and nothing else. */
 fun trainedCalendar(finished: List<WorkoutSession>): List<CalendarCell> =

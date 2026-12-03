@@ -19,9 +19,6 @@ import com.myself.app.nutri.NutriHomeCard
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.vitals.TodayVitals
 import com.myself.app.vitals.VitalsHomeCard
-import com.myself.app.workout.WeekMarks
-import com.myself.app.workout.WorkoutSession
-import com.myself.app.workout.weekStrip
 import java.io.File
 import kotlinx.datetime.LocalDate
 import org.junit.BeforeClass
@@ -42,8 +39,6 @@ class UiShots {
 
     @Test
     fun home() = shot("home") {
-        val today = LocalDate.parse("2026-11-11")
-        val monday = WorkoutSession(date = "2026-11-09", week = 1, day = "UA", finishedAt = "2026-11-09T19:00:00Z")
         HomeScreen(
             greeting = "Good morning",
             dateLabel = "Monday, 9 November",
@@ -54,7 +49,6 @@ class UiShots {
                 DayRow("Dinner", false),
             ),
         ) {
-            WeekMarks(weekStrip(today, listOf(monday), hasPlan = true))
             NutriHomeCard(
                 NextMeal(
                     "Overnight oats de skyr e frutos vermelhos",
@@ -77,7 +71,7 @@ class UiShots {
         }
     }
 
-    /** A fresh install: nothing trained, so no week. The workout lives in the Workout tab. */
+    /** A fresh install: no plan. The workout lives in the Workout tab. */
     @Test
     fun todayNoPlan() = shot("home-no-plan") {
         HomeScreen(

@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 
 /**
  * No weekday is a training day: you pick the workout, the app suggests the one after the last you
- * did. The week strip and the reminders follow what was done, not a schedule (Nutrition's gym days
+ * did. The calendar and the reminders follow what was done, not a schedule (Nutrition's gym days
  * too: its GymDaysTest).
  */
 class FreeChoiceTest {
@@ -61,22 +61,6 @@ class FreeChoiceTest {
         assertEquals("3 workouts", program.rhythm())
         assertEquals("3 workouts · 3 exercises.", program.summary)
         assertEquals("", program.days.first().weekdayName)
-    }
-
-    @Test
-    fun theWeekStripShowsWhatWasDoneAndToday() {
-        val wednesday = start.plusDays(2)
-        val strip = weekStrip(wednesday, listOf(done("2026-11-09", "UA")), hasPlan = true)
-        assertEquals(
-            listOf("done", "no workout", "today", "no workout", "no workout", "no workout", "no workout"),
-            strip.map { it.state },
-        )
-        // A workout of another plan counts too; without a plan today is not marked.
-        val other = done("2026-11-10", "GA", planId = GYM_PLAN_ID)
-        assertEquals(
-            listOf("no workout", "done", "no workout", "no workout", "no workout", "no workout", "no workout"),
-            weekStrip(wednesday, listOf(other), hasPlan = false).map { it.state },
-        )
     }
 
     @Test

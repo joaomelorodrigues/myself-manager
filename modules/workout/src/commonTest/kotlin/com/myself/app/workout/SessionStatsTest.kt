@@ -23,11 +23,6 @@ class SessionStatsTest {
         assertEquals(DayMark.DONE, cells.single().mark)
         assertEquals(12, weeklyVolume(listOf(first.copy(finishedAt = "x"))).size)
         assertEquals(320.0, weeklyVolume(listOf(first.copy(finishedAt = "x")))[0].second, 0.01)
-        // Nothing is planned: an empty week is only today.
-        assertEquals(
-            listOf("no workout", "today", "no workout", "no workout", "no workout", "no workout", "no workout"),
-            weekStrip(LocalDate.parse("2026-11-03"), emptyList(), hasPlan = true).map { it.state },
-        )
         assertEquals(2, currentStreak(listOf(first, second), LocalDate.parse("2026-11-16")))
     }
 

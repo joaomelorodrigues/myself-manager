@@ -29,7 +29,7 @@ import com.myself.app.ui.theme.Lime
 
 /**
  * Workout as a module: the plan, the sessions and Progress (opened from Workout's page), with its
- * card and the week's trained days on Home, the workout in "Your day", its notes ("plan changed"),
+ * card on Home, the workout in "Your day", its notes ("plan changed"),
  * its reminders (training day, next workout, end of rest) and its folder on the NAS ([WorkoutNas]).
  *
  * The sessions, the active plan and your plans stay in the backup's own fields (their restore
@@ -70,10 +70,7 @@ object WorkoutModule : AppModule {
     @Composable
     override fun Settings() = WorkoutSettings()
 
-    /**
-     * The next workout, the one under way or the one done today, and what kept sessions off the
-     * NAS; below it, the week's trained days.
-     */
+    /** The next workout, the one under way or the one done today, and what kept sessions off the NAS. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
@@ -87,8 +84,6 @@ object WorkoutModule : AppModule {
             leading = { HomeIcon(icon, tint) },
             problem = nasProblem(this),
         )
-        val week = weekOnHome(state)
-        if (week.isNotEmpty()) WeekMarks(week)
     }
 
     /** The workout, once one was started or done today. */
@@ -148,14 +143,6 @@ internal fun workoutCard(state: WorkoutUi, day: String): WorkoutCard {
 fun workoutModel(): WorkoutViewModel {
     val context = LocalPlatformContext.current.appContext
     return viewModel { WorkoutViewModel(context) }
-}
-
-/** Without a plan the week shows only once something was trained this week. */
-internal fun weekOnHome(state: WorkoutUi): List<WeekDot> {
-    val hasPlan = state.planId?.let { findProgram(it) } != null
-    return weekStrip(LisbonTime.today(), state.history, hasPlan = hasPlan)
-        .takeIf { dots -> hasPlan || dots.any { it.state == "done" } }
-        .orEmpty()
 }
 
 /** No weekday is a training day: the workout joins the day when you start one. */

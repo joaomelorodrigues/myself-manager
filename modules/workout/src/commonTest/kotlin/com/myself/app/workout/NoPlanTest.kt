@@ -187,10 +187,7 @@ class NoPlanTest {
     }
 
     @Test
-    fun withoutAPlanTheWeekShowsOnlyWhatWasDone() {
-        val monday = LocalDate(2026, 11, 9)
-        val strip = weekStrip(monday.plusDays(2), listOf(workout("2026-11-10", GYM_PLAN_ID)), hasPlan = false)
-        assertEquals(listOf("no workout", "done", "no workout", "no workout", "no workout", "no workout", "no workout"), strip.map { it.state })
+    fun withoutAPlanTheCalendarShowsOnlyWhatWasDone() {
         val cells = trainedCalendar(listOf(workout("2026-11-10", GYM_PLAN_ID), workout("2026-11-10", GYM_PLAN_ID, day = "GB")))
         assertEquals(listOf(LocalDate(2026, 11, 10)), cells.map { it.date })
         assertTrue(cells.all { it.mark == DayMark.DONE })
