@@ -41,9 +41,10 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * A module's NAS group on its settings page: whether it keeps a copy on the NAS (and in which
- * folder), when it last synced or what is wrong (its own problem or the connection's), and "Send
- * now" for it alone. [more] goes below, while it keeps a copy (Health's past days). The connection
- * itself (address, password, one-time code) is one for every module, in Settings → NAS.
+ * folder), when it last synced or what is wrong (its own problem or the connection's), "Send now"
+ * for it alone and its history ([NasHistory]). [more] goes above the history, while it keeps a copy
+ * (Health's past days). The connection itself (address, password, one-time code) is one for every
+ * module, in Settings → NAS.
  */
 @Composable
 fun ModuleNasSettings(
@@ -98,6 +99,7 @@ fun ModuleNasSettings(
                     Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 }
                 more()
+                NasHistory(module)
             }
         }
     }

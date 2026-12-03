@@ -23,7 +23,6 @@ import com.myself.app.platform.isIos
 import com.myself.app.settings.NasSettings
 import com.myself.app.settings.SettingsRepository
 import com.myself.app.store.LocalHealthStore
-import com.myself.app.store.SyncLogEntry
 import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.SyncScheduler
 import com.myself.app.sync.signInToNas
@@ -50,10 +49,8 @@ data class UiState(
     val deviceName: String = NasSettings.DEFAULT_DEVICE_NAME,
     val trustSelfSigned: Boolean = true,
     val hasPassword: Boolean = false,
-    val lastSuccess: String? = null,
     val lastError: String? = null,
     val pendingCount: Int = 0,
-    val log: List<SyncLogEntry> = emptyList(),
     val batteryUnrestricted: Boolean = false,
     val syncRunning: Boolean = false,
     val todaySteps: Long? = null,
@@ -143,20 +140,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
     fun clearBanner() {
         _ui.update { it.copy(banner = null, bannerError = false) }
     }
-
-    fun clearLog() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.clearLog() }
-            reload(
-                syncRunning = _ui.value.syncRunning,
-                historyRunning = _ui.value.history.running,
-                banner = "Sync history cleared.",
-            )
-        }
-    }
-
-    /** Every module that is on syncs; Health checks Health Connect itself and says so on its card. */
-    fun syncNow() = contactNas("manual", 0, requireHealth = false)
 
     fun backfill(days: Int) = contactNas("backfill", days, requireHealth = true)
 
@@ -440,10 +423,8 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             hasPassword = saved.password.isNotEmpty(),
             deviceTrusted = !saved.deviceId.isNullOrBlank(),
             otpNeeded = saved.otpNeeded,
-            lastSuccess = snapshot.lastSuccessAt,
             lastError = snapshot.lastError,
             pendingCount = store.pendingDates().size,
-            log = store.log(),
             batteryUnrestricted = app.batteryUnrestricted(),
             syncRunning = syncRunning,
             todaySteps = if (available && dataGranted) {

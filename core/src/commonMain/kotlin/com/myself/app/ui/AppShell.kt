@@ -64,13 +64,11 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppShell(
     health: UiState,
-    onSync: () -> Unit,
     onTest: () -> Unit,
     onBattery: () -> Unit,
     onOtp: () -> Unit,
     onDismissOtp: () -> Unit,
     onSubmitOtp: (String) -> Unit,
-    onClearLog: () -> Unit,
     onSave: (String, String, String, String, Boolean, String) -> String?,
     onClearBanner: () -> Unit = {},
     onImported: () -> Unit = {},
@@ -164,11 +162,9 @@ fun AppShell(
                     SettingsScreen(
                         state = health,
                         onSave = onSave,
-                        onSync = onSync,
                         onTest = onTest,
                         onBattery = onBattery,
                         onOtp = onOtp,
-                        onClearLog = onClearLog,
                         onBack = { settings = false },
                         onImported = {
                             onImported()

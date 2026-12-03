@@ -13,8 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +33,6 @@ import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.hasBatteryOptimization
 import com.myself.app.platform.isIos
-import com.myself.app.platform.localDateNow
 import com.myself.app.platform.pad2
 import com.myself.app.platform.rememberDocumentOpener
 import com.myself.app.platform.rememberDocumentSaver
@@ -44,7 +41,6 @@ import com.myself.app.resources.ic_bell
 import com.myself.app.resources.ic_cloud
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_person
-import com.myself.app.resources.ic_stat_sync
 import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
@@ -57,17 +53,12 @@ import androidx.compose.foundation.layout.size
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.DismissDialog
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.myself.app.store.SyncLogStatus
-import com.myself.app.store.presentSyncLog
-import com.myself.app.nas.simpleMessage
 import com.myself.app.ui.theme.DateField
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.Modules
@@ -86,11 +77,9 @@ import kotlin.time.Instant
 fun SettingsScreen(
     state: UiState,
     onSave: (String, String, String, String, Boolean, String) -> String?,
-    onSync: () -> Unit,
     onTest: () -> Unit,
     onBattery: () -> Unit,
     onOtp: () -> Unit,
-    onClearLog: () -> Unit,
     onBack: (() -> Unit)? = null,
     onImported: () -> Unit = {},
     /** Every module, in the order Home shows them. */
@@ -111,8 +100,6 @@ fun SettingsScreen(
     var trust by rememberSaveable { mutableStateOf(state.trustSelfSigned) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmClear by rememberSaveable { mutableStateOf(false) }
-    val rows = presentSyncLog(state.log, localDateNow())
     Column(
         Modifier
             .fillMaxSize()
@@ -124,7 +111,6 @@ fun SettingsScreen(
             Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onBack != null) CloseButton(onClick = onBack)
         }
-        SyncStatusCard(state, onSync)
         ProfileCard()
         ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
         // Each module's reminders are on its own settings page; here, what is the skeleton's.
@@ -179,65 +165,14 @@ fun SettingsScreen(
                     if (state.deviceTrusted) "This phone is already trusted on the NAS." else "Not trusted on the NAS yet.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        }
-        if (state.settingsComplete) {
-            // Past days are Health's: they are on its settings page.
-            SettingsCard(
-                "Sync",
-                detail = when {
-                    state.syncRunning -> "In progress"
-                    rows.isEmpty() -> "Log"
-                    rows.size == 1 -> "Log · 1 entry"
-                    else -> "Log · ${rows.size} entries"
-                },
-                icon = Res.drawable.ic_stat_sync,
-            ) {
+                // The syncs every 6 hours and around 06:00 are the app's, for every module.
                 if (hasBatteryOptimization && !state.batteryUnrestricted) {
                     OutlinedButton(onClick = onBattery, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow in the background") }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Log", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (rows.isNotEmpty()) {
-                        TextButton(onClick = { confirmClear = true }, modifier = Modifier.height(48.dp)) { Text("Clear") }
-                    }
-                }
-                if (rows.isEmpty()) {
-                    Text("No attempts yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                rows.forEach { row ->
-                    var open by rememberSaveable(row.key) { mutableStateOf(false) }
-                    Card(
-                        onClick = { if (row.detail != null) open = !open },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(row.timeLabel + if (row.count > 1) "  ×${row.count}" else "")
-                            Text(listOfNotNull(row.module, statusLabel(row.status), originLabel(row.trigger)).joinToString(" · "), style = MaterialTheme.typography.labelLarge)
-                            Text(simpleMessage(row.summary))
-                            if (open && row.detail != null) {
-                                Text("Technical detail", style = MaterialTheme.typography.labelLarge)
-                                Text(row.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                            }
-                        }
-                    }
                 }
             }
         }
         BackupCard(onImported)
         androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
-        if (confirmClear) {
-            DismissDialog(
-                onDismiss = { confirmClear = false },
-                title = "Clear the log?",
-                confirm = {
-                    Button(onClick = { confirmClear = false; onClearLog() }) { Text("Clear") }
-                },
-                dismiss = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
-            ) { Text("The last success and the last warning are kept.") }
-        }
     }
 }
 
@@ -281,54 +216,11 @@ private fun SettingsCard(
     }
 }
 
-/**
- * Top of Settings: the connection to the NAS (set up, working, or what failed in plain words) and
- * the main action. A module's own problems are on its card on Home.
- */
-@Composable
-private fun SyncStatusCard(state: UiState, onSync: () -> Unit) {
-    // What went wrong is each module's, in its settings and on its card: here, only the last sync.
-    val (title, body, tint) = when {
-        !state.settingsComplete -> Triple("Only on this phone", "No NAS set up. Everything is saved here.", com.myself.app.ui.theme.Lilac)
-        state.syncRunning -> Triple("Syncing", "Your data is going to the NAS.", com.myself.app.ui.theme.Lilac)
-        else -> Triple(
-            "The NAS",
-            (state.lastSuccess?.let { "Last sync: ${formatWhen(it)}." } ?: "Nothing sent yet.") + " Each module shows how its copy is doing in its settings.",
-            com.myself.app.ui.theme.Lime,
-        )
-    }
-    com.myself.app.ui.theme.AccentCard(color = tint, modifier = Modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Text(body, style = MaterialTheme.typography.bodyMedium)
-        if (state.settingsComplete) {
-            Surface(
-                onClick = onSync,
-                enabled = !state.syncRunning,
-                shape = RoundedCornerShape(50),
-                color = com.myself.app.ui.theme.Ink,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                    Text(if (state.syncRunning) "In progress" else "Sync now", color = tint, style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
-}
-
 internal fun formatWhen(iso: String): String = runCatching {
     val time = Instant.parse(iso).toLocalDateTime(com.myself.app.export.LisbonTime.zone)
     val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     "${time.day} ${months[time.month.number - 1]}, ${pad2(time.hour)}:${pad2(time.minute)}"
 }.getOrDefault(iso)
-
-private fun statusLabel(status: SyncLogStatus) = when (status) {
-    SyncLogStatus.SUCCESS -> "Done"
-    SyncLogStatus.FAILED -> "Failed"
-    SyncLogStatus.PARTIAL -> "Partial"
-}
-
-private fun originLabel(trigger: String) = if (trigger == "Backfill") "History" else trigger
 
 @Composable
 private fun ProfileCard() {

@@ -12,6 +12,10 @@ import com.myself.app.platform.renameTo
 import com.myself.app.platform.writeText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -162,20 +166,31 @@ class LocalHealthStore(private val root: Path) {
         }
     }
 
+    /** Newest first, keeping the last [LOG_LIMIT] lines of each module (a busy one does not push out the others'). */
     fun appendLog(entry: SyncLogEntry) {
         synchronized(lock) {
-            val entries = (listOf(entry) + readLogLocked()).take(LOG_LIMIT)
+            val kept = mutableMapOf<String?, Int>()
+            val entries = (listOf(entry) + readLogLocked()).filter { line ->
+                val count = kept.getOrElse(line.module) { 0 } + 1
+                kept[line.module] = count
+                count <= LOG_LIMIT
+            }
             write(logFile, SyncLogFile(entries))
         }
+        _logChanges.update { it + 1 }
     }
 
     fun log(): List<SyncLogEntry> = synchronized(lock) { readLogLocked() }
 
-    /** Drops the recent-sync list. The success and error snapshot is left as it is. */
-    fun clearLog() {
+    /** [module]'s lines (its name, as the log has it), newest first. */
+    fun log(module: String): List<SyncLogEntry> = log().filter { it.module == module }
+
+    /** Drops [module]'s lines from the log. The success and error snapshot is left as it is. */
+    fun clearLog(module: String) {
         synchronized(lock) {
-            write(logFile, SyncLogFile())
+            write(logFile, SyncLogFile(readLogLocked().filterNot { it.module == module }))
         }
+        _logChanges.update { it + 1 }
     }
 
     fun readBackfill(): BackfillCursor? = synchronized(lock) {
@@ -239,5 +254,9 @@ class LocalHealthStore(private val root: Path) {
         const val STATUS_UPLOADED = "uploaded"
         const val STATUS_READ_FAILED = "read_failed"
         const val LOG_LIMIT = 50
+        private val _logChanges = MutableStateFlow(0)
+
+        /** Ticks on every line written or cleared, so a module's history shows a sync in the background. */
+        val logChanges: StateFlow<Int> = _logChanges.asStateFlow()
     }
 }

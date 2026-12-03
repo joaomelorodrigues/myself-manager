@@ -99,13 +99,11 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
         CompositionLocalProvider(LocalRequestHealthAccess provides onRequestHealthAccess) {
             AppShell(
                 health = state,
-                onSync = { model.syncNow() },
                 onTest = { model.testNas() },
                 onBattery = { openBatteryOptimizationSettings(context) },
                 onOtp = { model.requestOtpPrompt() },
                 onDismissOtp = { model.dismissOtp() },
                 onSubmitOtp = { model.submitOtp(it) },
-                onClearLog = { model.clearLog() },
                 onSave = { url, user, password, folder, trust, device ->
                     model.saveSettings(url, user, password, folder, trust, device)
                 },

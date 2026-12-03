@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /**
  * A sync is each module's part: a module that is off has none, and a run that no module logged
- * (Health off) still writes its line, so "Sync now" shows what happened.
+ * (Health off) still writes its line, so the log shows what happened.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = com.myself.app.TestApp::class)

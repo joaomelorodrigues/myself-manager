@@ -37,7 +37,7 @@ interface ModuleNas {
     val renames: List<NasFolderRename> get() = emptyList()
 
     /**
-     * Its part of a sync ("Sync now", the scheduled runs, or past days when [backfillDays] is set),
+     * Its part of a sync (the scheduled runs, or past days when [backfillDays] is set),
      * run only while the module is on. Null when it had nothing to say.
      */
     suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? = null

@@ -36,6 +36,7 @@ class LocalHealthStoreTest {
         assertFalse(file.exists())
         assertEquals(LocalHealthStore.STATUS_UPLOADED, store.readLedger().days.getValue(date.toString()).status)
 
+        store.appendLog(SyncLogEntry("2026-10-21T17:00:00+01:00", "manual", true, "Workouts uploaded: 1.", module = "Workout"))
         repeat(60) { index ->
             store.appendLog(
                 SyncLogEntry(
@@ -43,16 +44,19 @@ class LocalHealthStoreTest {
                     kind = "periodic",
                     success = index % 2 == 0,
                     message = "attempt $index",
+                    module = "Health",
                 ),
             )
         }
-        assertEquals(50, store.log().size)
-        assertEquals("attempt 59", store.log().first().message)
+        // Each module keeps its last 50: a busy Health does not push out Workout's line.
+        assertEquals(50, store.log("Health").size)
+        assertEquals("attempt 59", store.log("Health").first().message)
+        assertEquals(listOf("Workouts uploaded: 1."), store.log("Workout").map { it.message })
 
         store.recordSuccess("2026-10-21T19:00:00+01:00")
         store.recordError("2026-10-21T19:05:00+01:00", "NAS unreachable")
-        store.clearLog()
-        assertTrue(store.log().isEmpty())
+        store.clearLog("Health")
+        assertEquals(listOf("Workout"), store.log().map { it.module }, "only Health's lines go")
         val snapshot = store.snapshot()
         assertEquals("2026-10-21T19:00:00+01:00", snapshot.lastSuccessAt)
         assertEquals("NAS unreachable", snapshot.lastError)

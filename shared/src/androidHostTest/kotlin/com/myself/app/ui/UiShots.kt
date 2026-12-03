@@ -111,11 +111,9 @@ class UiShots {
                 batteryUnrestricted = true,
             ),
             onSave = { _, _, _, _, _, _ -> null },
-            onSync = {},
             onTest = {},
             onBattery = {},
             onOtp = {},
-            onClearLog = {},
         )
     }
 

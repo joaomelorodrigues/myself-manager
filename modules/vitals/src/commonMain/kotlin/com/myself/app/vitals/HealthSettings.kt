@@ -49,7 +49,7 @@ import com.myself.app.ui.theme.TextSecondary
 @Composable
 fun HealthSettings() {
     val context = LocalPlatformContext.current
-    // The app's one health model, the same that runs "Sync now" and shows its status.
+    // The app's one health model, the same that runs the past days and shows their progress.
     val model: HealthViewModel = viewModel { HealthViewModel(context.appContext) }
     val state by model.ui.collectAsStateWithLifecycle()
     HealthSettingsContent(

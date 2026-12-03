@@ -4,14 +4,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.modules.nasProblems
+import com.myself.app.platform.filesPath
+import com.myself.app.store.SyncLogEntry
 import com.myself.app.ui.ModuleSettingsPage
 import com.myself.app.ui.theme.HealthSyncTheme
 import java.io.File
 import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -294,6 +303,41 @@ class WorkoutShots {
             }
         }
         app.nasProblems().clear(WorkoutModule.id)
+    }
+
+    /**
+     * Workout's history in its NAS group: only its own lines (not Health's), a failure's technical
+     * detail behind a tap, and **Clear** dropping only its lines.
+     */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = com.myself.app.TestApp::class)
+    fun settingsWorkoutNasHistory() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val store = com.myself.app.store.LocalHealthStore(app.filesPath)
+        val today = com.myself.app.platform.localDateNow()
+        store.appendLog(SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Uploaded 2 days.", uploaded = listOf("a", "b"), module = "Health"))
+        store.appendLog(SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Workouts uploaded: 2.", module = "Workout"))
+        store.appendLog(SyncLogEntry("${today}T10:00:00Z", "manual", false, "Could not reach the NAS. DSM response: {\"error\":{\"code\":119}}", module = "Workout"))
+        shot("settings-workout-nas-history") {
+            Column(Modifier.padding(16.dp)) {
+                com.myself.app.modules.ModuleNasSettings(WorkoutModule, settings = shotNas)
+            }
+        }
+        rule.onNodeWithContentDescription("History, closed").performClick()
+        // The lines are read off the main thread.
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Failed · Manual").fetchSemanticsNodes().isNotEmpty() }
+        // Health's line, at the same time and as scheduled, is not Workout's.
+        rule.onAllNodesWithText("Done · Scheduled").assertCountEquals(1)
+        rule.onNodeWithText("Failed · Manual").performClick()
+        rule.onNodeWithText("Technical detail").assertExists()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "settings-workout-nas-history.png"))
+        rule.onNodeWithText("Clear").performClick()
+        // The dialog's button, after the one that opened it.
+        rule.onAllNodesWithText("Clear").onLast().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("No attempts yet.").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("Health"), store.log().map { it.module })
+        store.clearLog("Health")
     }
 
     private val shotNas = com.myself.app.settings.NasSettings(
