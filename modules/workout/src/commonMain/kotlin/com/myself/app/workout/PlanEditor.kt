@@ -22,10 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -67,7 +67,6 @@ import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_arrow_down
 import com.myself.app.resources.ic_arrow_up
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_copy
 import com.myself.app.resources.ic_delete
 import com.myself.app.resources.ic_more
 import com.myself.app.ui.theme.AppMenu
@@ -84,6 +83,8 @@ import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextTertiary
+import com.myself.app.workout.resources.Res as WorkoutRes
+import com.myself.app.workout.resources.ic_copy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
@@ -369,7 +370,7 @@ private fun DayCard(
                     AppMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.testTag("day-menu")) {
                         AppMenuItem(
                             "Duplicate workout",
-                            icon = Res.drawable.ic_copy,
+                            icon = WorkoutRes.drawable.ic_copy,
                             onClick = { menu = false; onDuplicate() },
                         )
                         if (!first) {

@@ -1,10 +1,8 @@
 package com.myself.app.network
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,12 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.network.resources.Res
+import com.myself.app.network.resources.ic_network
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.PlatformContext
@@ -46,8 +48,6 @@ import com.myself.app.platform.localDateNow
 import com.myself.app.platform.openUri
 import com.myself.app.platform.toEpochDay
 import com.myself.app.platform.uriEncode
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_network
 import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton

@@ -13,7 +13,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 /**
  * One of the app's modules (`modules/<name>`, plugin id `myself.module`): a Kotlin Multiplatform
  * library for Android and iOS on top of `:core`, built the way `:core` is. Its Android namespace is
- * `com.myself.app.<name>`. It has no resources of its own (it uses `:core`'s `Res`). Its tests are
+ * `com.myself.app.<name>`. Its own resources (the icons and files only it uses) are in its
+ * `src/commonMain/composeResources`, read through its `Res` (`com.myself.app.<name>.resources`); the
+ * rest are `:core`'s. Its tests are
  * its own: `commonTest` runs on the JVM and in the iOS simulator, `androidHostTest` holds the
  * Robolectric and Roborazzi ones, and both use the fakes of `:testing`. Its own build file adds
  * only what it needs beyond the skeleton: another module, the watch link. `:testing` is built
@@ -24,7 +26,7 @@ class ModulePlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("com.android.kotlin.multiplatform.library")
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
-        // For :core's resources in its iOS tests; it makes no Res of its own.
+        // Compose resources: its own, and :core's in its iOS tests.
         pluginManager.apply("org.jetbrains.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
 
@@ -98,7 +100,9 @@ class ModulePlugin : Plugin<Project> {
         }
 
         extensions.getByType<ComposeExtension>().extensions.configure<ResourcesExtension>("resources") {
-            generateResClass = ResourcesExtension.ResourceClassGeneration.Never
+            packageOfResClass = "com.myself.app.${project.name}.resources"
+            val hasResources = file("src/commonMain/composeResources").isDirectory
+            generateResClass = if (hasResources) ResourcesExtension.ResourceClassGeneration.Always else ResourcesExtension.ResourceClassGeneration.Never
         }
 
         tasks.withType(Test::class.java).configureEach {

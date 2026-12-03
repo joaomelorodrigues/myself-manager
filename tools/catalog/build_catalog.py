@@ -16,7 +16,7 @@ Then, from the repository root:
 
     python3 tools/catalog/build_catalog.py /tmp/exercises-dataset
 
-It writes, under core/src/commonMain/composeResources/files/catalog/:
+It writes, under modules/workout/src/commonMain/composeResources/files/catalog/:
   - exercises.json : one entry per exercise, only what the app reads (English text).
   - thumbs/<media>.jpg : the dataset's 180x180 thumbnail of each exercise, copied as is.
 
@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "core" / "src" / "commonMain" / "composeResources" / "files" / "catalog"
+OUT = ROOT / "modules" / "workout" / "src" / "commonMain" / "composeResources" / "files" / "catalog"
 MEDIA = re.compile(r"^[0-9A-Za-z_-]+$")
 MAX_SIDE = 180
 
@@ -73,7 +73,7 @@ def media_of(record) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("dataset", type=Path, help="checkout of exercises-dataset with data/ and images/")
-    parser.add_argument("--out", type=Path, default=OUT, help="output folder (default: the app's composeResources)")
+    parser.add_argument("--out", type=Path, default=OUT, help="output folder (default: Workout's composeResources)")
     args = parser.parse_args()
 
     source = args.dataset / "data" / "exercises.json"

@@ -1,21 +1,24 @@
 package com.myself.app.platform
 
-import com.myself.app.resources.Res
 import kotlinx.coroutines.runBlocking
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 /**
- * Files shipped with the app under `core/src/commonMain/composeResources/files/`.
- * Paths are relative to `composeResources`, e.g. `"files/nutri/nutrition_plan.json"`.
- * Replaces Android `context.assets.open(...)`.
+ * The files one Gradle module ships under its `src/commonMain/composeResources/files/`, read
+ * through that module's own `Res` (Workout's `WorkoutFiles`, Nutrition's `NutriFiles`). Paths are
+ * relative to `composeResources`, e.g. `"files/nutri/nutrition_plan.json"`. Replaces Android
+ * `context.assets.open(...)`.
  */
-@OptIn(ExperimentalResourceApi::class)
-suspend fun readBundledBytes(path: String): ByteArray = Res.readBytes(path)
+interface BundledFiles {
+    suspend fun readBytes(path: String): ByteArray
+
+    /** Where the file is, for an image loader (Coil on Android). */
+    fun uri(path: String): String
+}
 
 /** Blocking variant for code paths that were synchronous on Android. Avoid on the main thread. */
-fun readBundledBytesBlocking(path: String): ByteArray = runBlocking { readBundledBytes(path) }
+fun BundledFiles.readBytesBlocking(path: String): ByteArray = runBlocking { readBytes(path) }
 
-fun readBundledTextBlocking(path: String): String = readBundledBytesBlocking(path).decodeToString()
+fun BundledFiles.readTextBlocking(path: String): String = readBytesBlocking(path).decodeToString()
 
-/** True when the bundled file exists. */
-fun bundledFileExists(path: String): Boolean = runCatching { readBundledBytesBlocking(path) }.isSuccess
+/** True when the file ships with the app. */
+fun BundledFiles.hasFile(path: String): Boolean = runCatching { readBytesBlocking(path) }.isSuccess

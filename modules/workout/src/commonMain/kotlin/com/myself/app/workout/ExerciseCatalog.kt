@@ -1,6 +1,5 @@
 package com.myself.app.workout
 
-import com.myself.app.platform.readBundledBytes
 import com.myself.app.platform.stripAccents
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -311,7 +310,7 @@ object Catalog {
 
     suspend fun get(): ExerciseCatalog {
         peek()?.let { return it }
-        val loaded = withContext(Dispatchers.IO) { parseCatalog(readBundledBytes(CATALOG_PATH).decodeToString()) }
+        val loaded = withContext(Dispatchers.IO) { parseCatalog(WorkoutFiles.readBytes(CATALOG_PATH).decodeToString()) }
         return synchronized(lock) { cached ?: loaded.also { cached = it } }
     }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -27,13 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.myself.app.network.resources.Res
+import com.myself.app.network.resources.ic_network
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.stripAccents
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_network
 import com.myself.app.ui.theme.AccentChip
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.EmptyState

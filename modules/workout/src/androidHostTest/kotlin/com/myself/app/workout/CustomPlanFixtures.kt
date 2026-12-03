@@ -19,7 +19,7 @@ import javax.imageio.ImageIO
 /** Test helpers for creating your own plan on Robolectric: the real catalogue, no network. */
 object CustomPlanFixtures {
     private val resources: File by lazy {
-        listOf("../../core/src/commonMain/composeResources/files", "core/src/commonMain/composeResources/files").map(::File).first { it.isDirectory }
+        listOf("src/commonMain/composeResources/files", "modules/workout/src/commonMain/composeResources/files").map(::File).first { it.isDirectory }
     }
 
     /** A GIF from the app, for a download whose still cannot be turned into one. */

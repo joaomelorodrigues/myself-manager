@@ -11,11 +11,11 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.network.resources.Res
+import com.myself.app.network.resources.ic_network
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_network
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.HomeIcon

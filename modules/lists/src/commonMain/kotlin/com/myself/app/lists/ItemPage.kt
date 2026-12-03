@@ -50,6 +50,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.myself.app.lists.resources.Res as ListsRes
+import com.myself.app.lists.resources.ic_open
+import com.myself.app.lists.resources.ic_refresh
+import com.myself.app.lists.resources.ic_remove
+import com.myself.app.lists.resources.ic_star
+import com.myself.app.lists.resources.ic_star_outline
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.openUri
 import com.myself.app.resources.Res
@@ -58,33 +64,28 @@ import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_delete
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_more
-import com.myself.app.resources.ic_open
-import com.myself.app.resources.ic_refresh
-import com.myself.app.resources.ic_remove
 import com.myself.app.resources.ic_search
-import com.myself.app.resources.ic_star
-import com.myself.app.resources.ic_star_outline
 import com.myself.app.ui.shortDate
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.ChipShape
 import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.DeleteDialog
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.PickChip
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
+import com.myself.app.ui.theme.swatchColor
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
-import com.myself.app.ui.theme.swatchColor
-import com.myself.app.ui.theme.PickChip
-import com.myself.app.ui.theme.DeleteDialog
 
 /**
  * One item. A collection's item shows its cover and record, its state, your stars, the episode or
@@ -130,7 +131,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (record != null && (record.source != SOURCE_LINK || record.url != null)) {
-                        AppMenuItem("Refresh details", icon = Res.drawable.ic_refresh, detail = "Again from ${sourceLabel(record.source)}", onClick = {
+                        AppMenuItem("Refresh details", icon = ListsRes.drawable.ic_refresh, detail = "Again from ${sourceLabel(record.source)}", onClick = {
                             menu = false
                             on.refreshRecord(item.id)
                         })
@@ -315,7 +316,7 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        Icon(painterResource(Res.drawable.ic_open), contentDescription = null, tint = TextSecondary, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                        Icon(painterResource(ListsRes.drawable.ic_open), contentDescription = null, tint = TextSecondary, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                     }
                 }
             }
@@ -343,7 +344,7 @@ private fun RatingRow(rating: Int?, onRate: (Int?) -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(if (lit) Res.drawable.ic_star else Res.drawable.ic_star_outline),
+                    painterResource(if (lit) ListsRes.drawable.ic_star else ListsRes.drawable.ic_star_outline),
                     contentDescription = null,
                     tint = if (lit) FoodStart else TextTertiary,
                     modifier = Modifier.size(30.dp),
@@ -368,7 +369,7 @@ private fun ProgressRow(unit: String, item: Item, onChange: (Int) -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
-            StepButton(Res.drawable.ic_remove, "One less", enabled = value > 0) { onChange(value - 1) }
+            StepButton(ListsRes.drawable.ic_remove, "One less", enabled = value > 0) { onChange(value - 1) }
             Spacer(Modifier.width(8.dp))
             StepButton(Res.drawable.ic_add, "One more", enabled = total == null || value < total, primary = true) { onChange(value + 1) }
         }

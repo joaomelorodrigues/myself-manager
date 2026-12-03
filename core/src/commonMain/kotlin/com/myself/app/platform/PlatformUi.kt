@@ -40,12 +40,13 @@ expect fun rememberDocumentOpener(mimeTypes: List<String>, onResult: (Result<Byt
 expect fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): () -> Unit
 
 /**
- * Animated GIF bundled under `composeResources/files/` (pass e.g. `"files/gifs/0017-kiJ4Z2K.gif"`).
+ * Animated GIF that a module ships: [path] in its [files] (e.g. `"files/gifs/0017-kiJ4Z2K.gif"`).
  * Android decodes with Coil's animated decoder; iOS with Skia's codec.
  */
 @Composable
 expect fun AnimatedGif(
-    resourcePath: String,
+    files: BundledFiles,
+    path: String,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,

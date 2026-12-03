@@ -97,14 +97,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.myself.app.mind.resources.Res as MindRes
+import com.myself.app.mind.resources.ic_volume
+import com.myself.app.mind.resources.ic_volume_off
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.playPcm
 import com.myself.app.platform.vibrate
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_play
-import com.myself.app.resources.ic_volume
-import com.myself.app.resources.ic_volume_off
 import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.CardShape
@@ -123,16 +124,16 @@ import com.myself.app.ui.theme.SurfaceLow
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 
 /*
  * The shell every game in Mind → Games shares: intro card, HUD (points, streak, level, lives),
@@ -420,7 +421,7 @@ internal fun SoundButton(on: Boolean, onToggle: (Boolean) -> Unit) {
         modifier = Modifier.size(48.dp).semantics { stateDescription = if (on) "On" else "Off" },
     ) {
         Icon(
-            painterResource(if (on) Res.drawable.ic_volume else Res.drawable.ic_volume_off),
+            painterResource(if (on) MindRes.drawable.ic_volume else MindRes.drawable.ic_volume_off),
             contentDescription = "Sound",
             tint = if (on) TextPrimary else TextTertiary,
         )

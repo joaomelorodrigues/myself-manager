@@ -1,12 +1,16 @@
 package com.myself.app.mind
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -15,40 +19,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.background
-import androidx.compose.ui.draw.clip
-import com.myself.app.migration.englishMindDetail
-import com.myself.app.migration.migrateGamesPrefs
-import com.myself.app.resources.ic_health
-import com.myself.app.resources.ic_fitness
-import com.myself.app.resources.ic_level
-import com.myself.app.resources.ic_layers
-import com.myself.app.resources.ic_target
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import com.myself.app.export.LisbonTime
+import com.myself.app.migration.englishMindDetail
+import com.myself.app.migration.migrateGamesPrefs
+import com.myself.app.mind.resources.Res as MindRes
+import com.myself.app.mind.resources.ic_info
+import com.myself.app.modules.ModuleController
+import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.PlatformContext
@@ -57,9 +49,12 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.preferences
 import com.myself.app.platform.randomUuid
 import com.myself.app.resources.Res
-import com.myself.app.resources.ic_info
+import com.myself.app.resources.ic_fitness
+import com.myself.app.resources.ic_health
+import com.myself.app.resources.ic_layers
+import com.myself.app.resources.ic_level
 import com.myself.app.resources.ic_mind
-import com.myself.app.notify.ReminderScheduler
+import com.myself.app.resources.ic_target
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -69,9 +64,15 @@ import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
-import com.myself.app.modules.ModuleController
-import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Clock
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 
 data class MindUi(
     val file: MindFile = MindFile(),
@@ -462,7 +463,7 @@ private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () 
                 }
             }
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
-                androidx.compose.material3.Icon(painterResource(Res.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
+                androidx.compose.material3.Icon(painterResource(MindRes.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
             }
         }
     }

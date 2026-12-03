@@ -183,17 +183,19 @@ private fun decodeGif(bytes: ByteArray): GifFrames {
 
 @Composable
 actual fun AnimatedGif(
-    resourcePath: String,
+    files: BundledFiles,
+    path: String,
     contentDescription: String?,
     modifier: Modifier,
     contentScale: ContentScale,
 ) {
-    var gif by remember(resourcePath) { mutableStateOf(gifCache[resourcePath]) }
-    LaunchedEffect(resourcePath) {
+    val key = remember(files, path) { files.uri(path) }
+    var gif by remember(key) { mutableStateOf(gifCache[key]) }
+    LaunchedEffect(key) {
         if (gif == null) {
             gif = withContext(Dispatchers.Default) {
-                runCatching { decodeGif(readBundledBytes(resourcePath)) }.getOrNull()
-            }?.also { gifCache[resourcePath] = it }
+                runCatching { decodeGif(files.readBytes(path)) }.getOrNull()
+            }?.also { gifCache[key] = it }
         }
     }
     GifFramesImage(gif, contentDescription, modifier, contentScale)

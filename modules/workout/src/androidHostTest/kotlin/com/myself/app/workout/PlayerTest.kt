@@ -9,13 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,10 +24,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.ImageLoader
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
-import com.myself.app.platform.bundledFileExists
 import com.myself.app.platform.filesPath
+import com.myself.app.platform.hasFile
 import com.myself.app.platform.plusDays
-import com.myself.app.resources.Res
+import com.myself.app.ui.theme.HealthSyncTheme
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,9 +40,6 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import com.myself.app.ui.theme.HealthSyncTheme
-import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -56,10 +55,10 @@ class PlayerTest {
         assertTrue(exercises.distinctBy { it.id }.size > 170)
         assertTrue(PROGRAMS.flatMap { it.days }.flatMap { it.allExercises() }.distinctBy { it.id }.size > 90)
         exercises.forEach { exercise ->
-            assertTrue("${exercise.title} gif ${exercise.gif}", bundledFileExists(gifResourcePath(exercise.gif)))
+            assertTrue("${exercise.title} gif ${exercise.gif}", WorkoutFiles.hasFile(gifResourcePath(exercise.gif)))
             assertTrue(
                 "${exercise.substitute.title} gif ${exercise.substitute.gif}",
-                bundledFileExists(gifResourcePath(exercise.substitute.gif)),
+                WorkoutFiles.hasFile(gifResourcePath(exercise.substitute.gif)),
             )
             assertTrue(hasGifAsset(exercise.gif))
         }
@@ -82,7 +81,7 @@ class PlayerTest {
             assertTrue(factories.any { it is GifDecoder.Factory })
         }
         assertEquals("files/gifs/0043-qXTaZnJ.gif", gifResourcePath("0043-qXTaZnJ.gif"))
-        val uri = Res.getUri(gifResourcePath("0043-qXTaZnJ.gif"))
+        val uri = WorkoutFiles.uri(gifResourcePath("0043-qXTaZnJ.gif"))
         assertTrue(uri, uri.endsWith("files/gifs/0043-qXTaZnJ.gif"))
     }
 

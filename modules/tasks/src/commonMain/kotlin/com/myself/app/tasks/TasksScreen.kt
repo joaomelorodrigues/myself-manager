@@ -46,10 +46,16 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.localDateNow
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_search
-import com.myself.app.resources.ic_tasks
+import com.myself.app.tasks.resources.Res as TasksRes
+import com.myself.app.tasks.resources.ic_tasks
+import com.myself.app.ui.theme.AddFab
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.EmptyState
+import com.myself.app.ui.theme.GroupHeader
+import com.myself.app.ui.theme.GroupSlice
 import com.myself.app.ui.theme.Lilac
+import com.myself.app.ui.theme.LingerEffects
+import com.myself.app.ui.theme.NameColorDialog
 import com.myself.app.ui.theme.SegmentedTabs
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.TextPrimary
@@ -58,11 +64,6 @@ import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.Toast
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
-import com.myself.app.ui.theme.LingerEffects
-import com.myself.app.ui.theme.GroupSlice
-import com.myself.app.ui.theme.GroupHeader
-import com.myself.app.ui.theme.AddFab
-import com.myself.app.ui.theme.NameColorDialog
 
 /** The Tasks model: one for the whole app, so Today and Tasks show the same tasks. */
 @Composable
@@ -194,7 +195,7 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
             EmptyState(
                 "Nothing to do",
                 "Add your first task: a name is enough, the due date and project can come later. It stays on this phone.",
-                icon = Res.drawable.ic_tasks,
+                icon = TasksRes.drawable.ic_tasks,
                 action = "New task",
                 onAction = { on.startAdd() },
             )
@@ -207,7 +208,7 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
     ) {
         if (groups.isEmpty()) {
             item(key = "all-done") {
-                EmptyState("All done", "No tasks left to finish.", icon = Res.drawable.ic_tasks)
+                EmptyState("All done", "No tasks left to finish.", icon = TasksRes.drawable.ic_tasks)
             }
         }
         groups.forEach { group ->
@@ -250,7 +251,7 @@ private fun Projects(state: TasksUi, on: TasksActions, onNew: () -> Unit) {
             EmptyState(
                 "No projects yet",
                 "A project groups tasks into sections, shown as a list or a board.",
-                icon = Res.drawable.ic_tasks,
+                icon = TasksRes.drawable.ic_tasks,
                 action = "New project",
                 onAction = onNew,
             )

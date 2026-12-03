@@ -44,7 +44,6 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_level
-import com.myself.app.resources.ic_timer
 import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.Ink
@@ -53,6 +52,8 @@ import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextSecondary
+import com.myself.app.workout.resources.Res as WorkoutRes
+import com.myself.app.workout.resources.ic_timer
 
 /**
  * How to do one exercise: dose, rest, effort and equipment, then every step.
@@ -72,8 +73,8 @@ fun ExerciseInfo(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (dose != null) {
                     MetaChip(Res.drawable.ic_layers, "${dose.sets} × ${dose.reps}", chipColor)
-                    MetaChip(Res.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
-                    if (restSeconds(dose.rest) != null) MetaChip(Res.drawable.ic_timer, "Rest ${dose.rest}", chipColor)
+                    MetaChip(WorkoutRes.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
+                    if (restSeconds(dose.rest) != null) MetaChip(WorkoutRes.drawable.ic_timer, "Rest ${dose.rest}", chipColor)
                     effortTextOrNull(dose.rpe)?.let { MetaChip(Res.drawable.ic_level, it, chipColor) }
                 }
                 if (cue.equip.isNotBlank()) MetaChip(Res.drawable.ic_fitness, cue.equip, chipColor)

@@ -11,9 +11,9 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_tasks
 import com.myself.app.settings.BackupSection
+import com.myself.app.tasks.resources.Res
+import com.myself.app.tasks.resources.ic_tasks
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.HomeTick

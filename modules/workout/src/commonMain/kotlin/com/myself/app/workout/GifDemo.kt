@@ -33,8 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.platform.AnimatedGif
 import com.myself.app.platform.AnimatedGifFile
 import com.myself.app.platform.LocalPlatformContext
-import com.myself.app.platform.bundledFileExists
-import com.myself.app.platform.readBundledBytes
+import com.myself.app.platform.hasFile
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.ui.theme.Background
@@ -64,7 +63,7 @@ private val gifPresenceLock = SynchronizedObject()
 fun hasGifAsset(fileName: String?): Boolean {
     if (fileName.isNullOrBlank()) return false
     synchronized(gifPresenceLock) { gifPresence[fileName] }?.let { return it }
-    val present = bundledFileExists(gifResourcePath(fileName))
+    val present = WorkoutFiles.hasFile(gifResourcePath(fileName))
     synchronized(gifPresenceLock) { gifPresence[fileName] = present }
     return present
 }
@@ -75,7 +74,7 @@ private val thumbPresence = HashMap<String, Boolean>()
 fun hasThumb(fileName: String?): Boolean {
     if (fileName.isNullOrBlank()) return false
     synchronized(gifPresenceLock) { thumbPresence[fileName] }?.let { return it }
-    val present = bundledFileExists(thumbResourcePath(mediaOfGif(fileName)))
+    val present = WorkoutFiles.hasFile(thumbResourcePath(mediaOfGif(fileName)))
     synchronized(gifPresenceLock) { thumbPresence[fileName] = present }
     return present
 }
@@ -103,7 +102,8 @@ fun WorkoutGif(
     val clickable = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     if (present && fileName != null) {
         AnimatedGif(
-            resourcePath = gifResourcePath(fileName),
+            files = WorkoutFiles,
+            path = gifResourcePath(fileName),
             contentDescription = "Animation of $name",
             modifier = modifier
                 .testTag("workout-gif")
@@ -186,7 +186,7 @@ object ThumbCache {
     suspend fun load(media: String): ImageBitmap? {
         peek(media)?.let { return it }
         val bitmap = withContext(Dispatchers.IO) {
-            runCatching { readBundledBytes(thumbResourcePath(media)).decodeToImageBitmap() }.getOrNull()
+            runCatching { WorkoutFiles.readBytes(thumbResourcePath(media)).decodeToImageBitmap() }.getOrNull()
         } ?: return null
         synchronized(lock) {
             bitmaps[media] = bitmap

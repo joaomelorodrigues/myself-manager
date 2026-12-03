@@ -1,13 +1,14 @@
 package com.myself.app.workout
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,7 +36,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -60,9 +61,8 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
-import com.myself.app.resources.ic_edit
-import com.myself.app.resources.ic_nav_chart
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_pause
 import com.myself.app.resources.ic_play
@@ -72,14 +72,15 @@ import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Hairline
+import com.myself.app.ui.theme.Ink
+import com.myself.app.ui.theme.Lilac
+import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Navy
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextSecondary
-import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
-import androidx.compose.foundation.layout.heightIn
+import com.myself.app.workout.resources.Res as WorkoutRes
+import com.myself.app.workout.resources.ic_nav_chart
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -399,7 +400,7 @@ private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (Stri
 private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, onClose: (() -> Unit)?) {
     if (onProgress != null) {
         androidx.compose.material3.IconButton(onClick = onProgress, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(Res.drawable.ic_nav_chart), contentDescription = "Progress", tint = MaterialTheme.colorScheme.onBackground)
+            Icon(painterResource(WorkoutRes.drawable.ic_nav_chart), contentDescription = "Progress", tint = MaterialTheme.colorScheme.onBackground)
         }
     }
     if (onSettings != null) com.myself.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Workout settings")

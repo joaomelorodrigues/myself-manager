@@ -54,7 +54,6 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.formatFixed
 import com.myself.app.platform.hhmm
 import com.myself.app.platform.localTimeNow
-import com.myself.app.platform.readBundledBytes
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_nutri
@@ -597,7 +596,7 @@ fun RecipePhoto(file: String?, name: String, modifier: Modifier = Modifier) {
     LaunchedEffect(path) {
         if (path.isBlank()) return@LaunchedEffect
         bitmap = withContext(Dispatchers.IO) {
-            runCatching { readBundledBytes("files/nutri/img/$path").decodeToImageBitmap() }.getOrNull()
+            runCatching { NutriFiles.readBytes("files/nutri/img/$path").decodeToImageBitmap() }.getOrNull()
         }
     }
     Box(modifier.background(SurfaceHigh)) {

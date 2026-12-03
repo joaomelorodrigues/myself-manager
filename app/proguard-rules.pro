@@ -91,7 +91,7 @@
 
 # --- Compose Multiplatform resources ---
 # Icons, the font, GIFs and the meal plan are read from assets/composeResources
-# by path, which R8 resource shrinking does not touch. The generated Res
+# (one folder per Gradle module that has resources) by path, which R8 resource shrinking does not touch. The generated Res
 # accessors are plain Kotlin and need no rule.
 
 # --- EncryptedSharedPreferences / Tink ---

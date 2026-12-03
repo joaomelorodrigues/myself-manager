@@ -9,10 +9,10 @@ are replaced, so new code stays portable.
 | Path | What lives there |
 | --- | --- |
 | `core/src/commonMain/kotlin` | The skeleton every module builds on: platform helpers, the NAS client and connection, settings and the backup, the module interface (`AppModule`, `Modules`), the reminders' scheduler, the stores and syncs, the app shell (Home, Settings, onboarding) and its theme, and the old names it moves (`migration/`). It imports no module. |
-| `core/src/commonMain/composeResources` | Icons (`drawable/`), the font (`font/`), GIFs, the exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and the meal plan (`files/`). Their `Res` class (`com.myself.app.resources`) is public, so every module uses it. |
+| `core/src/commonMain/composeResources` | The font (`font/`) and the icons the skeleton or more than one module uses (`drawable/`). Their `Res` class (`com.myself.app.resources`) is public, so every module uses it. |
 | `core/src/androidMain/kotlin` | Health Connect, WorkManager, AlarmManager, notifications, `actual` declarations for Android. |
 | `core/src/iosMain/kotlin` | HealthKit, BGTaskScheduler, UserNotifications, Keychain, `actual` declarations for iOS. |
-| `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text). Workout also has the watch link (`watch`, with its Android and iOS pieces); Network has the phone's contacts on Android and iOS. |
+| `modules/<name>/` | One Gradle module per module: `lists`, `tasks`, `network`, `mind`, `workout`, `vitals` (Health) and `nutri` (Nutrition). Its code is in `src/commonMain/kotlin/com/myself/app/<name>/`, its old names in `…/migration/` (`Legacy<Module>Names.kt` and the `Legacy…Texts.kt` of its saved text), and the icons and files only it uses in `src/commonMain/composeResources/`, with their own `Res` (`com.myself.app.<name>.resources`): Workout's exercise catalogue with its thumbnails (`files/catalog/`, made by `tools/catalog/build_catalog.py`) and GIFs (`files/gifs/`), read through `WorkoutFiles`; Nutrition's meal plan and recipe photos (`files/nutri/`), through `NutriFiles`. Workout also has the watch link (`watch`, with its Android and iOS pieces); Network has the phone's contacts on Android and iOS. |
 | `build-logic/` | The `myself.module` Gradle plugin (`ModulePlugin`): how every module is built (Android and iOS, on `:core`, with Compose and the libraries they share) and tested. |
 | `shared/src/commonMain/kotlin` | `appModules` (`AppModules.kt`), the list of the modules this build has. |
 | `shared/src/iosMain/kotlin` | `MainViewController` and `IosApp`. |
@@ -145,9 +145,9 @@ The helpers are in `com.myself.app.platform`.
 | `AndroidViewModel(app)` | `ViewModel()` with a `PlatformContext` constructor parameter; create with `viewModel { X(context.appContext) }` |
 | `Dispatchers.IO` | `Dispatchers.IO` with `import kotlinx.coroutines.IO` |
 | `@Synchronized` | `kotlinx.atomicfu.locks.SynchronizedObject` + `synchronized(lock) { }` |
-| `R.drawable.ic_x`, `Int` icon params | `Res.drawable.ic_x`, `DrawableResource` (`import com.myself.app.resources.*`) |
+| `R.drawable.ic_x`, `Int` icon params | `Res.drawable.ic_x`, `DrawableResource` (`import com.myself.app.resources.*`, or the module's own `com.myself.app.<name>.resources.*`) |
 | `painterResource` (androidx) | `org.jetbrains.compose.resources.painterResource` |
-| `context.assets.open("nutri/x.json")` | `readBundledBytes("files/nutri/x.json")` (suspend) or `readBundledTextBlocking(...)` |
+| `context.assets.open("nutri/x.json")` | the module's `BundledFiles` (`NutriFiles.readBytes("files/nutri/x.json")`, suspend, or `readTextBlocking(...)`) |
 | `BackHandler` | `PlatformBackHandler` |
 | `ActivityResultContracts.CreateDocument` / `OpenDocument` | `rememberDocumentSaver` / `rememberDocumentOpener` |
 | `RequestPermission(POST_NOTIFICATIONS)` | `rememberNotificationPermissionRequest` |

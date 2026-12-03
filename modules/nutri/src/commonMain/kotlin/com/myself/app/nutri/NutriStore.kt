@@ -1,20 +1,20 @@
 package com.myself.app.nutri
 
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.migration.migrateNutriPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isFile
 import com.myself.app.platform.preferences
-import com.myself.app.platform.readBundledTextBlocking
 import com.myself.app.platform.readText
+import com.myself.app.platform.readTextBlocking
 import com.myself.app.vitals.VitalsCache
 import com.myself.app.vitals.foodFileName
 import com.myself.app.vitals.parseFoodLog
 import com.myself.app.workout.WorkoutStore
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 object NutriPrefs {
     private const val FILE = "myself_nutri"
@@ -75,7 +75,7 @@ private const val BUNDLED_PLAN = "files/nutri/nutrition_plan.json"
 fun loadNutriPlan(context: PlatformContext): NutriPlan {
     migrateLegacyFiles(context.filesPath)
     val cached = context.filesPath / "nutri" / NUTRI_FILE
-    val bundled = decodeNutriPlan(readBundledTextBlocking(BUNDLED_PLAN))
+    val bundled = decodeNutriPlan(NutriFiles.readTextBlocking(BUNDLED_PLAN))
     val saved = cached.takeIf { it.isFile }?.let { runCatching { decodeNutriPlan(it.readText()) }.getOrNull() }
     return if (saved != null && saved.isNewerThan(bundled)) saved else bundled
 }

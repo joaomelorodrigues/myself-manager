@@ -1,13 +1,13 @@
 package com.myself.app.workout
 
-import com.myself.app.platform.readBundledTextBlocking
+import com.myself.app.platform.readTextBlocking
 import com.myself.app.platform.systemFileSystem
-import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import okio.Path.Companion.toPath
 
 /** A few dataset records, the shape tools/catalog/build_catalog.py writes. */
 internal const val SAMPLE_CATALOG = """
@@ -151,11 +151,11 @@ class CatalogTest {
     @Test
     fun theBundledCatalogueHasEveryExerciseWithAThumbnail() {
         val onDisk = listOf(
-            "../../core/src/commonMain/composeResources/files/catalog",
-            "core/src/commonMain/composeResources/files/catalog",
+            "src/commonMain/composeResources/files/catalog",
+            "modules/workout/src/commonMain/composeResources/files/catalog",
         ).map { it.toPath() }.firstOrNull { systemFileSystem.exists(it / "exercises.json") }
         val text = onDisk?.let { dir -> systemFileSystem.read(dir / "exercises.json") { readUtf8() } }
-            ?: readBundledTextBlocking(CATALOG_PATH)
+            ?: WorkoutFiles.readTextBlocking(CATALOG_PATH)
         val bundled = parseCatalog(text)
         assertEquals(1324, bundled.size)
         assertEquals(1324, bundled.exercises.map { it.id }.toSet().size)

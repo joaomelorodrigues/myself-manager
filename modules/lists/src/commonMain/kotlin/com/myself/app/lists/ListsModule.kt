@@ -2,19 +2,19 @@ package com.myself.app.lists
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.myself.app.lists.resources.Res
+import com.myself.app.lists.resources.ic_collections
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.platform.filesPath
-import com.myself.app.resources.Res
-import com.myself.app.resources.ic_collections
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 
 /** Lists as a module: its card on Home, its page, the shares it takes and its field in the backup. */
 object ListsModule : AppModule {

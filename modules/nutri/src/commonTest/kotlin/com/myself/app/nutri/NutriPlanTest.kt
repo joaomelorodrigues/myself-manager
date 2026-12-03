@@ -1,14 +1,14 @@
 package com.myself.app.nutri
 
 import com.myself.app.platform.plusDays
-import com.myself.app.platform.readBundledTextBlocking
+import com.myself.app.platform.readTextBlocking
 import com.myself.app.platform.systemFileSystem
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalTime
-import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import okio.Path.Companion.toPath
 
 class NutriPlanTest {
     @Test
@@ -69,11 +69,11 @@ class NutriPlanTest {
      */
     private fun bundledPlan(): NutriPlan {
         val onDisk = listOf(
-            "../../core/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
-            "core/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
+            "src/commonMain/composeResources/files/nutri/nutrition_plan.json",
+            "modules/nutri/src/commonMain/composeResources/files/nutri/nutrition_plan.json",
         ).map { it.toPath() }.firstOrNull { systemFileSystem.exists(it) }
         val text = onDisk?.let { path -> systemFileSystem.read(path) { readUtf8() } }
-            ?: readBundledTextBlocking("files/nutri/nutrition_plan.json")
+            ?: NutriFiles.readTextBlocking("files/nutri/nutrition_plan.json")
         return decodeNutriPlan(text)
     }
 }

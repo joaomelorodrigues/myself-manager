@@ -9,16 +9,17 @@ import com.google.android.gms.wearable.Wearable
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.readBundledBytes
 import com.myself.app.platform.readBytes
+import com.myself.app.wearlink.WearJson
+import com.myself.app.wearlink.WearPaths
+import com.myself.app.wearlink.WearPlan
 import com.myself.app.workout.ExerciseGifs
 import com.myself.app.workout.GifCache
 import com.myself.app.workout.GifSource
 import com.myself.app.workout.GifState
+import com.myself.app.workout.WorkoutFiles
 import com.myself.app.workout.WorkoutStore
-import com.myself.app.wearlink.WearJson
-import com.myself.app.wearlink.WearPaths
-import com.myself.app.wearlink.WearPlan
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,7 +31,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Clock
 
 actual object WatchLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -88,7 +88,7 @@ internal object WatchPublisher {
     }
 
     private suspend fun gifBytes(cache: GifCache, name: String): ByteArray? = when (val source = cache.source(name)) {
-        is GifSource.Bundled -> readBundledBytes(source.resourcePath)
+        is GifSource.Bundled -> WorkoutFiles.readBytes(source.resourcePath)
         is GifSource.Cached -> source.path.readBytes()
         GifSource.Missing -> (cache.fetch(name) as? GifState.Ready)?.path?.readBytes()
     }

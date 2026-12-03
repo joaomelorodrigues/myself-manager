@@ -57,6 +57,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.myself.app.lists.resources.Res as ListsRes
+import com.myself.app.lists.resources.ic_sort
+import com.myself.app.lists.resources.ic_star
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_check
@@ -65,32 +68,30 @@ import com.myself.app.resources.ic_delete
 import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_search
-import com.myself.app.resources.ic_sort
-import com.myself.app.resources.ic_star
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
+import com.myself.app.ui.theme.CheckCircle
 import com.myself.app.ui.theme.ChipShape
 import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.DeleteDialog
 import com.myself.app.ui.theme.EmptyState
 import com.myself.app.ui.theme.FoodStart
+import com.myself.app.ui.theme.GroupHeader
+import com.myself.app.ui.theme.GroupSlice
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.LingerEffects
 import com.myself.app.ui.theme.LoadingCard
+import com.myself.app.ui.theme.NameColorDialog
+import com.myself.app.ui.theme.PickChip
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
-import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.swatchColor
-import com.myself.app.ui.theme.LingerEffects
-import com.myself.app.ui.theme.CheckCircle
-import com.myself.app.ui.theme.GroupSlice
-import com.myself.app.ui.theme.GroupHeader
-import com.myself.app.ui.theme.PickChip
-import com.myself.app.ui.theme.NameColorDialog
-import com.myself.app.ui.theme.DeleteDialog
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * One list. On top, the one field: in a collection it searches the list's sites (a tap on a result
@@ -129,7 +130,7 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
                             val current = (list.sort ?: "recent") == key
                             AppMenuItem(
                                 label,
-                                icon = if (current) Res.drawable.ic_check else Res.drawable.ic_sort,
+                                icon = if (current) Res.drawable.ic_check else ListsRes.drawable.ic_sort,
                                 detail = if (current) "Current order" else null,
                                 onClick = {
                                     menu = false
@@ -386,7 +387,7 @@ internal fun Stars(rating: Int, size: Int = 14) {
     Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
         repeat(5) { index ->
             Icon(
-                painterResource(Res.drawable.ic_star),
+                painterResource(ListsRes.drawable.ic_star),
                 contentDescription = null,
                 tint = if (index < rating) FoodStart else TextTertiary.copy(alpha = 0.4f),
                 modifier = Modifier.size(size.dp),

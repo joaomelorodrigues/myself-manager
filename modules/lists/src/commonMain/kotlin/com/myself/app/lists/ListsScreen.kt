@@ -1,8 +1,6 @@
 package com.myself.app.lists
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,22 +58,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.lists.resources.Res as ListsRes
+import com.myself.app.lists.resources.ic_album
+import com.myself.app.lists.resources.ic_book
+import com.myself.app.lists.resources.ic_checklist
+import com.myself.app.lists.resources.ic_collections
+import com.myself.app.lists.resources.ic_game
+import com.myself.app.lists.resources.ic_link
+import com.myself.app.lists.resources.ic_movie
+import com.myself.app.lists.resources.ic_sparkle
+import com.myself.app.lists.resources.ic_tv
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.resources.Res
-import com.myself.app.resources.ic_album
-import com.myself.app.resources.ic_book
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_checklist
-import com.myself.app.resources.ic_collections
-import com.myself.app.resources.ic_game
-import com.myself.app.resources.ic_link
 import com.myself.app.resources.ic_more
-import com.myself.app.resources.ic_movie
-import com.myself.app.resources.ic_sparkle
 import com.myself.app.resources.ic_tune
-import com.myself.app.resources.ic_tv
+import com.myself.app.ui.theme.AddFab
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.CloseButton
@@ -81,18 +83,17 @@ import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.EmptyState
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
+import com.myself.app.ui.theme.PickChip
+import com.myself.app.ui.theme.SWATCHES
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.Toast
+import com.myself.app.ui.theme.swatchColor
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import com.myself.app.ui.theme.SWATCHES
-import com.myself.app.ui.theme.swatchColor
-import com.myself.app.ui.theme.AddFab
-import com.myself.app.ui.theme.PickChip
 
 /** The pink of Lists in More. */
 val ListsTint = Color(0xFFF2A0C8)
@@ -159,14 +160,14 @@ fun ListsScreen(
 private const val START_PAGE = "start"
 
 fun kindIcon(kind: ListKind?): DrawableResource = when (kind) {
-    null -> Res.drawable.ic_checklist
-    ListKind.FILMS -> Res.drawable.ic_movie
-    ListKind.SERIES -> Res.drawable.ic_tv
-    ListKind.ANIME -> Res.drawable.ic_sparkle
-    ListKind.BOOKS -> Res.drawable.ic_book
-    ListKind.GAMES -> Res.drawable.ic_game
-    ListKind.MUSIC -> Res.drawable.ic_album
-    ListKind.OTHER -> Res.drawable.ic_link
+    null -> ListsRes.drawable.ic_checklist
+    ListKind.FILMS -> ListsRes.drawable.ic_movie
+    ListKind.SERIES -> ListsRes.drawable.ic_tv
+    ListKind.ANIME -> ListsRes.drawable.ic_sparkle
+    ListKind.BOOKS -> ListsRes.drawable.ic_book
+    ListKind.GAMES -> ListsRes.drawable.ic_game
+    ListKind.MUSIC -> ListsRes.drawable.ic_album
+    ListKind.OTHER -> ListsRes.drawable.ic_link
 }
 
 /** The list's coloured square with the icon of its kind. */
@@ -213,7 +214,7 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
                         "No lists yet",
                         "A simple list to tick off, or a collection of films, series, anime, books, games or albums: " +
                             "type the name and the cover, year and synopsis come by themselves.",
-                        icon = Res.drawable.ic_collections,
+                        icon = ListsRes.drawable.ic_collections,
                         action = "New list",
                         onAction = { creating = true },
                     )

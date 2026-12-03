@@ -17,8 +17,6 @@ import coil.compose.AsyncImage
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
-import com.myself.app.resources.Res
-import org.jetbrains.compose.resources.ExperimentalResourceApi
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
@@ -97,19 +95,19 @@ private fun gifImageLoader(context: android.content.Context): ImageLoader =
 
 private var gifLoader: ImageLoader? = null
 
-@OptIn(ExperimentalResourceApi::class)
 @Composable
 actual fun AnimatedGif(
-    resourcePath: String,
+    files: BundledFiles,
+    path: String,
     contentDescription: String?,
     modifier: Modifier,
     contentScale: ContentScale,
 ) {
     val context = LocalContext.current
     val loader = remember(context) { gifImageLoader(context) }
-    val request = remember(resourcePath) {
+    val request = remember(files, path) {
         ImageRequest.Builder(context)
-            .data(Res.getUri(resourcePath))
+            .data(files.uri(path))
             .allowHardware(false)
             .crossfade(false)
             .setParameter(GifDecoder.REPEAT_COUNT_KEY, -1)
