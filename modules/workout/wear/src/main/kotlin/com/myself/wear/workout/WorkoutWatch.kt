@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -66,11 +68,14 @@ object WorkoutWatch : WatchModule {
     }
 
     /**
-     * Asks once to show notifications (the workout's icon on the watch face is one), and goes
-     * straight back into a workout left running (the app was closed or restarted).
+     * Asks once to show notifications (the workout's icon on the watch face is one), goes
+     * straight back into a workout left running (the app was closed or restarted), and keeps the
+     * screen on while a workout is under way.
      */
     @Composable
     override fun AppEffects(nav: NavHostController) {
+        val running by WorkoutEngine.workout.collectAsStateWithLifecycle()
+        KeepScreenOnWhile(running != null)
         val context = LocalContext.current
         var asked by rememberSaveable { mutableStateOf(false) }
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -226,6 +231,19 @@ object WorkoutWatch : WatchModule {
             val finished by vm.finished.collectAsStateWithLifecycle()
             SummaryScreen(item = finished.firstOrNull(), onClose = { nav.popBackStack(HOME, inclusive = false) })
         }
+    }
+}
+
+/**
+ * Keeps the screen on while [on] and the app is in front: during a workout the watch shows the set,
+ * the rest and the next exercise without dimming to the watch face.
+ */
+@Composable
+fun KeepScreenOnWhile(on: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
     }
 }
 

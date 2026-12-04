@@ -41,7 +41,7 @@ What File Station needs, found by trial:
 
 ## Galaxy Watch
 
-The watch app runs on Wear OS (built for the Galaxy Watch6 Classic). Its main list shows the modules that have a side on the watch and are on on the phone, in the phone's order. For now that is Workout.
+The watch app runs on Wear OS (built for the Galaxy Watch6 Classic). Its main list shows the modules that have a side on the watch and are on on the phone, in the phone's order. For now that is Workout. While a workout is under way and the app is in front, the screen stays on.
 
 The phone and the watch talk through the Wearable Data Layer:
 

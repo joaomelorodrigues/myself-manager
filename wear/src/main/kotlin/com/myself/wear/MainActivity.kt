@@ -10,8 +10,9 @@ import com.myself.wear.workout.WorkoutWatch
 
 /**
  * The app's one screen: the skeleton's main list with the modules this build has. No ambient mode:
- * when the watch dims it shows the watch face, and what runs on (a workout) goes on in its module's
- * service, whose icon on the watch face (or raising the wrist) brings the app back.
+ * while a workout is under way Workout keeps the screen on; otherwise, when the watch dims, it shows
+ * the watch face, and a workout left running goes on in its module's service, whose icon on the watch
+ * face (or raising the wrist) brings the app back.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
