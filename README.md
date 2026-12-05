@@ -130,6 +130,7 @@ Screenshots go to each module's `build/outputs/roborazzi`.
 | `build-logic/` | The `myself.module` Gradle plugin every module is built with. |
 | `testing/` | What the tests share: a fake NAS and an in-memory file system. |
 | `tools/catalog/` | The script that builds Workout's exercise catalogue. |
+| `site/` | The landing page (`site/public/`) and how it is published: [site/README.md](site/README.md). |
 
 **Release key.** Release builds run R8 and ship only `arm64-v8a`. To sign them, make a keystore once:
 
@@ -151,9 +152,13 @@ Until December 2026, the app's files, folders, settings and ids had Portuguese n
 
 The notification channels have new ids, so a custom sound goes back to the default once.
 
-## Credits
+## Licence and credits
 
-Exercise animations and thumbnails are © Gym visual (https://gymvisual.com/). Exercise names and steps come from the [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT).
+The code is under the [MIT licence](LICENSE). It doesn't cover what others made:
+
+- Exercise animations and thumbnails are © Gym visual (https://gymvisual.com/).
+- Exercise names and steps come from the [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset) (MIT).
+- Plus Jakarta Sans is under the SIL Open Font License 1.1.
 
 ## Not covered by the tests
 

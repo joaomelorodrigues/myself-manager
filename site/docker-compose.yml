@@ -1,0 +1,23 @@
+# The Myself landing page: nginx with the static files of site/public.
+# The same file runs on the Mac (Docker Desktop) and on the NAS (stack "myself" in Portainer).
+#
+#   On the Mac:  docker build -t myself-website:latest site
+#                docker compose -f site/docker-compose.yml up -d --wait     http://127.0.0.1:4002
+#   On the NAS:  site/deploy-portainer.sh   builds the image on the NAS and creates or updates the stack
+#
+# The image is built outside compose, because in Portainer the stack has no code beside it.
+#
+# Variables (in a .env beside this file, or the stack's variables in Portainer):
+#   SITE_PORT   the site's port on the machine (4002 on the Mac; on the NAS, HOST_PORT from site/.env.production)
+#   SITE_BIND   127.0.0.1 = this machine only; 0.0.0.0 = the whole network (the NAS, like the other sites)
+#
+# Works with the NAS's Docker 24: no options that need Docker 25+.
+name: myself
+
+services:
+  website:
+    image: myself-website:latest
+    restart: unless-stopped
+    # The healthcheck comes from the Dockerfile.
+    ports:
+      - '${SITE_BIND:-127.0.0.1}:${SITE_PORT:-4002}:80'
