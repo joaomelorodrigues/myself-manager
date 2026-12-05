@@ -61,6 +61,7 @@ import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
 import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
+import com.myself.app.resources.ic_arrow_back
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
@@ -100,7 +101,12 @@ fun WorkoutScreen(
     onPickWorkout: (String) -> Unit = {},
     onCancel: () -> Unit = {},
     onAddSet: (Int) -> Unit = {},
-    onSkip: () -> Unit = {},
+    /** Back from an exercise to the workout's list of exercises. */
+    onExercises: () -> Unit = {},
+    /** Ticks exercise [Int] whole, from the list. */
+    onCheck: (Int) -> Unit = {},
+    /** Unticks exercise [Int], from the list. */
+    onUncheck: (Int) -> Unit = {},
     onResume: () -> Unit = {},
     onAddRest: (Int) -> Unit = {},
     onNotes: (String) -> Unit = {},
@@ -149,8 +155,19 @@ fun WorkoutScreen(
             // No plan yet: in place of today's session, make it.
             !state.hasPlan -> NoPlan(history = state.history.size, onCreate = editPlan, onProgress = onProgress, onSettings = onSettings, onClose = onClose)
             page == "summary" -> SummaryPage(state, onBackToList)
+            page == "exercises" && state.session.exercises.isNotEmpty() -> ExercisesPage(
+                state = state,
+                onFocus = onFocus,
+                onCheck = onCheck,
+                onUncheck = onUncheck,
+                onFinish = onFinish,
+                onCancel = onCancel,
+                onLeave = onBackToList,
+                rest = RestActions(onPauseRest, onAddRest, onStopRest),
+                work = WorkActions(onStartWork, onPauseWork, onStopWork),
+            )
             page == "session" && state.session.exercises.isNotEmpty() -> SessionPage(
-                state, onFocus, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onFinish, onCancel, onAddSet, onSkip, onBackToList,
+                state, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onAddSet, onExercises,
                 onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
             )
             else -> UserList(
@@ -407,20 +424,21 @@ private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, o
     if (onClose != null) com.myself.app.ui.theme.CloseButton(onClick = onClose)
 }
 
+/**
+ * One exercise of the workout under way: its animation, its sets (kg and reps from last time) and
+ * the rest. When its last set is ticked the workout goes back to its list of exercises; so do the
+ * arrow, back and "Exercises", to pick another.
+ */
 @Composable
 private fun SessionPage(
     state: WorkoutUi,
-    onFocus: (Int) -> Unit,
     onToggle: (Int, Int) -> Unit,
     onBumpKg: (Int, Int, Double) -> Unit,
     onBumpReps: (Int, Int, Int) -> Unit,
     onStopRest: () -> Unit,
     onPauseRest: () -> Unit,
-    onFinish: (Boolean) -> Unit,
-    onCancel: () -> Unit,
     onAddSet: (Int) -> Unit,
-    onSkip: () -> Unit,
-    onLeave: () -> Unit,
+    onExercises: () -> Unit,
     onAddRest: (Int) -> Unit,
     onNotes: (String) -> Unit,
     work: WorkActions,
@@ -435,26 +453,25 @@ private fun SessionPage(
     // A set against the clock ("30 s") shows its seconds and a countdown instead of kg and reps.
     val timed = dose?.let { timedWork(it.reps) }
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
-    val finishedExercises = exercises.count { it.sets.isNotEmpty() && it.sets.all { set -> set.done } }
-    var confirmCancel by rememberSaveable { mutableStateOf(false) }
-    var confirmFinish by rememberSaveable { mutableStateOf(false) }
+    val finishedExercises = exercises.count(::exerciseDone)
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var moreActions by rememberSaveable { mutableStateOf(false) }
-    val open = openSets(state.session)
     PlatformBackHandler {
         when {
-            confirmCancel -> confirmCancel = false
-            confirmFinish -> confirmFinish = false
             moreActions -> moreActions = false
             enlarged -> enlarged = false
-            else -> onLeave()
+            else -> onExercises()
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Transparent)) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconButton(onClick = onExercises, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = "Exercises", tint = MaterialTheme.colorScheme.onBackground)
+            }
+            Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     "Exercise ${current + 1} of ${exercises.size}",
@@ -469,8 +486,6 @@ private fun SessionPage(
                     drawStopIndicator = {},
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            com.myself.app.ui.theme.CloseButton(onClick = onLeave)
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -565,32 +580,20 @@ private fun SessionPage(
                 }
             }
         }
-        // Fixed bottom bar: the exercise pills sit just above Finish, so they stay in the same
-        // place whatever the number of sets.
-        Column(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        // Fixed bottom bar: back to the list of exercises, in the same place whatever the number of sets.
+        Surface(
+            onClick = onExercises,
+            shape = RoundedCornerShape(28.dp),
+            color = com.myself.app.ui.theme.Surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
+                .height(56.dp)
+                .testTag("to-exercises"),
         ) {
-            if (exercises.size > 1) {
-                ExercisePager(
-                    names = exercises.map { it.name },
-                    current = current,
-                    onSelect = onFocus,
-                    complete = { index -> exercises[index].sets.let { sets -> sets.isNotEmpty() && sets.all { it.done } } },
-                )
-            }
-            GlowButton(
-                onClick = { if (open > 0) confirmFinish = true else onFinish(false) },
-                enabled = !state.busy && state.session.finishedAt == null,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text(if (state.busy) "Saving…" else "Finish workout", style = MaterialTheme.typography.titleMedium) }
-            if (state.session.finishedAt == null) {
-                // The X keeps the session to resume later; this throws it away (after asking).
-                TextButton(
-                    onClick = { confirmCancel = true },
-                    enabled = !state.busy,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 40.dp).testTag("cancel-workout"),
-                ) { Text("Cancel workout", color = com.myself.app.ui.theme.HeartStart, style = MaterialTheme.typography.labelLarge) }
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Exercises", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text("$finishedExercises of ${exercises.size} done", color = Muted, style = MaterialTheme.typography.labelLarge)
             }
         }
         if (moreActions) {
@@ -599,7 +602,6 @@ private fun SessionPage(
                     ExerciseInfo(cue, dose, chipColor = com.myself.app.ui.theme.SurfaceHigh)
                     Spacer(Modifier.height(8.dp))
                     ActionRow("Add set") { onAddSet(current) }
-                    if (current < exercises.lastIndex) ActionRow("Skip") { moreActions = false; onSkip() }
                     var notes by rememberSaveable { mutableStateOf(state.session.notes) }
                     androidx.compose.material3.OutlinedTextField(
                         value = notes,
@@ -611,41 +613,6 @@ private fun SessionPage(
             }
         }
         if (enlarged) GifZoom(cue.gif, header.name, cue.steps) { enlarged = false }
-        if (confirmCancel) {
-            com.myself.app.ui.theme.DismissDialog(
-                onDismiss = { confirmCancel = false },
-                title = "Cancel workout?",
-                confirm = {
-                    TextButton(onClick = {
-                        confirmCancel = false
-                        onStopRest()
-                        onCancel()
-                    }, modifier = Modifier.testTag("cancel-workout-confirm")) { Text("Cancel workout", color = com.myself.app.ui.theme.HeartStart) }
-                },
-                dismiss = {
-                    TextButton(onClick = { confirmCancel = false }) { Text("Continue") }
-                },
-            ) { Text("This workout's progress won't be saved.") }
-        }
-        if (confirmFinish) {
-            com.myself.app.ui.theme.DismissDialog(
-                onDismiss = { confirmFinish = false },
-                title = "Finish workout?",
-                confirm = {
-                    TextButton(onClick = {
-                        confirmFinish = false
-                        onFinish(false)
-                    }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Finish") }
-                },
-                dismiss = {
-                    TextButton(onClick = { confirmFinish = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continue") }
-                },
-            ) {
-                Text(
-                    if (open == 1) "1 set left. What you've ticked is saved." else "$open sets left. What you've ticked is saved.",
-                )
-            }
-        }
     }
 }
 
@@ -664,7 +631,7 @@ private fun ActionRow(label: String, danger: Boolean = false, onClick: () -> Uni
 }
 
 @Composable
-private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -> Unit, onSkip: () -> Unit) {
+internal fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -> Unit, onSkip: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -695,7 +662,7 @@ private fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () -
 }
 
 /** What the player can do with a timed set: start its countdown, pause or resume it, stop it. */
-private class WorkActions(
+internal class WorkActions(
     val onStart: (Int, Int) -> Unit,
     val onPause: () -> Unit,
     val onStop: () -> Unit,
@@ -706,7 +673,7 @@ private class WorkActions(
  * pause and stop. [exerciseName] is shown when the set belongs to another exercise than the one on screen.
  */
 @Composable
-private fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit, onStop: () -> Unit) {
+internal fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit, onStop: () -> Unit) {
     val label = buildString {
         append("Set ${work.set + 1}")
         if (work.sides == 2) append(" · side ${work.side}")

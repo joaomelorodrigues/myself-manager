@@ -54,6 +54,10 @@ data class WorkoutUi(
     /** The timed set being counted down, if any. */
     val work: WorkTimer? = null,
     val history: List<WorkoutSession> = emptyList(),
+    /**
+     * "list" (the plan's workouts), "exercises" (the workout under way: its exercises as a checklist),
+     * "session" (one of them, [exerciseIndex]), "summary" or "editor".
+     */
     val page: String = "list",
     val exerciseIndex: Int = 0,
     val showSummary: Boolean = false,
@@ -69,7 +73,10 @@ private fun placeholderSession() =
     WorkoutSession(date = PLAN_START.toString(), week = 1, day = "", planId = "", planName = "")
 
 /** Pages about today's session; without a plan they give way to the list (the "no plan" card). */
-private val TODAY_PAGES = setOf("today", "list", "session", "summary")
+private val TODAY_PAGES = setOf("today", "list", "exercises", "session", "summary")
+
+/** The pages of a workout under way: its list of exercises and the one being done. */
+val WORKOUT_PAGES = setOf("exercises", "session")
 
 class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
     private val store = WorkoutStore(app.filesPath)
@@ -180,7 +187,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
             stopRest()
             stopWork()
         }
-        val page = if (sameOne && state.page == "session") "list" else state.page
+        val page = if (sameOne && state.page in WORKOUT_PAGES) "list" else state.page
         open(todaysDay(program), announce = false, page = page)
         _ui.update { it.copy(banner = WATCH_SAVED) }
     }
@@ -287,9 +294,12 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         _ui.update { it.copy(banner = null) }
     }
 
+    /** Back into the workout: on the exercise you were doing, if it is under way, else on its list. */
     fun resumeWorkout() {
-        if (!canResume(_ui.value.session)) return
-        _ui.update { it.copy(page = "session", showSummary = false) }
+        val state = _ui.value
+        if (!canResume(state.session)) return
+        val page = if (exerciseUnderWay(state.session.exercises.getOrNull(state.exerciseIndex))) "session" else "exercises"
+        _ui.update { it.copy(page = page, showSummary = false) }
     }
 
     fun cancelWorkout() {
@@ -335,7 +345,14 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         }
         val session = current.copy(startedAt = current.startedAt ?: LisbonTime.format(Clock.System.now()))
         store.save(session)
-        _ui.update { it.copy(session = session, page = "session", exerciseIndex = 0, showSummary = false) }
+        // Its exercises first: you pick which to do, in any order.
+        _ui.update { it.copy(session = session, page = "exercises", exerciseIndex = 0, showSummary = false) }
+    }
+
+    /** The workout's list of exercises, to pick the next one. */
+    fun showExercises() {
+        if (_ui.value.session.exercises.isEmpty()) return
+        _ui.update { it.copy(page = "exercises", showSummary = false) }
     }
 
     fun focusExercise(index: Int) {
@@ -346,7 +363,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
     fun toggleSet(exerciseIndex: Int, setIndex: Int) {
         val state = _ui.value
         val before = state.session
-        val focus = state.exerciseIndex
         val wasDone = before.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
         val program = state.planId?.let(::findProgram) ?: return
         val plan = before.exercises.getOrNull(exerciseIndex)?.let { planFor(program, state.day, it, state.week) }
@@ -367,8 +383,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         }
         val after = _ui.value.session
         val nowDone = after.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
-        val nextFocus = focusAfterToggle(before, after, exerciseIndex, setIndex, focus)
-        if (nextFocus != focus) _ui.update { it.copy(exerciseIndex = nextFocus) }
+        // Its last set: back to the list of exercises, to pick the next one.
+        if (completedBy(before, after, exerciseIndex, setIndex) && _ui.value.page == "session") _ui.update { it.copy(page = "exercises") }
         // Ticked by hand while its countdown runs: the countdown is no longer needed.
         _ui.value.work?.let { work -> if (work.exercise == exerciseIndex && work.set == setIndex) stopWork() }
         if (!wasDone && nowDone) {
@@ -440,19 +456,34 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         edit(exerciseIndex) { added }
     }
 
-    fun skipExercise() {
+    /**
+     * Ticks exercise [exerciseIndex] whole, from the list: its sets left are done with the kg and
+     * reps they show. No rest starts.
+     */
+    fun checkExercise(exerciseIndex: Int) {
         val state = _ui.value
-        val next = state.exerciseIndex + 1
-        if (next < state.session.exercises.size) focusExercise(next)
+        val logged = state.session.exercises.getOrNull(exerciseIndex) ?: return
+        if (exerciseDone(logged)) return
+        val program = state.planId?.let(::findProgram)
+        val dose = program?.let { planFor(it, state.day, logged, state.week) }?.let { prescriptionFor(program, state.week, it, state.light) }
+        val ticked = withExerciseChecked(state.session, exerciseIndex, dose?.let { timedWork(it.reps)?.total })
+        edit(exerciseIndex) { ticked.exercises[exerciseIndex] }
+        state.work?.let { if (it.exercise == exerciseIndex) stopWork() }
+        vibrate()
     }
 
+    /** Unticks exercise [exerciseIndex], from the list: every set of it back to not done. */
+    fun uncheckExercise(exerciseIndex: Int) {
+        val unticked = withExerciseUnchecked(_ui.value.session, exerciseIndex)
+        if (unticked == _ui.value.session) return
+        edit(exerciseIndex) { unticked.exercises[exerciseIndex] }
+    }
+
+    /** The kg of set [setIndex]; the sets after it not done yet follow. */
     fun setKg(exerciseIndex: Int, setIndex: Int, text: String) {
         val kg = text.replace(',', '.').toDoubleOrNull()
-        edit(exerciseIndex) { exercise ->
-            exercise.copy(sets = exercise.sets.mapIndexed { index, set ->
-                if (index == setIndex) set.copy(kg = kg) else set
-            })
-        }
+        val changed = withKgFrom(_ui.value.session, exerciseIndex, setIndex, kg).exercises.getOrNull(exerciseIndex) ?: return
+        edit(exerciseIndex) { changed }
     }
 
     fun bumpKg(exerciseIndex: Int, setIndex: Int, delta: Double) {
@@ -467,13 +498,11 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         setReps(exerciseIndex, setIndex, if (next == 0) "" else next.toString())
     }
 
+    /** The reps of set [setIndex]; the sets after it not done yet follow. */
     fun setReps(exerciseIndex: Int, setIndex: Int, text: String) {
         val reps = text.toIntOrNull()
-        edit(exerciseIndex) { exercise ->
-            exercise.copy(sets = exercise.sets.mapIndexed { index, set ->
-                if (index == setIndex) set.copy(reps = reps) else set
-            })
-        }
+        val changed = withRepsFrom(_ui.value.session, exerciseIndex, setIndex, reps).exercises.getOrNull(exerciseIndex) ?: return
+        edit(exerciseIndex) { changed }
     }
 
     fun setHrv(text: String) {

@@ -195,7 +195,7 @@ class CustomPlanFlowTest {
         assertEquals(listOf("2135"), model.ui.value.session.exercises.map { it.id })
         model.startWorkout()
         settle()
-        assertEquals("session", model.ui.value.page)
+        assertEquals("exercises", model.ui.value.page)
         val session = model.ui.value.session
         assertEquals(saved.id, session.planId)
         val day = saved.days.first { it.id == session.day }

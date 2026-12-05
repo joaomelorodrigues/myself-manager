@@ -14,7 +14,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -111,7 +113,7 @@ class PlayerTest {
     }
 
     @Test
-    fun tickingEverySetCompletesTheExerciseAndAdvances() {
+    fun tickingEverySetCompletesTheExerciseAndGoesBackToTheList() {
         val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var state by mutableStateOf(
@@ -129,14 +131,11 @@ class PlayerTest {
                 WorkoutScreen(
                     state = state,
                     onStart = {},
-                    onFocus = { state = state.copy(exerciseIndex = it) },
+                    onFocus = { state = state.copy(exerciseIndex = it, page = "session") },
                     onToggle = { exercise, set ->
                         val before = state.session
                         val after = toggleSetIn(before, exercise, set)
-                        state = state.copy(
-                            session = after,
-                            exerciseIndex = focusAfterToggle(before, after, exercise, set, state.exerciseIndex),
-                        )
+                        state = state.copy(session = after, page = if (completedBy(before, after, exercise, set)) "exercises" else state.page)
                     },
                     onBumpKg = { _, _, _ -> },
                     onBumpReps = { _, _, _ -> },
@@ -160,12 +159,69 @@ class PlayerTest {
             List(sets) { true },
             state.session.exercises.first().sets.map { it.done },
         )
-        assertEquals(1, state.exerciseIndex)
-        rule.onNodeWithText("Barbell bench press").assertExists()
+        // Not on to the next exercise: back to the list, with the squat ticked, to pick any other.
+        assertEquals("exercises", state.page)
+        assertEquals(0, state.exerciseIndex)
+        rule.onNodeWithContentDescription("Barbell squat done").assertExists()
+        rule.onNodeWithText("Finish workout").assertExists()
+        rule.onNodeWithText("Dead bug").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        assertEquals(5, state.exerciseIndex)
+        rule.onNodeWithText("Exercise 6 of 6").assertExists()
     }
 
     @Test
-    fun exercisePillsStayPutWhateverTheNumberOfSets() {
+    fun anExerciseIsTickedWholeFromTheListAndUntickedAfterAsking() {
+        val program = programById("full-body-12")
+        val start = LocalDate.parse("2026-11-09")
+        var state by mutableStateOf(
+            WorkoutUi(
+                week = 1,
+                day = "A",
+                planId = program.id,
+                date = start,
+                session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
+                page = "exercises",
+            ),
+        )
+        rule.setContent {
+            HealthSyncTheme {
+                WorkoutScreen(
+                    state = state,
+                    onStart = {},
+                    onFocus = {},
+                    onToggle = { _, _ -> },
+                    onBumpKg = { _, _, _ -> },
+                    onBumpReps = { _, _, _ -> },
+                    onLight = {},
+                    onStopRest = {},
+                    onFinish = {},
+                    onBackToList = {},
+                    onCheck = { state = state.copy(session = withExerciseChecked(state.session, it, null)) },
+                    onUncheck = { state = state.copy(session = withExerciseUnchecked(state.session, it)) },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Tick Barbell bench press").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        assertTrue(state.session.exercises[1].sets.all { it.done })
+        rule.onNodeWithText("1 of 6 exercises done").assertExists()
+        // Unticking asks first.
+        rule.onNodeWithContentDescription("Barbell bench press done").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.onNodeWithText("Untick Barbell bench press?").assertExists()
+        assertTrue(state.session.exercises[1].sets.all { it.done })
+        rule.onNodeWithText("Untick").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        assertTrue(state.session.exercises[1].sets.none { it.done })
+    }
+
+    @Test
+    fun theWayBackToTheListStaysPutWhateverTheNumberOfSets() {
         val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var state by mutableStateOf(
@@ -196,12 +252,12 @@ class PlayerTest {
         }
         val sets = state.session.exercises.map { it.sets.size }
         assertTrue("squat and dead bug differ in sets: $sets", sets.first() != sets.last())
-        val before = rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot()
-        rule.onNodeWithContentDescription("Go to Dead bug").performSemanticsAction(SemanticsActions.OnClick)
+        val before = rule.onNodeWithTag("to-exercises").getUnclippedBoundsInRoot()
+        state = state.copy(exerciseIndex = 5)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onNodeWithText("Exercise 6 of 6").assertExists()
-        assertEquals(before, rule.onNodeWithTag("exercise-pager").getUnclippedBoundsInRoot())
+        assertEquals(before, rule.onNodeWithTag("to-exercises").getUnclippedBoundsInRoot())
     }
 }
 
@@ -225,7 +281,9 @@ class PlayerHostActivity : ComponentActivity() {
                     onFinish = model::finish,
                     onBackToList = model::backToList,
                     onAddSet = model::addSet,
-                    onSkip = model::skipExercise,
+                    onExercises = model::showExercises,
+                    onCheck = model::checkExercise,
+                    onUncheck = model::uncheckExercise,
                     onCancel = model::cancelWorkout,
                 )
             }
@@ -251,16 +309,18 @@ class PlayerRotationTest {
         rule.onNodeWithContentDescription("Start workout").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        // Past the warm-up, to the squat.
-        rule.onNodeWithContentDescription("Go to Barbell squat").performSemanticsAction(SemanticsActions.OnClick)
+        // The workout's exercises: past the warm-up, to the squat.
+        rule.onNodeWithText("Barbell squat").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onAllNodesWithContentDescription("Increase kg")[0].performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        rule.onNodeWithText("2.5").assertExists()
+        // The squat's sets not done yet follow the first.
+        val sets = rule.onAllNodesWithText("2.5").fetchSemanticsNodes().size
+        assertTrue("the load follows to every set: $sets", sets > 1)
         controller = controller.recreate()
         rule.waitForIdle()
-        rule.onNodeWithText("2.5").assertExists()
+        rule.onAllNodesWithText("2.5").assertCountEquals(sets)
     }
 }

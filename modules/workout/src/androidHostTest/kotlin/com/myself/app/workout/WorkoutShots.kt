@@ -88,8 +88,13 @@ class WorkoutShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutPlayerDone() = shot("workout-player-done") { playerShot(done = true) }
 
+    /** The workout's exercises: two done, the third under way, a rest counting. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    fun workoutExercises() = shot("workout-exercises") { playerShot(done = false, page = "exercises") }
+
     @androidx.compose.runtime.Composable
-    private fun playerShot(done: Boolean) {
+    private fun playerShot(done: Boolean, page: String = "session") {
         val program = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         WorkoutScreen(
@@ -109,8 +114,8 @@ class WorkoutShots {
                                 exercise.copy(sets = exercise.sets.map { it.copy(done = true) })
                             } else if (index == 2) {
                                 exercise.copy(
-                                    sets = exercise.sets.map { set ->
-                                        set.copy(done = done, kg = 40.0, reps = 8)
+                                    sets = exercise.sets.mapIndexed { setIndex, set ->
+                                        set.copy(done = done || (page == "exercises" && setIndex == 0), kg = 40.0, reps = 8)
                                     },
                                 )
                             } else {
@@ -119,7 +124,9 @@ class WorkoutShots {
                         },
                     )
                 },
-                page = "session",
+                page = page,
+                restLeft = if (page == "exercises") 74 else null,
+                restLabel = if (page == "exercises") "2 min" else null,
             ),
             onStart = {},
             onFocus = {},

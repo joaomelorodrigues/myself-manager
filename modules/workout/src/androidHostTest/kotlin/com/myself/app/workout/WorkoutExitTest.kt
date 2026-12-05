@@ -87,9 +87,18 @@ class WorkoutExitTest {
         assertNotNull(stored)
         assertNull(stored!!.finishedAt)
         assertEquals(15.0, stored.exercises.first().sets.first().kg)
+        // Nothing ticked yet: back on the workout's exercises.
+        model.resumeWorkout()
+        assertEquals("exercises", model.ui.value.page)
+        assertEquals(15.0, model.ui.value.session.exercises.first().sets.first().kg)
+        // An exercise under way (a set done, others left): back on it.
+        val index = model.ui.value.session.exercises.indexOfFirst { it.sets.size > 1 }
+        model.focusExercise(index)
+        model.toggleSet(index, 0)
+        model.backToList()
         model.resumeWorkout()
         assertEquals("session", model.ui.value.page)
-        assertEquals(15.0, model.ui.value.session.exercises.first().sets.first().kg)
+        assertEquals(index, model.ui.value.exerciseIndex)
     }
 }
 
@@ -112,7 +121,7 @@ class CancelSheetTest {
                 planId = program.id,
                 date = start,
                 session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
-                page = "session",
+                page = "exercises",
             ),
         )
         rule.setContent {
@@ -159,7 +168,7 @@ class CancelSheetTest {
         rule.setContent {
             HealthSyncTheme {
                 WorkoutScreen(
-                    state = WorkoutUi(week = 1, day = "A", planId = program.id, date = start, session = session, page = "session"),
+                    state = WorkoutUi(week = 1, day = "A", planId = program.id, date = start, session = session, page = "exercises"),
                     onStart = {},
                     onFocus = {},
                     onToggle = { _, _ -> },

@@ -110,23 +110,56 @@ fun toggleSetIn(session: WorkoutSession, exerciseIndex: Int, setIndex: Int): Wor
     return session.copy(exercises = exercises)
 }
 
-/** When the focused exercise's last open set is ticked, move to the next exercise. */
-fun focusAfterToggle(
-    before: WorkoutSession,
-    after: WorkoutSession,
-    exerciseIndex: Int,
-    setIndex: Int,
-    focus: Int,
-): Int {
+/**
+ * The tick of set [setIndex] completed exercise [exerciseIndex]: the set was open and now every set
+ * is done. The workout then goes back to its list of exercises, to pick the next one.
+ */
+fun completedBy(before: WorkoutSession, after: WorkoutSession, exerciseIndex: Int, setIndex: Int): Boolean {
     val wasDone = before.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
-    val nowDone = after.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
-    if (wasDone || !nowDone) return focus
     val sets = after.exercises.getOrNull(exerciseIndex)?.sets.orEmpty()
-    if (sets.isNotEmpty() && sets.all { it.done }) {
-        val next = exerciseIndex + 1
-        if (next < after.exercises.size) return next
-    }
-    return focus
+    return !wasDone && sets.getOrNull(setIndex)?.done == true && sets.all { it.done }
+}
+
+/** Some sets of the exercise done, others left: the workout reopens on it. */
+fun exerciseUnderWay(exercise: LoggedExercise?): Boolean =
+    exercise != null && exercise.sets.any { it.done } && exercise.sets.any { !it.done }
+
+/** Every set of the exercise done. */
+fun exerciseDone(exercise: LoggedExercise): Boolean = exercise.sets.isNotEmpty() && exercise.sets.all { it.done }
+
+/**
+ * Set [setIndex]'s kg to [kg], and the sets after it not done yet follow: straight sets share one
+ * load, as on the watch.
+ */
+fun withKgFrom(session: WorkoutSession, exerciseIndex: Int, setIndex: Int, kg: Double?): WorkoutSession =
+    editSetsFrom(session, exerciseIndex, setIndex) { it.copy(kg = kg) }
+
+/** Set [setIndex]'s reps to [reps], and the sets after it not done yet follow, as the kg do. */
+fun withRepsFrom(session: WorkoutSession, exerciseIndex: Int, setIndex: Int, reps: Int?): WorkoutSession =
+    editSetsFrom(session, exerciseIndex, setIndex) { it.copy(reps = reps) }
+
+private fun editSetsFrom(session: WorkoutSession, exerciseIndex: Int, setIndex: Int, change: (LoggedSet) -> LoggedSet): WorkoutSession {
+    val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
+    if (setIndex !in exercise.sets.indices) return session
+    val sets = exercise.sets.mapIndexed { index, set -> if (index == setIndex || (index > setIndex && !set.done)) change(set) else set }
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets) })
+}
+
+/**
+ * Exercise [exerciseIndex] ticked whole, from the list: its sets left are done with the kg and reps
+ * they show. A timed set records its [timedSeconds].
+ */
+fun withExerciseChecked(session: WorkoutSession, exerciseIndex: Int, timedSeconds: Int?): WorkoutSession {
+    val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
+    val sets = exercise.sets.map { set -> if (set.done) set else set.copy(done = true, seconds = timedSeconds ?: set.seconds) }
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets) })
+}
+
+/** Exercise [exerciseIndex] unticked from the list: every set of it back to not done. */
+fun withExerciseUnchecked(session: WorkoutSession, exerciseIndex: Int): WorkoutSession {
+    val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
+    val sets = exercise.sets.map { it.copy(done = false, seconds = null) }
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets) })
 }
 
 /** A session you left with the back button, still open to resume. */

@@ -58,7 +58,7 @@ object WorkoutModule : AppModule {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
         var progress by rememberSaveable { mutableStateOf(false) }
         // A workout started meanwhile (a reminder tapped) shows over Progress.
-        LaunchedEffect(state.page) { if (state.page == "session") progress = false }
+        LaunchedEffect(state.page) { if (state.page in WORKOUT_PAGES) progress = false }
         if (progress) {
             PlatformBackHandler { progress = false }
             ProgressTab(onStarted = { progress = false }, onClose = { progress = false })
@@ -97,7 +97,7 @@ object WorkoutModule : AppModule {
     @Composable
     override fun note(): String? {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
-        return state.banner?.takeIf { state.page != "summary" && state.page != "session" && !state.showSummary }
+        return state.banner?.takeIf { state.page != "summary" && state.page !in WORKOUT_PAGES && !state.showSummary }
     }
 
     /** A workout done on the watch shows on its page; a workout reminder tapped starts or resumes it. */
@@ -178,7 +178,9 @@ fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null, 
         onCancel = model::cancelWorkout,
         onResume = model::resumeWorkout,
         onAddSet = model::addSet,
-        onSkip = model::skipExercise,
+        onExercises = model::showExercises,
+        onCheck = model::checkExercise,
+        onUncheck = model::uncheckExercise,
         onAddRest = model::addRest,
         onNotes = model::setNotes,
         onStartWork = model::startWork,
