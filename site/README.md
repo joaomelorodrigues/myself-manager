@@ -1,19 +1,6 @@
 # Site
 
-The Myself landing page: one static page in `public/`. GitHub Pages publishes it at https://joaomelorodrigues.github.io/Myself/. It can also run on a NAS, served by nginx in a Docker container.
-
-## GitHub Pages
-
-[.github/workflows/site.yml](../.github/workflows/site.yml) publishes `public/` whenever it changes on `main`, or by hand under Actions → Site → Run workflow. It does nothing while the repository is private.
-
-Pages is turned on once, with the workflow as its source (Settings → Pages → Source: GitHub Actions), or:
-
-```bash
-gh api -X POST repos/joaomelorodrigues/Myself/pages -f build_type=workflow
-gh workflow run site.yml
-```
-
-A domain of your own goes in Settings → Pages → Custom domain, with a CNAME record pointing to `joaomelorodrigues.github.io`.
+The Myself landing page: one static page in `public/`, served by nginx in a Docker container on a NAS.
 
 | File | What |
 | --- | --- |
@@ -43,7 +30,7 @@ docker compose -f site/docker-compose.yml up -d --wait    # http://127.0.0.1:400
 docker compose -f site/docker-compose.yml down
 ```
 
-## On a NAS
+## On the NAS
 
 The image is built on the NAS, Portainer runs it as the stack `myself`, and a reverse proxy in front adds the domain and HTTPS. The script reads `site/.env.production`, which stays out of git:
 
