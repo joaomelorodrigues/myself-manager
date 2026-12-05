@@ -61,6 +61,7 @@ kotlin {
             implementation(project(":modules:workout"))
             implementation(project(":modules:vitals"))
             implementation(project(":modules:nutri"))
+            implementation(project(":modules:meals"))
             // iOS's ComposeUIViewController around the app.
             implementation(libs.compose.runtime)
             implementation(libs.compose.ui)

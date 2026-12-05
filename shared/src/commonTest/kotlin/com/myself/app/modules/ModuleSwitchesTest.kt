@@ -42,9 +42,9 @@ class ModuleSwitchesTest {
 
     @Test
     fun idsAreUniqueAndEachModuleKeepsItsOwnBackupField() {
-        assertEquals(listOf("workout", "nutri", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
+        assertEquals(listOf("workout", "nutri", "meals", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
         // Workout's part is the file's own `workouts`, `activePlan` and `customPlans`.
-        assertEquals(listOf("workouts", "nutri", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
+        assertEquals(listOf("workouts", "nutri", "mealPlanner", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
         assertTrue(ListsModule.backup in Modules.backupSections)
     }
 

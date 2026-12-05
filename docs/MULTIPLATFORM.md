@@ -7,7 +7,7 @@ Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI for A
 | Path | What lives there |
 | --- | --- |
 | `core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the NAS client and its syncs, settings and the backup, reminders, the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myself.app.resources`) holds the font and the icons shared by several modules. |
-| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `nutri` (Nutrition), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
+| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `nutri` (Nutrition), `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
 | `shared/` | `appModules` (`AppModules.kt`), the one place that names the modules. Also the iOS entry point (`MainViewController`, `IosApp`) and the tests of the whole app. |
 | `wear/` | The watch app (`MainActivity` installs the watch modules). `wear/core/` is its skeleton. |
 | `wearlink/` | What the phone and the watch exchange, used by both. |
@@ -51,7 +51,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 | `hasSettings`, `Settings()` | Its settings page: reminders, and the NAS group (`ModuleNasSettings`) if it has `nas`. |
 | `todayRows()` | Its lines in **Your day**, or null. |
 | `note()` | A short toast (Workout's "plan changed"). |
-| `controller()` | Its live side (`ModuleController`): `receiveShared` when `takesShares`, `reload` after a backup import, and `dismissNote`. |
+| `controller()` | Its live side (`ModuleController`): `receiveShared` when `takesShares`, `reload` after a backup import, and `dismissNote`. With several modules that take shares on, the shell asks which one gets a share. |
 | `reminders` | Its `ModuleReminder`s. `ReminderScheduler.reschedule` plans them all, and cancels those of modules that are off. |
 | `backup` | Its `BackupSection`: its own field in the backup, with old keys and upgrades. Kept whether the module is on or off. |
 | `AppEffects(open)` | What it does while the app is open, such as `AppEvents` (a reminder tapped, a workout from the watch). |

@@ -2,6 +2,7 @@ package com.myself.app.modules
 
 import com.myself.app.installModules
 import com.myself.app.lists.ListsModule
+import com.myself.app.meals.MealsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.network.NetworkModule
 import com.myself.app.nutri.NutriModule
@@ -32,12 +33,13 @@ class ModuleOrderTest {
         order.move(ListsModule.id, -1)
         order.move(ListsModule.id, -1)
         order.move(ListsModule.id, -1)
+        order.move(ListsModule.id, -1)
         // Already first: it stays.
         order.move(ListsModule.id, -1)
         // Already last: it stays.
         order.move(VitalsModule.id, 1)
         order.move(WorkoutModule.id, 1)
-        val expected = listOf(ListsModule, NutriModule, WorkoutModule, TasksModule, NetworkModule, MindModule, VitalsModule).map { it.id }
+        val expected = listOf(ListsModule, NutriModule, WorkoutModule, MealsModule, TasksModule, NetworkModule, MindModule, VitalsModule).map { it.id }
         assertEquals(expected, order.ids.value)
         // Read again, as the next start of the app does.
         assertEquals(expected, ModuleOrder(prefs).ids.value)
@@ -46,10 +48,10 @@ class ModuleOrderTest {
 
     @Test
     fun aModuleTheOrderDoesNotNameGoesAfterThePlacedOnes() {
-        // An order saved before Network and Health were in the app, say.
+        // An order saved before Meal Planner, Network and Health were in the app, say.
         val placed = listOf(MindModule, ListsModule, WorkoutModule, NutriModule, TasksModule).map { it.id }
         assertEquals(
-            listOf(MindModule, ListsModule, WorkoutModule, NutriModule, TasksModule, NetworkModule, VitalsModule),
+            listOf(MindModule, ListsModule, WorkoutModule, NutriModule, TasksModule, MealsModule, NetworkModule, VitalsModule),
             inOrder(Modules.all, placed),
         )
         // And a module no longer in the app is left out of it.

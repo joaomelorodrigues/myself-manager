@@ -13,11 +13,15 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.lists.ListsModule
+import com.myself.app.meals.MealsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.nutri.NutriModule
 import com.myself.app.workout.WorkoutModule
@@ -47,8 +51,8 @@ import java.io.File
 /**
  * The real AppShell as the skeleton modules are installed in: Home with a card for each module
  * that is on and no bottom bar or More; a card opens its module and the module's X goes back Home.
- * Settings → Modules turns modules off and on: off, a module leaves Home, its reminders and (Lists)
- * the shares, which say where to turn it on. A module with settings has its own page for them,
+ * Settings → Modules turns modules off and on: off, a module leaves Home, its reminders and (Lists,
+ * Meal Planner) the shares, which say where to turn them on. With both on, a share asks which keeps it. A module with settings has its own page for them,
  * from the ⚙ on its page or beside its switch in Settings → Modules.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -106,7 +110,7 @@ class ModulesFlowTest {
     }
 
     /** Each module's card on Home, in the order of Modules.all. */
-    private val cards = listOf("home-workout", "home-nutri", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
+    private val cards = listOf("home-workout", "home-nutri", "home-meals", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
 
     @Test
     fun aModulesNasProblemShowsOnItsOwnCardUntilItIsCleared() {
@@ -155,12 +159,35 @@ class ModulesFlowTest {
         shot("settings-modules-lists-off")
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-lists").assertDoesNotExist()
+        // Meal Planner takes shares too: off as well, nothing is left to keep them.
+        // (Settings → Modules is still open from before.)
+        rule.onNodeWithContentDescription("Settings").tap()
+        rule.onNodeWithContentDescription(MealsModule.title).tap()
+        assertFalse(app.moduleSwitches().isOn(MealsModule.id))
+        rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("home-meals").assertDoesNotExist()
 
         AppEvents.shared.value = "https://letterboxd.com/film/dune-part-two/"
         settle()
         assertNull(AppEvents.shared.value)
-        rule.onNodeWithText("Turn on Lists in Settings → Modules to keep what you share.").assertExists()
+        rule.onNodeWithText("Turn on Meal Planner or Lists in Settings → Modules to keep what you share.").assertExists()
         rule.onNodeWithTag("lists").assertDoesNotExist()
+        rule.onNodeWithTag("meals").assertDoesNotExist()
+    }
+
+    @Test
+    fun withListsOffASharedRecipeGoesStraightToMealPlanner() {
+        app.moduleSwitches().set(ListsModule.id, on = false)
+        rule.setContent { Shell() }
+        settle()
+
+        AppEvents.shared.value = "Gran's soup\nBoil the stock."
+        settle()
+        assertNull(AppEvents.shared.value)
+        rule.onNode(isDialog()).assertDoesNotExist()
+        rule.onNodeWithTag("meals").assertExists()
+        // Its editor, started from the shared lines.
+        rule.onAllNodesWithText("Gran's soup").onFirst().assertExists()
     }
 
     @Test
@@ -176,8 +203,13 @@ class ModulesFlowTest {
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-lists").assertExists()
 
+        // Lists and Meal Planner both take shares: the person picks which keeps it.
         AppEvents.shared.value = "Milk"
         settle()
+        rule.onNodeWithTag("share-to-meals").assertExists()
+        rule.onNode(isDialog()).captureRoboImage(File(dir, "share-chooser.png"))
+        rule.onNodeWithTag("share-to-lists").tap()
+        rule.onNode(isDialog()).assertDoesNotExist()
         rule.onNodeWithTag("lists").assertExists()
     }
 
@@ -237,7 +269,7 @@ class ModulesFlowTest {
         rule.onNodeWithText("Done").tap()
         rule.onNodeWithContentDescription("Close").tap()
         assertTrue(top("home-lists") < top("home-tasks"))
-        assertEquals(listOf("workout", "nutri", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
+        assertEquals(listOf("workout", "nutri", "meals", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
     }
 
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y

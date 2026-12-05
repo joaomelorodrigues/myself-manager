@@ -60,7 +60,7 @@ class OnboardingModulesTest {
         assertFalse(switches.isOn(ListsModule.id))
         assertFalse(switches.isOn(MindModule.id))
         assertTrue(switches.isOn(WorkoutModule.id))
-        rule.onNodeWithText("Optional. Workout, Nutrition and Health keep a copy", substring = true).assertExists()
+        rule.onNodeWithText("Optional. Workout, Nutrition, Meal Planner and Health keep a copy", substring = true).assertExists()
         tap("Start")
         assertTrue(done)
     }
@@ -69,7 +69,7 @@ class OnboardingModulesTest {
     fun withNoModuleThatUsesTheNasTheAppOpensRightAway() {
         var done = false
         start { done = true }
-        listOf("Workout", "Nutrition", "Mind", "Health").forEach(::tap)
+        listOf("Workout", "Nutrition", "Meal Planner", "Mind", "Health").forEach(::tap)
         tap("Start")
 
         assertTrue(done)

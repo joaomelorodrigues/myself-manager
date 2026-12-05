@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
@@ -50,6 +51,8 @@ import com.myself.app.platform.filesPath
 import com.myself.app.settings.ProfileStore
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.ListRow
+import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -118,17 +121,24 @@ fun AppShell(
         ReminderScheduler.reschedule(ctx)
     }
     // "Share → Myself" from another app: the module that takes shares opens and asks where it goes.
+    // With more than one on (Lists, Meal Planner), the person picks which one keeps it first.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
+    var sharing by rememberSaveable { mutableStateOf<String?>(null) }
+    val takers = modules.filter { it.takesShares }
+    val shareTo = { module: AppModule, text: String ->
+        sharing = null
+        controllers[module.id]?.receiveShared(text)
+        openPage(module.id)
+    }
     LaunchedEffect(shared) {
         val text = shared ?: return@LaunchedEffect
         AppEvents.shared.value = null
-        val taker = modules.firstOrNull { it.takesShares }
-        if (taker == null) {
-            shellNote = Modules.all.firstOrNull { it.takesShares }?.let { "Turn on ${it.title} in Settings → Modules to keep what you share." }
-            return@LaunchedEffect
+        when (takers.size) {
+            0 -> shellNote = Modules.all.filter { it.takesShares }.takeIf { it.isNotEmpty() }
+                ?.let { all -> "Turn on ${all.joinToString(" or ") { it.title }} in Settings → Modules to keep what you share." }
+            1 -> shareTo(takers.single(), text)
+            else -> sharing = text
         }
-        controllers[taker.id]?.receiveShared(text)
-        openPage(taker.id)
     }
     // A module's page asked for from outside (a workout reminder tapped): opened if the module is on.
     val asked by AppEvents.openModule.collectAsStateWithLifecycle()
@@ -222,6 +232,9 @@ fun AppShell(
             )
         }
     }
+    sharing?.let { text ->
+        if (takers.isNotEmpty()) ShareChooser(text, takers, onPick = { shareTo(it, text) }, onDismiss = { sharing = null })
+    }
     health.otpPrompt?.let { prompt ->
         var code by rememberSaveable { mutableStateOf("") }
         DismissDialog(
@@ -232,6 +245,36 @@ fun AppShell(
             },
             dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancel") } },
         ) { ColumnDialog(prompt.message, code) { code = it } }
+    }
+}
+
+/** "Keep it in": which of the modules that take shares gets what another app shared. */
+@Composable
+private fun ShareChooser(text: String, takers: List<AppModule>, onPick: (AppModule) -> Unit, onDismiss: () -> Unit) {
+    DismissDialog(
+        onDismiss = onDismiss,
+        title = "Keep it in",
+        dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    ) {
+        androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text,
+                color = TextTertiary,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            takers.forEach { module ->
+                ListRow(
+                    title = module.title,
+                    detail = module.summary,
+                    icon = module.icon,
+                    tint = module.tint,
+                    onClick = { onPick(module) },
+                    modifier = Modifier.testTag("share-to-${module.id}"),
+                )
+            }
+        }
     }
 }
 

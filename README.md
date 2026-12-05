@@ -13,12 +13,15 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health | `Samsung Health/health_YYYY-MM-DD.json`, one per Europe/Lisbon day; it also reads `Food Log/` |
 | Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | `Workouts/workout_YYYY-MM-DD_<day>.json` |
 | Nutrition | Meal plan, recipes and fasting | `Nutrition/`: takes a newer meal plan, sends the day's choices |
+| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**) | `Meal Planner/meal_planner.json`: the whole box, sent when it changed |
 | Mind | Today's session and exercises | `Mind/` |
 | Tasks | Projects, deadlines and what's to do | — |
 | Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**) | — |
 | Network | People and contacts | — |
 
-A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off.
+A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself** asks which one keeps it.
+
+Meal Planner reads a recipe page the way search engines do: its schema.org JSON-LD (what WordPress's recipe plugins, the BBC, NYT Cooking and most Portuguese sites publish), else its microdata. A page with neither opens the editor with its title and photo. Ingredient lines are read in English and Portuguese ("1½ cups flour", "200 g de farinha") so a recipe scales and the same thing from two recipes adds up on the grocery list.
 
 Each Health day file has every record of that Lisbon day, with its unit and source app. That covers steps, distance, calories, exercise sessions, heart rate, resting heart rate, HRV, sleep, weight, body fat, lean mass, height, SpO₂, blood pressure, respiratory rate, nutrition and hydration. A `summary` of the day comes with them.
 
@@ -170,4 +173,5 @@ Check these by hand on the real devices:
 - Apple Health data and background refresh
 - the first exercise animation downloaded from GitHub
 - the Lists sites (tried once by hand)
+- Meal Planner on real recipe sites (the parser is tested with saved pages)
 - **Share → Myself**
