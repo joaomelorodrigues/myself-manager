@@ -36,7 +36,7 @@ import com.myself.wear.workout.ui.SummaryScreen
 
 /**
  * Workout on the watch. Its first screen lists the plan's workouts; then a workout (→ an exercise)
- * → the workout ⇄ the exercise in focus → the exercise list → the summary. Swiping right goes back;
+ * → the workout: its exercises as a checklist ⇄ the one you picked → the summary. Swiping right goes back;
  * leaving the workout screen keeps the workout running (its first screen offers to continue it).
  */
 object WorkoutWatch : WatchModule {
@@ -180,7 +180,8 @@ object WorkoutWatch : WatchModule {
                     onOpenExercise = { nav.navigate(HOW) },
                     onCancelExercise = vm::cancelExercise,
                     onFocus = vm::focus,
-                    onNextExercise = vm::nextExercise,
+                    onCheck = vm::checkExercise,
+                    onUncheck = vm::uncheckExercise,
                     onAddSet = vm::addSet,
                     onUndo = vm::undo,
                     onFinish = {
@@ -197,6 +198,7 @@ object WorkoutWatch : WatchModule {
         composable(LIST) {
             val vm = watchViewModel<WorkoutViewModel>()
             val workout by vm.workout.collectAsStateWithLifecycle()
+            val now by vm.now.collectAsStateWithLifecycle()
             val current = workout
             if (current == null) {
                 LaunchedEffect(Unit) { nav.popBackStack(HOME, inclusive = false) }
@@ -224,6 +226,10 @@ object WorkoutWatch : WatchModule {
                     vm.discard()
                     nav.popBackStack(HOME, inclusive = false)
                 },
+                now = now,
+                onSkipRest = vm::skipRest,
+                onCheck = vm::checkExercise,
+                onUncheck = vm::uncheckExercise,
             )
         }
         composable(SUMMARY) {

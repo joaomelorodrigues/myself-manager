@@ -86,6 +86,9 @@ class WatchShots {
     private val t0 = 1_795_629_600_000L
     private val workout = startWorkout(plan, dayA, "2026-11-25", "2026-11-25T18:00:00+00:00")
 
+    /** Every exercise of [workout] done. */
+    private val allDoneWorkout get() = workout.exercises.indices.fold(workout) { done, index -> done.checkExercise(index) }
+
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.setContent {
             WatchTheme {
@@ -127,8 +130,12 @@ class WatchShots {
     @Test
     fun exercise() = shot("exercise") { ExerciseScreen(bench, onList = {}) }
 
+    /** How a workout opens: its exercises, to pick one. */
     @Test
-    fun set() = shot("set") { SessionScreen(workout, t0, SessionActions()) }
+    fun start() = shot("start") { SessionScreen(workout, t0, SessionActions()) }
+
+    @Test
+    fun set() = shot("set") { SessionScreen(workout, t0, SessionActions(), startOnList = false) }
 
     @Test
     fun rest() = shot("rest") { SessionScreen(workout.completeSet(t0), t0 + 36_000, SessionActions()) }
@@ -140,35 +147,41 @@ class WatchShots {
     fun pausedTimer() = shot("timed_paused") { SessionScreen(workout.focus(2).startTimer(t0).toggleTimer(t0 + 20_000), t0 + 41_000, SessionActions()) }
 
     @Test
-    fun allDone() = shot("all_done") {
-        var done = workout
-        repeat(8) { done = done.copy(rest = null).completeSet(t0) }
-        SessionScreen(done, t0, SessionActions())
-    }
+    fun allDone() = shot("all_done") { SessionScreen(allDoneWorkout, t0, SessionActions()) }
 
     @Test
     fun aDoneExerciseOpenedFromTheList() = shot("exercise_done") {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
-        SessionScreen(done.focus(0).copy(rest = null), t0, SessionActions())
+        SessionScreen(done.copy(rest = null), t0, SessionActions(), startOnList = false)
     }
 
+    @Test
+    fun aLeftOutExerciseOpenedFromTheList() = shot("exercise_left_out") {
+        SessionScreen(workout.completeSet(t0).cancelExercise().copy(rest = null), t0, SessionActions(), startOnList = false)
+    }
+
+    /** Back on the list after the bench press: ticked, the side plank left out, the rest counting. */
     @Test
     fun list() = shot("exercises") {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
-        ExercisesScreen(done.focus(2).cancelExercise().focus(1).copy(rest = null), {}, {}, {}, {}, {})
+        ExercisesScreen(done.focus(2).cancelExercise().focus(0), {}, {}, {}, {}, {}, now = t0 + 36_000)
+    }
+
+    /** The row under way, between two of its sets. */
+    @Test
+    fun listMidExercise() = shot("exercises_mid") {
+        ExercisesScreen(workout.checkExercise(0).focus(1).completeSet(t0).copy(rest = null), {}, {}, {}, {}, {})
     }
 
     @Test
     fun summary() = shot("summary") {
-        var done = workout
-        repeat(8) { done = done.copy(rest = null).completeSet(t0) }
-        SummaryScreen(Finished(done.toSession("2026-11-25T18:52:00+00:00"), "Workout A", Finished.QUEUED), onClose = {})
+        SummaryScreen(Finished(allDoneWorkout.toSession("2026-11-25T18:52:00+00:00"), "Workout A", Finished.QUEUED), onClose = {})
     }
 
     @Test
     fun restBeforeTheRowsAnimationArrives() = shot("rest_no_animation") {
-        SessionScreen(workout.completeSet(t0).completeSet(t0).completeSet(t0), t0 + 5_000, SessionActions())
+        SessionScreen(workout.completeSet(t0).completeSet(t0).completeSet(t0).focus(1), t0 + 5_000, SessionActions(), startOnList = false)
     }
 }

@@ -135,6 +135,23 @@ class WatchWorkoutTest {
         assertEquals("UA", later.suggestedDay)
     }
 
+    @Test
+    fun repsAreFilledInFromTheStart() {
+        // Never trained: no load yet, the reps at the bottom of the plan's range; timed sets have none.
+        val first = wearPlanFor(active, emptyList(), today, "2026-11-25T08:00:00+00:00").days[0].exercises
+        assertEquals(List(3) { WearSet(reps = 8) }, first[0].sets)
+        assertEquals(List(2) { WearSet() }, first[1].sets)
+        assertEquals(List(3) { WearSet(reps = 12) }, first[2].sets)
+
+        // Last time only the first set had its reps, and there was one set fewer: the sets after
+        // take the one before them, kg and reps.
+        val patchy = benchA("2026-11-23", kg = 60.0, reps = 10).let { session ->
+            session.copy(exercises = listOf(session.exercises[0].copy(sets = listOf(LoggedSet(60.0, 10, true), LoggedSet(60.0, null, true)))))
+        }
+        val bench = wearPlanFor(active, listOf(patchy), today, "2026-11-25T08:00:00+00:00").days[0].exercises[0]
+        assertEquals(List(3) { WearSet(kg = 60.0, reps = 10) }, bench.sets)
+    }
+
     private fun fromWatch(finishedAt: String = "2026-11-25T18:52:30+00:00") = WearSession(
         date = "2026-11-25",
         day = "UA",

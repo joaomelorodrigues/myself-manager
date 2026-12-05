@@ -87,8 +87,8 @@ fun blankSession(
         planName = program.name,
         exercises = day.exercisesAt(program.stageFor(week)).map { exercise ->
             val rx = prescriptionFor(program, week, exercise, light)
-            // At home there is no load to type in: reps start at the bottom of the range.
-            val reps = if (program.home && !exercise.timed) lowReps(rx.reps) else null
+            // Reps start at the bottom of the plan's range ("8–12" → 8); timed work has none.
+            val reps = if (!exercise.timed) lowReps(rx.reps) else null
             LoggedExercise(
                 id = exercise.id,
                 name = exercise.title,
@@ -102,7 +102,9 @@ fun blankSession(
 
 /**
  * A new session of [dayId] filled with your last loads: the kg of last time and, where the plan
- * counts reps, the reps too. The phone's Workout and the watch both start from it.
+ * counts reps, the reps too. A set with nothing from last time (one more set than then, or one
+ * left blank) takes the set before it; the first set, the plan's starting reps. The phone's
+ * Workout and the watch both start from it.
  */
 fun prefilledSession(
     date: LocalDate,
@@ -118,12 +120,17 @@ fun prefilledSession(
             val prior = lastLoads(history, logged.id)
             // Timed sets carry no reps; a set with no earlier value keeps the plan's starting reps.
             val timed = planFor(program, dayId, logged, week)?.timed == true
-            if (prior.isEmpty()) logged else logged.copy(
-                sets = logged.sets.mapIndexed { index, set ->
-                    val previous = prior.getOrNull(index)
-                    set.copy(kg = previous?.kg, reps = if (timed) null else previous?.reps ?: set.reps)
-                },
-            )
+            if (prior.isEmpty()) return@map logged
+            val sets = mutableListOf<LoggedSet>()
+            logged.sets.forEachIndexed { index, set ->
+                val previous = prior.getOrNull(index)
+                val before = sets.lastOrNull()
+                sets += set.copy(
+                    kg = previous?.kg ?: before?.kg,
+                    reps = if (timed) null else previous?.reps ?: before?.reps ?: set.reps,
+                )
+            }
+            logged.copy(sets = sets)
         },
     )
 }

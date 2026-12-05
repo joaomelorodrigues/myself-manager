@@ -648,8 +648,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val exercises = session.exercises.map { logged ->
             val plan = planFor(program, day, logged, week)
             val count = if (plan == null) logged.sets.size else prescriptionFor(program, week, plan, light).sets
-            // At home a new set starts from the reps of the last one; gym sets start empty.
-            val seed = if (program.home) LoggedSet(reps = logged.sets.lastOrNull()?.reps) else LoggedSet()
+            // A new set starts from the kg and reps of the last one.
+            val seed = logged.sets.lastOrNull().let { LoggedSet(kg = it?.kg, reps = it?.reps) }
             val sets = when {
                 logged.sets.size == count -> logged.sets
                 logged.sets.size > count -> logged.sets.take(count)

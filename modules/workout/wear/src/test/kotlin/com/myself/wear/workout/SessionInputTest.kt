@@ -10,11 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.navigation.NavHostController
 import androidx.test.core.app.ApplicationProvider
@@ -83,7 +84,15 @@ class SessionInputTest {
                             SessionScreen(
                                 current,
                                 0L,
-                                SessionActions(onReps = { reps += it }, onFinish = { finished++ }, onFocus = { current = current.focus(it) }),
+                                SessionActions(
+                                    onReps = { reps += it },
+                                    onFinish = { finished++ },
+                                    onFocus = { current = current.focus(it) },
+                                    // Each set straight on, without its rest.
+                                    onDone = { current = current.completeSet(0L).skipRest() },
+                                    onCheck = { current = current.checkExercise(it) },
+                                    onUncheck = { current = current.uncheckExercise(it) },
+                                ),
                             )
                         }
                     }
@@ -96,9 +105,19 @@ class SessionInputTest {
         compose.waitForIdle()
     }
 
+    /** The workout opens on its list; [name] is picked there. */
+    private fun openTheExercise(name: String) {
+        openTheWorkout()
+        compose.onNodeWithText("Finish workout").assertIsDisplayed()
+        // The first: "One more set" names the exercise in focus too.
+        compose.onAllNodesWithText(name).onFirst().performClick()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+    }
+
     @Test
     fun eachClickOfTheBezelIsOneRep() {
-        openTheWorkout()
+        openTheExercise("Bench press")
         compose.onRoot().performRotaryScrollInput {
             repeat(3) { rotateToScrollVertically(click) }
         }
@@ -108,14 +127,8 @@ class SessionInputTest {
 
     @Test
     fun theListOpensAnyExerciseAndTheBezelWorksThere() {
-        openTheWorkout()
-        compose.onRoot().performTouchInput { swipeRight() }
-        compose.waitForIdle()
-        compose.onNodeWithText("Finish workout").assertIsDisplayed()
         // The second exercise, without doing the first.
-        compose.onNodeWithText("Dumbbell row").performClick()
-        compose.mainClock.advanceTimeBy(2_000)
-        compose.waitForIdle()
+        openTheExercise("Dumbbell row")
         assertEquals(1, current.current)
         compose.onNodeWithText("Done").assertIsDisplayed()
         compose.onNodeWithText("Set 1/3 · target 10–12").assertIsDisplayed()
@@ -125,10 +138,52 @@ class SessionInputTest {
     }
 
     @Test
+    fun theLastSetGoesBackToTheListToPickTheNext() {
+        openTheExercise("Dumbbell row")
+        repeat(3) {
+            compose.onNodeWithText("Done").performClick()
+            compose.mainClock.advanceTimeBy(2_000)
+            compose.waitForIdle()
+        }
+        // Not on to the next exercise: back to the list, with this one ticked.
+        assertEquals(1, current.current)
+        compose.onNodeWithContentDescription("Dumbbell row done").assertIsDisplayed()
+        compose.onNodeWithText("Bench press").assertIsDisplayed()
+        // And back again to the one before, from the list.
+        compose.onNodeWithText("Bench press").performClick()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Set 1/3 · target 8–10").assertIsDisplayed()
+    }
+
+    @Test
+    fun onTheListTheBezelMovesNoSet() {
+        openTheWorkout()
+        compose.onRoot().performRotaryScrollInput {
+            repeat(3) { rotateToScrollVertically(click) }
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<Int>(), reps)
+    }
+
+    @Test
+    fun anExerciseIsTickedInTheList() {
+        openTheWorkout()
+        compose.onNodeWithContentDescription("Tick Dumbbell row").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(true, true, true), current.exercises[1].sets.map { it.done })
+        // The list stays: you pick what comes next.
+        compose.onNodeWithText("Finish workout").assertIsDisplayed()
+        // Unticking asks first.
+        compose.onNodeWithContentDescription("Dumbbell row done").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Untick?").assertIsDisplayed()
+        assertEquals(listOf(true, true, true), current.exercises[1].sets.map { it.done })
+    }
+
+    @Test
     fun finishAsksFirstWhenSetsAreLeft() {
         openTheWorkout()
-        compose.onRoot().performTouchInput { swipeRight() }
-        compose.waitForIdle()
         compose.onNodeWithText("Finish workout").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("6 sets left. What you did is saved.").assertIsDisplayed()
@@ -137,7 +192,7 @@ class SessionInputTest {
 
     @Test
     fun turningBackTakesRepsAway() {
-        openTheWorkout()
+        openTheExercise("Bench press")
         compose.onRoot().performRotaryScrollInput {
             repeat(2) { rotateToScrollVertically(-click) }
         }

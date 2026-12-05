@@ -56,14 +56,18 @@ class WorkoutTest {
     }
 
     @Test
-    fun theBezelMovesTheNextSetAndTheLoadFollows() {
+    fun theBezelMovesTheNextSetAndTheOnesLeftFollow() {
         var workout = fresh().adjustKg(2.5)
         assertEquals(listOf(62.5, 62.5, 62.5), workout.exercises[0].sets.map { it.kg })
         workout = workout.adjustReps(-1)
-        assertEquals(listOf(9, 9, 8), workout.exercises[0].sets.map { it.reps })
-        workout = workout.completeSet(t0).adjustKg(-5.0)
-        // The set done keeps its load; the ones left move.
+        assertEquals(listOf(9, 9, 9), workout.exercises[0].sets.map { it.reps })
+        workout = workout.completeSet(t0).adjustKg(-5.0).adjustReps(-1)
+        // The set done keeps its load and reps; the ones left move.
         assertEquals(listOf(62.5, 57.5, 57.5), workout.exercises[0].sets.map { it.kg })
+        assertEquals(listOf(9, 8, 8), workout.exercises[0].sets.map { it.reps })
+        // Reps not filled in yet are filled in as you turn.
+        val blank = fresh().let { w -> w.copy(exercises = w.exercises.toMutableList().also { it[2] = it[2].copy(sets = List(3) { WearSet() }) }) }
+        assertEquals(listOf(5, 5, 5), blank.focus(2).adjustReps(5).exercises[2].sets.map { it.reps })
         // Never below zero: zero is no load.
         assertNull(workout.adjustKg(-100.0).exercises[0].sets[1].kg)
         assertNull(workout.adjustReps(-100).exercises[0].sets[1].reps)
@@ -86,22 +90,32 @@ class WorkoutTest {
     }
 
     @Test
-    fun theLastSetMovesOnToTheNextExercise() {
+    fun theLastSetStaysOnTheExerciseForYouToPickTheNext() {
         var workout = fresh()
-        repeat(3) { workout = workout.completeSet(t0) }
+        assertFalse(workout.underWay)
+        workout = workout.completeSet(t0)
+        assertTrue(workout.underWay)
+        repeat(2) { workout = workout.completeSet(t0) }
         assertTrue(workout.exercises[0].done)
-        assertEquals(1, workout.current)
-        // Skipped exercises come back when the later ones are done.
+        assertEquals(0, workout.current)
+        assertTrue(workout.focusOver)
+        assertFalse(workout.underWay)
+        // Its rest still counts, for whichever exercise you pick.
+        assertEquals(Rest(t0 + 120_000, 120), workout.rest)
+        assertEquals(workout, workout.completeSet(t0))
+        // Any one, in any order.
         workout = workout.focus(2).completeSet(t0)
-        assertEquals(1, workout.current)
+        assertEquals(2, workout.current)
+        assertTrue(workout.exercises[2].done)
     }
 
     @Test
-    fun aCancelledExerciseIsLeftOutAndTheFocusMovesOn() {
+    fun aCancelledExerciseIsLeftOut() {
         val started = fresh().completeSet(t0)
         val cancelled = started.cancelExercise()
         assertTrue(cancelled.exercises[0].cancelled)
-        assertEquals(1, cancelled.current)
+        assertEquals(0, cancelled.current)
+        assertTrue(cancelled.focusOver)
         // The set done stays; the two left stop counting.
         assertEquals(listOf(true, false, false), cancelled.exercises[0].sets.map { it.done })
         assertEquals(3, cancelled.openSets)
@@ -115,7 +129,7 @@ class WorkoutTest {
     @Test
     fun cancellingWhatIsLeftEndsTheWorkoutsSets() {
         var workout = fresh()
-        repeat(3) { workout = workout.cancelExercise() }
+        repeat(3) { workout = workout.focus(it).cancelExercise() }
         assertTrue(workout.allDone)
         assertNull(workout.rest)
         assertEquals(listOf(true, true, true), workout.exercises.map { it.cancelled })
@@ -123,21 +137,37 @@ class WorkoutTest {
     }
 
     @Test
-    fun anyExerciseCanBeOpenedAndNextGoesToTheNextWithSetsLeft() {
-        var workout = fresh().focus(2)
-        assertEquals(2, workout.current)
-        workout = workout.completeSet(t0).copy(rest = null)
-        assertTrue(workout.exercises[2].done)
-        // From the done one, on to the first with sets left (wrapping round).
-        assertEquals(0, workout.focus(2).focusNextOpen().current)
-        assertEquals(1, workout.focus(0).focusNextOpen().current)
+    fun anExerciseIsTickedFromTheListAndUntickedAgain() {
+        val started = fresh().completeSet(t0)
+        // Ticked whole: the sets left are done with the kg and reps they show; the focus and the rest stay.
+        val ticked = started.checkExercise(0)
+        assertEquals(listOf(WearSet(60.0, 10, true), WearSet(60.0, 9, true), WearSet(60.0, 8, true)), ticked.exercises[0].sets)
+        assertEquals(started.rest, ticked.rest)
+        assertEquals(0, ticked.current)
+        assertNull(ticked.lastDone)
+        assertEquals(ticked, ticked.checkExercise(0))
+        // A timed one records its seconds; one left out comes back done; its countdown stops.
+        val plankDone = fresh().focus(1).startTimer(t0).cancelExercise().checkExercise(1)
+        assertEquals(List(2) { WearSet(done = true, seconds = 60) }, plankDone.exercises[1].sets)
+        assertFalse(plankDone.exercises[1].cancelled)
+        assertNull(plankDone.timer)
+        // Unticked: every set back to not done.
+        val unticked = ticked.uncheckExercise(0)
+        assertEquals(listOf(WearSet(60.0, 10), WearSet(60.0, 9), WearSet(60.0, 8)), unticked.exercises[0].sets)
+        assertEquals(6, unticked.openSets)
+        assertNull(plankDone.uncheckExercise(1).exercises[1].sets.firstNotNullOfOrNull { it.seconds })
+        assertEquals(unticked, unticked.uncheckExercise(0))
+        // The last exercise ticked ends the rest: nothing is left to rest for.
+        val all = ticked.checkExercise(1).checkExercise(2)
+        assertTrue(all.allDone)
+        assertNull(all.rest)
     }
 
     @Test
     fun cancellingATimedSetStopsItsClock() {
         val workout = fresh().focus(1).startTimer(t0).cancelExercise()
         assertNull(workout.timer)
-        assertEquals(2, workout.current)
+        assertEquals(1, workout.current)
     }
 
     @Test
@@ -187,8 +217,9 @@ class WorkoutTest {
     fun noRestAfterTheLastSetOfTheWorkout() {
         var workout = fresh()
         repeat(3) { workout = workout.completeSet(t0) }
+        workout = workout.focus(1)
         repeat(2) { workout = workout.copy(rest = null).completeSet(t0) }
-        workout = workout.completeSet(t0)
+        workout = workout.focus(2).completeSet(t0)
         assertTrue(workout.allDone)
         assertNull(workout.rest)
     }

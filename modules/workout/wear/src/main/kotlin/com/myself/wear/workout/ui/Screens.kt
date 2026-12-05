@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,7 +54,9 @@ import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.OutlinedButton
+import androidx.wear.compose.material3.ProgressIndicatorDefaults
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
 import com.myself.app.wearlink.WearDay
 import com.myself.app.wearlink.WearExercise
@@ -61,9 +66,11 @@ import com.myself.wear.workout.HomeState
 import com.myself.wear.core.Lisbon
 import com.myself.wear.workout.R
 import com.myself.wear.workout.Workout
+import com.myself.wear.workout.clockText
 import com.myself.wear.workout.daySummary
 import com.myself.wear.workout.doneSets
 import com.myself.wear.workout.doseLine
+import com.myself.wear.workout.restLeft
 import com.myself.wear.workout.setsText
 import com.myself.wear.workout.statusText
 import com.myself.wear.workout.volumeKg
@@ -253,10 +260,14 @@ private fun ExerciseDetails(exercise: WearExercise, list: ScalingLazyListState, 
     }
 }
 
+/** Where exercise [index] is in [ExercisesScreen]: after the header, the rest (while resting) and "Finish workout". */
+fun exerciseItem(workout: Workout, index: Int): Int = (if (workout.rest != null) 3 else 2) + index
+
 /**
- * The workout's exercises, as the list on the phone: any one can be opened, done or not. "Finish
- * workout" on top; one more set, undo and "Discard workout" at the end. Opens centred on the
- * exercise in focus.
+ * The workout's exercises, a checklist in no set order: tap one to do it (done or not), or tick it
+ * here as done with the kg and reps it shows (tick it again to undo, after asking). While a rest
+ * runs it counts down around the edge and on top (tap to skip). "Finish workout" on top; one more
+ * set, undo and "Discard workout" at the end. Opens centred on the exercise in focus.
  */
 @Composable
 fun ExercisesScreen(
@@ -266,52 +277,116 @@ fun ExercisesScreen(
     onUndo: () -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
+    now: Long = 0L,
+    onSkipRest: () -> Unit = {},
+    onCheck: (Int) -> Unit = {},
+    onUncheck: (Int) -> Unit = {},
+    list: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = exerciseItem(workout, workout.current)),
 ) {
-    // Items: the header, "Finish workout", then the exercises.
-    val list = rememberScalingLazyListState(initialCenterItemIndex = 2 + workout.current)
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    ScreenScaffold(scrollState = list) { padding ->
-        ScalingLazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxWidth(), rotaryScrollableBehavior = quietBezel(list)) {
-            item { ListHeader { Text(workout.dayLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
-            item {
-                Button(
-                    onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                    label = { Text("Finish workout") },
-                    secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
-                )
-            }
-            workout.exercises.forEachIndexed { index, exercise ->
-                item(key = "exercise-$index") {
-                    ExerciseRow(exercise, inFocus = index == workout.current, onClick = { onFocus(index) })
+    var unchecking by remember { mutableStateOf<Int?>(null) }
+    val rest = workout.rest
+    val restLeft = workout.restLeft(now)
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize()) {
+        ScreenScaffold(
+            scrollState = list,
+            // The rest's ring takes the edge while it counts.
+            scrollIndicator = if (rest != null) null else ({ ScrollIndicator(list, Modifier.align(Alignment.CenterEnd)) }),
+        ) { padding ->
+            ScalingLazyColumn(state = list, contentPadding = padding, modifier = Modifier.fillMaxWidth(), rotaryScrollableBehavior = quietBezel(list)) {
+                item(key = "header") { ListHeader { Text(workout.dayLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+                if (restLeft != null) {
+                    item(key = "rest") {
+                        Button(
+                            onClick = onSkipRest,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.secondary,
+                                contentColor = colors.onSecondary,
+                                secondaryContentColor = colors.onSecondary,
+                                iconColor = colors.onSecondary,
+                            ),
+                            icon = { Icon(painterResource(R.drawable.ic_skip), contentDescription = null) },
+                            label = { Text("Rest ${clockText(restLeft)}") },
+                            secondaryLabel = { Text("Tap to skip") },
+                        )
+                    }
                 }
-            }
-            item {
-                FilledTonalButton(
-                    onClick = onAddSet,
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    label = { Text("One more set") },
-                    secondaryLabel = workout.exercise?.let { { Text(it.info.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                )
-            }
-            if (workout.lastDone != null) {
-                item {
-                    FilledTonalButton(onClick = onUndo, modifier = Modifier.fillMaxWidth(), label = { Text("Undo last set") })
+                item(key = "finish") {
+                    Button(
+                        onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
+                        modifier = Modifier.fillMaxWidth(),
+                        // Lime once everything is done; until then it stays out of the way.
+                        colors = if (workout.allDone) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                        icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        label = { Text("Finish workout") },
+                        secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
+                    )
                 }
-            }
-            item {
-                OutlinedButton(
-                    onClick = { confirmDiscard = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                    label = { Text("Discard workout", color = MaterialTheme.colorScheme.error) },
-                )
+                workout.exercises.forEachIndexed { index, exercise ->
+                    item(key = "exercise-$index") {
+                        ExerciseRow(
+                            exercise,
+                            underWay = index == workout.current && !exercise.done && !exercise.cancelled && exercise.sets.any { it.done },
+                            onClick = { onFocus(index) },
+                            onCheck = { if (exercise.done && !exercise.cancelled) unchecking = index else onCheck(index) },
+                        )
+                    }
+                }
+                item(key = "add-set") {
+                    FilledTonalButton(
+                        onClick = onAddSet,
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                        label = { Text("One more set") },
+                        secondaryLabel = workout.exercise?.let { { Text(it.info.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    )
+                }
+                if (workout.lastDone != null) {
+                    item(key = "undo") {
+                        FilledTonalButton(onClick = onUndo, modifier = Modifier.fillMaxWidth(), label = { Text("Undo last set") })
+                    }
+                }
+                item(key = "discard") {
+                    OutlinedButton(
+                        onClick = { confirmDiscard = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = colors.error) },
+                        label = { Text("Discard workout", color = colors.error) },
+                    )
+                }
             }
         }
+        if (rest != null && restLeft != null) {
+            CircularProgressIndicator(
+                progress = { if (rest.total <= 0) 0f else restLeft.toFloat() / rest.total },
+                modifier = Modifier.fillMaxSize().padding(3.dp),
+                strokeWidth = 6.dp,
+                colors = ProgressIndicatorDefaults.colors(indicatorColor = colors.secondary),
+            )
+        }
     }
+    val leaving = unchecking?.let { workout.exercises.getOrNull(it) }
+    AlertDialog(
+        visible = leaving != null,
+        onDismissRequest = { unchecking = null },
+        title = { Text("Untick?") },
+        text = {
+            NoHaptics()
+            leaving?.let {
+                val done = it.sets.count { set -> set.done }
+                Text("${it.info.name}: " + if (done == 1) "its set goes back to not done." else "its $done sets go back to not done.", textAlign = TextAlign.Center)
+            }
+        },
+        confirmButton = {
+            AlertDialogDefaults.ConfirmButton(onClick = {
+                unchecking?.let(onUncheck)
+                unchecking = null
+            })
+        },
+    )
     EndDialogs(
         workout = workout,
         finishing = confirmFinish,
@@ -322,57 +397,57 @@ fun ExercisesScreen(
     )
 }
 
-/** One exercise in the list: its animation (✓ when done, ✕ when cancelled), name and sets. The one in focus in lime. */
+/**
+ * One exercise in the list: its animation (✕ when left out), name and sets, and its tick on the
+ * right (lime when done). The one under way in lime.
+ */
 @Composable
-private fun ExerciseRow(exercise: WorkoutExercise, inFocus: Boolean, onClick: () -> Unit) {
+private fun ExerciseRow(exercise: WorkoutExercise, underWay: Boolean, onClick: () -> Unit, onCheck: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(26.dp)
     val done = exercise.sets.count { it.done }
+    val complete = exercise.done && !exercise.cancelled
     Row(
         Modifier
             .fillMaxWidth()
             .alpha(if (exercise.cancelled) 0.6f else 1f)
-            .background(if (inFocus) colors.primaryContainer else colors.surfaceContainer, shape)
-            .border(2.dp, if (inFocus) colors.primary else Color.Transparent, shape)
+            .background(if (underWay) colors.primaryContainer else colors.surfaceContainer, shape)
+            .border(2.dp, if (underWay) colors.primary else Color.Transparent, shape)
             .clip(shape)
             .clickable(onClick = onClick)
-            .padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box {
             ExerciseGif(exercise.info.gif, 40.dp)
-            val mark = when {
-                exercise.cancelled -> R.drawable.ic_close
-                exercise.done -> R.drawable.ic_check
-                else -> null
-            }
-            mark?.let {
+            if (exercise.cancelled) {
                 Box(
                     Modifier
                         .align(Alignment.BottomEnd)
                         .offset(x = 4.dp, y = 2.dp)
                         .size(18.dp)
-                        .background(if (exercise.done) colors.primary else colors.surfaceContainerHigh, CircleShape)
+                        .background(colors.surfaceContainerHigh, CircleShape)
                         .border(1.5.dp, Color.Black, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(it), contentDescription = null, tint = if (exercise.done) colors.onPrimary else colors.onSurface, modifier = Modifier.size(12.dp))
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(12.dp))
                 }
             }
         }
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 exercise.info.name,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (inFocus) colors.onPrimaryContainer else colors.onSurface,
+                color = if (underWay) colors.onPrimaryContainer else colors.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 when {
-                    exercise.cancelled -> "Cancelled · tap to resume"
-                    exercise.done -> "Done · ${setsText(done)}"
+                    exercise.cancelled -> "Left out"
+                    // The tick says it is done.
+                    complete -> setsText(done)
                     else -> "$done of ${setsText(exercise.sets.size)}"
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -380,6 +455,25 @@ private fun ExerciseRow(exercise: WorkoutExercise, inFocus: Boolean, onClick: ()
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        // The tick: a target of its own, as large as a finger needs.
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .clickable(onClickLabel = if (complete) "Untick" else "Tick as done", onClick = onCheck)
+                .semantics { contentDescription = if (complete) "${exercise.info.name} done" else "Tick ${exercise.info.name}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .background(if (complete) colors.primary else Color.Transparent, CircleShape)
+                    .border(2.dp, if (complete) colors.primary else colors.outline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (complete) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

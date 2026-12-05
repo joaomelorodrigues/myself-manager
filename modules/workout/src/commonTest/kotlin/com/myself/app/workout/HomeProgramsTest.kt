@@ -138,9 +138,15 @@ class HomeProgramsTest {
         val intervals = blankSession(start, 1, "ED", false, home)
         assertTrue(intervals.exercises.flatMap { it.sets }.all { it.reps == null && it.seconds == null })
 
-        // Gym sessions start empty.
-        val gymSession = blankSession(start, 1, "GA", false, programById(GYM_PLAN_ID))
-        assertTrue(gymSession.exercises.flatMap { it.sets }.all { it == LoggedSet() })
+        // Gym sessions start with no load, and the reps at the bottom of the range too.
+        val gym = programById(GYM_PLAN_ID)
+        val gymSession = blankSession(start, 1, "GA", false, gym)
+        gymSession.exercises.forEach { logged ->
+            val plan = planFor(gym, "GA", logged, 1)!!
+            val reps = if (plan.timed) null else lowReps(prescriptionFor(gym, 1, plan, false).reps)
+            assertTrue(logged.sets.all { it == LoggedSet(reps = reps) }, logged.name)
+        }
+        assertTrue(gymSession.exercises.flatMap { it.sets }.any { it.reps != null })
     }
 
     @Test

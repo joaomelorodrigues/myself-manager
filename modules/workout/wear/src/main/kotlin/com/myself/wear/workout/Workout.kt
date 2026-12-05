@@ -133,18 +133,21 @@ fun Workout.adjustKg(delta: Double): Workout = editCurrent { exercise ->
     exercise.copy(sets = exercise.sets.mapIndexed { index, set -> if (index >= next && !set.done) set.copy(kg = kg) else set })
 }
 
-/** Moves the reps of the next set by [delta] (never below 0, 0 is "not counted"). */
+/**
+ * Moves the reps of the next set by [delta] (never below 0, 0 is "not counted"). As with the load,
+ * the sets after it that are not done yet follow.
+ */
 fun Workout.adjustReps(delta: Int): Workout = editCurrent { exercise ->
     val next = exercise.nextSet ?: return@editCurrent exercise
     val now = exercise.sets[next].reps ?: 0
     val reps = max(0, now + delta).takeIf { it > 0 }
-    exercise.copy(sets = exercise.sets.mapIndexed { index, set -> if (index == next) set.copy(reps = reps) else set })
+    exercise.copy(sets = exercise.sets.mapIndexed { index, set -> if (index >= next && !set.done) set.copy(reps = reps) else set })
 }
 
 /**
  * Ticks the next set of the exercise in focus. A timed set records its seconds. Then the rest
- * starts (when the plan gives one and something is left to do), and when the exercise is complete
- * the focus moves on to the next one with sets left.
+ * starts (when the plan gives one and something is left to do). The focus stays: you pick the
+ * next exercise yourself, from the list.
  */
 fun Workout.completeSet(now: Long): Workout {
     val exercise = exercise ?: return this
@@ -159,16 +162,54 @@ fun Workout.completeSet(now: Long): Workout {
         timer = null,
         lastDone = SetRef(current, next),
     )
-    val focus = if (updated.done) done.nextOpenExercise(current) ?: current else current
     val restSeconds = exercise.info.restSeconds
     val rest = if (restSeconds != null && restSeconds > 0 && !done.allDone) Rest(now + restSeconds * 1000L, restSeconds) else null
-    return done.copy(current = focus, rest = rest)
+    return done.copy(rest = rest)
 }
 
-/** The first exercise after [from] with sets left, wrapping around to the ones skipped. */
-private fun Workout.nextOpenExercise(from: Int): Int? {
-    val order = (from + 1 until exercises.size) + (0 until from)
-    return order.firstOrNull { !exercises[it].done && !exercises[it].cancelled }
+/**
+ * The exercise in focus is under way: a set of it done and others left, or its timed set counting.
+ * The workout opens on it; otherwise on the list, to pick what to do.
+ */
+val Workout.underWay: Boolean
+    get() {
+        val exercise = exercise ?: return false
+        if (exercise.cancelled || exercise.done) return false
+        return exercise.sets.any { it.done } || timer?.exercise == current
+    }
+
+/** The exercise in focus is over: every set done, or left out. The workout goes back to the list. */
+val Workout.focusOver: Boolean get() = exercise?.let { it.done || it.cancelled } == true
+
+/**
+ * Ticks exercise [index] from the list, as done: its sets left are ticked with the kg and reps
+ * they show (a timed set with its seconds), and one left out comes back. No rest starts.
+ */
+fun Workout.checkExercise(index: Int): Workout {
+    val exercise = exercises.getOrNull(index) ?: return this
+    if (exercise.done && !exercise.cancelled) return this
+    val ticked = exercise.copy(
+        cancelled = false,
+        sets = exercise.sets.map { set -> if (set.done) set else set.copy(done = true, seconds = exercise.info.timedSeconds ?: set.seconds) },
+    )
+    val workout = copy(
+        exercises = exercises.toMutableList().also { it[index] = ticked },
+        timer = timer?.takeIf { it.exercise != index },
+        // "Undo last set" is for sets ticked one by one; this one is unticked from the list.
+        lastDone = null,
+    )
+    return workout.copy(rest = workout.rest.takeUnless { workout.allDone })
+}
+
+/** Unticks exercise [index] from the list: every set of it goes back to not done. */
+fun Workout.uncheckExercise(index: Int): Workout {
+    val exercise = exercises.getOrNull(index) ?: return this
+    if (exercise.sets.none { it.done }) return this
+    val open = exercise.copy(sets = exercise.sets.map { it.copy(done = false, seconds = null) })
+    return copy(
+        exercises = exercises.toMutableList().also { it[index] = open },
+        lastDone = lastDone?.takeIf { it.exercise != index },
+    )
 }
 
 /** Unticks the last set ticked, puts the focus back on it and drops the rest it started. */
@@ -188,21 +229,19 @@ fun Workout.undoLast(): Workout {
     )
 }
 
-/** Focus on another exercise. A timed set running elsewhere stops; the rest keeps counting. */
-/** Puts the focus on exercise [index]; one that was cancelled comes back. */
+/**
+ * Puts the focus on exercise [index]; one that was cancelled comes back. A timed set running
+ * elsewhere stops; the rest keeps counting.
+ */
 fun Workout.focus(index: Int): Workout {
     if (index !in exercises.indices) return this
     val back = exercises[index].takeIf { it.cancelled }?.let { exercises.toMutableList().also { list -> list[index] = it.copy(cancelled = false) } }
     return copy(current = index, timer = timer?.takeIf { it.exercise == index }, exercises = back ?: exercises)
 }
 
-/** The focus on the next exercise with sets left (after this one, then from the top). */
-fun Workout.focusNextOpen(): Workout = nextOpenExercise(current)?.let { focus(it) } ?: this
-
 /**
  * Leaves the exercise in focus out of the workout: the sets it has done stay, the others stay
- * undone and stop counting, and the focus moves on to the next exercise with sets left. Picking it
- * in the list ([focus]) brings it back.
+ * undone and stop counting. Picking it in the list ([focus]) brings it back.
  */
 fun Workout.cancelExercise(): Workout {
     val exercise = exercise?.takeUnless { it.cancelled } ?: return this
@@ -210,7 +249,7 @@ fun Workout.cancelExercise(): Workout {
         exercises = exercises.toMutableList().also { it[current] = exercise.copy(cancelled = true) },
         timer = timer?.takeIf { it.exercise != current },
     )
-    return left.copy(current = left.nextOpenExercise(current) ?: current, rest = left.rest.takeUnless { left.allDone })
+    return left.copy(rest = left.rest.takeUnless { left.allDone })
 }
 
 /** One more set for the exercise in focus, with the load and reps of its last set. */

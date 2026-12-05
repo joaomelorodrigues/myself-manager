@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
@@ -64,10 +66,12 @@ import com.myself.wear.workout.R
 import com.myself.wear.workout.Workout
 import com.myself.wear.workout.WorkoutExercise
 import com.myself.wear.workout.clockText
+import com.myself.wear.workout.focusOver
 import com.myself.wear.workout.formatKg
 import com.myself.wear.workout.restLeft
 import com.myself.wear.workout.setsText
 import com.myself.wear.workout.timerLeft
+import com.myself.wear.workout.underWay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -94,8 +98,10 @@ class SessionActions(
     val onCancelExercise: () -> Unit = {},
     /** Opens exercise [Int] of the workout, done or not. */
     val onFocus: (Int) -> Unit = {},
-    /** On from a done exercise to the next one with sets left. */
-    val onNextExercise: () -> Unit = {},
+    /** Ticks exercise [Int] as done, from the list. */
+    val onCheck: (Int) -> Unit = {},
+    /** Unticks exercise [Int], from the list. */
+    val onUncheck: (Int) -> Unit = {},
     val onAddSet: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onFinish: () -> Unit = {},
@@ -106,18 +112,38 @@ private const val LIST_PAGE = 0
 private const val WORKOUT_PAGE = 1
 
 /**
- * The workout on the wrist. The exercise in focus with its animation large, its next set (kg and reps from last time, moved
- * with the bezel or a vertical swipe on the value) and "Done". Then the rest, counting down around
- * the edge, with the next exercise's animation; the bezel still moves the next set. Tap the
- * exercise's name for how it is done. Swipe right for the list of exercises (open any one, done
- * or not), "Finish workout" and "Discard workout".
+ * The workout on the wrist, in the order you choose. It opens on the list of exercises, a
+ * checklist: tap one to do it, or tick it there. The exercise opened shows its animation large,
+ * its next set (kg and reps from last time, moved with the bezel or a vertical swipe on the value)
+ * and "Done"; then the rest, counting down around the edge, and the bezel still moves the next set.
+ * When its last set is done (or it is left out) the list comes back, to pick the next one. Tap the
+ * exercise's name for how it is done; swipe right for the list, and right again for the home screen.
+ *
+ * [startOnList]: where it opens. On the exercise in focus while it is under way (a set done, others
+ * left), else on the list.
  */
 @Composable
-fun SessionScreen(workout: Workout, now: Long, actions: SessionActions) {
-    // Swipe right for the list of exercises (and "Finish workout"), and right again for the home screen.
-    val pager = rememberPagerState(initialPage = WORKOUT_PAGE) { 2 }
+fun SessionScreen(
+    workout: Workout,
+    now: Long,
+    actions: SessionActions,
+    startOnList: Boolean = !workout.underWay && !workout.allDone,
+) {
+    val pager = rememberPagerState(initialPage = if (startOnList) LIST_PAGE else WORKOUT_PAGE) { 2 }
+    // Kept here, not on the list's page, so the list is where you left it when you come back.
+    val list = rememberScalingLazyListState(initialCenterItemIndex = exerciseItem(workout, workout.current))
     val scope = rememberCoroutineScope()
     val back: () -> Unit = { scope.launch { pager.animateScrollToPage(WORKOUT_PAGE) } }
+    val toList: () -> Unit = { scope.launch { pager.animateScrollToPage(LIST_PAGE) } }
+    // Done with the exercise in focus (its last set, or left out): back to the list, to pick the
+    // next one. Not when that was the workout's last: "Finish" is on the workout page.
+    val over = workout.focusOver
+    var seen by remember { mutableStateOf(workout.current to over) }
+    LaunchedEffect(workout.current, over) {
+        val (wasCurrent, wasOver) = seen
+        seen = workout.current to over
+        if (over && !wasOver && wasCurrent == workout.current && !workout.allDone) pager.animateScrollToPage(LIST_PAGE)
+    }
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxSize(),
@@ -132,16 +158,21 @@ fun SessionScreen(workout: Workout, now: Long, actions: SessionActions) {
                 onUndo = { actions.onUndo(); back() },
                 onFinish = actions.onFinish,
                 onDiscard = actions.onDiscard,
+                now = now,
+                onSkipRest = actions.onSkipRest,
+                onCheck = actions.onCheck,
+                onUncheck = actions.onUncheck,
+                list = list,
             )
         } else {
-            WorkoutPage(workout, now, actions)
+            WorkoutPage(workout, now, actions, toList)
         }
     }
 }
 
-/** The exercise in focus: its set, its rest or its timer. */
+/** The exercise in focus: its set, its rest or its timer; or, when you are done with it, the way back to the list. */
 @Composable
-private fun WorkoutPage(workout: Workout, now: Long, actions: SessionActions) {
+private fun WorkoutPage(workout: Workout, now: Long, actions: SessionActions, toList: () -> Unit) {
     val exercise = workout.exercise ?: return
     var field by remember(workout.current) { mutableStateOf(Field.REPS) }
     val selected = if (exercise.info.load) field else Field.REPS
@@ -165,7 +196,7 @@ private fun WorkoutPage(workout: Workout, now: Long, actions: SessionActions) {
     ) {
         when {
             workout.allDone -> AllDone(workout, actions.onFinish)
-            exercise.done -> DoneView(exercise, actions)
+            exercise.done || exercise.cancelled -> OverView(workout.current, exercise, actions, toList)
             workout.rest != null -> RestView(workout, exercise, now, selected, actions, cancel)
             exercise.timed -> TimedView(workout, exercise, now, actions, cancel)
             else -> SetView(exercise, selected, onSelect = { field = it }, actions = actions, onCancel = cancel)
@@ -461,27 +492,35 @@ private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, ac
     }
 }
 
-/** An exercise already done, opened from the list: one more set, or on to the next. */
+/**
+ * An exercise you are done with: all its sets done (one more set?) or left out (resume it?).
+ * "Exercises" goes back to the list, to pick the next one.
+ */
 @Composable
-private fun DoneView(exercise: WorkoutExercise, actions: SessionActions) {
+private fun OverView(index: Int, exercise: WorkoutExercise, actions: SessionActions, toList: () -> Unit) {
     val done = exercise.sets.count { it.done }
     ExerciseFrame(
-        label = "Done · ${setsText(done)}",
+        label = if (exercise.cancelled) "Left out · $done of ${setsText(exercise.sets.size)}" else "Done · ${setsText(done)}",
         name = exercise.info.name,
         gif = exercise.info.gif,
         onOpen = actions.onOpenExercise,
     ) {
-        Icon(painterResource(R.drawable.ic_check), contentDescription = "Done", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-        CompactButton(
-            onClick = actions.onAddSet,
-            icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
-            label = { Text("1 set") },
-        )
+        if (exercise.cancelled) {
+            Icon(painterResource(R.drawable.ic_close), contentDescription = "Left out", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(28.dp))
+            CompactButton(onClick = { actions.onFocus(index) }, label = { Text("Resume") })
+        } else {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = "Done", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            CompactButton(
+                onClick = actions.onAddSet,
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("1 set") },
+            )
+        }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        EdgeButton(onClick = actions.onNextExercise, buttonSize = EdgeButtonSize.ExtraSmall) {
+        EdgeButton(onClick = toList, buttonSize = EdgeButtonSize.ExtraSmall) {
             // No icon: the word alone fills the small button.
-            Text("Next")
+            Text("Exercises")
         }
     }
 }

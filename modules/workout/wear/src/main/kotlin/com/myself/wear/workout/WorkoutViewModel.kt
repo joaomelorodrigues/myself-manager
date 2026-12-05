@@ -91,7 +91,9 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelExercise() = WorkoutEngine.update { cancelExercise() }
 
-    fun nextExercise() = WorkoutEngine.update { focusNextOpen() }
+    fun checkExercise(index: Int) = WorkoutEngine.update { checkExercise(index) }
+
+    fun uncheckExercise(index: Int) = WorkoutEngine.update { uncheckExercise(index) }
 
     fun undo() = WorkoutEngine.update { undoLast() }
 
