@@ -202,6 +202,8 @@ class FakeServer(
             }
             parts == listOf("spaces") && method == HttpMethod.Post -> {
                 val new = read(NewSpace.serializer())
+                // As the server: a shared space needs a title, the person's own doesn't.
+                if (new.kind != KIND_PERSONAL) title(new.title)
                 val space = if (new.kind == KIND_PERSONAL) personal(me.id, new.module) else space(me.id, new.module, new.kind, new.title)
                 scope.ok(Space.serializer(), view(space, Role.OWNER), HttpStatusCode.Created)
             }
@@ -248,7 +250,7 @@ class FakeServer(
             rest.isEmpty() && method == HttpMethod.Get -> scope.ok(Space.serializer(), view(space, role))
             rest.isEmpty() && method == HttpMethod.Patch -> {
                 owner()
-                space.title = read(SpaceUpdate.serializer()).title
+                space.title = title(read(SpaceUpdate.serializer()).title)
                 scope.ok(Space.serializer(), view(space, role))
             }
             rest.isEmpty() && method == HttpMethod.Delete -> {
@@ -309,6 +311,9 @@ class FakeServer(
             else -> refuse(HttpStatusCode.NotFound, "not_found", "No such thing.")
         }
     }
+
+    private fun title(value: String): String =
+        value.trim().takeIf { it.isNotEmpty() && it.length <= 200 } ?: refuse(HttpStatusCode.BadRequest, "bad_request", "A title must have 1 to 200 characters.")
 
     private fun <T> MockRequestHandleScope.ok(serializer: KSerializer<T>, value: T, status: HttpStatusCode = HttpStatusCode.OK): HttpResponseData =
         respond(ServerClient.wire.encodeToString(serializer, value), status, headersOf(HttpHeaders.ContentType, "application/json"))

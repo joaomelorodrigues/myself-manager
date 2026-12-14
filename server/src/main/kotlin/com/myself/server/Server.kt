@@ -102,8 +102,10 @@ fun Application.myselfServer(services: Services) {
         get("/join/{code}") {
             call.respondText(joinPage(config.publicUrl, call.parameters["code"].orEmpty()), ContentType.Text.Html)
         }
+        mcpPublic(config)
 
         authenticate(AUTH) {
+            mcp(services)
             get("/me") { call.respond(io { store.me(call.caller.id) }) }
             get("/people") { call.respond(io { store.people(call.caller.id) }) }
 

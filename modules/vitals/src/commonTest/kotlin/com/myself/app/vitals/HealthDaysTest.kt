@@ -89,3 +89,16 @@ class HealthDaysTest {
         assertTrue(nasRecord("food_latest.json", "{}").isEmpty())
     }
 }
+
+/** The food an assistant logs, as the server checks it, is what Health's page reads. */
+class FoodSchemaTest {
+    @Test
+    fun aDaysFoodTheServerTakesIsReadByThePage() {
+        val text = """{"date":"2026-11-10","meals":[{"meal":"lunch","time":"13:00","description":"Leek soup","totals":{"kcal":420,"protein_g":20}}],"day_totals":{"kcal":420,"protein_g":20,"carbs_g":50,"fat_g":10,"fiber_g":8}}"""
+        assertEquals(emptyList(), com.myself.app.sharelink.EntrySchemas.check("vitals", ENTRY_FOOD, "2026-11-10", kotlinx.serialization.json.Json.parseToJsonElement(text)))
+        val food = parseFoodLog(text)
+        assertEquals(420, food.kcal)
+        assertEquals(20.0, food.proteinG)
+        assertEquals("Leek soup", food.meals.single().description)
+    }
+}

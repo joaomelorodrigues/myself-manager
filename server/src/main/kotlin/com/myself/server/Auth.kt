@@ -3,11 +3,13 @@ package com.myself.server
 import com.auth0.jwk.JwkProvider
 import com.auth0.jwk.JwkProviderBuilder
 import com.myself.app.sharelink.ApiError
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.AuthenticationConfig
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,6 +44,8 @@ fun AuthenticationConfig.oidc(config: Config, keys: JwkProvider, store: Store) {
             Caller(id, username, name)
         }
         challenge { _, _ ->
+            // Where to sign in, for an MCP client (RFC 9728); the app knows already.
+            call.response.header(HttpHeaders.WWWAuthenticate, Mcp.challenge(config))
             call.respond(HttpStatusCode.Unauthorized, ApiError("unauthorized", "Sign in again."))
         }
     }

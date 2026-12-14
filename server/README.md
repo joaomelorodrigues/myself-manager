@@ -49,6 +49,41 @@ The server that keeps every module's data and lets people share it. Phones reach
   - Each person can add 2-step verification (an authenticator app) in their account page, `AUTH_URL/realms/myself/account`.
   - The api takes tokens signed by the realm's keys, issued by `AUTH_URL/realms/myself`, for the audience `myself-server`.
 
+## The MCP
+
+An assistant such as Claude Code reaches Myself through `POST /mcp`. This is the Model Context Protocol over Streamable HTTP, without a stream: each message gets its answer in JSON, and `GET /mcp` is `405`. The assistant acts as the person who signed in, with that person's role in each space.
+
+| Tool | What |
+| --- | --- |
+| `list_spaces` | The person's spaces (of one module, or all), with their role in each |
+| `get_entries`, `get_entry` | A space's entries, a page at a time (of one collection, or all), or one entry |
+| `search` | Entries in any of the person's spaces with some text in them, newest change first (at most 40) |
+| `put_entry`, `delete_entry` | Writes an entry whole, or deletes one |
+| `add_task` | A task in the person's own Tasks, in a project's first section if one is named |
+| `add_to_list` | An item in a list, by its name. A collection's item gets the state the list adds with |
+| `log_food` | A meal on a day in Health, then the day's totals again. Health's page shows it |
+| `add_recipe` | A recipe in the person's household's Meal Planner, or their own. The assistant reads the recipe page and gives its parts: the server fetches nothing |
+
+- **What may be written.** Each write must have its module's shape (`EntrySchemas`, in `:sharelink`). That covers Tasks, Lists, Meal Planner and Health's food. A workout, a day of Mind and a day of health are the phone's records: the assistant can read them, but can't write or delete them.
+- **What is refused.** A viewer's write and an entry that doesn't fit are refused. The tool answers with what is wrong, and the assistant can try again.
+- **Pages in a browser.** A request from a page on another origin (`Origin` other than `PUBLIC_URL`) is refused.
+- **Sign-in.**
+  - A request without a token gets `401` with `WWW-Authenticate: Bearer resource_metadata="PUBLIC_URL/.well-known/oauth-protected-resource"`. That page (RFC 9728) names Keycloak as the place to sign in.
+  - The realm has a client for this, `myself-mcp`: public, authorization code with PKCE, back to `http://localhost:33418/callback`.
+
+To add it to Claude Code, with the VPN on:
+
+```bash
+claude mcp add --transport http --client-id myself-mcp --callback-port 33418 myself http://<NAS>:4010/mcp
+```
+
+Then, in Claude Code, `/mcp`, **myself**, **Authenticate**. Keycloak opens in the browser.
+
+Recent versions of Claude Code send sign-in credentials only to a token endpoint on HTTPS (or `localhost`). Over the VPN with plain HTTP, you have two choices:
+
+- put Keycloak behind the reverse proxy with a certificate and set `AUTH_URL` to it (see [On the NAS](#on-the-nas));
+- start Claude Code with `MCP_SDK_GENERATION=v1`.
+
 ## On the Mac
 
 You need Docker Desktop and JDK 21.
@@ -115,6 +150,7 @@ The tests need Docker. They run on a real PostgreSQL through Testcontainers, wit
 | `Server.kt` | The routes |
 | `Store.kt` | Everything kept, and the rules: roles, invites, the feed |
 | `Auth.kt` | The tokens (Ktor JWT, the issuer's keys) |
+| `Mcp.kt` | The MCP: its tools, and where an assistant signs in |
 | `Events.kt` | What the apps listening hear |
 | `Media.kt` | The files (`MediaStore`; a folder for now) |
 | `Export.kt` | The daily JSON copy |

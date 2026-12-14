@@ -84,12 +84,12 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     /**
      * A new space, with the person as its owner. A personal space is made once per person and
-     * module: asking again returns the one there is.
+     * module: asking again returns the one there is. It needs no title (the app sends none).
      */
     fun createSpace(userId: String, new: NewSpace): Space = db.tx {
         val module = checkName(new.module, "module")
         val kind = checkName(new.kind, "kind")
-        val title = checkTitle(new.title)
+        val title = if (kind == KIND_PERSONAL) checkTitle(new.title.ifBlank { PERSONAL_TITLE }) else checkTitle(new.title)
         val id = newId()
         val made = update(
             "insert into spaces (id, module, kind, title, created_by) values (?, ?, ?, ?, ?) on conflict do nothing",
@@ -346,6 +346,35 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         }
     }
 
+    /**
+     * The live entries of the person's spaces (of [module], or all) with [text] in their JSON, in
+     * any case, newest change first: at most [limit], each with its space.
+     */
+    fun search(userId: String, text: String, module: String?, limit: Int = SEARCH_LIMIT): List<Pair<Space, Entry>> = db.tx {
+        val pattern = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        val found = query(
+            """select e.space_id, e.collection, e.entry_id, e.data::text as data, e.seq, e.updated_by, e.updated_at
+               from entries e
+               join members m on m.space_id = e.space_id and m.user_id = ?
+               join spaces s on s.id = e.space_id
+               where not e.deleted and (?::text is null or s.module = ?) and e.data::text ilike ?
+               order by e.updated_at desc, e.seq desc
+               limit ?""",
+            userId, module, module, pattern, limit.coerceIn(1, MAX_BATCH),
+        ) { rs ->
+            rs.getString("space_id") to Entry(
+                collection = rs.getString("collection"),
+                id = rs.getString("entry_id"),
+                data = rs.getString("data")?.let(json::parseToJsonElement),
+                seq = rs.getLong("seq"),
+                by = rs.getString("updated_by"),
+                at = rs.instant("updated_at").toString(),
+            )
+        }
+        val spaces = found.map { it.first }.distinct().associateWith { spaceFor(userId, it) }
+        found.map { (spaceId, entry) -> spaces.getValue(spaceId) to entry }
+    }
+
     /** Writes [changes] in order, each one later than the last: where they landed, and who to tell. */
     fun push(userId: String, spaceId: String, changes: List<EntryChange>): Pair<PushResult, List<String>> = db.tx {
         val (space, role) = access(userId, spaceId)
@@ -495,6 +524,12 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         const val MAX_ENTRY = 4 * 1024 * 1024
 
         const val MAX_ID = 200
+
+        /** The most entries a search returns. */
+        const val SEARCH_LIMIT = 40
+
+        /** A personal space's title, when it was given none. */
+        const val PERSONAL_TITLE = "Personal"
 
         private const val SPACE_SELECT = """select s.id, s.module, s.kind, s.title, s.seq, s.created_at, m.role,
                (select count(*) from members x where x.space_id = s.id) as members

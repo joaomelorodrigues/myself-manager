@@ -63,8 +63,10 @@ class SpacesTest {
         assertEquals(first.id, again.id)
         assertEquals(Role.OWNER, first.role)
         assertEquals(1, client.get("/spaces?module=tasks") { signedInAs("ana") }.body<List<Space>>().size)
-        // Someone else's is their own.
-        assertTrue(newSpace("rui", module = "tasks", kind = KIND_PERSONAL, title = "Personal").id != first.id)
+        // Someone else's is their own. The app gives it no title.
+        val untitled = newSpace("rui", module = "tasks", kind = KIND_PERSONAL, title = "")
+        assertTrue(untitled.id != first.id)
+        assertEquals("Personal", untitled.title)
 
         val invite = client.post("/spaces/${first.id}/invites") {
             signedInAs("ana")
