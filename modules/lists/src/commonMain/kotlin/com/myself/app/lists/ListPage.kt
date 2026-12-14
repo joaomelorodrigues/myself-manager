@@ -79,6 +79,8 @@ import com.myself.app.ui.theme.EmptyState
 import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.GroupHeader
 import com.myself.app.ui.theme.GroupSlice
+import com.myself.app.ui.theme.groupShape
+import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lime
@@ -534,7 +536,10 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
 
 // ---------------------------------------------------------------- Simple list
 
-/** What is still open, in the order it was added, then "Done" (folded away by a tap). */
+/**
+ * What is still open, in its order (held, an item is dragged to another place), then "Done"
+ * (folded away by a tap).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
@@ -564,9 +569,20 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
         Modifier.fillMaxSize().testTag("simple-list"),
         contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
     ) {
-        itemsIndexed(open, key = { _, it -> it.id }) { index, item ->
-            GroupSlice(index, open.size, Modifier.animateItem()) {
-                SimpleRow(item, swatchColor(list.color), item.id in state.fetching, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
+        item(key = "open-items") {
+            ReorderableColumn(
+                items = open,
+                key = { it.id },
+                label = { it.title.ifBlank { "Untitled" } },
+                onMove = { from, to -> on.reorder(open[from].id, open[to].id) },
+                modifier = Modifier.animateItem(),
+                liftedShape = groupShape(0, 1),
+            ) { item, lifted, _ ->
+                // Lifted, the row is a card of its own.
+                val index = open.indexOfFirst { it.id == item.id }
+                GroupSlice(if (lifted) 0 else index, if (lifted) 1 else open.size) {
+                    SimpleRow(item, swatchColor(list.color), item.id in state.fetching, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
+                }
             }
         }
         if (finished.isNotEmpty()) {

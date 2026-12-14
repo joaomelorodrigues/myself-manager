@@ -144,6 +144,31 @@ class ListsTest {
     }
 
     @Test
+    fun aDraggedItemTakesAnothersPlaceInItsListOnly() {
+        val file = ListsFile(
+            items = listOf(
+                Item("a", "s", "Milk"),
+                Item("x", "other", "Elsewhere"),
+                Item("b", "s", "Bread"),
+                Item("done", "s", "Eggs", done = true, doneOn = "2026-12-01"),
+                Item("c", "s", "Coffee"),
+            ),
+        )
+        fun open(f: ListsFile) = simpleList(f.items, "s").first.map { it.id }
+        assertEquals(listOf("b", "a", "c"), open(file.reorder("a", "b")))
+        assertEquals(listOf("b", "c", "a"), open(file.reorder("a", "c")))
+        val up = file.reorder("c", "a")
+        assertEquals(listOf("c", "a", "b"), open(up))
+        // The other list's item and the ticked one are where they were among their own.
+        assertEquals(listOf("x"), up.itemsOf("other").map { it.id })
+        assertEquals(listOf("done"), simpleList(up.items, "s").second.map { it.id })
+        // Not onto another list, itself, or an item that is not there.
+        assertEquals(file, file.reorder("a", "x"))
+        assertEquals(file, file.reorder("a", "a"))
+        assertEquals(file, file.reorder("a", "gone"))
+    }
+
+    @Test
     fun theLineUnderAListCountsInItsOwnWords() {
         val items = listOf(
             Item("1", "f", "A", status = STATE_DONE),

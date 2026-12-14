@@ -1,5 +1,6 @@
 package com.myself.app.ui.theme
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,7 +33,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -91,6 +94,16 @@ fun <T> ReorderableColumn(
     val hold by rememberUpdatedState(onHold)
 
     fun heightsOf(list: List<T>) = list.map { heights[key(it)] ?: 0 }
+
+    // Where each row sits in the column, and how far from there it was last drawn: a row whose
+    // place changes (one above it gone or new, or moved by TalkBack) glides from where it was seen.
+    val placedAt = remember { HashMap<Any, Float>() }
+    val drawnBy = remember { HashMap<Any, Float>() }
+    LaunchedEffect(items) {
+        val keys = items.map(key).toSet()
+        placedAt.keys.retainAll(keys)
+        drawnBy.keys.retainAll(keys)
+    }
 
     fun start(k: Any, held: Boolean) {
         if (lifted != null || settling) return
@@ -178,6 +191,8 @@ fun <T> ReorderableColumn(
                     label = "shift",
                 )
                 val lift by animateFloatAsState(if (isLifted) 1f else 0f, label = "lift")
+                val glide = remember { Animatable(0f) }
+                val dragging = from >= 0
                 val handle = Modifier.pointerInput(k) {
                     detectDragGestures(
                         onDragStart = { start(k, held = false) },
@@ -192,9 +207,29 @@ fun <T> ReorderableColumn(
                 Box(
                     Modifier
                         .onSizeChanged { heights[k] = it.height + gap }
+                        .onPlaced { coordinates ->
+                            val y = coordinates.positionInParent().y
+                            val was = placedAt.put(k, y)
+                            if (was != null && lifted == null && !settling) {
+                                val seen = was + (drawnBy[k] ?: 0f) - y
+                                if (abs(seen) > 1f) {
+                                    scope.launch {
+                                        glide.snapTo(seen)
+                                        glide.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+                                    }
+                                }
+                            }
+                        }
                         .zIndex(if (isLifted) 1f else 0f)
                         .graphicsLayer {
-                            translationY = if (isLifted) offset else shift
+                            // Nothing dragged: no step aside left over from the drop, only a glide.
+                            val by = when {
+                                isLifted -> offset
+                                dragging -> shift
+                                else -> glide.value
+                            }
+                            translationY = by
+                            drawnBy[k] = by
                             val scale = 1f + 0.03f * lift
                             scaleX = scale
                             scaleY = scale

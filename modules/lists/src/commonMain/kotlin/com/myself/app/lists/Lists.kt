@@ -76,7 +76,7 @@ data class Item(
     val record: SiteRecord? = null,
 )
 
-/** `lists/lists.json`, and `lists` in the backup. Items are kept in the order they were added. */
+/** `lists/lists.json`, and `lists` in the backup. Items are kept in the order they were added, or dragged to. */
 @Serializable
 data class ListsFile(
     val lists: List<UserList> = emptyList(),
@@ -232,6 +232,17 @@ fun ListsFile.updateItem(id: String, change: (Item) -> Item): ListsFile =
 fun ListsFile.updateList(id: String, change: (UserList) -> UserList): ListsFile =
     copy(lists = lists.map { if (it.id == id) change(it) else it })
 
+/**
+ * An item dragged onto another of its list: it takes [targetId]'s place, and the items between
+ * step one place toward where it was. Nothing changes across lists.
+ */
+fun ListsFile.reorder(id: String, targetId: String): ListsFile {
+    val from = items.indexOfFirst { it.id == id }
+    val to = items.indexOfFirst { it.id == targetId }
+    if (from < 0 || to < 0 || from == to || items[from].listId != items[to].listId) return this
+    return copy(items = items.toMutableList().apply { add(to, removeAt(from)) })
+}
+
 /** Ticks a simple item off or back on. */
 fun Item.toggled(today: String): Item =
     if (done) copy(done = false, doneOn = null) else copy(done = true, doneOn = today)
@@ -321,7 +332,7 @@ fun collection(items: List<Item>, list: UserList, filter: String?): List<Item> {
     return sorted.map { it.value }
 }
 
-/** A simple list: what is still open, in the order it was added, then what was ticked off (latest first). */
+/** A simple list: what is still open, in its order (as added, or dragged), then what was ticked off (latest first). */
 fun simpleList(items: List<Item>, listId: String): Pair<List<Item>, List<Item>> {
     val mine = items.filter { it.listId == listId }
     val open = mine.filterNot { it.done }

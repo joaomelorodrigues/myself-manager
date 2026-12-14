@@ -102,6 +102,8 @@ interface ListsActions {
     fun note(id: String, text: String) {}
     fun rename(id: String, title: String) {}
     fun moveItem(id: String, listId: String) {}
+    /** [id] dragged into [targetId]'s place, in its list. */
+    fun reorder(id: String, targetId: String) {}
     fun deleteItem(id: String) {}
 
     fun findRecord(id: String) {}
@@ -390,6 +392,8 @@ class ListsViewModel(
             state.copy(stack = listOf(ListsPage.OpenList(listId), ListsPage.OpenItem(id)), note = "Moved to “${target.name}”.")
         }
     }
+
+    override fun reorder(id: String, targetId: String) = change { it.reorder(id, targetId) }
 
     override fun deleteItem(id: String) {
         val item = _ui.value.items.firstOrNull { it.id == id } ?: return
