@@ -54,9 +54,14 @@ data class Task(
     val createdOn: String = "",
     /** The next occurrence, made when this repeating task was completed. */
     val nextId: String? = null,
+    /**
+     * Its place in its section (or among the tasks of no project): the tasks are in this order
+     * ([ranked]). A drag changes only the dragged task's. Null in older files.
+     */
+    val pos: Double? = null,
 )
 
-/** `tasks/tasks.json`, and `tasks` in the backup. Tasks are kept in the order they show. */
+/** `tasks/tasks.json`, and `tasks` in the backup. Tasks are kept in the order they show ([Task.pos]). */
 @Serializable
 data class TasksFile(
     val projects: List<Project> = emptyList(),

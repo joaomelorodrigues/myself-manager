@@ -379,7 +379,9 @@ class TasksTest {
             ),
         )
         store.write(data)
-        assertEquals(data, TasksStore(root).read())
+        // Read back with each task's place in its section, which an older file has none of.
+        assertEquals(data.ranked(), TasksStore(root).read())
+        assertEquals(listOf(1.0, 1.0), TasksStore(root).read().tasks.map { it.pos })
         assertTrue((root / "tasks" / "tasks.json").readText().contains("\"name\":\"Paint the living room\""))
         assertFalse((root / "tasks" / "tasks.json.tmp").exists())
     }

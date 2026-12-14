@@ -71,13 +71,13 @@ class ModuleSwitchesTest {
         )
         assertEquals(listOf("Workouts"), WorkoutModule.nas?.renames?.map { it.new })
         assertEquals(listOf("Mind"), MindModule.nas?.renames?.map { it.new })
-        // Lists keeps its data on the Myself Server now; only Network keeps nothing anywhere.
-        assertEquals(listOf("lists", "network"), Modules.all.filter { it.nas == null }.map { it.id })
-        assertEquals(listOf("lists"), Modules.all.filter { it.server != null }.map { it.id })
+        // Tasks and Lists keep their data on the Myself Server now; only Network keeps nothing anywhere.
+        assertEquals(listOf("tasks", "lists", "network"), Modules.all.filter { it.nas == null }.map { it.id })
+        assertEquals(listOf("tasks", "lists"), Modules.all.filter { it.server != null }.map { it.id })
         assertTrue(Modules.all.none { it.nas != null && it.server != null })
-        // Meal Planner and Tasks keep their file there, in sync both ways, each in its own folder.
+        // Meal Planner keeps its file there, in sync both ways, in its own folder.
         assertEquals(
-            listOf("meals" to "Meal Planner/meal_planner.json", "tasks" to "Tasks/tasks.json"),
+            listOf("meals" to "Meal Planner/meal_planner.json"),
             Modules.all.mapNotNull { module -> (module.nas as? NasJsonFile<*>)?.let { module.id to "${it.folder}/${it.name}" } },
         )
     }

@@ -8,6 +8,7 @@ import com.myself.app.platform.localDateNow
 import com.myself.app.platform.randomUuid
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.ModuleData
+import com.myself.app.server.ServerSyncs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,30 +115,41 @@ interface TasksActions {
 /**
  * Keeps the projects, the tasks and where the person is in Tasks. Changes are saved at once;
  * typing (a name, the description) is saved when it pauses, so a file isn't written per letter.
+ * A sync may change the file at any time (another phone's change): a save puts only what changed
+ * on this page onto the file as it is then ([withChanges]), so neither is lost.
  */
 class TasksViewModel(
-    app: PlatformContext,
+    private val app: PlatformContext,
     private val today: () -> LocalDate = { localDateNow() },
 ) : ViewModel(), TasksActions, ModuleController {
     private val store = TasksStore(app.filesPath)
-    private val _ui = MutableStateFlow(store.read().let { TasksUi(projects = it.projects, tasks = it.tasks) })
+
+    /** The file as this page last read or saved it: what it changed since is what [save] puts on the file. */
+    private var base = store.read()
+    private val _ui = MutableStateFlow(TasksUi(projects = base.projects, tasks = base.tasks))
     val ui: StateFlow<TasksUi> = _ui.asStateFlow()
 
     /** A save waiting for the typing to pause. */
     private var pending: Job? = null
 
     init {
-        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        // Taken from the server (changed on another phone): the page reads it again, where it is.
         viewModelScope.launch {
-            ModuleData.changes.collect { id ->
-                if (id == TasksModule.id) store.read().let { file -> _ui.update { it.copy(projects = file.projects, tasks = file.tasks) } }
-            }
+            ModuleData.changes.collect { id -> if (id == TasksModule.id) takeFile() }
         }
+    }
+
+    /** The file again, as a sync left it; what is being typed stays. */
+    private fun takeFile() {
+        val file = store.read()
+        val shown = if (pending?.isActive == true) file.withChanges(base, _ui.value.file) else file
+        base = file
+        _ui.update { it.copy(projects = shown.projects, tasks = shown.tasks) }
     }
 
     private fun change(typing: Boolean = false, block: (TasksFile) -> TasksFile) {
         val before = _ui.value.file
-        val after = block(before)
+        val after = block(before).ranked()
         if (after == before) return
         _ui.update { it.copy(projects = after.projects, tasks = after.tasks) }
         pending?.cancel()
@@ -151,9 +163,14 @@ class TasksViewModel(
         }
     }
 
+    /** What this page changed, put onto the file as a sync may have left it; then the server hears of it. */
     private fun save() {
         pending = null
-        store.write(_ui.value.file)
+        val mine = _ui.value.file
+        val saved = store.update { now -> now.withChanges(base, mine) }
+        base = saved
+        if (saved != mine) _ui.update { it.copy(projects = saved.projects, tasks = saved.tasks) }
+        ServerSyncs.saved(app, TasksModule.id)
     }
 
     override fun onCleared() {
@@ -165,6 +182,7 @@ class TasksViewModel(
         pending?.cancel()
         pending = null
         val file = store.read()
+        base = file
         _ui.update { it.copy(projects = file.projects, tasks = file.tasks, stack = emptyList(), quickAdd = null, fromHome = false) }
     }
 

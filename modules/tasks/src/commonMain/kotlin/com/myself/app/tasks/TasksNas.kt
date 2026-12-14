@@ -10,8 +10,8 @@ const val TASKS_FOLDER = "Tasks"
 const val TASKS_NAS_FILE = "tasks.json"
 
 /**
- * Tasks on the NAS: its whole file, kept the same on both sides. A change on the phone goes up;
- * one made on the NAS (by hand, or by an assistant) comes down ([NasJsonFile]).
+ * Tasks' file on the NAS, from before the Myself Server: its last copy there is taken once
+ * ([com.myself.app.migration.NasToServer]), then it stays as an archive.
  */
 val TasksNas = NasJsonFile(
     module = { TasksModule },

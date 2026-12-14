@@ -78,7 +78,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 
 A connection failure is shared by every module on that account. A sign-in that works clears it for all of them (`connectionWorks`). Any other failure belongs to the module alone.
 
-**A module whose data is one JSON file can keep it in sync both ways** with `NasJsonFile` (Meal Planner, Tasks). It is the module's `nas`. It has:
+**A module whose data is one JSON file can keep it in sync both ways** with `NasJsonFile` (Meal Planner). It is the module's `nas`. It has:
 
 - its folder and file name;
 - its store's read and write;
@@ -88,7 +88,7 @@ A connection failure is shared by every module on that account. A sign-in that w
 
 `syncJsonFile` decides what a sync does (see the README's *Files kept in sync both ways*). A copy taken from the NAS is written to the store and announced in `ModuleData.changes`. The module's view model reads it again, keeping the page where it is. `NasJsonFiles` syncs these files as the app comes to the front and goes to the back (`AppShell`). Their NAS group says **Sync now** instead of **Send now**.
 
-**A module on the Myself Server** has a `server` in place of its `nas` (`core/.../server/`). A document module (Lists) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it. `NasToServer` takes the NAS's last copy once, before the first sync.
+**A module on the Myself Server** has a `server` in place of its `nas` (`core/.../server/`). A document module (Lists, Tasks) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it (`mergeById`). What a finger orders keeps a place of its own (`ranked`, in `Ranks.kt`), so a drag sends one change. `NasToServer` takes the NAS's last copy once, before the first sync.
 
 **Problems show on the module.** Its card shows the problem with `HomeItem(problem = nasProblem(this))`, and so does its NAS group (`ModuleNasSettings`).
 

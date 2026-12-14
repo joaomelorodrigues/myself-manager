@@ -9,7 +9,7 @@ import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
-import com.myself.app.modules.ModuleNasSettings
+import com.myself.app.server.ModuleServerSettings
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
 import com.myself.app.settings.BackupSection
@@ -20,7 +20,7 @@ import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.HomeTick
 import com.myself.app.ui.theme.TaskStart
 
-/** Tasks as a module: its card on Home, its page, its field in the backup and its file on the NAS ([TasksNas]). */
+/** Tasks as a module: its card on Home, its page, its field in the backup and its tasks on the Myself Server ([TasksServer]). */
 object TasksModule : AppModule {
     override val id = "tasks"
     override val title = "Tasks"
@@ -29,7 +29,7 @@ object TasksModule : AppModule {
     override val tint = TaskStart
     override val takesShares = false
     override val backup = TasksBackup
-    override val nas = TasksNas
+    override val server = TasksServer
     override val hasSettings = true
 
     @Composable
@@ -40,7 +40,7 @@ object TasksModule : AppModule {
     override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = TasksTab(onClose = onClose, onReturnHome = onClose, onSettings = onSettings)
 
     @Composable
-    override fun Settings() = ModuleNasSettings(this)
+    override fun Settings() = ModuleServerSettings(this)
 
     /** The first task due, ticked off right there; how many are to do; or nothing to do. */
     @Composable
