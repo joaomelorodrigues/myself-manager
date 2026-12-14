@@ -1,0 +1,81 @@
+package com.myself.app.server
+
+import com.myself.app.modules.AppModule
+import com.myself.app.modules.ModuleData
+import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
+import com.myself.app.platform.fileSystem
+import com.myself.app.platform.preferences
+import com.myself.app.sharelink.Entry
+import com.myself.app.sharelink.EntryChange
+import com.myself.app.sync.SyncOutcome
+
+/**
+ * The [ModuleServer] of a module that keeps records (Workout's sessions, Mind's days, Health's
+ * days): each is made on the phone and goes up to the person's own space once ([record]), waiting
+ * on the phone until a send works ([RecordQueue]).
+ *
+ * - The first time on the server, every record the phone has ([all]) is queued, so nothing made
+ *   before goes missing.
+ * - A phone with none ([isEmpty]: new, or reset) gets them back from the server ([restore]).
+ * - [before] runs before each sync: a module coming from the NAS queues its files there, once.
+ */
+class RecordServer(
+    private val module: () -> AppModule,
+    /** The collections its records are in. */
+    private val collections: Set<String>,
+    /** Every record the phone has, as entries. */
+    private val all: (PlatformContext) -> List<EntryChange>,
+    private val isEmpty: (PlatformContext) -> Boolean,
+    /** Records brought back from the server, a page at a time, for the module to keep. */
+    private val restore: suspend (PlatformContext, List<Entry>) -> Unit,
+    private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
+) : ModuleServer {
+    /** What waits on the phone to go up. */
+    fun queue(context: PlatformContext) = RecordQueue(fileSystem, context.filesPath / "server" / module().id / "queue")
+
+    /** [changes] wait to go up, and go with the next sync (a couple of seconds later while the app is open). */
+    suspend fun record(context: PlatformContext, changes: List<EntryChange>) {
+        if (changes.isEmpty()) return
+        queue(context).add(changes)
+        ServerSyncs.saved(context, module().id)
+    }
+
+    override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? =
+        if (backfillDays != null) null else syncNow(context)
+
+    override suspend fun sendNow(context: PlatformContext): SyncOutcome? = syncNow(context)
+
+    override fun hasChanges(context: PlatformContext): Boolean = queue(context).waiting()
+
+    /** One sync now: what waits goes up, and a phone with nothing gets its records back. Null when there was nothing to do. */
+    suspend fun syncNow(context: PlatformContext): SyncOutcome? {
+        val module = module()
+        val queue = queue(context)
+        before(context, queue)
+        val (sent, restored) = withModuleServer(context, module) { session ->
+            val own = session.personalSpace(module.id)
+            val prefs = context.preferences(FIRST_FILE)
+            val key = "${session.account.server}|${session.account.userId}|${module.id}"
+            if (!prefs.getBoolean(key, false)) {
+                queue.add(all(context))
+                prefs.edit().putBoolean(key, true).commit()
+            }
+            val sent = queue.send(session.client, own)
+            val restored = if (isEmpty(context)) restoreRecords(session.client, own, collections) { restore(context, it) } else 0
+            sent to restored
+        } ?: return null
+        if (restored > 0) ModuleData.changed(module.id)
+        if (sent == 0 && restored == 0) return null
+        val parts = listOfNotNull(
+            sent.takeIf { it > 0 }?.let { "$it sent" },
+            restored.takeIf { it > 0 }?.let { "$it brought back from the server" },
+        )
+        return SyncOutcome(success = true, retry = false, message = "${module.title}: ${parts.joinToString(", ")}.")
+    }
+
+    private companion object {
+        /** Whether the phone's own records were queued, once per account and module. */
+        const val FIRST_FILE = "record_server"
+    }
+}

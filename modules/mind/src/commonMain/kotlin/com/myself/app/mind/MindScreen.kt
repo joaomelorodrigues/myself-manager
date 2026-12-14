@@ -40,6 +40,7 @@ import com.myself.app.migration.migrateGamesPrefs
 import com.myself.app.mind.resources.Res as MindRes
 import com.myself.app.mind.resources.ic_info
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.ModuleData
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
@@ -99,6 +100,11 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
     )
     val ui: StateFlow<MindUi> = _ui.asStateFlow()
 
+    init {
+        // Brought back from the server (a new phone): the hub shows them.
+        viewModelScope.launch { ModuleData.changes.collect { id -> if (id == MindModule.id) reload() } }
+    }
+
     /** Called when Mind opens: picks up a new day or an imported backup. */
     override fun reload() {
         if (_ui.value.page != "hub") return
@@ -120,7 +126,7 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
     }
 
     /**
-     * A finished game: saved as an attempt (so it goes to the NAS with the day, like any exercise)
+     * A finished game: saved as an attempt (so it goes to the server with the day, like any exercise)
      * and folded into the game's best. Ignored behind the leave dialog or for another game.
      */
     fun recordGame(outcome: GameOutcome) {
@@ -132,7 +138,7 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
             games = state.file.games + (outcome.game to state.file.games[outcome.game].updatedWith(outcome)),
         )
         store.write(saved)
-        viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMindDay(context, saved) } }
+        viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
         runCatching { ReminderScheduler.reschedule(context) }
         _ui.update { it.copy(file = saved, engaged = false, confirmLeave = false) }
     }
@@ -213,7 +219,7 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
             val attempt = MindAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level)
             _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt).also { saved ->
                 store.write(saved)
-                viewModelScope.launch(Dispatchers.IO) { runCatching { uploadMindDay(context, saved) } }
+                viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
                 if (_ui.value.queue.isEmpty() || nextSessionStep(_ui.value.queue, _ui.value.step) == null) {
                     runCatching { ReminderScheduler.reschedule(context) }
                 }

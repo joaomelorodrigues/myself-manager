@@ -5,8 +5,8 @@ import com.myself.app.sharelink.EntryChange
 import com.myself.app.sharelink.MAX_BATCH
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
 
@@ -14,61 +14,87 @@ import okio.Path
  * What a module that keeps records (a workout, a day of Mind or of health) has for its own space
  * on the server and hasn't sent yet. The phone is where they are made: each goes up once, and
  * waits here, across restarts, until a send works (off the VPN, it waits). The same record queued
- * again replaces the one waiting. [restore] brings them all back to a phone that has none.
+ * again replaces the one waiting. [restoreRecords] brings them all back to a phone that has none.
  *
- * Kept in [file] (`server/<module>/queue.json` in the app's files).
+ * Kept in [dir] (`server/<module>/queue/` in the app's files), a file per record, so a long
+ * history taken from the NAS never sits whole in one file or in memory.
  */
-class RecordQueue(private val fs: FileSystem, private val file: Path) {
+class RecordQueue(private val fs: FileSystem, private val dir: Path) {
     private val lock = Mutex()
 
     /** Waits to go up: [changes] replace any of the same entry already waiting. */
     suspend fun add(changes: List<EntryChange>) = lock.withLock {
         if (changes.isEmpty()) return@withLock
-        val waiting = read().associateBy { EntryKey(it.collection, it.id) }.toMutableMap()
-        changes.forEach { waiting[EntryKey(it.collection, it.id)] = it }
-        write(waiting.values.toList())
+        fs.createDirectories(dir)
+        changes.forEach { change ->
+            val file = dir / nameOf(change)
+            val partial = dir / "${file.name}.partial"
+            fs.write(partial) { writeUtf8(json.encodeToString(EntryChange.serializer(), change)) }
+            fs.atomicMove(partial, file)
+        }
     }
 
     /** How many wait to go up. */
-    suspend fun size(): Int = lock.withLock { read().size }
+    suspend fun size(): Int = lock.withLock { waitingFiles().size }
+
+    /** Whether any waits to go up, without waiting for a send under way. */
+    fun waiting(): Boolean = runCatching { fs.list(dir).any { it.name.endsWith(SUFFIX) } }.getOrDefault(false)
 
     /**
-     * Sends what waits to [spaceId], a batch at a time; each batch the server took leaves the
-     * queue. Throws what stopped it (out of reach, sign in again): the rest still waits. The
-     * number sent.
+     * Sends what waits to [spaceId], a batch at a time (at most [MAX_BATCH], and about [BUDGET]
+     * characters); each batch the server took leaves the queue. Throws what stopped it (out of
+     * reach, sign in again): the rest still waits. The number sent.
      */
     suspend fun send(client: ServerClient, spaceId: String): Int = lock.withLock {
         var sent = 0
-        var waiting = read()
-        while (waiting.isNotEmpty()) {
-            val batch = waiting.take(MAX_BATCH)
-            client.push(spaceId, batch)
+        val files = waitingFiles()
+        var at = 0
+        while (at < files.size) {
+            val batch = mutableListOf<Pair<Path, EntryChange>>()
+            var size = 0
+            while (at < files.size && batch.size < MAX_BATCH) {
+                val file = files[at]
+                val text = runCatching { fs.read(file) { readUtf8() } }.getOrNull()
+                val change = text?.let { runCatching { json.decodeFromString(EntryChange.serializer(), it) }.getOrNull() }
+                if (change == null) {
+                    // Not readable (cut short): nothing to send.
+                    fs.delete(file, mustExist = false)
+                    at++
+                    continue
+                }
+                if (batch.isNotEmpty() && size + text.length > BUDGET) break
+                batch += file to change
+                size += text.length
+                at++
+            }
+            if (batch.isEmpty()) continue
+            client.push(spaceId, batch.map { it.second })
+            batch.forEach { (file, change) ->
+                // Queued again while it went up: the newer one still waits.
+                val now = runCatching { fs.read(file) { readUtf8() } }.getOrNull()
+                if (now == null || now == json.encodeToString(EntryChange.serializer(), change)) fs.delete(file, mustExist = false)
+            }
             sent += batch.size
-            waiting = waiting.drop(batch.size)
-            write(waiting)
         }
         sent
     }
 
-    private fun read(): List<EntryChange> {
-        if (!fs.exists(file)) return emptyList()
-        return runCatching { json.decodeFromString(QUEUE, fs.read(file) { readUtf8() }) }.getOrDefault(emptyList())
-    }
-
-    private fun write(changes: List<EntryChange>) {
-        if (changes.isEmpty()) {
-            fs.delete(file, mustExist = false)
-            return
-        }
-        file.parent?.let(fs::createDirectories)
-        val partial = file.parent!! / "${file.name}.partial"
-        fs.write(partial) { writeUtf8(json.encodeToString(QUEUE, changes)) }
-        fs.atomicMove(partial, file)
-    }
+    private fun waitingFiles(): List<Path> =
+        if (!fs.exists(dir)) emptyList() else fs.list(dir).filter { it.name.endsWith(SUFFIX) }.sortedBy { it.name }
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
-        val QUEUE = ListSerializer(EntryChange.serializer())
+        const val SUFFIX = ".json"
+
+        /** About 2 MB in one push: a long history goes up in several. */
+        const val BUDGET = 2_000_000
+
+        /** The same entry, the same file; any id, a name every file system takes. */
+        fun nameOf(change: EntryChange): String {
+            val readable = "${change.collection}~${change.id}".filter { it.isLetterOrDigit() || it in "-_.~" }.take(80)
+            val hash = "${change.collection}/${change.id}".encodeUtf8().sha1().hex().take(12)
+            return "$readable~$hash$SUFFIX"
+        }
     }
 }
 

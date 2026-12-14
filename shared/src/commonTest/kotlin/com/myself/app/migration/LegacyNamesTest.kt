@@ -218,9 +218,10 @@ class LegacyNamesTest {
         )
         renameNasFolders(nas)
         assertEquals<List<String>?>(listOf("workout_2026-11-16_A.json", "notes.txt"), nas.folders["Workouts"])
-        assertEquals<List<String>?>(listOf("mind_2026-11-16.json"), nas.folders["Mind"])
         assertNull(nas.folders["Treinos"])
-        assertNull(nas.folders["Mente"])
+        // Mind is on the Myself Server: it takes its old folder there as it is.
+        assertEquals<List<String>?>(listOf("mente_2026-11-16.json"), nas.folders["Mente"])
+        assertNull(nas.folders["Mind"])
         // Nutrition's folders, old and new, are left as they are: the module is gone.
         assertEquals<List<String>?>(listOf("plano_nutricao.json", "fasting_choices.json"), nas.folders["Nutricao"])
         assertEquals<List<String>?>(emptyList(), nas.folders["Nutrition"])

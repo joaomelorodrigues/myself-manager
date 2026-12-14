@@ -9,6 +9,8 @@ import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** Records waiting on the phone until a send works, and brought back to a phone that has none. */
 class RecordQueueTest {
@@ -17,7 +19,7 @@ class RecordQueueTest {
     private val alex = server.client("alex")
     private val own = server.personal("alex", "workout")
 
-    private fun queue() = RecordQueue(fs, "/files/server/workout/queue.json".toPath())
+    private fun queue() = RecordQueue(fs, "/files/server/workout/queue".toPath())
 
     private fun session(id: String, minutes: Int) = EntryChange("session", id, JsonPrimitive(minutes))
 
@@ -29,6 +31,18 @@ class RecordQueueTest {
         assertEquals(2, queue().send(alex, own.id))
         assertEquals(JsonPrimitive(45), server.content(own)["session/2026-12-14_A"])
         assertEquals(0, queue().size())
+        assertFalse(queue().waiting())
+    }
+
+    @Test
+    fun aLongHistoryGoesUpInSeveralPushes() = runTest {
+        val day = JsonPrimitive("x".repeat(300_000))
+        queue().add((1..20).map { EntryChange("day", "2026-11-${it.toString().padStart(2, '0')}", day) })
+        assertTrue(queue().waiting())
+        assertEquals(20, queue().send(alex, own.id))
+        assertEquals(20, server.content(own).size)
+        // About 2 MB a push: six records each, at most.
+        assertTrue(server.requests.count { it.startsWith("POST /spaces/") && it.endsWith("/entries") } >= 3)
     }
 
     @Test

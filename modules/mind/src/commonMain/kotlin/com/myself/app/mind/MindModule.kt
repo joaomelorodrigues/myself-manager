@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.testTag
 
 /**
  * Mind as a module: its card on Home, its page, its two reminders (the session and the evening
- * wellbeing), its field in the backup and its folder on the NAS ([MindNas]).
+ * wellbeing), its field in the backup and its days on the Myself Server ([MindServer]).
  */
 object MindModule : AppModule {
     override val id = "mind"
@@ -33,7 +33,7 @@ object MindModule : AppModule {
     override val takesShares = false
     override val backup = MindBackup
     override val reminders = MindReminders.all
-    override val nas = MindNas
+    override val server = MindServer
     override val hasSettings = true
 
     @Composable

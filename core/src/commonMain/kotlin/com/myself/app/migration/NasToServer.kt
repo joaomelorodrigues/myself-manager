@@ -4,22 +4,27 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.NasJsonFile
 import com.myself.app.modules.nasCopies
 import com.myself.app.modules.openModuleNas
+import com.myself.app.nas.NasUploadSession
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.preferences
+import com.myself.app.server.RecordQueue
 import com.myself.app.server.ServerSettings
 import com.myself.app.server.serverSettings
 import com.myself.app.settings.nasSettings
+import com.myself.app.sharelink.EntryChange
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * A module that kept its file on the NAS (Lists, Tasks, Meal Planner) moving to the Myself Server,
- * once per phone, before its first sync there:
+ * A module that kept its data on the NAS moving to the Myself Server, once per phone, before its
+ * first sync there:
  *
  * - With no server yet, it takes the NAS's own host at the server's port ([SERVER_PORT]), so
  *   signing in is all that is left to do.
- * - Its file on the NAS and the phone's are brought up to date one last time: what was changed
- *   there (by hand, or by an assistant) since the phone last looked comes down, and goes to the
- *   server with the rest.
+ * - A module that kept one file there (Lists, Tasks, Meal Planner, [move]): its file on the NAS and
+ *   the phone's are brought up to date one last time. What was changed there (by hand, or by an
+ *   assistant) since the phone last looked comes down, and goes to the server with the rest.
+ * - A module that kept records there, a file each (Workout, Mind, Health, [moveRecords]): every
+ *   file is read and queued for the person's own space, with those the phone never had.
  *
  * The NAS copy stays where it is, as an archive. Out of reach (no VPN), it tries again at the next
  * sync, [TRIES] times at most.
@@ -32,7 +37,50 @@ object NasToServer {
     private const val TRIES = 5
     private const val DONE = -1
 
-    suspend fun <T> move(context: PlatformContext, module: AppModule, file: NasJsonFile<T>) {
+    suspend fun <T> move(context: PlatformContext, module: AppModule, file: NasJsonFile<T>) = once(context, module) {
+        file.syncWith(context) { block -> openModuleNas(context, module, file.folder, block) }?.success != false
+    }
+
+    /**
+     * Every file in [folders] on the NAS, below the module's base folder, queued for the person's
+     * own space: [read] says which records a file is (none for one that isn't: a summary, a
+     * conflict copy). The server keeps one of each, so a second phone doing the same changes
+     * nothing.
+     */
+    suspend fun moveRecords(
+        context: PlatformContext,
+        module: AppModule,
+        folders: List<String>,
+        queue: RecordQueue,
+        read: (folder: String, name: String, text: String) -> List<EntryChange>,
+    ) = once(context, module) {
+        folders.all { folder ->
+            openModuleNas(context, module, folder) { session -> queueRecords(session, folder, queue, read) } != null
+        }
+    }
+
+    /**
+     * Each JSON file in [session]'s folder, read as records and queued; the number queued. Out of
+     * reach halfway, it throws: it all goes again next time. A file it can't read is left out.
+     */
+    internal suspend fun queueRecords(
+        session: NasUploadSession,
+        folder: String,
+        queue: RecordQueue,
+        read: (folder: String, name: String, text: String) -> List<EntryChange>,
+    ): Int {
+        var count = 0
+        for (name in session.listNames().filter { it.endsWith(".json") }.sorted()) {
+            val text = session.download(name)
+            val records = runCatching { read(folder, name, text) }.getOrDefault(emptyList())
+            queue.add(records)
+            count += records.size
+        }
+        return count
+    }
+
+    /** [work] once per phone for [module], with the server taken from the NAS first; it tries again while [work] says it didn't. */
+    private suspend fun once(context: PlatformContext, module: AppModule, work: suspend () -> Boolean) {
         val prefs = context.preferences(FILE)
         val tries = prefs.getInt(module.id, 0)
         if (tries == DONE) return
@@ -50,7 +98,7 @@ object NasToServer {
             return
         }
         val worked = try {
-            file.syncWith(context) { block -> openModuleNas(context, module, file.folder, block) }?.success != false
+            work()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

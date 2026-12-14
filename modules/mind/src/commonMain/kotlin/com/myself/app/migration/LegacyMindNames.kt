@@ -1,6 +1,5 @@
 package com.myself.app.migration
 
-import com.myself.app.mind.MIND_FOLDER
 import com.myself.app.mind.MindFile
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.preferences
@@ -50,5 +49,6 @@ fun migrateGamesPrefs(context: PlatformContext, file: String, key: String) {
     old.edit().remove("som").commit()
 }
 
-/** Mind's folder and days, by their old names. */
-internal val MIND_NAS_RENAME = NasFolderRename("Mente", MIND_FOLDER, mapOf("mente_" to "mind_"))
+/** Mind's folder on the NAS and its days' files, by their old names: taken to the server as they are. */
+internal const val MIND_OLD_FOLDER = "Mente"
+internal const val MIND_OLD_PREFIX = "mente_"

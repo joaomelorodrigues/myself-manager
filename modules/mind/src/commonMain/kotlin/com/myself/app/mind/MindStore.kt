@@ -70,7 +70,6 @@ class MindStore(root: Path) {
     private val folder = root / "mind"
     private val file = folder / "history.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val lock = SynchronizedObject()
 
     fun read(): MindFile = synchronized(lock) {
         if (!file.isFile) return MindFile()
@@ -85,15 +84,20 @@ class MindStore(root: Path) {
         if (!tmp.renameTo(file)) file.writeText(text)
     }
 
+    /** [change] made to the file as it is now, with nothing else writing it meanwhile (a restore, the page). */
+    fun update(change: (MindFile) -> MindFile): MindFile = synchronized(lock) {
+        val before = read()
+        val after = change(before)
+        if (after != before) write(after)
+        after
+    }
+
     fun attempts(exercise: String): List<MindAttempt> = read().attempts.filter { it.exercise == exercise }
-}
 
-@Serializable
-private data class MindDayUpload(val date: String, val attempts: List<MindAttempt>)
-
-fun mindDayPayload(data: MindFile, day: LocalDate): String {
-    val today = data.attempts.filter { attemptDay(it.at) == day.toString() }
-    return Json.encodeToString(MindDayUpload(day.toString(), today))
+    private companion object {
+        // One for every store: the page's and a sync's are different objects on the same file.
+        val lock = SynchronizedObject()
+    }
 }
 
 fun dueCards(cards: List<RecallCard>, today: LocalDate): List<RecallCard> =
