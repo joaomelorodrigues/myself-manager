@@ -1,0 +1,59 @@
+package com.myself.server
+
+import java.nio.file.Path
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * The server's settings, from its environment (the stack's `.env`). Nothing here names a
+ * Synology: the folders are whatever the stack mounts, the sign-in is any OpenID Connect issuer.
+ */
+data class Config(
+    val port: Int,
+    /** Where the app reaches the server: in the invites' links. */
+    val publicUrl: String,
+    /** The tokens' issuer, as the app sees it (`http://<host>:<port>/realms/myself`). */
+    val oidcIssuer: String,
+    /** Where the server reads the issuer's keys; inside the stack, the identity provider's own address. */
+    val oidcJwksUrl: String,
+    /** What a token must be for (its `aud`). */
+    val oidcAudience: String,
+    /** The app's client at the issuer, told to the app by `GET /auth/config`. */
+    val oidcClientId: String,
+    val oidcScopes: List<String>,
+    val dbUrl: String,
+    val dbUser: String,
+    val dbPassword: String,
+    /** Where files (photos, PDFs) are kept. */
+    val mediaDir: Path,
+    /** Where the daily read-only copy of every space goes; null for none. */
+    val exportDir: Path?,
+    /** When the copy is made, in [zone]. */
+    val exportAt: LocalTime,
+    val zone: ZoneId,
+) {
+    companion object {
+        fun fromEnv(env: Map<String, String> = System.getenv()): Config {
+            fun need(name: String): String = env[name]?.takeIf { it.isNotBlank() }
+                ?: error("$name is not set: see server/README.md")
+            fun opt(name: String, default: String): String = env[name]?.takeIf { it.isNotBlank() } ?: default
+            val issuer = need("OIDC_ISSUER").trimEnd('/')
+            return Config(
+                port = opt("PORT", "8080").toInt(),
+                publicUrl = need("PUBLIC_URL").trimEnd('/'),
+                oidcIssuer = issuer,
+                oidcJwksUrl = opt("OIDC_JWKS_URL", "$issuer/protocol/openid-connect/certs"),
+                oidcAudience = opt("OIDC_AUDIENCE", "myself-server"),
+                oidcClientId = opt("OIDC_CLIENT_ID", "myself-app"),
+                oidcScopes = opt("OIDC_SCOPES", "openid profile offline_access").split(' ').filter { it.isNotBlank() },
+                dbUrl = need("DB_URL"),
+                dbUser = need("DB_USER"),
+                dbPassword = need("DB_PASSWORD"),
+                mediaDir = Path.of(opt("MEDIA_DIR", "/media")),
+                exportDir = env["EXPORT_DIR"]?.takeIf { it.isNotBlank() }?.let(Path::of),
+                exportAt = LocalTime.parse(opt("EXPORT_AT", "03:30")),
+                zone = ZoneId.of(opt("TZ", "Europe/Lisbon")),
+            )
+        }
+    }
+}

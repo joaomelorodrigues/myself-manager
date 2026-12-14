@@ -1,0 +1,54 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// The Myself Server: the modules' data in spaces, with people and roles, behind OpenID Connect
+// (Keycloak). A plain JVM app (Ktor, PostgreSQL), packed by `installDist` into server/Dockerfile.
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    application
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+    }
+}
+
+application {
+    mainClass.set("com.myself.server.MainKt")
+    applicationName = "myself-server"
+}
+
+dependencies {
+    implementation(project(":sharelink"))
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.cio)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.auth.jwt)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.sse)
+    implementation(libs.ktor.serialization.json)
+    implementation(libs.coroutines.core)
+    implementation(libs.postgresql)
+    implementation(libs.hikari)
+    implementation(libs.flyway.core)
+    implementation(libs.flyway.postgresql)
+    implementation(libs.logback)
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.coroutines.test)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}

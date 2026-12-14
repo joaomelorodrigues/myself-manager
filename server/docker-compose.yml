@@ -1,0 +1,100 @@
+# The Myself Server: the api, Keycloak (sign-in) and PostgreSQL, with a daily dump.
+# The same file runs on the Mac (Docker Desktop) and on the NAS (stack "myself-server" in Portainer).
+#
+#   On the Mac:  see server/README.md (build the four images, copy env.example to .env)
+#                docker compose -f server/docker-compose.yml --env-file server/.env up -d --wait
+#   On the NAS:  server/deploy-portainer.sh   builds the images on the NAS and creates or updates the stack
+#
+# The images are built outside compose, because in Portainer the stack has no code beside it.
+# Nothing here is tied to a Synology: the folders and addresses come from the variables.
+#
+# Variables (a .env beside this file, or the stack's variables in Portainer): see server/env.example.
+#
+# Works with the NAS's Docker 24: no options that need Docker 25+.
+name: myself-server
+
+services:
+  db:
+    image: myself-db:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MYSELF_DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - ${DATA_DIR:?}/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: myself-keycloak:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      # Where phones reach Keycloak: the tokens' issuer is built from it.
+      KC_HOSTNAME: ${AUTH_URL:?}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25"
+    mem_limit: 1g
+    ports:
+      - '${BIND:-127.0.0.1}:${AUTH_PORT:-4011}:8080'
+    healthcheck:
+      # The image has no curl or wget: bash's /dev/tcp asks the management port.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  api:
+    image: myself-server:latest
+    restart: unless-stopped
+    user: '${APP_UID:-1000}:${APP_GID:-1000}'
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      OIDC_ISSUER: ${AUTH_URL:?}/realms/myself
+      OIDC_JWKS_URL: http://keycloak:8080/realms/myself/protocol/openid-connect/certs
+      DB_URL: jdbc:postgresql://db:5432/myself
+      DB_USER: myself
+      DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
+      MEDIA_DIR: /media
+      EXPORT_DIR: /export
+      TZ: ${TZ:-Europe/Lisbon}
+    volumes:
+      - ${MEDIA_DIR:?}:/media
+      - ${EXPORT_DIR:?}:/export
+    mem_limit: 512m
+    ports:
+      - '${BIND:-127.0.0.1}:${API_PORT:-4010}:8080'
+
+  backup:
+    image: myself-db:latest
+    restart: unless-stopped
+    user: '${APP_UID:-1000}:${APP_GID:-1000}'
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/usr/local/bin/myself-backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      TZ: ${TZ:-Europe/Lisbon}
+      KEEP_DAYS: ${KEEP_DAYS:-14}
+    volumes:
+      - ${BACKUP_DIR:?}:/backups

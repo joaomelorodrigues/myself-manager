@@ -19,3 +19,6 @@ captures/
 *.apk
 *.aab
 agent-tools/
+
+# The server run on the Mac
+server/data/
