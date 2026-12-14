@@ -12,8 +12,7 @@ import kotlin.test.assertEquals
 
 /**
  * No weekday is a training day: you pick the workout, the app suggests the one after the last you
- * did. The calendar and the reminders follow what was done, not a schedule (Nutrition's gym days
- * too: its GymDaysTest).
+ * did. The calendar and the reminders follow what was done, not a schedule.
  */
 class FreeChoiceTest {
     private val start = LocalDate.parse("2026-11-09") // a Monday

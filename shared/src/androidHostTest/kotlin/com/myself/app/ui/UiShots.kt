@@ -14,8 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.mind.MindHomeCard
 import com.myself.app.network.NetworkHomeCard
-import com.myself.app.nutri.NextMeal
-import com.myself.app.nutri.NutriHomeCard
+import com.myself.app.meals.MealsHomeCard
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.vitals.TodayVitals
 import com.myself.app.vitals.VitalsHomeCard
@@ -49,14 +48,7 @@ class UiShots {
                 DayRow("Dinner", false),
             ),
         ) {
-            NutriHomeCard(
-                NextMeal(
-                    "Overnight oats de skyr e frutos vermelhos",
-                    "527 kcal · 29 g",
-                    "img/overnight-oats-skyr.jpg",
-                    fasting = "16:8 · Fasting",
-                ),
-            ) {}
+            MealsHomeCard("Lunch today", "Chickpea, feta and herb salad", "Then dinner: Bacalhau à Brás · 6 to buy") {}
             NetworkHomeCard(
                 listOf(
                     com.myself.app.network.FollowUp("1", "Marta Silva", 74),
@@ -80,7 +72,7 @@ class UiShots {
             onSettings = {},
             dayRows = listOf(DayRow("Lunch", true), DayRow("Snack", false), DayRow("Dinner", false)),
         ) {
-            NutriHomeCard(NextMeal("Chicken with rice and broccoli", "612 kcal · 48 g", "img/overnight-oats-skyr.jpg")) {}
+            MealsHomeCard("Meal Planner", "Nothing planned today", "6 recipes") {}
         }
     }
 

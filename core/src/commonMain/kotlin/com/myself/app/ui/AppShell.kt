@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
+import com.myself.app.migration.clearRemovedModules
 import com.myself.app.modules.Modules
 import com.myself.app.modules.WatchModulesLink
 import com.myself.app.modules.inOrder
@@ -90,6 +91,8 @@ fun AppShell(
             profileName = withContext(Dispatchers.IO) { ProfileStore(ctx.filesPath).read().name }
         }
     }
+    // What a module no longer in the app left on the phone, cleared once.
+    LaunchedEffect(ctx) { withContext(Dispatchers.IO) { runCatching { clearRemovedModules(ctx) } } }
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
     val modulesOff by switches.off.collectAsStateWithLifecycle()

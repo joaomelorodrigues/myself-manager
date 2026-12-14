@@ -379,7 +379,7 @@ private fun DayCard(
                         if (!last) {
                             AppMenuItem("Move down", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
                         }
-                        // Easy cardio is not a gym day for nutrition, nor part of the average session length.
+                        // Easy cardio is not part of the average session length.
                         AppMenuItem(
                             if (day.easy) "No longer easy cardio" else "Mark as easy cardio",
                             icon = Res.drawable.ic_check,

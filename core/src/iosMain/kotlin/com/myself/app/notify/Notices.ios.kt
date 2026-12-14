@@ -28,7 +28,7 @@ private const val NOTICE_PREFIX = "notice-"
 
 private val center: UNUserNotificationCenter get() = UNUserNotificationCenter.currentNotificationCenter()
 
-/** The channel becomes the thread, so Notification Center groups Workout, Nutrition, … like Android channels. */
+/** The channel becomes the thread, so Notification Center groups Workout, Mind, … like Android channels. */
 private fun content(title: String, body: String, channel: NoticeChannel, openWorkout: Boolean) =
     UNMutableNotificationContent().apply {
         setTitle(title)

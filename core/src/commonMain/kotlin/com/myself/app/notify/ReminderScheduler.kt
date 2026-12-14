@@ -1,6 +1,7 @@
 package com.myself.app.notify
 
 import com.myself.app.migration.LEGACY_ALARM_ACTIONS
+import com.myself.app.migration.REMOVED_ALARM_ACTIONS
 import com.myself.app.modules.Modules
 import com.myself.app.modules.remindersOff
 import com.myself.app.platform.PlatformContext
@@ -58,8 +59,9 @@ object ReminderScheduler {
     fun kind(action: String?): ReminderKind? = reminders.firstOrNull { it.kind.action == action }?.kind
 
     fun reschedule(context: PlatformContext) {
-        // Alarms an older version set under the old action names would fire beside the new ones.
-        LEGACY_ALARM_ACTIONS.forEach { (action, request) -> ReminderAlarms.cancel(context, action, request) }
+        // Alarms an older version set under the old action names would fire beside the new ones,
+        // and a removed module's would still fire.
+        (LEGACY_ALARM_ACTIONS + REMOVED_ALARM_ACTIONS).forEach { (action, request) -> ReminderAlarms.cancel(context, action, request) }
         val off = context.remindersOff()
         reminders.filter { it.kind.planned }.forEach { reminder ->
             val note = if (reminder.kind.action !in off && reminder.enabled(context)) reminder.next(context) else null

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.myself.app.migration.LEGACY_CHANNEL_IDS
+import com.myself.app.migration.REMOVED_CHANNEL_IDS
 import com.myself.app.platform.PlatformContext
 import com.myself.app.core.R
 
@@ -22,8 +23,9 @@ actual object Notifier {
             created.description = channel.description
             manager.createNotificationChannel(created)
         }
-        // The channels of an older version, under their old ids: otherwise each one shows twice in Settings.
-        LEGACY_CHANNEL_IDS.forEach { id -> if (manager.getNotificationChannel(id) != null) manager.deleteNotificationChannel(id) }
+        // The channels of an older version, under their old ids (otherwise each one shows twice in
+        // Settings), and those of a module no longer in the app.
+        (LEGACY_CHANNEL_IDS + REMOVED_CHANNEL_IDS).forEach { id -> if (manager.getNotificationChannel(id) != null) manager.deleteNotificationChannel(id) }
     }
 
     actual fun show(

@@ -77,7 +77,7 @@ data class CustomDay(
     val id: String,
     val label: String,
     val items: List<CustomItem> = emptyList(),
-    /** Easy cardio: not a gym day for nutrition and left out of the card's session length (like zone 2). */
+    /** Easy cardio: left out of the card's session length (like zone 2). */
     val easy: Boolean = false,
 )
 

@@ -1,7 +1,6 @@
 package com.myself.app.ui
 
 import com.myself.app.vitals.VitalsReminders
-import com.myself.app.nutri.NutriReminders
 import com.myself.app.workout.WorkoutReminders
 import com.myself.app.mind.MindReminders
 import androidx.compose.runtime.Composable
@@ -21,9 +20,14 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.lists.ListsModule
+import com.myself.app.export.LisbonTime
+import com.myself.app.meals.MealSlot
+import com.myself.app.meals.MealsFile
 import com.myself.app.meals.MealsModule
+import com.myself.app.meals.MealsStore
+import com.myself.app.meals.PlannedMeal
+import com.myself.app.meals.Recipe
 import com.myself.app.mind.MindModule
-import com.myself.app.nutri.NutriModule
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
@@ -110,7 +114,7 @@ class ModulesFlowTest {
     }
 
     /** Each module's card on Home, in the order of Modules.all. */
-    private val cards = listOf("home-workout", "home-nutri", "home-meals", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
+    private val cards = listOf("home-workout", "home-meals", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
 
     @Test
     fun aModulesNasProblemShowsOnItsOwnCardUntilItIsCleared() {
@@ -244,14 +248,14 @@ class ModulesFlowTest {
 
     @Test
     fun addModulesXGoesBackHome() {
-        app.moduleSwitches().set(NutriModule.id, on = false)
+        app.moduleSwitches().set(MealsModule.id, on = false)
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithTag("home-add-module").tap()
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("add-module").assertDoesNotExist()
         rule.onNodeWithTag("home-add-module").assertExists()
-        assertFalse(app.moduleSwitches().isOn(NutriModule.id))
+        assertFalse(app.moduleSwitches().isOn(MealsModule.id))
     }
 
     @Test
@@ -269,7 +273,7 @@ class ModulesFlowTest {
         rule.onNodeWithText("Done").tap()
         rule.onNodeWithContentDescription("Close").tap()
         assertTrue(top("home-lists") < top("home-tasks"))
-        assertEquals(listOf("workout", "nutri", "meals", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
+        assertEquals(listOf("workout", "meals", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
     }
 
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
@@ -351,13 +355,13 @@ class ModulesFlowTest {
     fun eachModuleWithSettingsHasItsGearOnItsPage() {
         rule.setContent { Shell() }
         settle()
-        // Each page opened as a reminder would (Nutrition's card opens the next meal's recipe).
+        // Each page opened as a reminder would.
         fun open(id: String) {
             AppEvents.openModule.value = id
             settle()
             rule.onNodeWithTag("home-workout").assertDoesNotExist()
         }
-        listOf("nutri" to "Nutrition", "mind" to "Mind", "vitals" to "Health").forEach { (id, title) ->
+        listOf("meals" to "Meal Planner", "mind" to "Mind", "vitals" to "Health").forEach { (id, title) ->
             open(id)
             rule.onNodeWithContentDescription("$title settings").assertExists()
             rule.onNodeWithContentDescription("Close").tap()
@@ -422,52 +426,52 @@ class ModulesFlowTest {
     }
 
     @Test
-    fun workoutAndNutritionTurnedOffLeaveHomeAndTheirReminders() {
+    fun workoutTurnedOffLeavesHomeAndItsReminders() {
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithTag("home-workout").assertExists()
-        rule.onNodeWithTag("home-nutri").assertExists()
         rule.onNodeWithText("Your day").assertExists()
 
         switchModule(WorkoutModule.title)
-        rule.onNodeWithContentDescription(NutriModule.title).tap()
         assertFalse(app.moduleSwitches().isOn(WorkoutModule.id))
-        assertFalse(app.moduleSwitches().isOn(NutriModule.id))
-        rule.onNodeWithText("Off: Workout, Nutrition").assertExists()
+        rule.onNodeWithText("Off: Workout").assertExists()
         val off = app.remindersOff()
-        listOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING, NutriReminders.ACTION_MEAL, NutriReminders.ACTION_FAST_OPEN)
-            .forEach { assertTrue(it, it in off) }
+        listOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING).forEach { assertTrue(it, it in off) }
         assertFalse(VitalsReminders.ACTION_BED in off)
 
-        // Their settings (reminders, NAS and NAS alerts) go with them; the others' stay. Notifications
+        // Its settings (reminders, NAS and NAS alerts) go with it; the others' stay. Notifications
         // only says what the system does: the NAS alerts are each module's.
         rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Nutrition settings").assertDoesNotExist()
         rule.onNodeWithContentDescription("Mind settings").assertExists()
         rule.onNodeWithContentDescription("Notifications, closed").tap()
         rule.onNodeWithContentDescription("NAS alerts").assertDoesNotExist()
         rule.onNodeWithText("Training day reminder").assertDoesNotExist()
-        rule.onNodeWithText("Next meal").assertDoesNotExist()
 
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-workout").assertDoesNotExist()
-        rule.onNodeWithTag("home-nutri").assertDoesNotExist()
         // No module that is on has a part in the day.
         rule.onNodeWithText("Your day").assertDoesNotExist()
-        shot("home-workout-nutrition-off")
+        shot("home-workout-off")
     }
 
     @Test
-    fun theNextMealOnHomeOpensItsRecipeAndNutritionGoesBackHome() {
+    fun todaysMealOnHomeOpensItsRecipeAndMealPlannerGoesBackHome() {
+        MealsStore(app.filesPath).write(
+            MealsFile(
+                recipes = listOf(Recipe("soup", "Caldo verde", ingredients = listOf("1 chouriço"), directions = listOf("Boil the stock."))),
+                plan = listOf(PlannedMeal("m1", LisbonTime.today().toString(), MealSlot.DINNER.key, "soup")),
+            ),
+        )
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithText("Next meal").tap()
-        // The recipe, on Nutrition's page; its X goes back to Nutrition, Nutrition's back Home.
-        rule.onNodeWithContentDescription("More servings").assertExists()
+        rule.onNodeWithText("Dinner today").assertExists()
+        rule.onNodeWithTag("home-meals").tap()
+        // The recipe, on Meal Planner's page; its X goes back to Meal Planner, Meal Planner's back Home.
+        rule.onNodeWithContentDescription("Recipe options").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithText("Nutrition").assertExists()
+        rule.onNodeWithTag("meals-sections").assertExists()
         rule.onNodeWithContentDescription("Close").tap()
-        rule.onNodeWithTag("home-nutri").assertExists()
+        rule.onNodeWithTag("home-meals").assertExists()
     }
 
     companion object {

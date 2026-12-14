@@ -7,7 +7,7 @@ Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI for A
 | Path | What lives there |
 | --- | --- |
 | `core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the NAS client and its syncs, settings and the backup, reminders, the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myself.app.resources`) holds the font and the icons shared by several modules. |
-| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `nutri` (Nutrition), `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
+| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
 | `shared/` | `appModules` (`AppModules.kt`), the one place that names the modules. Also the iOS entry point (`MainViewController`, `IosApp`) and the tests of the whole app. |
 | `wear/` | The watch app (`MainActivity` installs the watch modules). `wear/core/` is its skeleton. |
 | `wearlink/` | What the phone and the watch exchange, used by both. |
@@ -18,7 +18,6 @@ The compiler enforces the dependency rules:
 
 - `:core` depends on no module.
 - A module depends on `:core` (with `api`) and only on the modules its build file names:
-  - `nutri` → `workout`, `vitals`
   - `vitals` → `workout`
   - `mind` → `network`
   - `workout` → `:wearlink`
@@ -130,7 +129,7 @@ The helpers are in `com.myself.app.platform`.
 | `Dispatchers.IO` | the same, with `import kotlinx.coroutines.IO` |
 | `@Synchronized` | `SynchronizedObject` + `synchronized(lock) { }` (atomicfu) |
 | `R.drawable.x`, androidx `painterResource` | `Res.drawable.x`, `org.jetbrains.compose.resources.painterResource` |
-| `assets.open(…)` | the module's files object (`NutriFiles`, `WorkoutFiles`) |
+| `assets.open(…)` | the module's files object (`WorkoutFiles`) |
 | `BackHandler` | `PlatformBackHandler` |
 | `CreateDocument` / `OpenDocument` | `rememberDocumentSaver` / `rememberDocumentOpener` |
 | `RequestPermission(POST_NOTIFICATIONS)` | `rememberNotificationPermissionRequest` |

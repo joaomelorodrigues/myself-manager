@@ -4,8 +4,6 @@ import com.myself.app.platform.PlatformContext
 
 enum class NoticeChannel(val id: String, val label: String, val description: String) {
     WORKOUT("myself_workout", "Workout", "Session, rest and sending to the NAS."),
-    NUTRI("myself_nutrition", "Nutrition", "Meals, supper and Sunday prep."),
-    FASTING("myself_fasting", "Fasting", "Window opening, closing and summary."),
     SLEEP("myself_sleep", "Sleep", "Bedtime."),
     MIND("myself_mind", "Mind", "Focus session reminder."),
     NAS("myself_nas", "NAS", "When sending to the NAS needs you."),

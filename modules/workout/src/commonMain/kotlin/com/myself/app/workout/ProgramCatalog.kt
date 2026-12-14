@@ -19,7 +19,7 @@ data class ProgramDay(
      * Each list keeps the order of [exercises], with some exercises swapped for a progression.
      */
     val stages: List<List<PlanExercise>> = emptyList(),
-    /** Easy cardio (zone 2): not a gym day for nutrition, and left out of the card's session length. */
+    /** Easy cardio (zone 2): left out of the card's session length. */
     val zone2: Boolean = false,
 )
 

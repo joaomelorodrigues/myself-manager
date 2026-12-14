@@ -19,11 +19,12 @@ const val BACKUP_VERSION = 2
  * Each module's NAS is in [nas], by module id, without its password: type it again after import.
  * Files from before modules had their own NAS have one NAS in the `nas…` fields, for every module.
  * The modules' fields ([Modules]: Workout's `workouts`, `activePlan` and `customPlans`, then
- * `nutri`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and written by its
+ * `mealPlanner`, `tasks`, `lists`, `network`, `mind`) are in [parts], each read and written by its
  * module; a file without one (made before that module, or by a build without it) leaves that
  * module's data on the phone alone. [version] is the file's: Workout reads it too.
  * Files from before December 2026 name some fields differently; [LegacyBackupFields] has those names.
- * Older files may still carry `tennisDays`; that field is ignored.
+ * Older files may still carry `tennisDays`, and `nutri` from Nutrition (a module no longer in the
+ * app); those fields are ignored.
  */
 @Serializable
 data class BackupFile(

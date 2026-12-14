@@ -73,27 +73,23 @@ object MealsModule : AppModule {
             toBuy.takeIf { it > 0 }?.let { "$it to buy" },
             recipeCount(file.recipes.size).takeIf { next == null },
         ).joinToString(" · ").ifEmpty { summary }
-        HomeItem(
+        MealsHomeCard(
             label = if (next != null) "${MealSlot.of(next.slot).label} today" else title,
             title = next?.let { file.mealTitle(it) } ?: if (today.isNotEmpty()) "Today's meals are done" else "Nothing planned today",
             detail = detail,
-            onClick = {
-                when {
-                    recipe != null -> {
-                        model.openStart()
-                        model.open(recipe.id)
-                    }
-                    file.plan.isNotEmpty() -> model.openStart(MealsSection.PLAN)
-                    else -> model.openStart()
-                }
-                open()
-            },
-            modifier = Modifier.testTag("home-meals"),
-            leading = {
-                if (recipe?.image != null) RecipePhoto(recipe.image, Modifier.fillMaxSize()) else HomeIcon(icon, tint)
-            },
+            image = recipe?.image,
             problem = nasProblem(this),
-        )
+        ) {
+            when {
+                recipe != null -> {
+                    model.openStart()
+                    model.open(recipe.id)
+                }
+                file.plan.isNotEmpty() -> model.openStart(MealsSection.PLAN)
+                else -> model.openStart()
+            }
+            open()
+        }
     }
 
     /** Today's planned meals, each ticked once cooked; no part in the day while nothing was ever planned. */
@@ -153,3 +149,22 @@ val MealsBackup = BackupSection(
     write = { context, file -> MealsStore(context.filesPath).write(file) },
     describe = { file -> recipeCount(file.recipes.size) },
 )
+
+/**
+ * Meal Planner on Home: [label] says which meal ("Dinner today"), [title] what it is, [image] its
+ * recipe's photo (the module's icon without one), [problem] its last problem with the NAS.
+ */
+@Composable
+fun MealsHomeCard(label: String, title: String, detail: String, image: String? = null, problem: String? = null, onClick: () -> Unit) {
+    HomeItem(
+        label = label,
+        title = title,
+        detail = detail,
+        onClick = onClick,
+        modifier = Modifier.testTag("home-meals"),
+        leading = {
+            if (image != null) RecipePhoto(image, Modifier.fillMaxSize()) else HomeIcon(MealsModule.icon, MealsModule.tint)
+        },
+        problem = problem,
+    )
+}

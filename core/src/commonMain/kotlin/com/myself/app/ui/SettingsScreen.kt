@@ -324,7 +324,7 @@ private fun BackupCard(onImported: () -> Unit) {
         }
     }
     SettingsCard("Backup", detail = "Export or import a JSON file", icon = Res.drawable.ic_layers) {
-        Text("A JSON file on this phone. Contacts, tasks, workouts, Mind, nutrition and profile. Without the NAS password.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("A JSON file on this phone. Contacts, tasks, workouts, Mind, Meal Planner and profile. Without the NAS password.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { export.save("myself-backup.json") { exportBackup(context).encodeToByteArray() } },

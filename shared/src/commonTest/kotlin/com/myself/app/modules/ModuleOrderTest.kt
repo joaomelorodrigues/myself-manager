@@ -5,7 +5,6 @@ import com.myself.app.lists.ListsModule
 import com.myself.app.meals.MealsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.network.NetworkModule
-import com.myself.app.nutri.NutriModule
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.tasks.TasksModule
 import com.myself.app.vitals.VitalsModule
@@ -33,13 +32,12 @@ class ModuleOrderTest {
         order.move(ListsModule.id, -1)
         order.move(ListsModule.id, -1)
         order.move(ListsModule.id, -1)
-        order.move(ListsModule.id, -1)
         // Already first: it stays.
         order.move(ListsModule.id, -1)
         // Already last: it stays.
         order.move(VitalsModule.id, 1)
         order.move(WorkoutModule.id, 1)
-        val expected = listOf(ListsModule, NutriModule, WorkoutModule, MealsModule, TasksModule, NetworkModule, MindModule, VitalsModule).map { it.id }
+        val expected = listOf(ListsModule, MealsModule, WorkoutModule, TasksModule, NetworkModule, MindModule, VitalsModule).map { it.id }
         assertEquals(expected, order.ids.value)
         // Read again, as the next start of the app does.
         assertEquals(expected, ModuleOrder(prefs).ids.value)
@@ -49,13 +47,13 @@ class ModuleOrderTest {
     @Test
     fun aModuleTheOrderDoesNotNameGoesAfterThePlacedOnes() {
         // An order saved before Meal Planner, Network and Health were in the app, say.
-        val placed = listOf(MindModule, ListsModule, WorkoutModule, NutriModule, TasksModule).map { it.id }
+        val placed = listOf(MindModule, ListsModule, WorkoutModule, TasksModule).map { it.id }
         assertEquals(
-            listOf(MindModule, ListsModule, WorkoutModule, NutriModule, TasksModule, MealsModule, NetworkModule, VitalsModule),
+            listOf(MindModule, ListsModule, WorkoutModule, TasksModule, MealsModule, NetworkModule, VitalsModule),
             inOrder(Modules.all, placed),
         )
-        // And a module no longer in the app is left out of it.
-        assertEquals(Modules.all, inOrder(Modules.all, listOf("gone") + Modules.all.map { it.id }))
+        // And a module no longer in the app (Nutrition) is left out of it.
+        assertEquals(Modules.all, inOrder(Modules.all, listOf("nutri") + Modules.all.map { it.id }))
     }
 
     @Test

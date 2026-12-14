@@ -4,8 +4,8 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * The files one Gradle module ships under its `src/commonMain/composeResources/files/`, read
- * through that module's own `Res` (Workout's `WorkoutFiles`, Nutrition's `NutriFiles`). Paths are
- * relative to `composeResources`, e.g. `"files/nutri/nutrition_plan.json"`. Replaces Android
+ * through that module's own `Res` (Workout's `WorkoutFiles`). Paths are relative to
+ * `composeResources`, e.g. `"files/catalog/exercises.json"`. Replaces Android
  * `context.assets.open(...)`.
  */
 interface BundledFiles {

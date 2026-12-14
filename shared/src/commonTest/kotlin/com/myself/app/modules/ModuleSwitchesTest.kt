@@ -7,7 +7,6 @@ import com.myself.app.mind.MindReminders
 import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.tasks.TasksModule
-import com.myself.app.nutri.NutriModule
 import com.myself.app.vitals.VitalsModule
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.platform.MemoryPrefs
@@ -42,9 +41,9 @@ class ModuleSwitchesTest {
 
     @Test
     fun idsAreUniqueAndEachModuleKeepsItsOwnBackupField() {
-        assertEquals(listOf("workout", "nutri", "meals", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
+        assertEquals(listOf("workout", "meals", "tasks", "lists", "network", "mind", "vitals"), Modules.all.map { it.id })
         // Workout's part is the file's own `workouts`, `activePlan` and `customPlans`.
-        assertEquals(listOf("workouts", "nutri", "mealPlanner", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
+        assertEquals(listOf("workouts", "mealPlanner", "tasks", "lists", "network", "mind"), Modules.backupSections.map { it.key })
         assertTrue(ListsModule.backup in Modules.backupSections)
     }
 
@@ -67,12 +66,11 @@ class ModuleSwitchesTest {
     @Test
     fun eachModuleOwnsItsFoldersOnTheNas() {
         assertEquals(
-            mapOf("Treinos" to "Workouts", "Mente" to "Mind", "Nutricao" to "Nutrition"),
+            mapOf("Treinos" to "Workouts", "Mente" to "Mind"),
             Modules.nasRenames.associate { it.old to it.new },
         )
         assertEquals(listOf("Workouts"), WorkoutModule.nas?.renames?.map { it.new })
         assertEquals(listOf("Mind"), MindModule.nas?.renames?.map { it.new })
-        assertEquals(listOf("Nutrition"), NutriModule.nas?.renames?.map { it.new })
         // Tasks, Lists and Network keep nothing on the NAS.
         assertEquals(listOf("tasks", "lists", "network"), Modules.all.filter { it.nas == null }.map { it.id })
     }

@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
-import com.myself.app.resources.ic_nutri
 import com.myself.app.resources.ic_settings
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.HomeIcon

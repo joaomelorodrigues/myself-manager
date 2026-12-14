@@ -1,7 +1,7 @@
 package com.myself.app.settings
 
 import com.myself.app.installModules
-import com.myself.app.nutri.NutriBackupSection
+import com.myself.app.meals.MealsBackup
 import com.myself.app.workout.WorkoutBackupSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,16 +52,19 @@ class BackupParseTest {
     }
 
     @Test
-    fun versionOneKeepsPlanAndNutritionUntouched() {
+    fun versionOneKeepsPlanAndMealsUntouched() {
         val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "workouts": []}""")
         assertEquals("Alex", file.profile.name)
         assertNull(file.valueOf(WorkoutBackupSection)?.activePlan)
-        assertNull(file.valueOf(NutriBackupSection))
+        assertNull(file.valueOf(MealsBackup))
     }
 
     @Test
-    fun oldBackupWithTennisDaysStillImports() {
-        val file = parseBackup("""{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "workouts": [], "network": []}""")
+    fun oldBackupWithTennisDaysAndNutritionStillImports() {
+        // Nutrition's field, from before the module was removed, is left out.
+        val file = parseBackup(
+            """{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "workouts": [], "network": [], "nutri": {"choices": {}, "eaten": []}}""",
+        )
         assertEquals("Alex", file.profile.name)
         assertEquals(0, file.valueOf(WorkoutBackupSection)?.workouts?.size)
     }

@@ -14,8 +14,6 @@ import com.myself.app.nas.SynologyUploadFailed
 import com.myself.app.nas.UploadOneResult
 import com.myself.app.network.NetworkBackup
 import com.myself.app.network.NetworkStore
-import com.myself.app.nutri.FREE_MODE
-import com.myself.app.nutri.NutriBackupSection
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.exists
 import com.myself.app.platform.mkdirs
@@ -185,17 +183,16 @@ class LegacyNamesTest {
         assertEquals("my-abc", old.valueOf(WorkoutBackupSection)?.activePlan?.planId)
         assertEquals("daily", old.valueOf(TasksBackup)?.tasks?.single()?.repeat)
         assertEquals("books", old.valueOf(ListsBackup)?.lists?.single()?.kind)
-        assertEquals(FREE_MODE, old.valueOf(NutriBackupSection)?.choices?.values?.single()?.mode)
-        assertEquals(listOf("2026-11-16|free|0|r1"), old.valueOf(NutriBackupSection)?.eaten)
 
         val text = encodeBackup(old)
         listOf("\"workouts\"", "\"mind\"", "\"network\"", "\"tasks\"", "\"lists\"", "\"kind\"").forEach { assertTrue(it in text, it) }
-        listOf("\"treinos\"", "\"mente\"", "\"rede\"", "\"tarefas\"", "\"listas\"", "\"modelo\"").forEach { assertFalse(it in text, it) }
+        // Nutrition's field is left out: the module is gone.
+        listOf("\"treinos\"", "\"mente\"", "\"rede\"", "\"tarefas\"", "\"listas\"", "\"modelo\"", "\"nutri\"").forEach { assertFalse(it in text, it) }
         assertEquals(old, parseBackup(text))
     }
 
     @Test
-    fun reminderAndNutritionPreferencesTakeTheirNewNames() {
+    fun reminderPreferencesTakeTheirNewNames() {
         val reminders = MemoryPrefs()
         reminders.edit().putBoolean("mente", true).putInt("menteHour", 7).putInt("bemestarMinute", 15).putBoolean("wellbeing", false)
             .putBoolean("bemestar", true).commit()
@@ -206,15 +203,6 @@ class LegacyNamesTest {
         // A value already under the new key wins.
         assertFalse(reminders.getBoolean("wellbeing", true))
         listOf("mente", "menteHour", "bemestar", "bemestarMinute").forEach { assertFalse(reminders.contains(it), it) }
-
-        val nutri = MemoryPrefs()
-        nutri.edit()
-            .putStringSet("eaten", setOf("2026-11-16|livre|0|r1", "2026-11-17|14:10|0|r2"))
-            .putString("choices", """{"2026-11-16":{"mode":"livre","start":"12:00"}}""")
-            .commit()
-        migrateNutriPrefs(nutri, "eaten", "choices")
-        assertEquals(setOf("2026-11-16|free|0|r1", "2026-11-17|14:10|0|r2"), nutri.getStringSet("eaten", null))
-        assertFalse(nutri.getString("choices", null).orEmpty().contains("livre"))
     }
 
     @Test
@@ -233,9 +221,9 @@ class LegacyNamesTest {
         assertEquals<List<String>?>(listOf("mind_2026-11-16.json"), nas.folders["Mind"])
         assertNull(nas.folders["Treinos"])
         assertNull(nas.folders["Mente"])
-        // Nutrition was already there: the old folder stays, and its plan is still read from it.
+        // Nutrition's folders, old and new, are left as they are: the module is gone.
         assertEquals<List<String>?>(listOf("plano_nutricao.json", "fasting_choices.json"), nas.folders["Nutricao"])
-        assertEquals(listOf("Nutricao/plano_nutricao.json"), legacyNasFiles(nas, NUTRI_NAS_RENAME))
+        assertEquals<List<String>?>(emptyList(), nas.folders["Nutrition"])
         assertEquals(emptyList(), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
         assertEquals<List<String>?>(listOf("health_2026-11-16.json"), nas.folders["Samsung Health"])
     }

@@ -12,7 +12,6 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | --- | --- | --- |
 | Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health | `Samsung Health/health_YYYY-MM-DD.json`, one per Europe/Lisbon day; it also reads `Food Log/` |
 | Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | `Workouts/workout_YYYY-MM-DD_<day>.json` |
-| Nutrition | Meal plan, recipes and fasting | `Nutrition/`: takes a newer meal plan, sends the day's choices |
 | Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**) | `Meal Planner/meal_planner.json`: the whole box, sent when it changed |
 | Mind | Today's session and exercises | `Mind/` |
 | Tasks | Projects, deadlines and what's to do | — |
@@ -147,13 +146,15 @@ Then copy `keystore.properties.example` to `keystore.properties` and fill it in.
 
 ## Older versions
 
-Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`, `Nutricao`) and the watch's paths. The code that does it is in:
+Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`) and the watch's paths. The code that does it is in:
 
 - `core/.../migration/`
 - each module's `migration/`
 - `modules/workout/wear/.../LegacyNames.kt`
 
 The notification channels have new ids, so a custom sound goes back to the default once.
+
+Nutrition (a fixed meal plan, its recipes and fasting) was removed in December 2026: Meal Planner took its place. The first time the app opens without it, it clears what Nutrition left on the phone: its files, preferences, NAS settings, reminders, alarms and notification channels (`core/.../migration/RemovedModules.kt`). Its folders on the NAS (`Nutrition`, `Nutricao`) are left as they are, and an old backup's `nutri` field is ignored.
 
 ## Licence and credits
 

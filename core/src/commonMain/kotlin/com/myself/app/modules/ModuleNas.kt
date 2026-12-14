@@ -48,7 +48,7 @@ interface ModuleNas {
 
     /**
      * Its "Send now", from its settings: what it has for the NAS, now. What a sync does for it,
-     * unless what it keeps goes up as it changes (Mind, Nutrition) and has nothing for a sync to do.
+     * unless what it keeps goes up as it changes (Mind) and has nothing for a sync to do.
      * Null when it had nothing to send.
      */
     suspend fun sendNow(context: PlatformContext): SyncOutcome? = sync(context, "manual", null)

@@ -206,6 +206,6 @@ class OnboardingModelTest {
     fun theNasScreenNamesTheModulesThatKeepACopy() {
         assertEquals("Health", joinTitles(listOf("Health")))
         assertEquals("Workout and Health", joinTitles(listOf("Workout", "Health")))
-        assertEquals("Workout, Nutrition and Health", joinTitles(listOf("Workout", "Nutrition", "Health")))
+        assertEquals("Workout, Meal Planner and Health", joinTitles(listOf("Workout", "Meal Planner", "Health")))
     }
 }

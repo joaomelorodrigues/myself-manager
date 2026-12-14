@@ -42,7 +42,7 @@ import kotlin.math.sin
 
 /**
  * The welcome picture: three soft discs of light (lime, lilac and mint) that breathe
- * and turn slowly in the middle, with the four parts of the app (workout, nutrition,
+ * and turn slowly in the middle, with the four parts of the app (workout, meals,
  * mind, health) orbiting around them. Drawn, so it stays sharp and needs no image.
  */
 @Composable

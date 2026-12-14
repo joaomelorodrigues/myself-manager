@@ -38,7 +38,6 @@ private val FILE_MOVES = listOf(
     "saude-cache" to "vitals-cache",
     "rede" to "network",
     "mente" to "mind",
-    "nutri/plano_nutricao.json" to "nutri/nutrition_plan.json",
 )
 
 /** Workout files were `treino_<date>_<day>.json`; they are `workout_<date>_<day>.json` now. */

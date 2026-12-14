@@ -24,7 +24,7 @@ img{max-width:100%}
 :focus-visible{outline:3px solid var(--lilac);outline-offset:3px;border-radius:10px}
 .wrap{width:min(1240px,100% - 32px);margin-inline:auto}
 .c-workout{--c1:#E6F98A;--c2:#C6E63C}
-.c-nutri{--c1:#FFE08A;--c2:#F6C445}
+.c-meals{--c1:#FFCBA8;--c2:#FFA26B}
 .c-mind{--c1:#D3C8FA;--c2:#9F8BEE}
 .c-health{--c1:#FFB4A8;--c2:#FF8B7B}
 .c-tasks{--c1:#C2E2FF;--c2:#8CC8FF}
@@ -160,7 +160,7 @@ dialog::backdrop{background:rgba(6,7,5,.88);backdrop-filter:blur(6px)}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-fitness" viewBox="0 0 24 24"><path d="M20.57,14.86L22,13.43 20.57,12 17,15.57 8.43,7 12,3.43 10.57,2 9.14,3.43 7.71,2 5.57,4.14 4.14,2.71 2.71,4.14 4.14,5.57 2,7.71 3.43,9.14 2,10.57 3.43,12 7,8.43 15.57,17 12,20.57 13.43,22 14.86,20.57 16.29,22 18.43,19.86 19.86,21.29 21.29,19.86 19.86,18.43 22,16.29 20.57,14.86z"/></symbol>
-<symbol id="i-nutri" viewBox="0 0 24 24"><path d="M12,3c-1.2,2.4 -3.6,3.6 -6,3.2 0.4,4.6 2.6,8.2 6,10.6 3.4,-2.4 5.6,-6 6,-10.6 -2.4,0.4 -4.8,-0.8 -6,-3.2zM12,21c-4.2,0 -7.5,-1.2 -7.5,-1.2v-1.6s3.2,1 7.5,1 7.5,-1 7.5,-1v1.6S16.2,21 12,21z"/></symbol>
+<symbol id="i-meals" viewBox="0 0 24 24"><path d="M11,9H9V2H7v7H5V2H3v7c0,2.12 1.66,3.84 3.75,3.97V22h2.5v-9.03C11.34,12.84 13,11.12 13,9V2h-2v7zM16,6v8h2.5v8H21V2c-2.76,0 -5,2.24 -5,4z"/></symbol>
 <symbol id="i-mind" viewBox="0 0 24 24"><path d="M13,8.57c-0.79,0 -1.43,0.64 -1.43,1.43s0.64,1.43 1.43,1.43s1.43,-0.64 1.43,-1.43S13.79,8.57 13,8.57zM13,3C9.25,3 6.2,5.94 6.02,9.64L4.1,12.2C3.85,12.53 4.09,13 4.5,13H6v3c0,1.1 0.9,2 2,2h1v3h7v-4.68c2.36,-1.12 4,-3.53 4,-6.32C20,6.13 16.87,3 13,3z"/></symbol>
 <symbol id="i-health" viewBox="0 0 24 24"><path d="M12,21s-6.7,-4.35 -9.33,-8.1C0.7,10.1 1.2,6.7 4.1,5.4 6.2,4.4 8.3,5.1 9.5,6.6L12,9.4l2.5,-2.8c1.2,-1.5 3.3,-2.2 5.4,-1.2 2.9,1.3 3.4,4.7 1.43,7.5C18.7,16.65 12,21 12,21z"/></symbol>
 <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M16.59,7.58L10,14.17l-2.59,-2.58L6,13l4,4 8,-8zM12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.42,0 -8,-3.58 -8,-8s3.58,-8 8,-8 8,3.58 8,8 -3.58,8 -8,8z"/></symbol>
@@ -193,7 +193,7 @@ dialog::backdrop{background:rgba(6,7,5,.88);backdrop-filter:blur(6px)}
     <figure class="ph p1"><img src="screens/health.webp" alt="Health: rings for sleep, steps and protein, and a week of resting heart rate" width="780" height="1688"></figure>
     <figure class="ph p2"><img src="screens/workout-player.webp" alt="Workout player: barbell squat with its animation and three sets of 40 kg by 8" width="780" height="1688"></figure>
     <figure class="ph p3"><img src="screens/today.webp" alt="Today: a card for each module, from your day's progress to the next meal and today's Mind session" width="780" height="1688"></figure>
-    <figure class="ph p4"><img src="screens/nutrition.webp" alt="Nutrition: Monday's meals, calories against the target and a 16:8 eating window" width="780" height="1688"></figure>
+    <figure class="ph p4"><img src="screens/meals-recipe.webp" alt="Meal Planner: a curry read from a recipe page, with its times, stars and ingredients" width="780" height="1688"></figure>
     <figure class="ph p5"><img src="screens/mind-breathe.webp" alt="Mind: the breathing exercise, a glowing sphere that says breathe in" width="780" height="1688"></figure>
   </div>
 </section>
@@ -212,7 +212,7 @@ dialog::backdrop{background:rgba(6,7,5,.88);backdrop-filter:blur(6px)}
   </div>
   <nav class="chips" aria-label="Modules">
     <a class="c-workout" href="#workout"><span class="tile"><svg><use href="#i-fitness"/></svg></span>Workout</a>
-    <a class="c-nutri" href="#nutrition"><span class="tile"><svg><use href="#i-nutri"/></svg></span>Nutrition</a>
+    <a class="c-meals" href="#meals"><span class="tile"><svg><use href="#i-meals"/></svg></span>Meal Planner</a>
     <a class="c-mind" href="#mind"><span class="tile"><svg><use href="#i-mind"/></svg></span>Mind</a>
     <a class="c-health" href="#health"><span class="tile"><svg><use href="#i-health"/></svg></span>Health</a>
     <a class="c-tasks" href="#tasks"><span class="tile"><svg><use href="#i-tasks"/></svg></span>Tasks</a>
@@ -240,22 +240,22 @@ dialog::backdrop{background:rgba(6,7,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-nutri" id="nutrition">
+    <article class="mod c-meals" id="meals">
       <div class="txt">
-        <span class="tile"><svg><use href="#i-nutri"/></svg></span>
-        <h3>Nutrition</h3>
-        <p class="lead">Your meal plan for each day, with recipes, shopping and a fasting window.</p>
+        <span class="tile"><svg><use href="#i-meals"/></svg></span>
+        <h3>Meal Planner</h3>
+        <p class="lead">Your recipes from any site, the week's meals and the shopping.</p>
         <ul class="pts">
-          <li>Each day's meals, with calories and protein against your target.</li>
-          <li>Eating windows such as 16:8 or 14:10, also shown on Today.</li>
-          <li>Recipes to search and filter, with servings that scale the ingredients.</li>
-          <li>A shopping list, and newer meal plans picked up from your NAS.</li>
+          <li>Paste or share a recipe page: its ingredients, steps, times and photo come by themselves.</li>
+          <li>Plan the week's breakfasts, lunches and dinners, from a recipe or a few words.</li>
+          <li>Groceries by aisle, from a recipe or the whole week, leaving out what's in the pantry.</li>
+          <li>Cook with the screen on, the ingredients to tick and timers from the steps.</li>
         </ul>
       </div>
       <div class="shots">
-        <figure class="ph"><img loading="lazy" src="screens/nutrition.webp" alt="Nutrition: Monday's plan with a 2,813 kcal ring and the eating window" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/nutrition-recipes.webp" alt="Recipes: search, quick filters and a grid of dishes with calories and protein" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/nutrition-recipe.webp" alt="A recipe: photo, macros, servings and the ingredients to tick" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/meals-recipes.webp" alt="Meal Planner: a grid of recipes with photos, times and stars" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/meals-plan.webp" alt="The week's plan: each day's meals, ticked when cooked" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/meals-groceries.webp" alt="Groceries by aisle, each with its amount and the recipes it's for" width="780" height="1688"></figure>
       </div>
     </article>
 
@@ -388,7 +388,7 @@ dialog::backdrop{background:rgba(6,7,5,.88);backdrop-filter:blur(6px)}
         <div class="tree-top"><span class="tile c-workout"><svg><use href="#i-nas"/></svg></span><div><b>Your NAS</b><span>Base folder /MyHealth</span></div></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Samsung Health</b><code>health_2026-12-05.json, one file a day</code></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Workouts</b><span>One file per workout, from the phone or the watch</span></div>
-        <div class="row"><svg><use href="#i-folder"/></svg><b>Nutrition</b><span>Newer meal plans in, the day's choices out</span></div>
+        <div class="row"><svg><use href="#i-folder"/></svg><b>Meal Planner</b><span>Your recipes, plan and groceries, sent when they change</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Mind</b><span>Mind's copy of your sessions</span></div>
       </div>
       <div class="cards">
