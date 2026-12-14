@@ -144,7 +144,7 @@ class OnboardingTypingAndNasTest {
         assertEquals("https://nas.example.com:5001", nas.saved.baseUrl)
         assertEquals("alex", nas.saved.username)
         assertEquals("secret", nas.saved.password)
-        assertEquals("/MyHealth", nas.saved.baseFolder)
+        assertEquals("/Myself", nas.saved.baseFolder)
         rule.onNodeWithText("Type the code from your authenticator app", substring = true).assertExists()
         rule.onNodeWithText("Confirm code").assertIsNotEnabled()
         assertFalse(done)

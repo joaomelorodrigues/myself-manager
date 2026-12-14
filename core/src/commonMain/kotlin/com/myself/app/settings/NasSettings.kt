@@ -30,9 +30,9 @@ data class NasSettings(
 
     companion object {
         const val DEFAULT_BASE_URL = ""
-        const val DEFAULT_BASE_FOLDER = "/MyHealth"
+        const val DEFAULT_BASE_FOLDER = "/Myself"
         const val DEFAULT_DEVICE_NAME = "Myself"
-        const val DEFAULT_FOLDER = "/MyHealth/Samsung Health"
+        const val DEFAULT_FOLDER = "/Myself/Samsung Health"
 
         fun defaults() = NasSettings(
             baseUrl = DEFAULT_BASE_URL,

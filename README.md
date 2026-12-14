@@ -26,7 +26,7 @@ Each Health day file has every record of that Lisbon day, with its unit and sour
 
 ## NAS
 
-- **Each module has its own NAS:** address, DSM account, base folder (default `/MyHealth`), device name, and whether to trust the NAS's own certificate (for that host only). **Same as …** copies another module's.
+- **Each module has its own NAS:** address, DSM account, base folder (default `/Myself`), device name, and whether to trust the NAS's own certificate (for that host only). **Same as …** copies another module's.
 - **Sign-in:** with DSM 2-step verification, the first sign-in asks for a code once per account. The phone then keeps DSM's device id, in the Android Keystore or the iOS Keychain.
 - **Syncs:** they run every 6 hours and around 06:00 Europe/Lisbon. What can't be sent waits on the phone until an upload works.
 - **Problems:** a problem shows on that module's card on Today.

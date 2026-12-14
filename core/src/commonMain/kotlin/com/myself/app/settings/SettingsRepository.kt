@@ -1,5 +1,6 @@
 package com.myself.app.settings
 
+import com.myself.app.migration.renamedBaseFolder
 import com.myself.app.modules.Modules
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
@@ -21,7 +22,8 @@ import kotlinx.coroutines.flow.update
  * one code trusts the phone for all of them.
  *
  * The first time a module's file is read it takes the one NAS the app had before modules had their
- * own (`nas_settings`), so a phone from then keeps its NAS in every module.
+ * own (`nas_settings`), so a phone from then keeps its NAS in every module. A base folder saved
+ * under the old name is renamed once ([renamedBaseFolder]).
  */
 class SettingsRepository internal constructor(
     val moduleId: String,
@@ -35,6 +37,7 @@ class SettingsRepository internal constructor(
 
     fun get(): NasSettings {
         takeSharedOnce()
+        renameBaseOnce()
         val defaults = NasSettings.defaults()
         val baseUrl = prefs.getString(KEY_URL, defaults.baseUrl) ?: defaults.baseUrl
         val username = prefs.getString(KEY_USER, "") ?: ""
@@ -59,6 +62,7 @@ class SettingsRepository internal constructor(
      */
     fun save(settings: NasSettings) {
         takeSharedOnce()
+        renameBaseOnce()
         prefs.edit()
             .putString(KEY_URL, settings.baseUrl.trim())
             .putString(KEY_USER, settings.username.trim())
@@ -106,11 +110,23 @@ class SettingsRepository internal constructor(
         editor.commit()
     }
 
+    /**
+     * A base folder saved under the old name takes the new one, once: a folder saved after that
+     * keeps the name it was given.
+     */
+    private fun renameBaseOnce() {
+        if (prefs.getBoolean(KEY_BASE_RENAMED, false)) return
+        val editor = prefs.edit().putBoolean(KEY_BASE_RENAMED, true)
+        prefs.getString(KEY_BASE, null)?.let(::renamedBaseFolder)?.let { editor.putString(KEY_BASE, it) }
+        editor.commit()
+    }
+
     companion object {
         private const val FILE_PREFIX = "nas_settings_"
         /** The one NAS of the app before modules had their own. */
         internal const val SHARED_FILE = "nas_settings"
         private const val KEY_SET = "set"
+        private const val KEY_BASE_RENAMED = "base_renamed"
         private const val KEY_URL = "base_url"
         private const val KEY_USER = "username"
         private const val KEY_PASSWORD = "password"

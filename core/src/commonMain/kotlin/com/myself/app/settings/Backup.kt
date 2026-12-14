@@ -3,6 +3,7 @@ package com.myself.app.settings
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.migration.LegacyBackupFields
+import com.myself.app.migration.renamedBaseFolder
 import com.myself.app.modules.Modules
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -121,12 +122,12 @@ fun importBackup(context: PlatformContext, text: String, sections: List<BackupSe
  * A module's NAS after an import of [nas]. A module the backup has no NAS for keeps its own.
  * The saved password only stays for the same address and user; for another account it would be
  * wrong, so it is cleared and asked for again. (The phone's trust is the account's and stays with
- * it.)
+ * it.) A base folder under its old name takes the new one ([renamedBaseFolder]).
  */
 internal fun nasAfterImport(current: NasSettings, nas: BackupNas): NasSettings {
     if (nas.baseUrl.isBlank() && nas.username.isBlank()) return current
     val same = sameAccount(current.baseUrl, current.username, nas.baseUrl, nas.username)
-    val folder = nas.baseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
+    val folder = nas.baseFolder.ifBlank { NasSettings.DEFAULT_BASE_FOLDER }.let { renamedBaseFolder(it) ?: it }
     return current.copy(
         baseUrl = nas.baseUrl,
         username = nas.username,

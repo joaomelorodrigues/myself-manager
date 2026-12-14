@@ -57,6 +57,42 @@ class ModuleNasSettingsTest {
     }
 
     @Test
+    fun aBaseFolderSavedUnderItsOldNameTakesTheNewOneOnce() {
+        // Saved by a version from before the base folder was renamed.
+        files.getOrPut("nas_settings_workout") { MemoryPrefs() }.edit()
+            .putBoolean("set", true)
+            .putString("base_url", "https://nas.example.com:5001")
+            .putString("username", "alex")
+            .putString("password", "secret")
+            .putString("base_folder", "/share/MyHealth")
+            .commit()
+        assertEquals("/share/Myself", repository("workout").get().baseFolder)
+        assertEquals("/share/Myself/Workouts", repository("workout").get().folder("Workouts"))
+        assertEquals("alex", repository("workout").get().username)
+        // Chosen again afterwards, the old name is kept.
+        repository("workout").save(nas.copy(baseFolder = "/share/MyHealth"))
+        assertEquals("/share/MyHealth", repository("workout").get().baseFolder)
+        // A module set up after the update keeps the folder it was given, and other folders stay.
+        repository("mind").save(nas.copy(baseFolder = "/MyHealth"))
+        assertEquals("/MyHealth", repository("mind").get().baseFolder)
+        repository("vitals").save(nas.copy(baseFolder = "/Health"))
+        assertEquals("/Health", repository("vitals").get().baseFolder)
+        // A module nobody set up has the new default.
+        assertEquals("/Myself", repository("tasks").get().baseFolder)
+    }
+
+    @Test
+    fun theOneNasOfBeforeUnderTheOldNameGoesToEveryModuleRenamed() {
+        files.getOrPut(SettingsRepository.SHARED_FILE) { MemoryPrefs() }.edit()
+            .putString("base_url", "https://nas.example.com:5001")
+            .putString("username", "alex")
+            .putString("password", "secret")
+            .putString("base_folder", "/MyHealth")
+            .commit()
+        assertEquals("/Myself", repository("workout").get().baseFolder)
+    }
+
+    @Test
     fun oneCodeTrustsThePhoneForEveryModuleOnThatAccount() {
         repository("workout").save(nas)
         // The same account, typed a little differently.

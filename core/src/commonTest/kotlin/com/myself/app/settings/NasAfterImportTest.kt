@@ -24,6 +24,13 @@ class NasAfterImportTest {
     }
 
     @Test
+    fun aBackupFromBeforeTheRenameGivesTheNewBaseFolder() {
+        val after = nasAfterImport(phone, BackupNas("https://nas.example.com:5001", "alex", baseFolder = "/share/MyHealth"))
+        assertEquals("/share/Myself", after.baseFolder)
+        assertEquals("/share/Myself", after.destinationFolder)
+    }
+
+    @Test
     fun otherNasAccountDropsPassword() {
         val after = nasAfterImport(phone, BackupNas("https://other.example.com:5001", "sam"))
         assertEquals("", after.password)
