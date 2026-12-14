@@ -10,17 +10,17 @@ const val MEALS_FOLDER = "Meal Planner"
 const val MEALS_NAS_FILE = "meal_planner.json"
 
 /**
- * Meal Planner on the NAS: its whole file, kept the same on both sides. A change on the phone goes
- * up; one made on the NAS (by hand, or by an assistant) comes down ([NasJsonFile]).
+ * Meal Planner's file on the NAS, from before the Myself Server: its last copy there is taken once
+ * into the person's own ([com.myself.app.migration.NasToServer]), then it stays as an archive.
  */
 val MealsNas = NasJsonFile(
     module = { MealsModule },
     folder = MEALS_FOLDER,
     name = MEALS_NAS_FILE,
     serializer = MealsFile.serializer(),
-    read = { MealsStore(it.filesPath).read() },
-    write = { context, data -> MealsStore(context.filesPath).write(data) },
-    changedAt = { MealsStore(it.filesPath).changedAt() },
+    read = { MealsStore(it.filesPath).own.read() },
+    write = { context, data -> MealsStore(context.filesPath).own.write(data) },
+    changedAt = { MealsStore(it.filesPath).own.changedAt() },
     isEmpty = { it.recipes.isEmpty() && it.plan.isEmpty() && it.groceries.isEmpty() && it.pantry.isEmpty() },
     describe = { "${recipeCount(it.recipes.size) ?: "No recipes"}, the plan and the lists" },
 )

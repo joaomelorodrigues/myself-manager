@@ -11,6 +11,11 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.plainHttpClient
 import com.myself.app.platform.plusDays
 import com.myself.app.platform.randomUuid
+import com.myself.app.server.ServerException
+import com.myself.app.server.ServerSyncs
+import com.myself.app.server.serverClient
+import com.myself.app.sharelink.NewSpace
+import com.myself.app.sharelink.Role
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,6 +38,11 @@ sealed interface MealsPage {
     /** The editor: a recipe being changed, or a new one ([id] null) starting from [MealsUi.draft]. */
     data class EditRecipe(val id: String?) : MealsPage {
         override val key get() = "edit-${id ?: "new"}"
+    }
+
+    /** The household: who is in it, the invites, leaving. */
+    data object Household : MealsPage {
+        override val key get() = "household"
     }
 }
 
@@ -80,8 +90,17 @@ data class MealsUi(
     val note: String? = null,
     /** A timer that ended, for the toast wherever the app is. */
     val alarm: String? = null,
+    /** The household the Meal Planner is in; null when it is the person's own. */
+    val household: Household? = null,
+    /** How many of the person's own recipes the household hasn't yet ("Bring my recipes"). */
+    val bringable: Int = 0,
+    /** The household is being made on the server. */
+    val sharing: Boolean = false,
 ) {
     val page: MealsPage? get() = stack.lastOrNull()
+
+    /** Whether the person may change it: always their own; a household's unless they only view it. */
+    val canEdit: Boolean get() = household?.role?.canEdit != false
 
     /** The recipes the Recipes section shows: searched, filtered and sorted. */
     val shownRecipes: List<Recipe>
@@ -171,11 +190,22 @@ interface MealsActions {
     fun editPantry(id: String, name: String, aisle: Aisle, expires: String?) {}
     fun deletePantry(id: String) {}
     fun pantryToGroceries(id: String) {}
+
+    fun shareHousehold(name: String) {}
+    fun openHousehold() {}
+    fun leftHousehold(stopped: Boolean, keepCopy: Boolean) {}
+    fun bringRecipes() {}
 }
 
 /**
  * Keeps Meal Planner's file and where the person is in it. Changes are saved at once. A recipe
  * page is read in the background; the recipe opens when it is in.
+ *
+ * The file is the person's own, or their household's while they are in one ([MealsStore.active]).
+ * A sync may change it at any time (someone in the household ticked a grocery): a save puts only
+ * what changed on this page onto the file as it is then ([withChanges]), so neither is lost. Someone
+ * who can only view the household's changes nothing; cooking (the scale, the ticks, the timers)
+ * stays on the phone and is anyone's.
  */
 class MealsViewModel(
     private val app: PlatformContext,
@@ -195,24 +225,105 @@ class MealsViewModel(
             }
         },
     )
-    private val _ui = MutableStateFlow(today().let { day -> MealsUi(file = store.read(), today = day, week = weekStart(day)) })
+    /** The file as this page last read or saved it: what it changed since is what [change] puts on the file. */
+    private var base = store.read()
+    private val _ui = MutableStateFlow(
+        today().let { day ->
+            val household = store.household()
+            MealsUi(file = base, today = day, week = weekStart(day), household = household, bringable = bringable(household, base))
+        },
+    )
     val ui: StateFlow<MealsUi> = _ui.asStateFlow()
 
     private var reading: Job? = null
 
     init {
-        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        // Taken from the server (changed on another phone, or by someone in the household): the page reads it again, where it is.
         viewModelScope.launch {
-            ModuleData.changes.collect { id -> if (id == MealsModule.id) _ui.update { it.copy(file = store.read()) } }
+            ModuleData.changes.collect { id -> if (id == MealsModule.id) takeFile() }
+        }
+        viewModelScope.launch { MealsHouseholds.joined.collect { openJoined() } }
+        viewModelScope.launch {
+            MealsHouseholds.notice.collect { text ->
+                if (text != null) {
+                    MealsHouseholds.notice.value = null
+                    note(text)
+                }
+            }
         }
     }
 
+    /** The file again, as a sync left it. Into or out of a household, the page starts again from its sections. */
+    private fun takeFile() {
+        val household = store.household()
+        val file = store.read()
+        base = file
+        val moved = household?.spaceId != _ui.value.household?.spaceId
+        _ui.update { state ->
+            val stack = if (moved) {
+                emptyList()
+            } else {
+                state.stack.filter { page ->
+                    when (page) {
+                        is MealsPage.OpenRecipe -> file.recipe(page.id) != null
+                        is MealsPage.EditRecipe -> page.id == null || file.recipe(page.id) != null
+                        MealsPage.Household -> household != null
+                    }
+                }
+            }
+            state.copy(
+                file = file,
+                household = household,
+                bringable = bringable(household, file),
+                stack = stack,
+                filter = if (moved) null else state.filter,
+                picking = if (moved) null else state.picking,
+                planning = if (moved) null else state.planning,
+                cooking = state.cooking && stack.isNotEmpty(),
+            )
+        }
+        openJoined()
+    }
+
+    /** A household just joined: once its first sync brought it, the page says so. */
+    private fun openJoined() {
+        val spaceId = MealsHouseholds.joined.value ?: return
+        val household = _ui.value.household?.takeIf { it.spaceId == spaceId } ?: return
+        MealsHouseholds.joined.value = null
+        _ui.update {
+            it.copy(
+                stack = emptyList(),
+                section = MealsSection.RECIPES,
+                note = "You're in ‘${household.title}’. Meal Planner is the household's now.",
+            )
+        }
+    }
+
+    private fun bringable(household: Household?, file: MealsFile): Int =
+        if (household == null || !household.role.canEdit) 0 else file.missingFrom(store.own.read())
+
+    /** Whether the person may change it; if not, the page says why. */
+    private fun editable(): Boolean {
+        if (_ui.value.canEdit) return true
+        note(VIEW_ONLY)
+        return false
+    }
+
+    /** [block] made to what the page shows, and saved: only what it changed goes onto the file as it is now. */
     private fun change(block: (MealsFile) -> MealsFile) {
         val before = _ui.value.file
         val after = block(before)
         if (after == before) return
-        _ui.update { it.copy(file = after) }
-        store.write(after)
+        if (!editable()) return
+        if (store.household()?.spaceId != _ui.value.household?.spaceId) {
+            // Into or out of a household meanwhile: what the page showed isn't the file any more.
+            takeFile()
+            return
+        }
+        val saved = store.update { now -> now.withChanges(base, after) }
+        base = saved
+        _ui.update { it.copy(file = saved, bringable = bringable(it.household, saved)) }
+        ServerSyncs.saved(app, MealsModule.id)
     }
 
     private fun note(text: String) = _ui.update { it.copy(note = text) }
@@ -222,7 +333,21 @@ class MealsViewModel(
     /** Re-reads the file, for example after a backup import. */
     override fun reload() {
         reading?.cancel()
-        _ui.update { it.copy(file = store.read(), stack = emptyList(), importing = null, picking = null, planning = null, draft = null) }
+        val household = store.household()
+        val file = store.read()
+        base = file
+        _ui.update {
+            it.copy(
+                file = file,
+                household = household,
+                bringable = bringable(household, file),
+                stack = emptyList(),
+                importing = null,
+                picking = null,
+                planning = null,
+                draft = null,
+            )
+        }
     }
 
     /** The day, again: after midnight, "today" on the plan and on Home moves on. */
@@ -285,7 +410,9 @@ class MealsViewModel(
 
     override fun sort(sort: RecipeSort) = _ui.update { it.copy(sort = sort) }
 
-    override fun startImport() = _ui.update { it.copy(importing = ImportUi()) }
+    override fun startImport() {
+        if (editable()) _ui.update { it.copy(importing = ImportUi()) }
+    }
 
     override fun importText(text: String) = _ui.update { state -> state.copy(importing = (state.importing ?: ImportUi()).copy(url = text, error = null)) }
 
@@ -297,7 +424,7 @@ class MealsViewModel(
     /** Reads the page typed in "Add recipe". The same page twice opens the recipe already kept. */
     override fun runImport() {
         val typed = _ui.value.importing?.url?.trim().orEmpty()
-        if (typed.isEmpty()) return
+        if (typed.isEmpty() || !editable()) return
         if (!isLink(typed) && firstUrl(typed) == null) {
             _ui.update { it.copy(importing = it.importing?.copy(error = "That isn't a web address.")) }
             return
@@ -349,17 +476,19 @@ class MealsViewModel(
         else -> "Couldn't read that page."
     }
 
-    override fun newRecipe() = _ui.update {
-        it.copy(importing = null, draft = null, section = MealsSection.RECIPES, stack = it.stack + MealsPage.EditRecipe(null))
+    override fun newRecipe() {
+        if (!editable()) return
+        _ui.update { it.copy(importing = null, draft = null, section = MealsSection.RECIPES, stack = it.stack + MealsPage.EditRecipe(null)) }
     }
 
     override fun edit(id: String) {
-        if (_ui.value.file.recipe(id) == null) return
+        if (_ui.value.file.recipe(id) == null || !editable()) return
         _ui.update { it.copy(stack = it.stack + MealsPage.EditRecipe(id)) }
     }
 
     /** The editor's Save: a new recipe opens in place of the editor; a changed one goes back to its page. */
     override fun save(recipe: Recipe) {
+        if (!editable()) return
         val clean = recipe.copy(
             name = recipe.name.trim().ifEmpty { "Untitled recipe" },
             ingredients = recipe.ingredients.map { it.trim() }.filter { it.isNotEmpty() },
@@ -423,15 +552,19 @@ class MealsViewModel(
 
     // ------------------------------------------------------------------ The plan
 
-    override fun planRecipe(recipeId: String) = _ui.update { it.copy(planning = PlanRequest(recipeId = recipeId)) }
+    override fun planRecipe(recipeId: String) {
+        if (editable()) _ui.update { it.copy(planning = PlanRequest(recipeId = recipeId)) }
+    }
 
-    override fun planDay(day: LocalDate) = _ui.update { it.copy(planning = PlanRequest(day = day)) }
+    override fun planDay(day: LocalDate) {
+        if (editable()) _ui.update { it.copy(planning = PlanRequest(day = day)) }
+    }
 
     override fun cancelPlanning() = _ui.update { it.copy(planning = null) }
 
     override fun addMeal(day: LocalDate, slot: MealSlot, recipeId: String?, text: String, scale: Double) {
         val recipe = _ui.value.file.recipe(recipeId)
-        if (recipe == null && text.isBlank()) return
+        if ((recipe == null && text.isBlank()) || !editable()) return
         val meal = PlannedMeal(newId(), day.toString(), slot.key, recipe?.id, if (recipe == null) text.trim() else "", scale)
         change { it.copy(plan = it.plan + meal) }
         _ui.update { it.copy(planning = null, note = "${slot.label} on ${dayLabel(day, it.today)}: ${recipe?.name ?: meal.text}.") }
@@ -440,6 +573,7 @@ class MealsViewModel(
     override fun toggleMeal(id: String) = change { it.toggleMeal(id) }
 
     override fun moveMeal(id: String, day: LocalDate) {
+        if (!editable()) return
         change { file -> file.updateMeal(id) { it.copy(day = day.toString()) } }
         note("Moved to ${dayLabel(day, _ui.value.today)}.")
     }
@@ -456,12 +590,14 @@ class MealsViewModel(
     override fun groceriesFor(recipeId: String) {
         val state = _ui.value
         val recipe = state.file.recipe(recipeId) ?: return
+        if (!editable()) return
         val scale = if (state.page == MealsPage.OpenRecipe(recipeId)) state.scale else 1.0
         _ui.update { it.copy(picking = picks(recipe, scale, state.file)) }
     }
 
     /** Every recipe planned in the week shown and not yet cooked, ready to tick for Groceries. */
     override fun groceriesForWeek() {
+        if (!editable()) return
         val state = _ui.value
         val days = (0 until 7).map { state.week.plusDays(it).toString() }.toSet()
         val meals = state.file.plan.filter { it.day in days && !it.done && it.recipeId != null }.sortedBy { it.day }
@@ -487,6 +623,7 @@ class MealsViewModel(
 
     override fun confirmPicks() {
         val chosen = _ui.value.picking?.filter { it.selected }.orEmpty()
+        if (!editable()) return
         change { it.addGroceries(chosen, newId) }
         _ui.update {
             it.copy(
@@ -524,7 +661,7 @@ class MealsViewModel(
 
     override fun boughtToPantry() {
         val count = _ui.value.file.groceries.count { it.done }
-        if (count == 0) return
+        if (count == 0 || !editable()) return
         change { it.boughtToPantry(newId) }
         note(if (count == 1) "1 item moved to the pantry." else "$count items moved to the pantry.")
     }
@@ -535,7 +672,7 @@ class MealsViewModel(
 
     override fun addPantry(text: String) {
         val name = text.trim()
-        if (name.isEmpty()) return
+        if (name.isEmpty() || !editable()) return
         val file = _ui.value.file
         if (file.pantry.any { matchKey(it.name) == matchKey(name) }) {
             note("“$name” is already in the pantry.")
@@ -555,6 +692,7 @@ class MealsViewModel(
     /** Running low: onto the grocery list (once). */
     override fun pantryToGroceries(id: String) {
         val item = _ui.value.file.pantry.firstOrNull { it.id == id } ?: return
+        if (!editable()) return
         if (_ui.value.file.groceries.any { !it.done && matchKey(it.name) == matchKey(item.name) }) {
             note("“${item.name}” is already on the list.")
             return
@@ -563,11 +701,89 @@ class MealsViewModel(
         note("“${item.name}” added to Groceries.")
     }
 
+    // ------------------------------------------------------------------ The household
+
+    /**
+     * Meal Planner becomes a household's, called [name]: what the person has goes into it, and the
+     * people they invite cook and shop from it with them. Their own stays as it is, set aside.
+     */
+    override fun shareHousehold(name: String) {
+        if (_ui.value.household != null) {
+            openHousehold()
+            return
+        }
+        val client = app.serverClient(MealsModule)
+        if (client == null) {
+            note("To share Meal Planner, sign in to the server in its settings.")
+            return
+        }
+        if (_ui.value.sharing) return
+        _ui.update { it.copy(sharing = true) }
+        viewModelScope.launch {
+            try {
+                val space = client.createSpace(NewSpace(MealsModule.id, KIND_HOUSEHOLD, name.trim().ifEmpty { "Home" }))
+                store.householdData(space.id).write(store.own.read())
+                store.setHousehold(Household(space.id, space.title, Role.OWNER))
+                takeFile()
+                _ui.update { it.copy(stack = listOf(MealsPage.Household)) }
+                ServerSyncs.saved(app, MealsModule.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ServerException) {
+                note(e.message ?: "Meal Planner couldn't be shared. Try again shortly.")
+            } finally {
+                _ui.update { it.copy(sharing = false) }
+            }
+        }
+    }
+
+    override fun openHousehold() {
+        if (_ui.value.household == null) return
+        _ui.update { state -> if (state.page == MealsPage.Household) state else state.copy(stack = state.stack + MealsPage.Household) }
+    }
+
+    /**
+     * Out of the household: [stopped] by its owner, who keeps what it has as their own; else they
+     * left, and their own Meal Planner is back, with the household's recipes too if they [keepCopy].
+     */
+    override fun leftHousehold(stopped: Boolean, keepCopy: Boolean) {
+        val household = store.household() ?: return
+        val data = store.householdData(household.spaceId)
+        val theirs = data.read()
+        when {
+            stopped -> store.own.write(theirs)
+            keepCopy -> store.own.update { it.bringing(theirs) }
+        }
+        store.setHousehold(null)
+        data.delete()
+        takeFile()
+        note(
+            when {
+                stopped -> "‘${household.title}’ is no longer shared. Its recipes, plan and lists are yours."
+                keepCopy -> "You left ‘${household.title}’. Your Meal Planner is back, with its recipes."
+                else -> "You left ‘${household.title}’. Your own Meal Planner is back."
+            },
+        )
+        ServerSyncs.saved(app, MealsModule.id)
+    }
+
+    /** The person's own recipes into the household's, those it hasn't yet. */
+    override fun bringRecipes() {
+        if (_ui.value.household == null || !editable()) return
+        val count = _ui.value.bringable
+        change { it.bringing(store.own.read()) }
+        note(if (count == 1) "1 recipe brought in." else "$count recipes brought in.")
+    }
+
     // ------------------------------------------------------------------ Shared from another app
 
     /** A recipe page shared from the browser is read at once; other text starts a new recipe. */
     override fun receiveShared(text: String) {
         if (text.isBlank()) return
+        if (!_ui.value.canEdit) {
+            _ui.update { it.copy(section = MealsSection.RECIPES, stack = emptyList(), note = VIEW_ONLY) }
+            return
+        }
         val url = firstUrl(text) ?: text.trim().takeIf { isLink(it) }
         _ui.update { it.copy(section = MealsSection.RECIPES, stack = emptyList(), picking = null, planning = null) }
         if (url != null) {
@@ -585,6 +801,8 @@ class MealsViewModel(
         }
     }
 }
+
+private const val VIEW_ONLY = "You can only view this household's Meal Planner."
 
 /** The same page, give or take its scheme, "www." and a last slash. */
 internal fun sameAddress(a: String, b: String): Boolean {

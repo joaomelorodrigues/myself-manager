@@ -66,7 +66,11 @@ class ServerUiTest {
         override fun open(spaceId: String) {
             opened += spaceId
         }
+        override fun cantJoin(context: PlatformContext) = blocked
     }
+
+    /** Why the module can't take another space now, as Meal Planner says it in a household. */
+    private var blocked: String? = null
 
     private lateinit var module: FakeModule
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
@@ -134,5 +138,20 @@ class ServerUiTest {
         assertTrue("alex" in shopping.members)
         assertEquals(FAKE_SERVER_URL, app.serverSettings().get(module.id).address)
         assertEquals(listOf(shopping.id), opened)
+    }
+
+    @Test
+    fun aModuleThatCantTakeAnotherSaysWhyInPlaceOfJoin() {
+        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        val shopping = server.space("sam", title = "Shopping")
+        server.user("sam", "Sam")
+        val invite = runBlocking { server.client("sam").createInvite(shopping.id, Role.EDITOR) }
+        app.moduleSwitches().set(module.id, true)
+        blocked = "Lists is in another one. Leave it first."
+        rule.setContent { HealthSyncTheme { JoinDialog(JoinLink(FAKE_SERVER_URL, invite.code), onClose = {}) } }
+        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("join-blocked")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Lists is in another one. Leave it first.").assertIsDisplayed()
+        rule.onNodeWithTag("join-accept").assertDoesNotExist()
+        assertTrue("alex" !in shopping.members)
     }
 }

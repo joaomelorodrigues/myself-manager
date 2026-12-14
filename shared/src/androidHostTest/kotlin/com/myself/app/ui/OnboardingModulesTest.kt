@@ -60,8 +60,8 @@ class OnboardingModulesTest {
         assertFalse(switches.isOn(ListsModule.id))
         assertFalse(switches.isOn(MindModule.id))
         assertTrue(switches.isOn(WorkoutModule.id))
-        // Tasks and Lists are on the Myself Server: the NAS step leaves them out.
-        rule.onNodeWithText("Optional. Workout, Meal Planner and Health keep a copy", substring = true).assertExists()
+        // Meal Planner, Tasks and Lists are on the Myself Server: the NAS step leaves them out.
+        rule.onNodeWithText("Optional. Workout and Health keep a copy", substring = true).assertExists()
         tap("Start")
         assertTrue(done)
     }

@@ -1,6 +1,7 @@
 package com.myself.app.meals
 
 import android.os.Looper
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -16,6 +17,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,10 +45,16 @@ class MealsFlowTest {
     private var clock = 1_000_000L
     private var rung = 0
 
+    /** The page's models, cleared after the test: one left running would answer the next test's syncs too. */
+    private val models = ViewModelStore()
+
     @Before
     fun setUp() {
         (app.filesPath / "meals").deleteRecursively()
     }
+
+    @After
+    fun tearDown() = models.clear()
 
     private fun model(): MealsViewModel {
         val reader = RecipeReader(
@@ -58,7 +66,7 @@ class MealsFlowTest {
             ) { expectSuccess = false },
         )
         var next = 0
-        return MealsViewModel(app, reader, today = { today }, newId = { "id${next++}" }, now = { clock }, ring = { rung++ })
+        return models.mealsModel { MealsViewModel(app, reader, today = { today }, newId = { "id${next++}" }, now = { clock }, ring = { rung++ }) }
     }
 
     @Test

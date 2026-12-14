@@ -64,6 +64,8 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
     val module = found?.let { p -> Modules.all.firstOrNull { it.id == p.module && it.server?.sharing != null } }
     val moduleServer = module?.let { context.serverSettings().get(it.id) }
     val elsewhere = moduleServer?.isSet == true && moduleServer.address != link.server
+    // The module may keep one at a time (Meal Planner's household): why this one can't be joined now.
+    val blocked = remember(module, found) { if (found == null || found.member) null else module?.server?.sharing?.cantJoin(context) }
     DismissDialog(
         onDismiss = onClose,
         title = "An invite",
@@ -81,7 +83,7 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
                     onClose()
                 }) { Text("Open") }
             })
-            found != null && module != null && !elsewhere -> ({
+            found != null && module != null && !elsewhere && blocked == null -> ({
                 Button(
                     onClick = {
                         scope.launch {
@@ -127,7 +129,9 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    if (elsewhere) {
+                    if (blocked != null) {
+                        Text(blocked, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("join-blocked"))
+                    } else if (elsewhere) {
                         Text(
                             "${module.title} keeps its data on ${serverLabel(moduleServer.address)}. To join, change its server to " +
                                 "${serverLabel(link.server)} in its settings first.",

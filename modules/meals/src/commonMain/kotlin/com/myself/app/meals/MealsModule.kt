@@ -14,11 +14,11 @@ import com.myself.app.meals.resources.Res
 import com.myself.app.meals.resources.ic_meals
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
-import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.modules.nasProblem
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
+import com.myself.app.server.ModuleServerSettings
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.DayRow
 import com.myself.app.ui.theme.HomeIcon
@@ -30,8 +30,8 @@ val MealsTint = Color(0xFFFFA26B)
 
 /**
  * Meal Planner as a module: today's next meal on Home, the day's meals in "Your day", its page,
- * the recipe pages shared into it, its timers' alarm, its field in the backup and its copy on the
- * NAS ([MealsNas]).
+ * the recipe pages shared into it, its timers' alarm, its field in the backup, and its place on the
+ * Myself Server ([MealsServer]), where it can be a household's.
  */
 object MealsModule : AppModule {
     override val id = "meals"
@@ -41,7 +41,7 @@ object MealsModule : AppModule {
     override val tint = MealsTint
     override val takesShares = true
     override val backup = MealsBackup
-    override val nas = MealsNas
+    override val server = MealsServer
     override val hasSettings = true
 
     @Composable
@@ -55,7 +55,7 @@ object MealsModule : AppModule {
     }
 
     @Composable
-    override fun Settings() = ModuleNasSettings(this)
+    override fun Settings() = ModuleServerSettings(this)
 
     /** Today's next meal (a tap opens its recipe); else what there is to buy and how many recipes. */
     @Composable
@@ -141,12 +141,15 @@ private fun RefreshOnResume(model: MealsViewModel) {
     }
 }
 
-/** `mealPlanner` in the backup: the whole file. A backup without it leaves the phone's alone. */
+/**
+ * `mealPlanner` in the backup: the person's own Meal Planner (a household's is on the Myself Server).
+ * A backup without it leaves the phone's alone.
+ */
 val MealsBackup = BackupSection(
     key = "mealPlanner",
     serializer = MealsFile.serializer(),
-    read = { context -> MealsStore(context.filesPath).read() },
-    write = { context, file -> MealsStore(context.filesPath).write(file) },
+    read = { context -> MealsStore(context.filesPath).own.read() },
+    write = { context, file -> MealsStore(context.filesPath).own.write(file) },
     describe = { file -> recipeCount(file.recipes.size) },
 )
 

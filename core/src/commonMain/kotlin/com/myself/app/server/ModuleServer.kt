@@ -64,6 +64,9 @@ interface ModuleSharing {
      * the server: an owner's sync renames it there, for the invites and the share page.
      */
     fun title(context: PlatformContext, spaceId: String): String? = null
+
+    /** Why the person can't join another now (Meal Planner is in one household at a time); null when they can. */
+    fun cantJoin(context: PlatformContext): String? = null
 }
 
 /**

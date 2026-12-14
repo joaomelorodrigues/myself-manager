@@ -22,18 +22,22 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -54,15 +58,20 @@ import com.myself.app.meals.resources.ic_star
 import com.myself.app.meals.resources.ic_timer
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.currentTimeMillis
+import com.myself.app.server.JoinCodeDialog
+import com.myself.app.server.SharePage
+import com.myself.app.server.SharedBadge
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_close
+import com.myself.app.resources.ic_group
 import com.myself.app.resources.ic_search
 import com.myself.app.resources.ic_tune
 import com.myself.app.ui.theme.AddFab
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.EmptyState
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.PickChip
@@ -105,6 +114,20 @@ fun MealsScreen(state: MealsUi, on: MealsActions, onClose: (() -> Unit)? = null,
             when (page) {
                 is MealsPage.OpenRecipe -> RecipePage(state, state.file.recipe(page.id), on)
                 is MealsPage.EditRecipe -> RecipeEditor(page.id?.let { state.file.recipe(it) } ?: state.draft, isNew = page.id == null, on = on)
+                MealsPage.Household -> {
+                    val household = state.household
+                    if (household == null) {
+                        NotFound("Not in a household.", on::back)
+                    } else {
+                        SharePage(
+                            MealsModule,
+                            household.spaceId,
+                            onClose = on::back,
+                            onLeft = on::leftHousehold,
+                            copyLabel = "Keep a copy of the recipes",
+                        )
+                    }
+                }
                 null -> Sections(state, on, onClose, onSettings)
             }
         }
@@ -125,8 +148,25 @@ private fun Sections(state: MealsUi, on: MealsActions, onClose: (() -> Unit)?, o
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Meal Planner", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            HouseholdMenu(state, on)
             if (onSettings != null) SettingsButton(onClick = onSettings, contentDescription = "Meal Planner settings")
             if (onClose != null) CloseButton(onClick = onClose)
+        }
+        state.household?.let { household ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = on::openHousehold).padding(vertical = 4.dp).testTag("meals-household"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SharedBadge(household.role)
+                Text(
+                    household.title.ifBlank { "Household" },
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
         }
         SegmentedTabs(
             items = MealsSection.entries.map { it.label },
@@ -186,11 +226,120 @@ private fun RecipesSection(state: MealsUi, on: MealsActions) {
                 }
             }
         }
-        AddFab(
-            label = "Add recipe",
-            onClick = on::startImport,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag("add-recipe"),
+        if (state.canEdit) {
+            AddFab(
+                label = "Add recipe",
+                onClick = on::startImport,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 16.dp).testTag("add-recipe"),
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- The household
+
+/**
+ * Sharing Meal Planner with the people one cooks and shops with: made a household's, or joined;
+ * in one, who is in it and the person's own recipes brought in.
+ */
+@Composable
+private fun HouseholdMenu(state: MealsUi, on: MealsActions) {
+    var menu by remember { mutableStateOf(false) }
+    var naming by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp).testTag("meals-household-menu")) {
+            Icon(painterResource(Res.drawable.ic_group), contentDescription = "Household", tint = TextPrimary)
+        }
+        AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val household = state.household
+            if (household == null) {
+                AppMenuItem(
+                    "Share Meal Planner…",
+                    icon = Res.drawable.ic_group,
+                    detail = "With the people you cook and shop with",
+                    onClick = {
+                        menu = false
+                        naming = true
+                    },
+                    modifier = Modifier.testTag("meals-share"),
+                )
+                AppMenuItem(
+                    "Join a household",
+                    detail = "With the link or code you were sent",
+                    onClick = {
+                        menu = false
+                        joining = true
+                    },
+                    modifier = Modifier.testTag("meals-join"),
+                )
+            } else {
+                AppMenuItem(
+                    household.title.ifBlank { "Household" },
+                    icon = Res.drawable.ic_group,
+                    detail = "Who's in it, invites, leaving",
+                    onClick = {
+                        menu = false
+                        on.openHousehold()
+                    },
+                    modifier = Modifier.testTag("meals-household-open"),
+                )
+                if (state.bringable > 0) {
+                    AppMenuItem(
+                        "Bring my recipes",
+                        detail = if (state.bringable == 1) "1 of yours isn't in it yet" else "${state.bringable} of yours aren't in it yet",
+                        onClick = {
+                            menu = false
+                            on.bringRecipes()
+                        },
+                        modifier = Modifier.testTag("meals-bring"),
+                    )
+                }
+            }
+        }
+    }
+    if (naming) {
+        ShareDialog(
+            busy = state.sharing,
+            onShare = { name ->
+                naming = false
+                on.shareHousehold(name)
+            },
+            onDismiss = { naming = false },
         )
+    }
+    if (joining) JoinCodeDialog(MealsModule, onDismiss = { joining = false })
+}
+
+/** "Share Meal Planner": what the household is called. */
+@Composable
+private fun ShareDialog(busy: Boolean, onShare: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("Home") }
+    DismissDialog(
+        onDismiss = onDismiss,
+        title = "Share Meal Planner",
+        confirm = {
+            TextButton(onClick = { onShare(name) }, enabled = !busy, modifier = Modifier.testTag("meals-share-go")) { Text("Share") }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Your recipes, plan, groceries and pantry become a household's. The people you invite " +
+                    "see and change them with you; your own come back if you stop sharing.",
+                color = TextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Household") },
+                singleLine = true,
+                shape = RoundedCornerShape(20.dp),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onShare(name) }),
+                modifier = Modifier.fillMaxWidth().testTag("meals-share-name"),
+            )
+        }
     }
 }
 

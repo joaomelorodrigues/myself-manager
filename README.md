@@ -12,7 +12,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | --- | --- | --- |
 | Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health | `Samsung Health/health_YYYY-MM-DD.json`, one per Europe/Lisbon day; it also reads `Food Log/` |
 | Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | `Workouts/workout_YYYY-MM-DD_<day>.json` |
-| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**) | `Meal Planner/meal_planner.json`: the whole box, kept in sync both ways |
+| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**). It can be a household's, shared with the people you cook and shop with | None now: on the [Myself Server](#myself-server). `Meal Planner/meal_planner.json` stays there as an archive |
 | Mind | Today's session and exercises | `Mind/` |
 | Tasks | Projects, deadlines and what's to do | None now: on the [Myself Server](#myself-server). `Tasks/tasks.json` stays there as an archive |
 | Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**). A list can be shared with other people | None now: on the [Myself Server](#myself-server). `Lists/lists.json` stays there as an archive |
@@ -31,29 +31,11 @@ Each Health day file has every record of that Lisbon day, with its unit and sour
 - **Syncs:** they run every 6 hours and around 06:00 Europe/Lisbon. What can't be sent waits on the phone until an upload works.
 - **Problems:** a problem shows on that module's card on Today.
 - **The NAS group:** each module's has **Send now**, **Test connection**, alerts, and the module's history (its last 50 runs).
-- **A file kept in sync both ways (Meal Planner):** see below. Its NAS group has **Sync now**.
 - **Health:** every sync sends today, yesterday and any day still waiting. Its NAS group can also send past days (7, 30, 90, 365 or all of them), skipping days already on the NAS. On Android, **All** runs as a foreground job that picks up again after it is killed, and ends by writing `backfill_summary.json`.
 
-### Files kept in sync both ways
+### File Station
 
-Meal Planner keeps its whole file on the NAS, and it can be changed there: by hand, or by an assistant with access to the NAS. On the NAS the file starts with two fields of its own:
-
-```json
-{
-  "revision": 12,
-  "updatedAt": "2026-12-14T11:42:00Z",
-  "recipes": [ … ]
-}
-```
-
-- **`revision`** goes one up at every change. **`updatedAt`** is when, in UTC.
-- **Editing on the NAS:** change the file, raise `revision` by one and set `updatedAt` to now. A change is noticed even without them, by its content. But without a newer `updatedAt`, the phone's copy wins when both sides changed.
-- **When it syncs:** as the app comes to the front (at most once a minute), as it goes to the back when the phone changed something, with the 6-hourly runs, and with **Sync now**.
-- **Only one side changed:** the phone sends its copy, or takes the NAS's. A page that is open shows the NAS's change where it is.
-- **Both changed:** the newer `updatedAt` (against the phone's last change) stays. The other is kept beside it as `<name>.conflict-<date>-<time>.json`, so nothing is lost.
-- **A copy the app can't read** (broken JSON, or a field it does not know, such as a typo) is kept as `<name>.invalid-<date>-<time>.json`. The phone's copy goes up in its place.
-- **An emptied copy** on the NAS never empties the phone.
-- The phone remembers the revision and the content it last agreed on with the NAS (`core/.../modules/NasJsonSync.kt`).
+Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways. They are on the [Myself Server](#myself-server) now: each took its file there one last time, and the file stays as an archive.
 
 What File Station needs, found by trial:
 
@@ -65,13 +47,14 @@ What File Station needs, found by trial:
 
 ## Myself Server
 
-The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). The modules move to it one at a time: Lists and Tasks so far.
+The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). The modules move to it one at a time: Lists, Tasks and Meal Planner so far.
 
 - **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
-- **What it keeps:** each list and each item, each project and each task, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
+- **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
 - **Coming from the NAS:** the first time, a module takes the NAS's host at port 4010 as its server, and its file on the NAS one last time. The file stays there as an archive. Signing in is all that's left to do.
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
+- **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its people menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
 
 ## Galaxy Watch
 
