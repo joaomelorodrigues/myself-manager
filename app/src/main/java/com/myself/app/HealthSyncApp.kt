@@ -1,6 +1,7 @@
 package com.myself.app
 
 import android.app.Application
+import com.myself.app.notify.Notifier
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.sync.SyncScheduler
 
@@ -9,6 +10,8 @@ class HealthSyncApp : Application() {
         super.onCreate()
         // First: every part of the app (a reminder, a sync, the watch) asks for the modules.
         installModules()
+        // The notification channels, and none of an older version's or a removed module's.
+        Notifier.ensure(this)
         SyncScheduler.ensurePeriodic(this)
         ReminderScheduler.reschedule(this)
     }
