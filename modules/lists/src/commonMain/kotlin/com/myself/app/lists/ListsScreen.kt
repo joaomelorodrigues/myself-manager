@@ -87,6 +87,7 @@ import com.myself.app.ui.theme.PickChip
 import com.myself.app.ui.theme.SWATCHES
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceHigh
+import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
@@ -107,12 +108,12 @@ fun listsModel(): ListsViewModel {
 
 /** Lists, as opened from More. [onClose] leaves the section. */
 @Composable
-fun ListsTab(onClose: (() -> Unit)? = null) {
+fun ListsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val model = listsModel()
     val state by model.ui.collectAsStateWithLifecycle()
     val open = state.stack.isNotEmpty() || state.searchUi.query.isNotEmpty() || state.shared != null || state.recordFor != null
     PlatformBackHandler(enabled = open) { model.back() }
-    ListsScreen(state = state, on = model, onBack = { model.back() }, onClose = onClose)
+    ListsScreen(state = state, on = model, onBack = { model.back() }, onClose = onClose, onSettings = onSettings)
 }
 
 /**
@@ -125,6 +126,7 @@ fun ListsScreen(
     on: ListsActions,
     onBack: () -> Unit,
     onClose: (() -> Unit)? = null,
+    onSettings: (() -> Unit)? = null,
 ) {
     val pages = rememberSaveableStateHolder()
     val open = listOf(START_PAGE) + state.stack.map { it.key }
@@ -142,7 +144,7 @@ fun ListsScreen(
                     ItemPage(state, item, state.lists.firstOrNull { it.id == item?.listId }, on, onBack)
                 }
                 is ListsPage.OpenList -> ListPage(state, state.lists.firstOrNull { it.id == page.id }, on, onBack)
-                null -> StartPage(state, on, onClose)
+                null -> StartPage(state, on, onClose, onSettings)
             }
         }
         state.shared?.let { text -> ShareSheet(state, text, on) }
@@ -182,7 +184,7 @@ internal fun ListTile(list: UserList, modifier: Modifier = Modifier, size: Dp = 
 }
 
 @Composable
-private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) {
+private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?, onSettings: (() -> Unit)?) {
     var creating by remember { mutableStateOf(false) }
     var sources by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
@@ -205,6 +207,7 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?) 
                     )
                 }
             }
+            if (onSettings != null) SettingsButton(onClick = onSettings, contentDescription = "Lists settings")
             if (onClose != null) CloseButton(onClick = onClose)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {

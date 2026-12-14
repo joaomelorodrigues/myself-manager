@@ -405,13 +405,13 @@ class ModulesFlowTest {
             settle()
             rule.onNodeWithTag("home-workout").assertDoesNotExist()
         }
-        listOf("meals" to "Meal Planner", "mind" to "Mind", "vitals" to "Health").forEach { (id, title) ->
+        listOf("meals" to "Meal Planner", "mind" to "Mind", "vitals" to "Health", "tasks" to "Tasks", "lists" to "Lists").forEach { (id, title) ->
             open(id)
             rule.onNodeWithContentDescription("$title settings").assertExists()
             rule.onNodeWithContentDescription("Close").tap()
         }
-        // Tasks, Lists and Network have nothing to set.
-        listOf("tasks" to "Tasks", "lists" to "Lists", "network" to "Network").forEach { (id, title) ->
+        // Network has nothing to set.
+        listOf("network" to "Network").forEach { (id, title) ->
             open(id)
             rule.onNodeWithContentDescription("$title settings").assertDoesNotExist()
             rule.onNodeWithContentDescription("Close").tap()
@@ -424,8 +424,8 @@ class ModulesFlowTest {
         settle()
         rule.onNodeWithContentDescription("Settings").tap()
         rule.onNodeWithContentDescription("Modules, closed").tap()
-        listOf("Tasks", "Lists", "Network").forEach { rule.onNodeWithContentDescription("$it settings").assertDoesNotExist() }
-        rule.onNodeWithContentDescription("Health settings").assertExists()
+        rule.onNodeWithContentDescription("Network settings").assertDoesNotExist()
+        listOf("Health", "Tasks", "Lists").forEach { rule.onNodeWithContentDescription("$it settings").assertExists() }
         shot("settings-modules-gears")
         rule.onNodeWithContentDescription("Mind settings").tap()
         rule.onNodeWithTag("module-settings-mind").assertExists()

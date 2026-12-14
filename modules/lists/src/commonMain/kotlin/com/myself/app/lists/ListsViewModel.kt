@@ -8,6 +8,7 @@ import com.myself.app.platform.localDateNow
 import com.myself.app.platform.plainHttpClient
 import com.myself.app.platform.randomUuid
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.ModuleData
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -146,6 +147,15 @@ class ListsViewModel(
 
     private var pending: Job? = null
     private var searching: Job? = null
+
+    init {
+        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        viewModelScope.launch {
+            ModuleData.changes.collect { id ->
+                if (id == ListsModule.id) store.read().let { file -> _ui.update { it.copy(lists = file.lists, items = file.items) } }
+            }
+        }
+    }
 
     private fun change(typing: Boolean = false, block: (ListsFile) -> ListsFile) {
         val before = _ui.value.file

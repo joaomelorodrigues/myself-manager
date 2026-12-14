@@ -6,6 +6,7 @@ import com.myself.app.migration.migrateListsPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
+import com.myself.app.platform.lastModified
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.preferences
 import com.myself.app.platform.readText
@@ -16,8 +17,9 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
+import kotlin.time.Instant
 
-/** Lists and items stay in filesDir (`lists/lists.json`). They are not uploaded. */
+/** Lists and items in filesDir (`lists/lists.json`), kept the same on the NAS by [ListsNas]. */
 class ListsStore(root: Path) {
     init {
         migrateLegacyFiles(root)
@@ -32,6 +34,9 @@ class ListsStore(root: Path) {
         if (!file.isFile) return@synchronized ListsFile()
         runCatching { json.decodeFromString<ListsFile>(file.readText()).inEnglish() }.getOrDefault(ListsFile())
     }
+
+    /** When it last changed; null when there is none. */
+    fun changedAt(): Instant? = file.lastModified().takeIf { file.isFile && it > 0 }?.let(Instant::fromEpochMilliseconds)
 
     fun write(data: ListsFile): Unit = synchronized(lock) {
         folder.mkdirs()

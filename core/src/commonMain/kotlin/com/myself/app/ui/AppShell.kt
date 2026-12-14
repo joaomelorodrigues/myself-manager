@@ -36,10 +36,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.migration.clearRemovedModules
+import com.myself.app.modules.NasJsonFiles
 import com.myself.app.modules.Modules
 import com.myself.app.modules.WatchModulesLink
 import com.myself.app.modules.inOrder
@@ -93,6 +95,12 @@ fun AppShell(
     }
     // What a module no longer in the app left on the phone, cleared once.
     LaunchedEffect(ctx) { withContext(Dispatchers.IO) { runCatching { clearRemovedModules(ctx) } } }
+    // The modules' files on the NAS: what changed there comes in as the app comes to the front,
+    // and what changed here goes up as it leaves.
+    LifecycleResumeEffect(ctx) {
+        NasJsonFiles.front(ctx)
+        onPauseOrDispose { NasJsonFiles.back(ctx) }
+    }
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
     val modulesOff by switches.off.collectAsStateWithLifecycle()

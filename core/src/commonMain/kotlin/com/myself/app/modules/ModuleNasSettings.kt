@@ -78,12 +78,15 @@ fun ModuleNasSettings(
         background = context.batteryUnrestricted()
         onPauseOrDispose { }
     }
+    // A file kept the same on both sides, rather than a copy that only goes up.
+    val twoWay = nas as? NasJsonFile<*>
     NoticeGroup("NAS") {
         NasConnection(module, settings)
         if (!settings.isComplete) return@NoticeGroup
+        val folder = nas.folder?.let(settings::folder) ?: settings.baseFolderPath()
         NoticeRow(
-            "Keep a copy on the NAS",
-            nas.folder?.let(settings::folder) ?: settings.baseFolderPath(),
+            if (twoWay != null) "Keep it in sync with the NAS" else "Keep a copy on the NAS",
+            if (twoWay != null) "$folder/${twoWay.name}" else folder,
             keeps,
             { on ->
                 copies.set(module.id, on)
@@ -102,9 +105,26 @@ fun ModuleNasSettings(
                     onClick = { ModuleSends.send(context.appContext, module) },
                     enabled = note != ModuleSends.SENDING,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(if (note == ModuleSends.SENDING) "Sending…" else "Send now") }
+                ) {
+                    Text(
+                        when {
+                            note == ModuleSends.SENDING -> if (twoWay != null) "Syncing…" else "Sending…"
+                            twoWay != null -> "Sync now"
+                            else -> "Send now"
+                        },
+                    )
+                }
                 note?.takeIf { it != ModuleSends.SENDING }?.let {
-                    Text(it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(if (twoWay != null) ModuleSends.asSync(it) else it, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                if (twoWay != null) {
+                    Text(
+                        "Changed on the NAS, by hand or by an assistant, it comes to the phone as the app opens; " +
+                            "what changes here goes up as you leave it. Changed on both sides, the newer stays and the " +
+                            "other is kept beside it on the NAS.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 // Its syncs every 6 hours and around 06:00 run in the background.
                 if (hasBatteryOptimization && !background) {
@@ -146,6 +166,14 @@ fun rememberNasSettings(module: AppModule): NasSettings {
  */
 internal object ModuleSends {
     const val SENDING = "Sending…"
+
+    /** What "Send now" said, for a file synced both ways. */
+    fun asSync(line: String): String = when (line) {
+        "Not sent." -> "Not synced."
+        "Nothing new to send." -> "Already the same on both sides."
+        "Sent." -> "Synced."
+        else -> line
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _notes = MutableStateFlow<Map<String, String>>(emptyMap())

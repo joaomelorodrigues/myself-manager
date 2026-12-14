@@ -11,8 +11,8 @@ import com.myself.app.lists.ListsModule
 import com.myself.app.mind.MindModule
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
+import com.myself.app.network.NetworkModule
 import com.myself.app.sync.NasSignIn
-import com.myself.app.tasks.TasksModule
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.workout.WorkoutModule
 import kotlinx.datetime.LocalDate
@@ -60,7 +60,7 @@ class OnboardingModulesTest {
         assertFalse(switches.isOn(ListsModule.id))
         assertFalse(switches.isOn(MindModule.id))
         assertTrue(switches.isOn(WorkoutModule.id))
-        rule.onNodeWithText("Optional. Workout, Meal Planner and Health keep a copy", substring = true).assertExists()
+        rule.onNodeWithText("Optional. Workout, Meal Planner, Tasks and Health keep a copy", substring = true).assertExists()
         tap("Start")
         assertTrue(done)
     }
@@ -69,11 +69,11 @@ class OnboardingModulesTest {
     fun withNoModuleThatUsesTheNasTheAppOpensRightAway() {
         var done = false
         start { done = true }
-        listOf("Workout", "Meal Planner", "Mind", "Health").forEach(::tap)
+        listOf("Workout", "Meal Planner", "Tasks", "Lists", "Mind", "Health").forEach(::tap)
         tap("Start")
 
         assertTrue(done)
-        assertEquals(listOf("tasks", "lists", "network"), Modules.all.filter { app.moduleSwitches().isOn(it.id) }.map { it.id })
+        assertEquals(listOf("network"), Modules.all.filter { app.moduleSwitches().isOn(it.id) }.map { it.id })
     }
 
     @Test
@@ -81,8 +81,8 @@ class OnboardingModulesTest {
         start {}
         Modules.all.forEach { tap(it.title) }
         rule.onNodeWithText("Start").assertIsNotEnabled() // none chosen
-        tap(TasksModule.title)
-        rule.onNodeWithText("Start").assertIsEnabled() // Tasks keeps nothing on the NAS
+        tap(NetworkModule.title)
+        rule.onNodeWithText("Start").assertIsEnabled() // Network keeps nothing on the NAS
 
         tap("Skip")
         assertTrue(Modules.all.all { app.moduleSwitches().isOn(it.id) })

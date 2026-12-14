@@ -11,12 +11,16 @@ import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.ModuleNasSettings
 import com.myself.app.platform.filesPath
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 
-/** Lists as a module: its card on Home, its page, the shares it takes and its field in the backup. */
+/**
+ * Lists as a module: its card on Home, its page, the shares it takes, its field in the backup and
+ * its file on the NAS ([ListsNas]).
+ */
 object ListsModule : AppModule {
     override val id = "lists"
     override val title = "Lists"
@@ -25,12 +29,17 @@ object ListsModule : AppModule {
     override val tint = ListsTint
     override val takesShares = true
     override val backup = ListsBackup
+    override val nas = ListsNas
+    override val hasSettings = true
 
     @Composable
     override fun controller(): ModuleController = listsModel()
 
     @Composable
-    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = ListsTab(onClose = onClose)
+    override fun Screen(onClose: () -> Unit, onSettings: () -> Unit) = ListsTab(onClose = onClose, onSettings = onSettings)
+
+    @Composable
+    override fun Settings() = ModuleNasSettings(this)
 
     /** How many lists there are; a tap opens the start page. */
     @Composable

@@ -4,6 +4,7 @@ import com.myself.app.migration.inEnglish
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
+import com.myself.app.platform.lastModified
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
 import com.myself.app.platform.renameTo
@@ -13,8 +14,9 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
+import kotlin.time.Instant
 
-/** Projects and tasks stay in filesDir (`tasks/tasks.json`). They are not uploaded. */
+/** Projects and tasks in filesDir (`tasks/tasks.json`), kept the same on the NAS by [TasksNas]. */
 class TasksStore(root: Path) {
     init {
         migrateLegacyFiles(root)
@@ -29,6 +31,9 @@ class TasksStore(root: Path) {
         if (!file.isFile) return@synchronized TasksFile()
         runCatching { json.decodeFromString<TasksFile>(file.readText()).inEnglish() }.getOrDefault(TasksFile())
     }
+
+    /** When it last changed; null when there is none. */
+    fun changedAt(): Instant? = file.lastModified().takeIf { file.isFile && it > 0 }?.let(Instant::fromEpochMilliseconds)
 
     fun write(data: TasksFile): Unit = synchronized(lock) {
         folder.mkdirs()

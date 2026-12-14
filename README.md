@@ -12,10 +12,10 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | --- | --- | --- |
 | Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health | `Samsung Health/health_YYYY-MM-DD.json`, one per Europe/Lisbon day; it also reads `Food Log/` |
 | Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | `Workouts/workout_YYYY-MM-DD_<day>.json` |
-| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**) | `Meal Planner/meal_planner.json`: the whole box, sent when it changed |
+| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**) | `Meal Planner/meal_planner.json`: the whole box, kept in sync both ways |
 | Mind | Today's session and exercises | `Mind/` |
-| Tasks | Projects, deadlines and what's to do | — |
-| Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**) | — |
+| Tasks | Projects, deadlines and what's to do | `Tasks/tasks.json`, kept in sync both ways |
+| Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**) | `Lists/lists.json`, kept in sync both ways |
 | Network | People and contacts | — |
 
 A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself** asks which one keeps it.
@@ -31,7 +31,29 @@ Each Health day file has every record of that Lisbon day, with its unit and sour
 - **Syncs:** they run every 6 hours and around 06:00 Europe/Lisbon. What can't be sent waits on the phone until an upload works.
 - **Problems:** a problem shows on that module's card on Today.
 - **The NAS group:** each module's has **Send now**, **Test connection**, alerts, and the module's history (its last 50 runs).
+- **Files kept in sync both ways (Meal Planner, Tasks, Lists):** see below. Their NAS group has **Sync now**.
 - **Health:** every sync sends today, yesterday and any day still waiting. Its NAS group can also send past days (7, 30, 90, 365 or all of them), skipping days already on the NAS. On Android, **All** runs as a foreground job that picks up again after it is killed, and ends by writing `backfill_summary.json`.
+
+### Files kept in sync both ways
+
+Meal Planner, Tasks and Lists keep their whole file on the NAS, and it can be changed there: by hand, or by an assistant with access to the NAS. On the NAS the file starts with two fields of its own:
+
+```json
+{
+  "revision": 12,
+  "updatedAt": "2026-12-14T11:42:00Z",
+  "recipes": [ … ]
+}
+```
+
+- **`revision`** goes one up at every change. **`updatedAt`** is when, in UTC.
+- **Editing on the NAS:** change the file, raise `revision` by one and set `updatedAt` to now. A change is noticed even without them, by its content. But without a newer `updatedAt`, the phone's copy wins when both sides changed.
+- **When it syncs:** as the app comes to the front (at most once a minute), as it goes to the back when the phone changed something, with the 6-hourly runs, and with **Sync now**.
+- **Only one side changed:** the phone sends its copy, or takes the NAS's. A page that is open shows the NAS's change where it is.
+- **Both changed:** the newer `updatedAt` (against the phone's last change) stays. The other is kept beside it as `<name>.conflict-<date>-<time>.json`, so nothing is lost.
+- **A copy the app can't read** (broken JSON, or a field it does not know, such as a typo) is kept as `<name>.invalid-<date>-<time>.json`. The phone's copy goes up in its place.
+- **An emptied copy** on the NAS never empties the phone.
+- The phone remembers the revision and the content it last agreed on with the NAS (`core/.../modules/NasJsonSync.kt`).
 
 What File Station needs, found by trial:
 

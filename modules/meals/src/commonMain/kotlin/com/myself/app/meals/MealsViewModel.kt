@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.ModuleData
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.filesPath
@@ -198,6 +199,13 @@ class MealsViewModel(
     val ui: StateFlow<MealsUi> = _ui.asStateFlow()
 
     private var reading: Job? = null
+
+    init {
+        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        viewModelScope.launch {
+            ModuleData.changes.collect { id -> if (id == MealsModule.id) _ui.update { it.copy(file = store.read()) } }
+        }
+    }
 
     private fun change(block: (MealsFile) -> MealsFile) {
         val before = _ui.value.file

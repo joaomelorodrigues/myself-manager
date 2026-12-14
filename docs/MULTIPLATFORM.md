@@ -78,6 +78,16 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 
 A connection failure is shared by every module on that account. A sign-in that works clears it for all of them (`connectionWorks`). Any other failure belongs to the module alone.
 
+**A module whose data is one JSON file can keep it in sync both ways** with `NasJsonFile` (Meal Planner, Tasks, Lists). It is the module's `nas`. It has:
+
+- its folder and file name;
+- its store's read and write;
+- when the phone's copy last changed;
+- what counts as empty;
+- a line to describe it.
+
+`syncJsonFile` decides what a sync does (see the README's *Files kept in sync both ways*). A copy taken from the NAS is written to the store and announced in `ModuleData.changes`. The module's view model reads it again, keeping the page where it is. `NasJsonFiles` syncs these files as the app comes to the front and goes to the back (`AppShell`). Their NAS group says **Sync now** instead of **Send now**.
+
 **Problems show on the module.** Its card shows the problem with `HomeItem(problem = nasProblem(this))`, and so does its NAS group (`ModuleNasSettings`).
 
 **Where the NAS code is.** Each module keeps its NAS code in its `*Nas.kt` (Workout's is `WorkoutSync.kt`). Health has its own session in `HealthSync` and `HistoryBackfillRunner`.

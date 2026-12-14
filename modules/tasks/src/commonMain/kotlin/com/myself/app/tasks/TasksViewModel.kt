@@ -7,6 +7,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
 import com.myself.app.platform.randomUuid
 import com.myself.app.modules.ModuleController
+import com.myself.app.modules.ModuleData
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +125,15 @@ class TasksViewModel(
 
     /** A save waiting for the typing to pause. */
     private var pending: Job? = null
+
+    init {
+        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        viewModelScope.launch {
+            ModuleData.changes.collect { id ->
+                if (id == TasksModule.id) store.read().let { file -> _ui.update { it.copy(projects = file.projects, tasks = file.tasks) } }
+            }
+        }
+    }
 
     private fun change(typing: Boolean = false, block: (TasksFile) -> TasksFile) {
         val before = _ui.value.file

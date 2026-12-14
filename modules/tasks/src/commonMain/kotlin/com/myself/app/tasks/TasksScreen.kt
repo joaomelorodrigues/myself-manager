@@ -57,6 +57,7 @@ import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.LingerEffects
 import com.myself.app.ui.theme.NameColorDialog
 import com.myself.app.ui.theme.SegmentedTabs
+import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
@@ -77,7 +78,7 @@ fun tasksModel(): TasksViewModel {
  * a task opened from the home card goes back to when it is closed.
  */
 @Composable
-fun TasksTab(onClose: (() -> Unit)? = null, onReturnHome: () -> Unit = {}) {
+fun TasksTab(onClose: (() -> Unit)? = null, onReturnHome: () -> Unit = {}, onSettings: (() -> Unit)? = null) {
     val model = tasksModel()
     val state by model.ui.collectAsStateWithLifecycle()
     val goBack = {
@@ -86,7 +87,7 @@ fun TasksTab(onClose: (() -> Unit)? = null, onReturnHome: () -> Unit = {}) {
         if (toHome) onReturnHome()
     }
     PlatformBackHandler(enabled = state.stack.isNotEmpty() || state.quickAdd != null, onBack = goBack)
-    TasksScreen(state = state, on = model, onBack = goBack, onClose = onClose)
+    TasksScreen(state = state, on = model, onBack = goBack, onClose = onClose, onSettings = onSettings)
 }
 
 /**
@@ -101,6 +102,7 @@ fun TasksScreen(
     onBack: () -> Unit,
     onClose: (() -> Unit)? = null,
     today: LocalDate = localDateNow(),
+    onSettings: (() -> Unit)? = null,
 ) {
     val pages = rememberSaveableStateHolder()
     val open = listOf(START_PAGE) + state.stack.map { it.key }
@@ -117,7 +119,7 @@ fun TasksScreen(
                 is TasksPage.OpenTask -> TaskDetail(state, state.tasks.firstOrNull { it.id == page.id }, today, on, onBack)
                 is TasksPage.OpenProject -> ProjectPage(state, state.projects.firstOrNull { it.id == page.id }, today, on, onBack)
                 TasksPage.Search -> SearchPage(state, today, on, onBack)
-                null -> StartPage(state, today, on, onClose)
+                null -> StartPage(state, today, on, onClose, onSettings)
             }
         }
         state.quickAdd?.let { draft -> QuickAddSheet(draft, state.projects, today, on) }
@@ -135,7 +137,7 @@ fun TasksScreen(
 private const val START_PAGE = "start"
 
 @Composable
-private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClose: (() -> Unit)?) {
+private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClose: (() -> Unit)?, onSettings: (() -> Unit)?) {
     val tabs = rememberSaveableStateHolder()
     var newProject by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
@@ -144,6 +146,7 @@ private fun StartPage(state: TasksUi, today: LocalDate, on: TasksActions, onClos
             IconButton(onClick = on::openSearch, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(Res.drawable.ic_search), contentDescription = "Search tasks", tint = TextPrimary)
             }
+            if (onSettings != null) SettingsButton(onClick = onSettings, contentDescription = "Tasks settings")
             if (onClose != null) CloseButton(onClick = onClose)
         }
         SegmentedTabs(
