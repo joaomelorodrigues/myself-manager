@@ -41,6 +41,8 @@ done
 for dir in DATA_DIR MEDIA_DIR EXPORT_DIR BACKUP_DIR; do
   [[ "${!dir}" == /* && "${!dir}" != */homes/* ]] || { echo "${dir} must be an absolute path on the NAS, outside /homes" >&2; exit 1; }
 done
+# The tokens' issuer is AUTH_URL: moving it to HTTPS later signs every phone out.
+[[ "$AUTH_URL" == https://* ]] || echo "Warning: AUTH_URL is not HTTPS. Claude Code can't sign in to the MCP; see \"Keycloak on HTTPS\" in server/README.md." >&2
 
 if [[ -z "${PORTAINER_TOKEN:-}" && -r "$HOME/.portainer-token" ]]; then
   PORTAINER_TOKEN="$(<"$HOME/.portainer-token")"

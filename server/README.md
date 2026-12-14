@@ -79,10 +79,7 @@ claude mcp add --transport http --client-id myself-mcp --callback-port 33418 mys
 
 Then, in Claude Code, `/mcp`, **myself**, **Authenticate**. Keycloak opens in the browser.
 
-Recent versions of Claude Code send sign-in credentials only to a token endpoint on HTTPS (or `localhost`). Over the VPN with plain HTTP, you have two choices:
-
-- put Keycloak behind the reverse proxy with a certificate and set `AUTH_URL` to it (see [On the NAS](#on-the-nas));
-- start Claude Code with `MCP_SDK_GENERATION=v1`.
+Recent versions of Claude Code send sign-in credentials only to a token endpoint on HTTPS (or `localhost`). On the NAS, Keycloak is on HTTPS ([Keycloak on HTTPS](#keycloak-on-https)). With Keycloak on plain HTTP elsewhere, start Claude Code with `MCP_SDK_GENERATION=v1`.
 
 ## On the Mac
 
@@ -108,7 +105,8 @@ Portainer runs the stack `myself-server`, and `server/deploy-portainer.sh` build
 
 | Variable | What to set |
 | --- | --- |
-| `PUBLIC_URL`, `AUTH_URL` | The NAS's address as phones on the VPN see it, with `API_PORT` and `AUTH_PORT`. Example: `http://10.0.0.5:4010` and `http://10.0.0.5:4011`. The tokens' issuer is built from `AUTH_URL`, so changing it later signs every phone out. |
+| `PUBLIC_URL` | The NAS's address as phones on the VPN see it, with `API_PORT`. Example: `http://10.8.0.1:4010`. |
+| `AUTH_URL` | Keycloak's name on HTTPS, through the reverse proxy ([Keycloak on HTTPS](#keycloak-on-https)). Example: `https://auth.<domain>:41443`. The tokens' issuer is built from it, so changing it later signs every phone out. |
 | `DATA_DIR` | Outside the shared folders. Example: `/volume1/docker/myself-server`. |
 | `MEDIA_DIR`, `EXPORT_DIR`, `BACKUP_DIR` | With the Myself files. Example: `/volume1/joao-personal/Myself/Media`, `…/Export` and `…/Backups`. Never `/homes`. |
 | `APP_UID`, `APP_GID` | A user who may write those three folders. |
@@ -122,7 +120,36 @@ server/deploy-portainer.sh                # builds the three images on the NAS a
 
 The Portainer token comes from `$PORTAINER_TOKEN` or `~/.portainer-token`. The VPN must be on, and `jq` installed.
 
-HTTPS is optional over the VPN. To use it, put the api and Keycloak behind the reverse proxy with a certificate, and set `PUBLIC_URL` and `AUTH_URL` to the new addresses.
+### Keycloak on HTTPS
+
+The phones' browser and Claude Code sign in at Keycloak, so it has a real certificate. It stays reachable only through the VPN, because its name points to the NAS's VPN address. The certificate comes from Let's Encrypt through the reverse proxy on the NAS (Nginx Proxy Manager, `cyango-reverse-proxy`, HTTPS on port 41443).
+
+1. **DNS.** At the domain's DNS provider, add an `A` record for the name (for example `auth.<domain>`) pointing to `10.8.0.1`, the NAS on the VPN.
+2. **Certificate.** In Nginx Proxy Manager, go to **SSL Certificates**, then **Add SSL Certificate**, then **Let's Encrypt**.
+   - Enter the name and turn on **Use a DNS Challenge**.
+   - Choose the DNS provider and paste its API token.
+   - An HTTP challenge can't work here: Let's Encrypt can't reach a VPN address.
+3. **Proxy host.** Go to **Hosts**, then **Proxy Hosts**, then **Add Proxy Host**.
+   - Enter the name, scheme `http`, the NAS's address as forward host (`10.8.0.1` works) and port `AUTH_PORT` (4011).
+   - In **SSL**, choose that certificate and turn on **Force SSL** and **HTTP/2 Support**.
+   - In **Advanced**, add the following. Keycloak's headers are larger than nginx's default buffers, and without these lines nginx answers 502:
+
+     ```nginx
+     proxy_buffer_size 128k;
+     proxy_buffers 4 256k;
+     proxy_busy_buffers_size 256k;
+     ```
+4. **The setting.** Set `AUTH_URL=https://auth.<domain>:41443` in `server/.env.production`, then deploy. With the VPN on, check it:
+
+   ```bash
+   curl -s https://auth.<domain>:41443/realms/myself/.well-known/openid-configuration | jq -r .issuer
+   ```
+
+   It should print `https://auth.<domain>:41443/realms/myself`.
+
+- Keycloak takes `X-Forwarded-For` and `X-Forwarded-Proto` from the proxy (`KC_PROXY_HEADERS`). The api still reads the keys straight from Keycloak, inside the stack.
+- The api itself can stay on plain HTTP over the VPN: the VPN encrypts it.
+- A router or DNS filter that refuses public names pointing to private addresses ("DNS rebinding protection") stops the name resolving. If that happens, allow the name there, or use a public DNS server on the phones.
 
 ## Backups
 

@@ -43,7 +43,10 @@ services:
       # Where phones reach Keycloak: the tokens' issuer is built from it.
       KC_HOSTNAME: ${AUTH_URL:?}
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Plain HTTP inside; on the NAS the reverse proxy in front holds the certificate and says
+      # who asked (X-Forwarded-For, X-Forwarded-Proto).
       KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25"
