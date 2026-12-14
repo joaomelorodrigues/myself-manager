@@ -19,11 +19,13 @@ import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SpacesTest {
@@ -54,6 +56,24 @@ class SpacesTest {
         val page = client.get("/join/abc_123")
         assertEquals(HttpStatusCode.OK, page.status)
         assertTrue(page.body<String>().contains("myself://join?server=http%3A%2F%2Fnas.test%3A4010&amp;code=abc_123"))
+    }
+
+    @Test
+    fun theServersCertificateIsThereForPhonesToInstall() {
+        val ca = java.nio.file.Files.createTempFile("ca", ".crt").also { it.toFile().writeText("-----BEGIN CERTIFICATE-----\nMII\n-----END CERTIFICATE-----\n") }
+        serverTest(caCert = ca) {
+            val served = client.get("/ca.crt")
+            assertEquals(HttpStatusCode.OK, served.status)
+            assertEquals("application/x-x509-ca-cert", served.headers[HttpHeaders.ContentType])
+            assertTrue(served.headers[HttpHeaders.ContentDisposition].orEmpty().contains("myself-ca.crt"))
+            assertEquals(ca.toFile().readText(), served.body<String>())
+            assertTrue(client.get("/join/abc_123").body<String>().contains("<a href=\"/ca.crt\">"))
+        }
+        // A server without one (its Keycloak has a certificate from elsewhere) says nothing of it.
+        serverTest {
+            assertEquals(HttpStatusCode.NotFound, client.get("/ca.crt").status)
+            assertFalse(client.get("/join/abc_123").body<String>().contains("/ca.crt"))
+        }
     }
 
     @Test

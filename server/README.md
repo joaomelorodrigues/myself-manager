@@ -8,6 +8,7 @@ The server that keeps every module's data and lets people share it. Phones reach
 | `keycloak` | Sign-in (OpenID Connect): accounts, passwords, 2-step verification. The realm `myself` comes from `keycloak/myself-realm.json` |
 | `db` | PostgreSQL 18: the api's database and Keycloak's, each with its own user |
 | `backup` | Once a day, a dump of both databases to `BACKUP_DIR`, kept for `KEEP_DAYS` |
+| `certs` | Keycloak's certificate, from a CA of the stack's own ([Keycloak on HTTPS](#keycloak-on-https)) |
 
 ## How it works
 
@@ -48,6 +49,7 @@ The server that keeps every module's data and lets people share it. Phones reach
   - Anyone who reaches Keycloak may register. Only the VPN reaches it, and an account without an invite sees nothing.
   - Each person can add 2-step verification (an authenticator app) in their account page, `AUTH_URL/realms/myself/account`.
   - The api takes tokens signed by the realm's keys, issued by `AUTH_URL/realms/myself`, for the audience `myself-server`.
+  - Keycloak is on HTTPS, with a certificate from the stack's own CA. Each phone and computer installs that CA once ([Keycloak on HTTPS](#keycloak-on-https)).
 
 ## The MCP
 
@@ -79,7 +81,12 @@ claude mcp add --transport http --client-id myself-mcp --callback-port 33418 mys
 
 Then, in Claude Code, `/mcp`, **myself**, **Authenticate**. Keycloak opens in the browser.
 
-Recent versions of Claude Code send sign-in credentials only to a token endpoint on HTTPS (or `localhost`). On the NAS, Keycloak is on HTTPS ([Keycloak on HTTPS](#keycloak-on-https)). With Keycloak on plain HTTP elsewhere, start Claude Code with `MCP_SDK_GENERATION=v1`.
+Claude Code sends sign-in credentials only to a token endpoint on HTTPS, so it must trust the stack's CA. Get the CA and tell Claude Code where it is (Node reads it at start, so put the line in `~/.zshrc`):
+
+```bash
+curl -o ~/.myself-ca.crt http://<NAS>:4010/ca.crt
+export NODE_EXTRA_CA_CERTS=~/.myself-ca.crt
+```
 
 ## On the Mac
 
@@ -93,11 +100,11 @@ docker build -t myself-keycloak:latest server/keycloak
 cp server/env.example server/.env         # then set the passwords (letters and digits, 16 or more)
 docker compose -f server/docker-compose.yml --env-file server/.env up -d --wait
 curl http://127.0.0.1:4010/health          # the api
-open http://127.0.0.1:4011/admin           # Keycloak's console (KEYCLOAK_ADMIN)
+curl --cacert server/data/certs/public/ca.crt https://127.0.0.1:4011/realms/myself   # Keycloak, on HTTPS
 docker compose -f server/docker-compose.yml --env-file server/.env down
 ```
 
-The data stays in `server/data/`, which is not in git.
+The data stays in `server/data/`, which is not in git. Keycloak's console is at `https://127.0.0.1:4011/admin` (`KEYCLOAK_ADMIN`). The browser warns about the certificate there unless the Mac trusts `server/data/certs/public/ca.crt`.
 
 ## On the NAS
 
@@ -106,7 +113,8 @@ Portainer runs the stack `myself-server`, and `server/deploy-portainer.sh` build
 | Variable | What to set |
 | --- | --- |
 | `PUBLIC_URL` | The NAS's address as phones on the VPN see it, with `API_PORT`. Example: `http://10.8.0.1:4010`. |
-| `AUTH_URL` | Keycloak's name on HTTPS, through the reverse proxy ([Keycloak on HTTPS](#keycloak-on-https)). Example: `https://auth.<domain>:41443`. The tokens' issuer is built from it, so changing it later signs every phone out. |
+| `AUTH_URL` | Keycloak on HTTPS, at the same address, with `AUTH_PORT`. Example: `https://10.8.0.1:4011`. The tokens' issuer is built from it, so changing it later signs every phone out. |
+| `CERT_NAMES` | Optional: more addresses Keycloak's certificate is for, space-separated (for example the NAS on the home LAN). Only private addresses. |
 | `DATA_DIR` | Outside the shared folders. Example: `/volume1/docker/myself-server`. |
 | `MEDIA_DIR`, `EXPORT_DIR`, `BACKUP_DIR` | With the Myself files. Example: `/volume1/joao-personal/Myself/Media`, `…/Export` and `…/Backups`. Never `/homes`. |
 | `APP_UID`, `APP_GID` | A user who may write those three folders. |
@@ -122,34 +130,33 @@ The Portainer token comes from `$PORTAINER_TOKEN` or `~/.portainer-token`. The V
 
 ### Keycloak on HTTPS
 
-The phones' browser and Claude Code sign in at Keycloak, so it has a real certificate. It stays reachable only through the VPN, because its name points to the NAS's VPN address. The certificate comes from Let's Encrypt through the reverse proxy on the NAS (Nginx Proxy Manager, `cyango-reverse-proxy`, HTTPS on port 41443).
+Phones and Claude Code sign in at Keycloak, so it is on HTTPS, straight over the VPN: no domain, no DNS, no proxy. A public certificate authority can't vouch for a private address such as `10.8.0.1`, so the stack has a CA of its own:
 
-1. **DNS.** At the domain's DNS provider, add an `A` record for the name (for example `auth.<domain>`) pointing to `10.8.0.1`, the NAS on the VPN.
-2. **Certificate.** In Nginx Proxy Manager, go to **SSL Certificates**, then **Add SSL Certificate**, then **Let's Encrypt**.
-   - Enter the name and turn on **Use a DNS Challenge**.
-   - Choose the DNS provider and paste its API token.
-   - An HTTP challenge can't work here: Let's Encrypt can't reach a VPN address.
-3. **Proxy host.** Go to **Hosts**, then **Proxy Hosts**, then **Add Proxy Host**.
-   - Enter the name, scheme `http`, the NAS's address as forward host (`10.8.0.1` works) and port `AUTH_PORT` (4011).
-   - In **SSL**, choose that certificate and turn on **Force SSL** and **HTTP/2 Support**.
-   - In **Advanced**, add the following. Keycloak's headers are larger than nginx's default buffers, and without these lines nginx answers 502:
+- **The certificates.**
+  - The first time the stack starts, the `certs` service makes the CA and a certificate for `AUTH_URL`'s host (plus `CERT_NAMES`, `127.0.0.1` and `localhost`). They are in `DATA_DIR/certs`.
+  - It makes Keycloak's certificate again when it has less than 60 days left (it lasts 825), or when the addresses change. Keycloak reads it again every hour.
+  - The CA lasts 20 years. Its key never leaves `DATA_DIR/certs`, and only root reads it.
+- **The CA's limits.** The CA can only sign for private addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`) and `localhost`. A phone that trusts it trusts nothing else because of it.
+- **Getting it.** The api serves the CA's certificate at `PUBLIC_URL/ca.crt`. The invite's page links to it.
 
-     ```nginx
-     proxy_buffer_size 128k;
-     proxy_buffers 4 256k;
-     proxy_busy_buffers_size 256k;
-     ```
-4. **The setting.** Set `AUTH_URL=https://auth.<domain>:41443` in `server/.env.production`, then deploy. With the VPN on, check it:
+Each phone and computer installs the CA once, with the VPN on:
 
-   ```bash
-   curl -s https://auth.<domain>:41443/realms/myself/.well-known/openid-configuration | jq -r .issuer
-   ```
+| Where | How |
+| --- | --- |
+| Android | Open `http://10.8.0.1:4010/ca.crt` in Chrome to download it. Then go to **Settings → Security and privacy → More security settings → Install from device storage → CA certificate** and choose `myself-ca.crt`. Myself trusts the CAs installed this way. |
+| iPhone | Open `http://10.8.0.1:4010/ca.crt` in Safari and allow the profile. Install it in **Settings → Profile Downloaded**. Then turn it on in **Settings → General → About → Certificate Trust Settings**. |
+| Mac (Claude Code) | `NODE_EXTRA_CA_CERTS`, as in [The MCP](#the-mcp). |
 
-   It should print `https://auth.<domain>:41443/realms/myself`.
+To check it, with the VPN on:
 
-- Keycloak takes `X-Forwarded-For` and `X-Forwarded-Proto` from the proxy (`KC_PROXY_HEADERS`). The api still reads the keys straight from Keycloak, inside the stack.
-- The api itself can stay on plain HTTP over the VPN: the VPN encrypts it.
-- A router or DNS filter that refuses public names pointing to private addresses ("DNS rebinding protection") stops the name resolving. If that happens, allow the name there, or use a public DNS server on the phones.
+```bash
+curl -s --cacert ~/.myself-ca.crt https://10.8.0.1:4011/realms/myself/.well-known/openid-configuration | jq -r .issuer
+```
+
+It should print `https://10.8.0.1:4011/realms/myself`.
+
+- **The api.** It stays on plain HTTP over the VPN, which encrypts it already. It reads Keycloak's keys inside the stack, also over HTTP.
+- **A new CA.** Deleting `DATA_DIR/certs` makes a new CA on the next start. Every phone and computer must then install it again.
 
 ## Backups
 
@@ -182,6 +189,7 @@ The tests need Docker. They run on a real PostgreSQL through Testcontainers, wit
 | `Media.kt` | The files (`MediaStore`; a folder for now) |
 | `Export.kt` | The daily JSON copy |
 | `JoinPage.kt` | The invite's page |
+| `db/certs.sh` | The stack's CA and Keycloak's certificate (the `certs` service) |
 | `resources/db/migration/` | The database's schema (Flyway) |
 
 What the app and the server send each other is in `:sharelink`, which both use.

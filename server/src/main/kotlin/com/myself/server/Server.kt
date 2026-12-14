@@ -10,6 +10,7 @@ import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.PushRequest
 import com.myself.app.sharelink.RoleChange
 import com.myself.app.sharelink.SpaceUpdate
+import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -100,7 +101,17 @@ fun Application.myselfServer(services: Services) {
             call.respond(AuthConfig(config.oidcIssuer, config.oidcClientId, config.oidcScopes))
         }
         get("/join/{code}") {
-            call.respondText(joinPage(config.publicUrl, call.parameters["code"].orEmpty()), ContentType.Text.Html)
+            val certificate = config.caCert?.let { java.nio.file.Files.isRegularFile(it) } == true
+            call.respondText(joinPage(config.publicUrl, call.parameters["code"].orEmpty(), certificate), ContentType.Text.Html)
+        }
+        // The stack's own CA, for a phone or a computer to trust Keycloak on the VPN: public, like any CA's certificate.
+        get("/ca.crt") {
+            val file = config.caCert?.toFile()?.takeIf { it.isFile } ?: notFound("This server has no certificate of its own.")
+            call.response.header(
+                HttpHeaders.ContentDisposition,
+                ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, "myself-ca.crt").toString(),
+            )
+            call.respond(LocalFileContent(file, ContentType("application", "x-x509-ca-cert")))
         }
         mcpPublic(config)
 

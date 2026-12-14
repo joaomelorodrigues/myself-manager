@@ -49,6 +49,7 @@ What File Station needs, found by trial:
 The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
 
 - **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
+- **HTTPS over the VPN:** Keycloak has a certificate from the server's own CA, with no domain. Each phone installs the CA once, from `http://<NAS>:4010/ca.crt`. The invite's page links to it too.
 - **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
 - **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
@@ -80,9 +81,10 @@ The phone and the watch talk through the Wearable Data Layer:
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. Open Myself. The first run asks for your profile and your modules. Then, in a module's settings, set its server and **Sign in**.
-4. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
-5. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
+3. With the VPN on, install the server's certificate: open `http://<NAS>:4010/ca.crt` in Chrome, then install it in Android's settings as a CA certificate ([how](server/README.md#keycloak-on-https)). Signing in needs it.
+4. Open Myself. The first run asks for your profile and your modules. Then, in a module's settings, set its server and **Sign in**.
+5. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
+6. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
 
 Keep the same signing key for every update. A new key means uninstalling, which deletes whatever is still waiting on the phone.
 

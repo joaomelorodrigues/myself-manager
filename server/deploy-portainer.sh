@@ -41,8 +41,8 @@ done
 for dir in DATA_DIR MEDIA_DIR EXPORT_DIR BACKUP_DIR; do
   [[ "${!dir}" == /* && "${!dir}" != */homes/* ]] || { echo "${dir} must be an absolute path on the NAS, outside /homes" >&2; exit 1; }
 done
-# The tokens' issuer is AUTH_URL: moving it to HTTPS later signs every phone out.
-[[ "$AUTH_URL" == https://* ]] || echo "Warning: AUTH_URL is not HTTPS. Claude Code can't sign in to the MCP; see \"Keycloak on HTTPS\" in server/README.md." >&2
+# Keycloak answers only on HTTPS, with the stack's own certificate (the certs service).
+[[ "$AUTH_URL" == https://* ]] || { echo "AUTH_URL must be https:// (Keycloak serves HTTPS with the stack's own certificate): see \"Keycloak on HTTPS\" in server/README.md" >&2; exit 1; }
 
 if [[ -z "${PORTAINER_TOKEN:-}" && -r "$HOME/.portainer-token" ]]; then
   PORTAINER_TOKEN="$(<"$HOME/.portainer-token")"
@@ -93,7 +93,7 @@ pack() { # tar name, folder, entries…
   COPYFILE_DISABLE=1 tar -C "$dir" -czf "$TMP/$name.tar.gz" "${TAR_NO_META[@]}" --exclude=.DS_Store "$@"
 }
 pack api "$SERVER_DIR" Dockerfile build/install/myself-server
-pack db "$SERVER_DIR/db" Dockerfile init.sh backup.sh
+pack db "$SERVER_DIR/db" Dockerfile init.sh backup.sh certs.sh
 pack keycloak "$SERVER_DIR/keycloak" Dockerfile myself-realm.json
 
 build() { # tar name, image

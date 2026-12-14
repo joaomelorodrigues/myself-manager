@@ -31,6 +31,8 @@ data class Config(
     /** When the copy is made, in [zone]. */
     val exportAt: LocalTime,
     val zone: ZoneId,
+    /** The certificate of the CA that signed Keycloak's (on the VPN, without a domain), served at `/ca.crt`; null for none. */
+    val caCert: Path? = null,
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): Config {
@@ -53,6 +55,7 @@ data class Config(
                 exportDir = env["EXPORT_DIR"]?.takeIf { it.isNotBlank() }?.let(Path::of),
                 exportAt = LocalTime.parse(opt("EXPORT_AT", "03:30")),
                 zone = ZoneId.of(opt("TZ", "Europe/Lisbon")),
+                caCert = env["CA_CERT"]?.takeIf { it.isNotBlank() }?.let(Path::of),
             )
         }
     }
