@@ -1,6 +1,7 @@
 package com.myself.app.lists
 
 import android.os.Looper
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -14,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.fail
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,10 +38,15 @@ class ListsFlowTest {
     /** The page answers only once a test has looked at the item without it. */
     private val pageMayAnswer = CompletableDeferred<Unit>()
 
+    private val models = ViewModelStore()
+
     @Before
     fun setUp() {
         (app.filesPath / "lists").deleteRecursively()
     }
+
+    @After
+    fun tearDown() = models.clear()
 
     private fun model(): ListsViewModel {
         val sources = Sources(
@@ -51,7 +58,7 @@ class ListsFlowTest {
             ) { expectSuccess = false },
         )
         var next = 0
-        return ListsViewModel(app, sources, today = { "2026-12-01" }, newId = { "id${next++}" }).also { model ->
+        return models.listsModel { ListsViewModel(app, sources, today = { "2026-12-01" }, newId = { "id${next++}" }) }.also { model ->
             model.createList("Films", ListKind.FILMS, color = 0)
             model.open(model.ui.value.lists.single().id)
         }

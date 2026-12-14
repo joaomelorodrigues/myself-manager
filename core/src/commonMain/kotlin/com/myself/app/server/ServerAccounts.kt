@@ -176,9 +176,13 @@ object ServerWiring {
     var http: (address: String, trustSelfSigned: Boolean) -> HttpClient = appHttp
     var accounts: (PlatformContext) -> ServerAccounts = appAccounts
 
+    /** A save syncs a moment later by itself ([ServerSyncs.saved]); a test that syncs when it says turns it off. */
+    var syncAfterSaves: Boolean = true
+
     /** Back to the app's own. */
     fun reset() {
         http = appHttp
         accounts = appAccounts
+        syncAfterSaves = true
     }
 }

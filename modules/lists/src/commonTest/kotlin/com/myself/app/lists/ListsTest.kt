@@ -521,7 +521,9 @@ class ListsTest {
         assertEquals(ListsFile(), store.read())
         val data = ListsFile(listOf(films), listOf(Item("1", "f", "Dune", status = STATE_DONE, rating = 5, record = SiteRecord(SOURCE_WIKIPEDIA, "pt:1", year = 2021))))
         store.write(data)
-        assertEquals(data, ListsStore(root).read())
+        // Read back with its place in the list, which an older file has none of.
+        assertEquals(data.ranked(), ListsStore(root).read())
+        assertEquals(1.0, ListsStore(root).read().items.single().pos)
     }
 
     @Test

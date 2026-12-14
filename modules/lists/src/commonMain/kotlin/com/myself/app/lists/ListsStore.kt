@@ -19,7 +19,11 @@ import kotlinx.serialization.json.Json
 import okio.Path
 import kotlin.time.Instant
 
-/** Lists and items in filesDir (`lists/lists.json`), kept the same on the NAS by [ListsNas]. */
+/**
+ * Lists and items in filesDir (`lists/lists.json`): the person's own and those shared with them,
+ * kept the same as the Myself Server's by [ListsServer]. The page and a sync both change it, each
+ * through [update], one at a time.
+ */
 class ListsStore(root: Path) {
     init {
         migrateLegacyFiles(root)
@@ -28,17 +32,29 @@ class ListsStore(root: Path) {
     private val folder = root / "lists"
     private val file = folder / "lists.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val lock = SynchronizedObject()
 
-    fun read(): ListsFile = synchronized(lock) {
-        if (!file.isFile) return@synchronized ListsFile()
-        runCatching { json.decodeFromString<ListsFile>(file.readText()).inEnglish() }.getOrDefault(ListsFile())
-    }
+    /** The file, its items in their order with a place each ([ranked]; an older file has none yet). */
+    fun read(): ListsFile = synchronized(lock) { load() }
 
     /** When it last changed; null when there is none. */
     fun changedAt(): Instant? = file.lastModified().takeIf { file.isFile && it > 0 }?.let(Instant::fromEpochMilliseconds)
 
-    fun write(data: ListsFile): Unit = synchronized(lock) {
+    fun write(data: ListsFile): Unit = synchronized(lock) { save(data) }
+
+    /** [change] made to the file as it is now, with nothing else writing it meanwhile; what it is after. */
+    fun update(change: (ListsFile) -> ListsFile): ListsFile = synchronized(lock) {
+        val before = load()
+        val after = change(before)
+        if (after != before) save(after)
+        after
+    }
+
+    private fun load(): ListsFile {
+        if (!file.isFile) return ListsFile()
+        return runCatching { json.decodeFromString<ListsFile>(file.readText()).inEnglish().ranked() }.getOrDefault(ListsFile())
+    }
+
+    private fun save(data: ListsFile) {
         folder.mkdirs()
         val text = json.encodeToString(data)
         val tmp = folder / (file.name + ".tmp")
@@ -47,6 +63,11 @@ class ListsStore(root: Path) {
             file.writeText(text)
             tmp.delete()
         }
+    }
+
+    private companion object {
+        // One for every store: the page's and a sync's are different objects on the same file.
+        val lock = SynchronizedObject()
     }
 }
 

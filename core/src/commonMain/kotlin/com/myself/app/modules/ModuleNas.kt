@@ -100,6 +100,19 @@ suspend fun <T> withModuleNas(
     block: suspend (NasUploadSession) -> T,
 ): T? {
     if (!context.keepsNasCopy(module)) return null
+    return openModuleNas(context, module, folder, block)
+}
+
+/**
+ * [withModuleNas] for a module that may have left the NAS (its last copy there taken once,
+ * [com.myself.app.migration.NasToServer]): null only when its NAS is not set up.
+ */
+internal suspend fun <T> openModuleNas(
+    context: PlatformContext,
+    module: AppModule,
+    folder: String?,
+    block: suspend (NasUploadSession) -> T,
+): T? {
     val repository = SettingsRepository(context, module.id)
     val settings = repository.get()
     val problems = context.nasProblems()

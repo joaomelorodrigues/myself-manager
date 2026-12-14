@@ -10,8 +10,9 @@ const val LISTS_FOLDER = "Lists"
 const val LISTS_NAS_FILE = "lists.json"
 
 /**
- * Lists on the NAS: its whole file, kept the same on both sides. A change on the phone goes up;
- * one made on the NAS (by hand, or by an assistant) comes down ([NasJsonFile]).
+ * Lists' file on the NAS, from before the Myself Server: its last copy there is taken once
+ * ([com.myself.app.migration.NasToServer]), then it stays as an archive. What it brings replaces
+ * only the person's own lists ([withOwn]).
  */
 val ListsNas = NasJsonFile(
     module = { ListsModule },
@@ -19,7 +20,7 @@ val ListsNas = NasJsonFile(
     name = LISTS_NAS_FILE,
     serializer = ListsFile.serializer(),
     read = { ListsStore(it.filesPath).read() },
-    write = { context, data -> ListsStore(context.filesPath).write(data) },
+    write = { context, data -> ListsStore(context.filesPath).update { it.withOwn(data) } },
     changedAt = { ListsStore(it.filesPath).changedAt() },
     isEmpty = { it.lists.isEmpty() && it.items.isEmpty() },
     describe = { file ->

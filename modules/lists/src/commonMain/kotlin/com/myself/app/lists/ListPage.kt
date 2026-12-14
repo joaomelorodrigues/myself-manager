@@ -66,8 +66,10 @@ import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_close
 import com.myself.app.resources.ic_delete
 import com.myself.app.resources.ic_edit
+import com.myself.app.resources.ic_group
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_search
+import com.myself.app.server.SharedBadge
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
@@ -116,17 +118,35 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(list.name, color = TextPrimary, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(listSummary(list, state.items), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (list.shared) SharedBadge(list.role, Modifier.padding(top = 4.dp))
             }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(Res.drawable.ic_more), contentDescription = "List options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    AppMenuItem("Edit list", icon = Res.drawable.ic_edit, detail = "Name and colour", onClick = {
-                        menu = false
-                        editing = true
-                    })
-                    if (kind != null) {
+                    AppMenuItem(
+                        if (list.shared) "Shared with…" else "Share…",
+                        icon = Res.drawable.ic_group,
+                        detail = when {
+                            state.sharing -> "Sharing it…"
+                            list.shared -> "People and invites"
+                            else -> "Invite someone to it"
+                        },
+                        enabled = !state.sharing,
+                        onClick = {
+                            menu = false
+                            on.share(list.id)
+                        },
+                    )
+                    if (list.canEdit) {
+                        AppMenuDivider()
+                        AppMenuItem("Edit list", icon = Res.drawable.ic_edit, detail = "Name and colour", onClick = {
+                            menu = false
+                            editing = true
+                        })
+                    }
+                    if (kind != null && list.canEdit) {
                         AppMenuDivider()
                         SORTS.forEach { (key, label) ->
                             val current = (list.sort ?: "recent") == key
@@ -141,25 +161,30 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
                             )
                         }
                     }
-                    AppMenuDivider()
-                    AppMenuItem("Delete list", icon = Res.drawable.ic_delete, destructive = true, onClick = {
-                        menu = false
-                        deleting = true
-                    })
+                    // A shared list goes by leaving it, or by no longer sharing it (its share page).
+                    if (!list.shared) {
+                        AppMenuDivider()
+                        AppMenuItem("Delete list", icon = Res.drawable.ic_delete, destructive = true, onClick = {
+                            menu = false
+                            deleting = true
+                        })
+                    }
                 }
             }
             CloseButton(onClick = onBack)
         }
-        AddField(
-            query = state.searchUi.query,
-            hint = kind?.hint ?: "Add an item or paste a link",
-            simple = kind == null,
-            loading = state.searchUi.loading,
-            onChange = on::search,
-            onAdd = on::addText,
-            onClear = on::clearSearch,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        if (list.canEdit) {
+            AddField(
+                query = state.searchUi.query,
+                hint = kind?.hint ?: "Add an item or paste a link",
+                simple = kind == null,
+                loading = state.searchUi.loading,
+                onChange = on::search,
+                onAdd = on::addText,
+                onClear = on::clearSearch,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 state.searchUi.query.isNotBlank() && (kind != null || isLink(state.searchUi.query)) -> SearchResults(state, list, on)
@@ -562,7 +587,9 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
         return
     }
     val toggle = { item: Item ->
-        if (!item.done) kept.add(item.id) else kept.remove(item.id)
+        if (list.canEdit) {
+            if (!item.done) kept.add(item.id) else kept.remove(item.id)
+        }
         on.toggle(item.id)
     }
     LazyColumn(
@@ -570,6 +597,17 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
         contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
     ) {
         item(key = "open-items") {
+            if (!list.canEdit) {
+                // Only to see: in its order, nothing to drag.
+                Column(Modifier.animateItem()) {
+                    open.forEachIndexed { index, item ->
+                        GroupSlice(index, open.size) {
+                            SimpleRow(item, swatchColor(list.color), false, onOpen = { on.openItem(item.id) }, onToggle = { toggle(item) })
+                        }
+                    }
+                }
+                return@item
+            }
             ReorderableColumn(
                 items = open,
                 key = { it.id },

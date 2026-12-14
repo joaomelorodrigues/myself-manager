@@ -107,6 +107,8 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
     val tint = swatchColor(list.color)
     val fetching = item.id in state.fetching
     val context = LocalPlatformContext.current
+    // Shared with the person to see only: no menu, and nothing to change.
+    val canEdit = list.canEdit
     if (state.recordFor == item.id) {
         RecordSearch(state, item, list, on)
         return
@@ -125,7 +127,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                 modifier = Modifier.weight(1f).padding(start = 4.dp),
             )
             if (fetching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = TextSecondary)
-            Box {
+            if (canEdit) Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                     Icon(painterResource(Res.drawable.ic_more), contentDescription = "Item options", tint = TextPrimary)
                 }
@@ -142,7 +144,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                             on.findRecord(item.id)
                         })
                     }
-                    AppMenuItem("Move to another list", icon = Res.drawable.ic_layers, enabled = state.lists.size > 1, onClick = {
+                    AppMenuItem("Move to another list", icon = Res.drawable.ic_layers, enabled = state.lists.count { it.canEdit } > 1, onClick = {
                         menu = false
                         moving = true
                     })
@@ -192,6 +194,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                 on.note(item.id, it)
             },
             label = { Text("Notes") },
+            readOnly = !canEdit,
             placeholder = { Text(if (kind != null) "What you thought, who you watched it with…" else "Quantity, brand, where to buy…") },
             minLines = 2,
             shape = RoundedCornerShape(20.dp),
@@ -199,7 +202,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
             modifier = Modifier.fillMaxWidth().testTag("item-notes"),
         )
         record?.synopsis?.let { Synopsis(it) }
-        if (kind != null && record == null) {
+        if (kind != null && record == null && canEdit) {
             Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("No details", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
@@ -225,7 +228,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
         )
     }
     if (moving) {
-        MoveDialog(state.lists.filterNot { it.id == list.id }, onDismiss = { moving = false }) { target ->
+        MoveDialog(state.lists.filter { it.id != list.id && it.canEdit }, onDismiss = { moving = false }) { target ->
             moving = false
             on.moveItem(item.id, target)
         }
@@ -262,17 +265,26 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PlainField(
-                value = title,
-                onValueChange = {
-                    title = it
-                    on.rename(item.id, it)
-                },
-                placeholder = "Name",
-                style = MaterialTheme.typography.headlineSmall,
-                color = if (item.done) TextSecondary else TextPrimary,
-                modifier = Modifier.fillMaxWidth().testTag("item-name"),
-            )
+            if (list.canEdit) {
+                PlainField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        on.rename(item.id, it)
+                    },
+                    placeholder = "Name",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (item.done) TextSecondary else TextPrimary,
+                    modifier = Modifier.fillMaxWidth().testTag("item-name"),
+                )
+            } else {
+                Text(
+                    item.title.ifBlank { "Untitled" },
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (item.done) TextSecondary else TextPrimary,
+                    modifier = Modifier.fillMaxWidth().testTag("item-name"),
+                )
+            }
             record?.originalTitle?.let { Text(it, color = TextTertiary, style = MaterialTheme.typography.bodySmall) }
             val line = listOfNotNull(record?.year?.toString(), record?.subtitle).joinToString(" · ")
             if (line.isNotEmpty()) Text(line, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)

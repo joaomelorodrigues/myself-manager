@@ -58,6 +58,12 @@ interface ModuleSharing {
 
     /** The module's page opens on [spaceId], just joined. */
     fun open(spaceId: String) {}
+
+    /**
+     * What [spaceId] is called on the phone now (a list renamed), when it differs from its title on
+     * the server: an owner's sync renames it there, for the invites and the share page.
+     */
+    fun title(context: PlatformContext, spaceId: String): String? = null
 }
 
 /**
@@ -88,6 +94,12 @@ fun PlatformContext.knownPersonalSpace(module: AppModule): String? {
 }
 
 private const val SPACES_FILE = "server_spaces"
+
+/** Where [module] keeps what the phone and the server last agreed on, a file per space. */
+internal fun PlatformContext.spaceStates(module: AppModule) = FileSpaceStates(systemFileSystem, filesPath / "server" / module.id)
+
+/** [spaceId] is no longer [module]'s on this phone (left, or no longer shared): what it agreed on goes. */
+fun PlatformContext.forgetSpace(module: AppModule, spaceId: String) = spaceStates(module).remove(spaceId)
 
 /** [module]'s client for its server, signed in; null when it has no server or no one is signed in there. */
 fun PlatformContext.serverClient(module: AppModule): ServerClient? {
@@ -160,6 +172,8 @@ class DocumentServer(
     override val sharing: ModuleSharing? = null,
     /** Whether the phone changed something since the last sync, so leaving the app needn't sync when it didn't. */
     private val changed: (PlatformContext) -> Boolean = { true },
+    /** Runs before each sync (a module coming from the NAS takes its last copy there first). */
+    private val before: suspend (PlatformContext) -> Unit = {},
 ) : ModuleServer {
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? =
         if (backfillDays != null) null else syncNow(context)
@@ -174,17 +188,21 @@ class DocumentServer(
     /** One sync now, of the person's own space and of each shared one; null when nothing changed or it has no server. */
     suspend fun syncNow(context: PlatformContext): SyncOutcome? {
         val module = module()
+        before(context)
         val result = withModuleServer(context, module) { session ->
-            val engine = EntrySync(FileSpaceStates(systemFileSystem, context.filesPath / "server" / module.id))
+            val engine = EntrySync(context.spaceStates(module))
             var total = EntrySyncResult(0, 0)
             fun add(one: EntrySyncResult) {
                 total = EntrySyncResult(total.sent + one.sent, total.taken + one.taken)
             }
-            add(engine.sync(session.client, session.personalSpace(module.id), personal(context), canEdit = true))
+            val own = session.personalSpace(module.id)
+            add(engine.sync(session.client, own, personal(context), canEdit = true))
             sharing?.let { shares ->
                 val spaces = session.client.spaces(module.id).filter { it.kind == shares.kind && it.kind != KIND_PERSONAL }
                 for (space in spaces) {
                     val one = try {
+                        shares.title(context, space.id)?.takeIf { space.role.canManage && it.isNotBlank() && it != space.title }
+                            ?.let { session.client.renameSpace(space.id, it) }
                         engine.sync(session.client, space.id, shares.source(context, space), space.role.canEdit)
                     } catch (e: ServerRefused) {
                         // Gone between the list and its sync: as if it weren't listed.
@@ -194,11 +212,14 @@ class DocumentServer(
                     add(one)
                 }
                 val listed = spaces.map { it.id }.toSet()
-                (shares.kept(context) - listed).forEach { gone ->
-                    engine.forget(gone)
-                    shares.gone(context, gone)
+                val gone = shares.kept(context) - listed
+                gone.forEach { spaceId ->
+                    engine.forget(spaceId)
+                    shares.gone(context, spaceId)
                     total = EntrySyncResult(total.sent, total.taken + 1)
                 }
+                // What the module kept of them as the person's own (an owner's list) goes to their space now.
+                if (gone.isNotEmpty()) add(engine.sync(session.client, own, personal(context), canEdit = true))
             }
             total
         } ?: return null

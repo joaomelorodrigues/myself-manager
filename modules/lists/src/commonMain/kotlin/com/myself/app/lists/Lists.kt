@@ -2,6 +2,7 @@ package com.myself.app.lists
 
 import com.myself.app.platform.stripAccents
 import com.myself.app.migration.LegacyListFields
+import com.myself.app.sharelink.Role
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
@@ -28,7 +29,20 @@ data class UserList(
     /** A [SORTS] key. Null: the most recently added first. */
     val sort: String? = null,
     val createdOn: String = "",
+    /**
+     * The space it is shared in, on the Myself Server; null for the person's own. Kept only on the
+     * phone, like [role]: the server knows where its entries are.
+     */
+    val spaceId: String? = null,
+    /** What the person may do in it when it is shared; null for their own. */
+    val role: Role? = null,
 )
+
+/** It is shared with others (or by the person). */
+val UserList.shared: Boolean get() = spaceId != null
+
+/** The person may change it and its items: theirs, or shared with them as an editor or owner. */
+val UserList.canEdit: Boolean get() = role?.canEdit ?: true
 
 /** What a public site says about an item. Every field but [source] may be missing. */
 @Serializable
@@ -74,9 +88,17 @@ data class Item(
     val doneOn: String? = null,
     @JsonNames(LegacyListFields.RECORD)
     val record: SiteRecord? = null,
+    /**
+     * Its place in its list: the items are in this order ([ranked]). A drag changes only the dragged
+     * item's, so two people reordering different items of a shared list keep both. Null in older files.
+     */
+    val pos: Double? = null,
 )
 
-/** `lists/lists.json`, and `lists` in the backup. Items are kept in the order they were added, or dragged to. */
+/**
+ * `lists/lists.json`, and `lists` in the backup: the person's own lists and those shared with them.
+ * Items are kept in the order they were added, or dragged to ([Item.pos]).
+ */
 @Serializable
 data class ListsFile(
     val lists: List<UserList> = emptyList(),

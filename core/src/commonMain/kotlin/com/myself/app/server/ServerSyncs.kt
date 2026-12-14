@@ -65,6 +65,7 @@ object ServerSyncs {
 
     /** [moduleId] saved something on the phone: it syncs once the saving stops for a moment. */
     fun saved(context: PlatformContext, moduleId: String) {
+        if (!ServerWiring.syncAfterSaves) return
         val app = context.appContext
         val module = modules(app).firstOrNull { it.id == moduleId } ?: return
         scope.launch {

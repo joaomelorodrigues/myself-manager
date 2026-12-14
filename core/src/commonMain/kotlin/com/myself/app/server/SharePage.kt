@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -67,11 +68,18 @@ import kotlin.coroutines.cancellation.CancellationException
  * how: each person and their role, an invite (a link to send and its QR code), the people the
  * person already shares something with, and the way out: Leave, or Stop sharing for an owner.
  * An owner taps someone to change their role or remove them. [onLeft] runs once the person is out
- * of it ([stopped]: it is gone for everyone), for the module to keep or drop its copy.
+ * of it ([stopped]: it is gone for everyone), for the module to keep or drop its copy; with
+ * [copyLabel] ("Keep a copy of the list"), leaving asks whether to keep one ([keepCopy]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SharePage(module: AppModule, spaceId: String, onClose: () -> Unit, onLeft: (stopped: Boolean) -> Unit) {
+fun SharePage(
+    module: AppModule,
+    spaceId: String,
+    onClose: () -> Unit,
+    onLeft: (stopped: Boolean, keepCopy: Boolean) -> Unit,
+    copyLabel: String? = null,
+) {
     val context = LocalPlatformContext.current
     val client = remember(module.id) { context.serverClient(module) }
     val noun = module.server?.sharing?.noun ?: "space"
@@ -86,6 +94,7 @@ fun SharePage(module: AppModule, spaceId: String, onClose: () -> Unit, onLeft: (
     var busy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Member?>(null) }
     var leaving by remember { mutableStateOf(false) }
+    var keepCopy by rememberSaveable { mutableStateOf(true) }
     var stopping by remember { mutableStateOf(false) }
 
     /** Runs [block] against the server, showing what went wrong in plain words. */
@@ -203,12 +212,12 @@ fun SharePage(module: AppModule, spaceId: String, onClose: () -> Unit, onLeft: (
         if (mine != null) {
             val canLeave = mine != Role.OWNER || owners > 1
             if (canLeave) {
-                OutlinedButton(onClick = { leaving = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { leaving = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("share-leave")) {
                     Text("Leave this $noun")
                 }
             }
             if (mine.canManage) {
-                OutlinedButton(onClick = { stopping = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                OutlinedButton(onClick = { stopping = true }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("share-stop")) {
                     Text("Stop sharing", color = MaterialTheme.colorScheme.error)
                 }
             }
@@ -234,18 +243,33 @@ fun SharePage(module: AppModule, spaceId: String, onClose: () -> Unit, onLeft: (
     if (leaving) {
         Confirm(
             title = "Leave ‘${space?.title ?: ""}’?",
-            body = "It goes from this phone. Someone has to invite you again to come back.",
+            body = if (copyLabel != null && keepCopy) {
+                "A copy of your own stays on this phone. Someone has to invite you again to come back."
+            } else {
+                "It goes from this phone. Someone has to invite you again to come back."
+            },
             action = "Leave",
             onConfirm = {
                 leaving = false
                 act {
                     val me = members.first { it.you }
                     client!!.removeMember(spaceId, me.userId)
-                    onLeft(false)
+                    context.forgetSpace(module, spaceId)
+                    onLeft(false, copyLabel != null && keepCopy)
                 }
             },
             onDismiss = { leaving = false },
-        )
+        ) {
+            if (copyLabel != null) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { keepCopy = !keepCopy }.testTag("share-keep-copy"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = keepCopy, onCheckedChange = { keepCopy = it })
+                    Text(copyLabel)
+                }
+            }
+        }
     }
     if (stopping) {
         Confirm(
@@ -256,7 +280,8 @@ fun SharePage(module: AppModule, spaceId: String, onClose: () -> Unit, onLeft: (
                 stopping = false
                 act {
                     client!!.deleteSpace(spaceId)
-                    onLeft(true)
+                    context.forgetSpace(module, spaceId)
+                    onLeft(true, true)
                 }
             },
             onDismiss = { stopping = false },
@@ -361,13 +386,25 @@ private fun MemberDialog(member: Member, canDemote: Boolean, onRole: (Role) -> U
 }
 
 @Composable
-private fun Confirm(title: String, body: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun Confirm(
+    title: String,
+    body: String,
+    action: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    more: @Composable () -> Unit = {},
+) {
     DismissDialog(
         onDismiss = onDismiss,
         title = title,
-        confirm = { Button(onClick = onConfirm) { Text(action) } },
+        confirm = { Button(onClick = onConfirm, modifier = Modifier.testTag("share-confirm")) { Text(action) } },
         dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) { Text(body) }
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(body)
+            more()
+        }
+    }
 }
 
 /**

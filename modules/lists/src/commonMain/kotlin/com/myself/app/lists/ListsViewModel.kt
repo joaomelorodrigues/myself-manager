@@ -9,6 +9,11 @@ import com.myself.app.platform.plainHttpClient
 import com.myself.app.platform.randomUuid
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.ModuleData
+import com.myself.app.server.ServerException
+import com.myself.app.server.ServerSyncs
+import com.myself.app.server.serverClient
+import com.myself.app.sharelink.NewSpace
+import com.myself.app.sharelink.Role
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -30,6 +35,11 @@ sealed interface ListsPage {
 
     data class OpenItem(val id: String) : ListsPage {
         override val key get() = "item-$id"
+    }
+
+    /** Who [listId] is shared with, its invites, and the way out ([com.myself.app.server.SharePage]). */
+    data class Share(val listId: String) : ListsPage {
+        override val key get() = "share-$listId"
     }
 }
 
@@ -62,6 +72,8 @@ data class ListsUi(
     val recordFor: String? = null,
     /** Items whose record is being fetched in the background. */
     val fetching: Set<String> = emptySet(),
+    /** A list is being shared (its space made on the server). */
+    val sharing: Boolean = false,
 ) {
     val page: ListsPage? get() = stack.lastOrNull()
     val file: ListsFile get() = ListsFile(lists, items)
@@ -71,7 +83,7 @@ data class ListsUi(
         get() = when (val p = page) {
             is ListsPage.OpenList -> lists.firstOrNull { it.id == p.id }
             is ListsPage.OpenItem -> items.firstOrNull { it.id == p.id }?.let { item -> lists.firstOrNull { it.id == item.listId } }
-            null -> null
+            is ListsPage.Share, null -> null
         }
 }
 
@@ -115,6 +127,11 @@ interface ListsActions {
     fun shareToNew(kind: ListKind?) {}
     fun dismissShared() {}
 
+    /** Shares the list with others: on the Myself Server, then its share page. */
+    fun share(listId: String) {}
+    /** Out of the shared list: it stopped being shared ([stopped]: it stays as the person's own), or they left, with a copy or not. */
+    fun leftShare(listId: String, stopped: Boolean, keepCopy: Boolean) {}
+
     fun setTmdbKey(key: String?) {}
 }
 
@@ -122,6 +139,10 @@ interface ListsActions {
  * Keeps the lists, the items and where the person is in Lists. Changes are saved at once; typing
  * (a note, a name) is saved when it pauses. Searches wait for the typing to pause, and a record
  * found is completed in the background after the item is already in its list.
+ *
+ * A sync may change the file at any time (someone else's change to a shared list): a save puts
+ * only what changed on this page onto the file as it is then ([withChanges]), so neither is lost.
+ * A list shared with the person as a viewer can't be changed here.
  */
 class ListsViewModel(
     private val app: PlatformContext,
@@ -140,27 +161,68 @@ class ListsViewModel(
         },
         tmdbKey = { ListsPrefs.tmdbKey(app) },
     )
-    private val _ui = MutableStateFlow(
-        store.read().let { ListsUi(lists = it.lists, items = it.items, tmdb = ListsPrefs.tmdbKey(app) != null) },
-    )
+    /** The file as this page last read or saved it: what it changed since is what [save] puts on the file. */
+    private var base = store.read()
+    private val _ui = MutableStateFlow(ListsUi(lists = base.lists, items = base.items, tmdb = ListsPrefs.tmdbKey(app) != null))
     val ui: StateFlow<ListsUi> = _ui.asStateFlow()
 
     private var pending: Job? = null
     private var searching: Job? = null
 
     init {
-        // Taken from the NAS (changed there by hand or by an assistant): the page reads it again, where it is.
+        // Taken from the server (changed on another phone, or by someone it is shared with): the page reads it again, where it is.
         viewModelScope.launch {
-            ModuleData.changes.collect { id ->
-                if (id == ListsModule.id) store.read().let { file -> _ui.update { it.copy(lists = file.lists, items = file.items) } }
+            ModuleData.changes.collect { id -> if (id == ListsModule.id) takeFile() }
+        }
+        viewModelScope.launch { ListsSharing.joined.collect { openJoined() } }
+        viewModelScope.launch {
+            ListsSharing.notice.collect { text ->
+                if (text != null) {
+                    ListsSharing.notice.value = null
+                    note(text)
+                }
             }
         }
     }
 
-    private fun change(typing: Boolean = false, block: (ListsFile) -> ListsFile) {
+    /** The file again, as a sync left it; what is being typed stays. */
+    private fun takeFile() {
+        val file = store.read()
+        val shown = if (pending?.isActive == true) file.withChanges(base, _ui.value.file) else file
+        base = file
+        _ui.update { state ->
+            val stack = state.stack.filter { page ->
+                when (page) {
+                    is ListsPage.OpenList -> shown.lists.any { it.id == page.id }
+                    is ListsPage.OpenItem -> shown.items.any { it.id == page.id }
+                    is ListsPage.Share -> shown.lists.any { it.id == page.listId && it.shared }
+                }
+            }
+            state.copy(lists = shown.lists, items = shown.items, stack = stack)
+        }
+        openJoined()
+    }
+
+    /** A list just joined opens as soon as its first sync brought it. */
+    private fun openJoined() {
+        val spaceId = ListsSharing.joined.value ?: return
+        val list = _ui.value.lists.firstOrNull { it.spaceId == spaceId } ?: return
+        ListsSharing.joined.value = null
+        open(list.id)
+    }
+
+    /**
+     * [block] made to what the page shows, and saved. Nothing changes in a list the person may only
+     * view, unless [always] (leaving it).
+     */
+    private fun change(typing: Boolean = false, always: Boolean = false, block: (ListsFile) -> ListsFile) {
         val before = _ui.value.file
-        val after = block(before)
+        val after = block(before).ranked()
         if (after == before) return
+        if (!always && !before.onlyEditable(after)) {
+            note(VIEW_ONLY)
+            return
+        }
         _ui.update { it.copy(lists = after.lists, items = after.items) }
         pending?.cancel()
         if (typing) {
@@ -175,7 +237,11 @@ class ListsViewModel(
 
     private fun save() {
         pending = null
-        store.write(_ui.value.file)
+        val mine = _ui.value.file
+        val saved = store.update { now -> now.withChanges(base, mine) }
+        base = saved
+        if (saved != mine) _ui.update { it.copy(lists = saved.lists, items = saved.items) }
+        ServerSyncs.saved(app, ListsModule.id)
     }
 
     override fun onCleared() {
@@ -187,6 +253,7 @@ class ListsViewModel(
         pending?.cancel()
         pending = null
         val file = store.read()
+        base = file
         _ui.update { it.copy(lists = file.lists, items = file.items, stack = emptyList(), searchUi = SearchUi(), recordFor = null) }
     }
 
@@ -250,7 +317,13 @@ class ListsViewModel(
     }
 
     override fun deleteList(id: String) {
-        val name = _ui.value.lists.firstOrNull { it.id == id }?.name ?: return
+        val list = _ui.value.lists.firstOrNull { it.id == id } ?: return
+        val name = list.name
+        // A shared list goes by leaving it, or by no longer sharing it: deleting it would delete it for everyone.
+        if (list.shared) {
+            openShare(id)
+            return
+        }
         change { it.deleteList(id) }
         _ui.update { state -> state.copy(stack = emptyList(), searchUi = SearchUi(), note = "List “$name” deleted.") }
     }
@@ -397,7 +470,9 @@ class ListsViewModel(
 
     override fun moveItem(id: String, listId: String) {
         val target = _ui.value.lists.firstOrNull { it.id == listId } ?: return
+        val before = _ui.value.items.firstOrNull { it.id == id }?.listId
         change { it.updateItem(id) { item -> item.movedTo(target, today()) } }
+        if (_ui.value.items.firstOrNull { it.id == id }?.listId == before) return
         _ui.update { state ->
             state.copy(stack = listOf(ListsPage.OpenList(listId), ListsPage.OpenItem(id)), note = "Moved to “${target.name}”.")
         }
@@ -485,6 +560,61 @@ class ListsViewModel(
 
     override fun dismissShared() = _ui.update { it.copy(shared = null) }
 
+    // ------------------------------------------------------------------ Shared with others
+
+    override fun share(listId: String) {
+        val list = _ui.value.lists.firstOrNull { it.id == listId } ?: return
+        if (list.shared) {
+            openShare(listId)
+            return
+        }
+        val client = app.serverClient(ListsModule)
+        if (client == null) {
+            note("To share a list, sign in to the server in Lists' settings.")
+            return
+        }
+        if (_ui.value.sharing) return
+        _ui.update { it.copy(sharing = true) }
+        viewModelScope.launch {
+            try {
+                val space = client.createSpace(NewSpace(ListsModule.id, KIND_LIST, list.name))
+                change(always = true) { file -> file.updateList(listId) { it.copy(spaceId = space.id, role = Role.OWNER) } }
+                openShare(listId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ServerException) {
+                note(e.message ?: "The list couldn't be shared. Try again shortly.")
+            } finally {
+                _ui.update { it.copy(sharing = false) }
+            }
+        }
+    }
+
+    private fun openShare(listId: String) = _ui.update { state ->
+        if (state.page == ListsPage.Share(listId)) state else state.copy(stack = state.stack + ListsPage.Share(listId), searchUi = SearchUi())
+    }
+
+    override fun leftShare(listId: String, stopped: Boolean, keepCopy: Boolean) {
+        val name = _ui.value.lists.firstOrNull { it.id == listId }?.name
+        change(always = true) { file ->
+            when {
+                stopped -> file.updateList(listId) { it.copy(spaceId = null, role = null) }
+                keepCopy -> file.keepingCopy(listId, newId)
+                else -> file.deleteList(listId)
+            }
+        }
+        _ui.update { state ->
+            val stack = if (stopped) state.stack.filterNot { it is ListsPage.Share } else emptyList()
+            val note = when {
+                name == null -> null
+                stopped -> "“$name” is no longer shared."
+                keepCopy -> "You left “$name”. Your copy stays here."
+                else -> "You left “$name”."
+            }
+            state.copy(stack = stack, note = note)
+        }
+    }
+
     // ------------------------------------------------------------------ Settings
 
     override fun setTmdbKey(key: String?) {
@@ -500,6 +630,7 @@ class ListsViewModel(
     }
 
     private companion object {
+        const val VIEW_ONLY = "You can only view this list."
         const val TYPING_SAVE_MS = 600L
         const val SEARCH_PAUSE_MS = 350L
     }

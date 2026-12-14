@@ -71,8 +71,11 @@ import com.myself.app.lists.resources.ic_tv
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
+import com.myself.app.server.JoinCodeDialog
+import com.myself.app.server.SharePage
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_group
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_tune
 import com.myself.app.ui.theme.AddFab
@@ -144,6 +147,21 @@ fun ListsScreen(
                     ItemPage(state, item, state.lists.firstOrNull { it.id == item?.listId }, on, onBack)
                 }
                 is ListsPage.OpenList -> ListPage(state, state.lists.firstOrNull { it.id == page.id }, on, onBack)
+                is ListsPage.Share -> {
+                    val list = state.lists.firstOrNull { it.id == page.listId }
+                    val spaceId = list?.spaceId
+                    if (list == null || spaceId == null) {
+                        NotFound("List not found.", onBack)
+                    } else {
+                        SharePage(
+                            ListsModule,
+                            spaceId,
+                            onClose = onBack,
+                            onLeft = { stopped, keepCopy -> on.leftShare(list.id, stopped, keepCopy) },
+                            copyLabel = "Keep a copy of the list",
+                        )
+                    }
+                }
                 null -> StartPage(state, on, onClose, onSettings)
             }
         }
@@ -187,6 +205,7 @@ internal fun ListTile(list: UserList, modifier: Modifier = Modifier, size: Dp = 
 private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?, onSettings: (() -> Unit)?) {
     var creating by remember { mutableStateOf(false) }
     var sources by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -203,6 +222,15 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?, 
                         onClick = {
                             menu = false
                             sources = true
+                        },
+                    )
+                    AppMenuItem(
+                        "Join a shared list",
+                        icon = Res.drawable.ic_group,
+                        detail = "With the link or code you were sent",
+                        onClick = {
+                            menu = false
+                            joining = true
                         },
                     )
                 }
@@ -253,6 +281,7 @@ private fun StartPage(state: ListsUi, on: ListsActions, onClose: (() -> Unit)?, 
         )
     }
     if (sources) SourcesDialog(state.tmdb, on, onDismiss = { sources = false })
+    if (joining) JoinCodeDialog(ListsModule, onDismiss = { joining = false })
 }
 
 /** One list on the start page: a collection shows its latest covers; a simple list its first open items. */
@@ -277,6 +306,14 @@ private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 10.dp).weight(1f),
                 )
+                if (list.shared) {
+                    Icon(
+                        painterResource(Res.drawable.ic_group),
+                        contentDescription = "Shared",
+                        tint = TextTertiary,
+                        modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                    )
+                }
             }
             if (list.listKind != null) {
                 val latest = collection(items, list.copy(sort = null), null).take(3)
@@ -392,7 +429,7 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
 private fun ShareSheet(state: ListsUi, text: String, on: ListsActions) {
     val url = firstUrl(text)
     val guess = url?.let { kindOfLink(it) }
-    val ordered = state.lists.sortedByDescending { guess != null && it.listKind == guess }
+    val ordered = state.lists.filter { it.canEdit }.sortedByDescending { guess != null && it.listKind == guess }
     BottomSheet(on::dismissShared, Modifier.testTag("share-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
