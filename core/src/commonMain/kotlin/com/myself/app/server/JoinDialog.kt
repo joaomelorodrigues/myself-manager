@@ -1,0 +1,158 @@
+package com.myself.app.server
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.myself.app.modules.AppModule
+import com.myself.app.modules.Modules
+import com.myself.app.modules.moduleSwitches
+import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.PlatformContext
+import com.myself.app.sharelink.InvitePreview
+import com.myself.app.sharelink.JoinLink
+import com.myself.app.ui.AppEvents
+import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * An invite opened from its link: who invites the person to what, and Join. Someone not signed in
+ * on that server signs in first (or makes an account there). Joining takes the module's server
+ * when it had none, turns the module on if it was off, syncs it and opens it on what was joined.
+ */
+@Composable
+fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
+    val context = LocalPlatformContext.current
+    val scope = rememberCoroutineScope()
+    val settings = remember(link.server) { ServerSettings(link.server, trustFor(context, link.server)) }
+    val tick by ServerAccounts.changes.collectAsState()
+    val signedIn = remember(tick, link.server) { context.serverAccounts().account(link.server)?.signedIn == true }
+    val signIns by ServerSignIns.notes.collectAsState()
+    var preview by remember { mutableStateOf<InvitePreview?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val client = remember(signedIn, link.server) { if (signedIn) clientFor(settings, context.serverAccounts()) else null }
+    LaunchedEffect(client, link.code) {
+        val c = client ?: return@LaunchedEffect
+        busy = true
+        try {
+            preview = c.previewInvite(link.code)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ServerException) {
+            error = e.message
+        } finally {
+            busy = false
+        }
+    }
+    val found = preview
+    val module = found?.let { p -> Modules.all.firstOrNull { it.id == p.module && it.server?.sharing != null } }
+    val moduleServer = module?.let { context.serverSettings().get(it.id) }
+    val elsewhere = moduleServer?.isSet == true && moduleServer.address != link.server
+    DismissDialog(
+        onDismiss = onClose,
+        title = "An invite",
+        confirm = when {
+            !signedIn -> ({
+                Button(
+                    onClick = { ServerSignIns.signIn(context, settings) },
+                    enabled = signIns[link.server]?.text != ServerSignIns.SIGNING_IN,
+                ) { Text("Sign in") }
+            })
+            found != null && module != null && found.member -> ({
+                Button(onClick = {
+                    AppEvents.openModule.value = module.id
+                    module.server?.sharing?.open(found.spaceId)
+                    onClose()
+                }) { Text("Open") }
+            })
+            found != null && module != null && !elsewhere -> ({
+                Button(
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                join(context, module, settings, client!!, link)
+                                onClose()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: ServerException) {
+                                error = e.message
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.testTag("join-accept"),
+                ) { Text("Join") }
+            })
+            else -> null
+        },
+        dismiss = { TextButton(onClick = onClose) { Text(if (found == null && error != null) "Close" else "Not now") } },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                !signedIn -> {
+                    Text("Someone invites you to something they share on ${serverLabel(link.server)}.")
+                    Text(
+                        "Sign in there to see what it is, or make an account if you have none. The server is reached through the VPN.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    signIns[link.server]?.takeIf { it.error }?.let { Text(it.text, color = MaterialTheme.colorScheme.error) }
+                }
+                found == null -> if (error == null) Text(if (busy) "Looking at the invite…" else "")
+                module == null -> Text("This version of Myself can't open it. Update the app, then open the link again.")
+                found.member -> Text("You're in ‘${found.title}’ already.")
+                else -> {
+                    Text("${found.invitedBy} invites you to ${module.server?.sharing?.noun ?: "share"} ‘${found.title}’ in ${module.title}, as ${found.role.label}.")
+                    Text(
+                        if (found.role.canEdit) "You'll see it and change it with them." else "You'll see it as they change it.",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (elsewhere) {
+                        Text(
+                            "${module.title} keeps its data on ${serverLabel(moduleServer.address)}. To join, change its server to " +
+                                "${serverLabel(link.server)} in its settings first.",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (!context.moduleSwitches().isOn(module.id)) {
+                        Text("${module.title} is off: joining turns it on.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("join-error")) }
+        }
+    }
+}
+
+/** The certificate setting of a module already on [address]; off for a server no module is on. */
+private fun trustFor(context: PlatformContext, address: String): Boolean =
+    context.serverSettings().of(Modules.all.map { it.id }).values.firstOrNull { it.address == address }?.trustSelfSigned ?: false
+
+/** Joins: the module takes the server when it had none and is turned on, syncs, and opens on what was joined. */
+private suspend fun join(context: PlatformContext, module: AppModule, settings: ServerSettings, client: ServerClient, link: JoinLink) {
+    val space = client.acceptInvite(link.code)
+    if (!context.serverSettings().get(module.id).isSet) context.serverSettings().save(module.id, settings)
+    context.moduleSwitches().set(module.id, true)
+    ServerSyncs.sync(context, module)
+    module.server?.sharing?.open(space.id)
+    AppEvents.openModule.value = module.id
+}

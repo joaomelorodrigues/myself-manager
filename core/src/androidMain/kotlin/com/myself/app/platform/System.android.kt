@@ -113,3 +113,9 @@ actual fun openUri(context: PlatformContext, uri: String) {
     }
     runCatching { context.startActivity(Intent(action, parsed).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
+
+actual fun shareText(context: PlatformContext, text: String, title: String?) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    title?.let { send.putExtra(Intent.EXTRA_SUBJECT, it) }
+    runCatching { context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}

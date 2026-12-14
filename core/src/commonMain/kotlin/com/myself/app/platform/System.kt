@@ -38,3 +38,6 @@ expect fun openExactAlarmSettings(context: PlatformContext)
 
 /** Opens `tel:`, `mailto:` or web links. */
 expect fun openUri(context: PlatformContext, uri: String)
+
+/** The system's share sheet with [text] (an invite's link), [title] above it where the platform shows one. */
+expect fun shareText(context: PlatformContext, text: String, title: String? = null)

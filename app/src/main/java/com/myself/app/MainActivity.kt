@@ -20,6 +20,7 @@ import com.myself.app.ui.AppEvents
 import com.myself.app.ui.MyselfApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.myself.app.server.registerServerSignIn
 
 class MainActivity : ComponentActivity() {
     private val notificationsLauncher = registerForActivityResult(
@@ -56,6 +57,14 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         openWorkoutFrom(intent)
         takeShare(intent)
+        takeJoin(intent)
+    }
+
+    /** An invite's link (`myself://join?…`) waits in [AppEvents.join]; consumed so a recreate does not ask again. */
+    private fun takeJoin(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val url = intent.dataString ?: return
+        if (AppEvents.open(url)) intent.data = null
     }
 
     /**
@@ -84,6 +93,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The Myself Server's sign-in opens the browser from here and hears back through it.
+        registerServerSignIn(this)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null && Build.VERSION.SDK_INT >= 33 &&
@@ -95,6 +106,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             openWorkoutFrom(intent)
             takeShare(intent)
+            takeJoin(intent)
         }
         setContent {
             MyselfApp(onRequestHealthAccess = { dataLauncher.launch(HealthPermissions.dataPermissions()) })

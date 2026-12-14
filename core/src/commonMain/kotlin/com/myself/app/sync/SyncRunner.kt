@@ -1,7 +1,7 @@
 package com.myself.app.sync
 
 import com.myself.app.export.LisbonTime
-import com.myself.app.modules.ModuleNas
+import com.myself.app.modules.ModuleSync
 import com.myself.app.modules.modulesOn
 import com.myself.app.modules.NasProblems
 import com.myself.app.modules.nasCopies
@@ -37,13 +37,14 @@ data class SyncOutcome(
     val logged: Boolean = false,
 )
 
-/** A module's part in a sync: its name for the log, what it does, and its id. */
-class SyncPart(val module: String, val nas: ModuleNas, val id: String = module)
+/** A module's part in a sync: its name for the log, what it does (with the NAS or the server), and its id. */
+class SyncPart(val module: String, val sync: ModuleSync, val id: String = module)
 
 /**
- * One sync with the NAS, for the platform schedulers: each module that is on and keeps a copy on
- * the NAS does its part ([ModuleNas.sync]) and the parts are told as one to the scheduler. With
- * [only] (a module's id) it is that module's "Send now" ([ModuleNas.sendNow]) and nothing else.
+ * One sync, for the platform schedulers: each module that is on and keeps its data on the Myself
+ * Server, or a copy on the NAS, does its part ([ModuleSync.sync]) and the parts are told as one to
+ * the scheduler. With [only] (a module's id) it is that module's "Send now" ([ModuleSync.sendNow])
+ * and nothing else.
  * Each part has its line in the log, named after its module: Health writes its own (with the days
  * it sent), the runner writes the others'. What failed, for the module's own reasons or the
  * connection's, is on its card on Home and in its settings ([NasProblems]).
@@ -54,8 +55,11 @@ class SyncRunner(
     private val parts: () -> List<SyncPart> = {
         val copies = context.nasCopies()
         context.modulesOn()
-            .filter { copies.isOn(it.id) && (only == null || it.id == only) }
-            .mapNotNull { module -> module.nas?.let { SyncPart(module.title, it, module.id) } }
+            .filter { only == null || it.id == only }
+            .mapNotNull { module ->
+                val part: ModuleSync? = module.server ?: module.nas?.takeIf { copies.isOn(module.id) }
+                part?.let { SyncPart(module.title, it, module.id) }
+            }
     },
     private val store: LocalHealthStore = LocalHealthStore(context.filesPath),
 ) {
@@ -65,7 +69,7 @@ class SyncRunner(
         val ran = parts()
         val outcomes = ran.mapNotNull { part ->
             val outcome = try {
-                if (only != null) part.nas.sendNow(appContext) else part.nas.sync(appContext, kind, backfillDays)
+                if (only != null) part.sync.sendNow(appContext) else part.sync.sync(appContext, kind, backfillDays)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

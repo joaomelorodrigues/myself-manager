@@ -68,6 +68,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- An invite to something shared on the Myself Server (myself://join?server=…&code=…). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="myself" android:host="join" />
+            </intent-filter>
         </activity>
 
         <activity

@@ -18,6 +18,8 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
 import com.myself.app.settings.ProfileStore
+import com.myself.app.sharelink.JoinLink
+import com.myself.app.sharelink.parseJoinLink
 import com.myself.app.health.LocalRequestHealthAccess
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +53,19 @@ object AppEvents {
      * events above it is kept until the app takes it, so a share that starts the app is not lost.
      */
     val shared = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
+     * An invite opened from its link (`myself://join?server=…&code=…`, from a message or a QR
+     * code), waiting for the app to show what it is for. Kept until the app takes it, like [shared].
+     */
+    val join = kotlinx.coroutines.flow.MutableStateFlow<JoinLink?>(null)
+
+    /** An opened link that may be an invite: [join] when it is one. */
+    fun open(url: String): Boolean {
+        val link = parseJoinLink(url) ?: return false
+        join.value = link
+        return true
+    }
 }
 
 /**

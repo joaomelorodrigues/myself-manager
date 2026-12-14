@@ -6,6 +6,7 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
+import com.myself.app.server.ModuleServer
 import com.myself.app.settings.BackupSection
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -15,7 +16,11 @@ import kotlinx.serialization.json.JsonNull
  * install these with `Modules.install`, since `:core` knows none of the real ones, and a module's
  * tests install one beside it in place of a module it does not depend on.
  */
-class FakeModule(override val id: String, override val backup: BackupSection<*>? = null) : AppModule {
+class FakeModule(
+    override val id: String,
+    override val backup: BackupSection<*>? = null,
+    override val server: ModuleServer? = null,
+) : AppModule {
     override val title: String = id.replaceFirstChar { it.uppercase() }
     override val summary: String = ""
     override val icon = Res.drawable.ic_add

@@ -1,5 +1,5 @@
 /*
- * The skeleton every module is installed in: the platform, the NAS and its syncs, settings,
+ * The skeleton every module is installed in: the platform, the NAS, the Myself Server and their syncs, settings,
  * the backup, reminders, the app shell and its theme and resources. It imports no module.
  */
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -67,6 +67,12 @@ kotlin {
             implementation(libs.atomicfu)
             api(libs.okio)
             implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.json)
+            // The Myself Server: its protocol, and the sign-in in the system browser.
+            api(project(":sharelink"))
+            implementation(libs.oidc.appsupport)
+            implementation(libs.qrose)
             // Tells the watch which modules are on (WatchModulesLink).
             implementation(project(":wearlink"))
         }

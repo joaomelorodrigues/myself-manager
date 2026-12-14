@@ -54,6 +54,11 @@ object IosApp {
         observeAppState(context)
     }
 
+    /** A link that opened the app: an invite's goes to [AppEvents.join]. Swift: `.onOpenURL`. */
+    fun open(url: String) {
+        AppEvents.open(url)
+    }
+
     /** Like Android 13's notification prompt on first start; iOS only asks once. */
     private fun askForNotifications() {
         UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions(

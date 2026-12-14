@@ -51,6 +51,8 @@ import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.filesPath
+import com.myself.app.server.JoinDialog
+import com.myself.app.server.ServerSyncs
 import com.myself.app.settings.ProfileStore
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -95,11 +97,16 @@ fun AppShell(
     }
     // What a module no longer in the app left on the phone, cleared once.
     LaunchedEffect(ctx) { withContext(Dispatchers.IO) { runCatching { clearRemovedModules(ctx) } } }
-    // The modules' files on the NAS: what changed there comes in as the app comes to the front,
-    // and what changed here goes up as it leaves.
+    // The modules' files on the NAS and their data on the Myself Server: what changed there comes
+    // in as the app comes to the front (and, from the server, live while it stays there), and what
+    // changed here goes up as it leaves.
     LifecycleResumeEffect(ctx) {
         NasJsonFiles.front(ctx)
-        onPauseOrDispose { NasJsonFiles.back(ctx) }
+        ServerSyncs.front(ctx)
+        onPauseOrDispose {
+            NasJsonFiles.back(ctx)
+            ServerSyncs.back(ctx)
+        }
     }
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }
@@ -144,6 +151,8 @@ fun AppShell(
     LaunchedEffect(shared) {
         val text = shared ?: return@LaunchedEffect
         AppEvents.shared.value = null
+        // An invite's link shared to Myself (from the message it came in) is an invite, not a thing to keep.
+        if (AppEvents.open(text)) return@LaunchedEffect
         when (takers.size) {
             0 -> shellNote = Modules.all.filter { it.takesShares }.takeIf { it.isNotEmpty() }
                 ?.let { all -> "Turn on ${all.joinToString(" or ") { it.title }} in Settings → Modules to keep what you share." }
@@ -246,6 +255,9 @@ fun AppShell(
     sharing?.let { text ->
         if (takers.isNotEmpty()) ShareChooser(text, takers, onPick = { shareTo(it, text) }, onDismiss = { sharing = null })
     }
+    // An invite opened from its link: what it is for, and Join.
+    val joining by AppEvents.join.collectAsStateWithLifecycle()
+    joining?.let { link -> JoinDialog(link, onClose = { AppEvents.join.value = null }) }
     health.otpPrompt?.let { prompt ->
         var code by rememberSaveable { mutableStateOf("") }
         DismissDialog(

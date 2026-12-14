@@ -1,6 +1,7 @@
 package com.myself.app.platform
 
 import platform.Foundation.NSURL
+import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationOpenNotificationSettingsURLString
 import platform.UIKit.UIApplicationOpenSettingsURLString
@@ -79,4 +80,11 @@ internal fun openUrl(url: String) {
 
 fun onMain(block: () -> Unit) {
     dispatch_async(dispatch_get_main_queue()) { block() }
+}
+
+actual fun shareText(context: PlatformContext, text: String, title: String?) {
+    onMain {
+        val sheet = UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+        topViewController()?.presentViewController(sheet, animated = true, completion = null)
+    }
 }
