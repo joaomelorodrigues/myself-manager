@@ -27,9 +27,11 @@ class RecordServer(
     /** Every record the phone has, as entries. */
     private val all: (PlatformContext) -> List<EntryChange>,
     private val isEmpty: (PlatformContext) -> Boolean,
-    /** Records brought back from the server, a page at a time, for the module to keep. */
-    private val restore: suspend (PlatformContext, List<Entry>) -> Unit,
+    /** Records brought back from the server, a page at a time, for the module to keep; how many it kept. */
+    private val restore: suspend (PlatformContext, List<Entry>) -> Int,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
+    /** What its alerts are about, in its Server group. */
+    override val alerts: String = "When syncing with the server needs you",
 ) : ModuleServer {
     /** What waits on the phone to go up. */
     fun queue(context: PlatformContext) = RecordQueue(fileSystem, context.filesPath / "server" / module().id / "queue")
@@ -62,7 +64,8 @@ class RecordServer(
                 prefs.edit().putBoolean(key, true).commit()
             }
             val sent = queue.send(session.client, own)
-            val restored = if (isEmpty(context)) restoreRecords(session.client, own, collections) { restore(context, it) } else 0
+            var restored = 0
+            if (isEmpty(context)) restoreRecords(session.client, own, collections) { restored += restore(context, it) }
             sent to restored
         } ?: return null
         if (restored > 0) ModuleData.changed(module.id)

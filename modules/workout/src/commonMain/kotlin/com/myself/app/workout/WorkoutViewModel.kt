@@ -18,7 +18,6 @@ import com.myself.app.platform.plusWeeks
 import com.myself.app.platform.vibrate
 import com.myself.app.watch.WATCH_SAVED
 import com.myself.app.watch.WatchLink
-import com.myself.app.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -29,6 +28,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.myself.app.modules.ModuleData
+import com.myself.app.server.serverClient
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -98,15 +99,12 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
             prefetchAnimations(program)
         }
         WatchLink.planChanged(app)
+        viewModelScope.launch { refreshSleep() }
+        // Brought back from the server (a phone that had none): the history shows them.
         viewModelScope.launch {
-            val restored = withContext(Dispatchers.IO) {
-                runCatching { restoreWorkouts(app) }.getOrDefault(0)
+            ModuleData.changes.collect { id ->
+                if (id == WorkoutModule.id) _ui.update { it.copy(history = store.list().filter { item -> item.finishedAt != null }) }
             }
-            if (restored > 0) {
-                open(_ui.value.day, announce = false)
-                _ui.update { it.copy(banner = if (restored == 1) "Restored 1 workout that was already on the NAS." else "Restored $restored workouts that were already on the NAS.") }
-            }
-            refreshSleep()
         }
     }
 
@@ -601,14 +599,19 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         runCatching { ReminderScheduler.reschedule(app) }
         WatchLink.planChanged(app)
         viewModelScope.launch {
-            val nasReady = withContext(Dispatchers.IO) {
-                runCatching { SettingsRepository(app, WorkoutModule.id).get().isComplete }.getOrDefault(false)
-            }
+            val serverReady = app.serverClient(WorkoutModule) != null
             val sent = withContext(Dispatchers.IO) {
-                runCatching { uploadPendingWorkouts(app) }
+                runCatching {
+                    queuePending(app)
+                    if (serverReady) WorkoutServer.syncNow(app) else null
+                }
             }
-            val outcome = finishOutcome(nasReady, sent.getOrNull(), sent.exceptionOrNull()?.message)
-            if (nasReady && ReminderPrefs.nasEnabled(app, WorkoutModule.id)) {
+            val outcome = finishOutcome(
+                serverReady,
+                sent = if (sent.isFailure) null else if (sent.getOrNull() != null) 1 else 0,
+                error = sent.exceptionOrNull()?.message,
+            )
+            if (serverReady && ReminderPrefs.nasEnabled(app, WorkoutModule.id)) {
                 Notifier.show(
                     app,
                     14,

@@ -10,7 +10,7 @@ import com.myself.app.health.healthGateway
 import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.filesPath
 import com.myself.app.workout.WorkoutStore
-import com.myself.app.workout.uploadPendingWorkouts
+import com.myself.app.workout.WorkoutServer
 import com.myself.app.ui.AppEvents
 import com.myself.app.wearlink.WearJson
 import com.myself.app.wearlink.WearPaths
@@ -47,7 +47,7 @@ class PhoneWearService : WearableListenerService() {
             runCatching { WatchPublisher.publish(applicationContext) }
             if (saved > 0) {
                 runCatching { ReminderScheduler.reschedule(applicationContext) }
-                withTimeoutOrNull(UPLOAD_TIMEOUT_MS) { runCatching { uploadPendingWorkouts(applicationContext) } }
+                withTimeoutOrNull(UPLOAD_TIMEOUT_MS) { runCatching { WorkoutServer.syncNow(applicationContext) } }
             }
         }
     }

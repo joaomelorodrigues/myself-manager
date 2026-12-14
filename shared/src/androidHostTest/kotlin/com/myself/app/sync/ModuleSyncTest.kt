@@ -12,7 +12,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.vitals.HealthNas
 import com.myself.app.vitals.VitalsModule
-import com.myself.app.workout.WorkoutNas
+import com.myself.app.workout.WorkoutServer
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,7 +50,6 @@ class ModuleSyncTest {
         assertTrue(app.keepsNasCopy(VitalsModule))
         app.nasCopies().set(VitalsModule.id, on = false)
         assertFalse(app.keepsNasCopy(VitalsModule))
-        assertTrue(app.keepsNasCopy(com.myself.app.workout.WorkoutModule))
         assertEquals(null, withModuleNas(app, VitalsModule, folder = null) { error("no session while its copy is off") })
     }
 
@@ -85,7 +84,7 @@ class ModuleSyncTest {
         app.moduleSwitches().set(VitalsModule.id, on = false)
         val parts = app.modulesOn().mapNotNull { it.nas }
         assertFalse(HealthNas in parts)
-        assertTrue(WorkoutNas in parts)
+        assertTrue(WorkoutServer in app.modulesOn().mapNotNull { it.server })
     }
 
     @Test

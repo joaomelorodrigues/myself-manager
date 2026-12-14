@@ -216,7 +216,7 @@ class LegacyNamesTest {
                 "Samsung Health" to mutableListOf("health_2026-11-16.json"),
             ),
         )
-        renameNasFolders(nas)
+        renameNasFolders(nas, listOf(WORKOUT_NAS_RENAME))
         assertEquals<List<String>?>(listOf("workout_2026-11-16_A.json", "notes.txt"), nas.folders["Workouts"])
         assertNull(nas.folders["Treinos"])
         // Mind is on the Myself Server: it takes its old folder there as it is.
@@ -232,7 +232,7 @@ class LegacyNamesTest {
     @Test
     fun aRenameTheNasRefusesIsSkipped() = runTest {
         val nas = FakeNas(mutableMapOf("Treinos" to mutableListOf("treino_a.json")), refuse = setOf("Treinos"))
-        renameNasFolders(nas)
+        renameNasFolders(nas, listOf(WORKOUT_NAS_RENAME))
         assertEquals<List<String>?>(listOf("treino_a.json"), nas.folders["Treinos"])
         assertEquals(listOf("Treinos/treino_a.json"), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
     }

@@ -11,7 +11,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | Module | What it does | On the NAS, below the base folder |
 | --- | --- | --- |
 | Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health | `Samsung Health/health_YYYY-MM-DD.json`, one per Europe/Lisbon day; it also reads `Food Log/` |
-| Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | `Workouts/workout_YYYY-MM-DD_<day>.json` |
+| Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | None now: on the [Myself Server](#myself-server), a finished session each. `Workouts/` stays there as an archive |
 | Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**). It can be a household's, shared with the people you cook and shop with | None now: on the [Myself Server](#myself-server). `Meal Planner/meal_planner.json` stays there as an archive |
 | Mind | Today's session and exercises | None now: on the [Myself Server](#myself-server), a day's scores each. `Mind/` stays there as an archive |
 | Tasks | Projects, deadlines and what's to do | None now: on the [Myself Server](#myself-server). `Tasks/tasks.json` stays there as an archive |
@@ -35,7 +35,7 @@ Each Health day file has every record of that Lisbon day, with its unit and sour
 
 ### File Station
 
-Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways. They are on the [Myself Server](#myself-server) now: each took its file there one last time, and the file stays as an archive.
+Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways, and Workout and Mind a file per session or day. They are on the [Myself Server](#myself-server) now: each took its files there one last time, and they stay as an archive.
 
 What File Station needs, found by trial:
 
@@ -47,12 +47,12 @@ What File Station needs, found by trial:
 
 ## Myself Server
 
-The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). The modules move to it one at a time: Lists, Tasks, Meal Planner and Mind so far.
+The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). The modules move to it one at a time: Lists, Tasks, Meal Planner, Mind and Workout so far.
 
 - **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
 - **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
-- **Records:** a module that keeps records (Mind's days) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
+- **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
 - **Coming from the NAS:** the first time, a module takes the NAS's host at port 4010 as its server, and its file (or its records' files) on the NAS one last time. The files stay there as an archive. Signing in is all that's left to do.
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
 - **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its people menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
@@ -65,7 +65,7 @@ The phone and the watch talk through the Wearable Data Layer:
 
 - **Modules:** the phone publishes the modules that are on at `/myself/modules`.
 - **Plan:** it sends the plan at `/myself/workout/plan`, with the exercise animations as assets of `/myself/workout/gifs`. A workout at the gym needs neither the phone nor the internet.
-- **Finished workouts:** each comes back at `/myself/workout/session/<date>_<day>`. The phone saves it and uploads it with Workout's NAS.
+- **Finished workouts:** each comes back at `/myself/workout/session/<date>_<day>`. The phone saves it and sends it to Workout's server.
 
 ## Install
 
@@ -162,7 +162,7 @@ Then copy `keystore.properties.example` to `keystore.properties` and fill it in.
 
 ## Older versions
 
-Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`) and the watch's paths. The code that does it is in:
+Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`, read as they are when Workout and Mind take them to the server) and the watch's paths. The code that does it is in:
 
 - `core/.../migration/`
 - each module's `migration/`

@@ -385,8 +385,8 @@ class ModulesFlowTest {
         rule.onNodeWithText("End of rest").assertExists()
         rule.onNodeWithText("Next meal").assertDoesNotExist()
         rule.onNodeWithText("Bedtime").assertDoesNotExist()
-        // Its NAS group: without a NAS, it says Workout stays on the phone.
-        rule.onNodeWithText("No NAS for Workout: it stays only on this phone. Set one up to keep a copy there.").assertExists()
+        // Its Server group: without a server, it says Workout stays on the phone.
+        rule.onNodeWithText("No server for Workout: it stays only on this phone.", substring = true).assertExists()
         shot("settings-workout-from-its-page")
         // Its X (and back) go to Workout's page, Workout's X Home.
         rule.onNodeWithContentDescription("Close").tap()

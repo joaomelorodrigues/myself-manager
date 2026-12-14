@@ -2,6 +2,10 @@ package com.myself.app.server
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +17,7 @@ import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
 import com.myself.app.sharelink.AuthConfig
 import com.myself.app.sharelink.JoinLink
 import com.myself.app.sharelink.Role
@@ -153,5 +158,32 @@ class ServerUiTest {
         rule.onNodeWithText("Lists is in another one. Leave it first.").assertIsDisplayed()
         rule.onNodeWithTag("join-accept").assertDoesNotExist()
         assertTrue("alex" !in shopping.members)
+    }
+
+    /**
+     * A module's history in its Server group: only its own lines (not another module's), a
+     * failure's technical detail behind a tap, and **Clear** dropping only its lines.
+     */
+    @Test
+    fun aModulesHistoryHasOnlyItsOwnLines() {
+        val store = com.myself.app.store.LocalHealthStore(app.filesPath)
+        val today = com.myself.app.platform.localDateNow()
+        store.appendLog(com.myself.app.store.SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Uploaded 2 days.", uploaded = listOf("a", "b"), module = "Health"))
+        store.appendLog(com.myself.app.store.SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Workout: 2 sent.", module = "Workout"))
+        store.appendLog(com.myself.app.store.SyncLogEntry("${today}T10:00:00Z", "manual", false, "Could not reach the NAS. DSM response: {\"error\":{\"code\":119}}", module = "Workout"))
+        rule.setContent { HealthSyncTheme { com.myself.app.modules.NasHistory(FakeModule("workout")) } }
+        rule.onNodeWithContentDescription("History, closed").performClick()
+        // The lines are read off the main thread.
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Failed · Manual").fetchSemanticsNodes().isNotEmpty() }
+        // Health's line, at the same time and as scheduled, is not Workout's.
+        rule.onAllNodesWithText("Done · Scheduled").assertCountEquals(1)
+        rule.onNodeWithText("Failed · Manual").performClick()
+        rule.onNodeWithText("Technical detail").assertExists()
+        rule.onNodeWithText("Clear").performClick()
+        // The dialog's button, after the one that opened it.
+        rule.onAllNodesWithText("Clear").onLast().performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("No attempts yet.").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("Health"), store.log().map { it.module })
+        store.clearLog("Health")
     }
 }

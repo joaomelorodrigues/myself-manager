@@ -171,19 +171,19 @@ fun workoutCounts(session: WorkoutSession): Boolean = session.finishedAt != null
 
 data class FinishOutcome(val title: String, val body: String, val banner: String)
 
-/** What the person sees after Finish. Without a NAS the workout is simply kept on the phone, no error. */
-fun finishOutcome(nasReady: Boolean, sent: Int?, error: String?): FinishOutcome = when {
-    !nasReady -> FinishOutcome("Workout saved", "It stays on this phone.", "Workout saved on this phone.")
-    sent != null && sent > 0 -> FinishOutcome("Workout saved to the NAS", "The file was sent.", "Workout saved to the NAS.")
+/** What the person sees after Finish. Without a server the workout is simply kept on the phone, no error. */
+fun finishOutcome(serverReady: Boolean, sent: Int?, error: String?): FinishOutcome = when {
+    !serverReady -> FinishOutcome("Workout saved", "It stays on this phone.", "Workout saved on this phone.")
+    sent != null && sent > 0 -> FinishOutcome("Workout saved to the server", "It went up.", "Workout saved to the server.")
     error != null -> FinishOutcome(
         "Workout kept on the phone",
-        "The NAS didn't answer. Try again in Workout's settings, under NAS.",
-        "Saved on the phone. The NAS didn't answer ($error).",
+        "The server didn't answer. It goes up with the next sync.",
+        "Saved on the phone. The server didn't answer ($error).",
     )
     else -> FinishOutcome(
         "Workout kept on the phone",
-        "The NAS didn't accept the upload.",
-        "Saved on the phone. The NAS didn't accept the upload.",
+        "It goes up with the next sync.",
+        "Saved on the phone. It goes up with the next sync.",
     )
 }
 

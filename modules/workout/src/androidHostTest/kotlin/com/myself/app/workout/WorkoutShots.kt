@@ -297,63 +297,17 @@ class WorkoutShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsWorkout() = shot("settings-workout") { ModuleSettingsPage(WorkoutModule, onClose = {}) }
 
-    /** Workout's NAS group with the NAS set up, after it met the NAS out of reach. */
+    /** Workout's Server group, before anyone signed in there. */
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h700dp-xhdpi", application = com.myself.app.TestApp::class)
-    fun settingsWorkoutNas() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        app.nasProblems().worked(WorkoutModule.id, "2026-12-01T15:26:55+00:00")
-        app.nasProblems().setConnection(WorkoutModule.id, "The NAS can't be reached. Your data stays on the phone.")
-        shot("settings-workout-nas") {
+    fun settingsWorkoutServer() {
+        shot("settings-workout-server") {
             Column(Modifier.padding(16.dp)) {
-                com.myself.app.modules.ModuleNasSettings(WorkoutModule, settings = shotNas)
+                com.myself.app.server.ModuleServerSettings(WorkoutModule)
             }
         }
-        app.nasProblems().clear(WorkoutModule.id)
+        rule.onNodeWithText("Server alerts").assertDoesNotExist()
     }
-
-    /**
-     * Workout's history in its NAS group: only its own lines (not Health's), a failure's technical
-     * detail behind a tap, and **Clear** dropping only its lines.
-     */
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = com.myself.app.TestApp::class)
-    fun settingsWorkoutNasHistory() {
-        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        val store = com.myself.app.store.LocalHealthStore(app.filesPath)
-        val today = com.myself.app.platform.localDateNow()
-        store.appendLog(SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Uploaded 2 days.", uploaded = listOf("a", "b"), module = "Health"))
-        store.appendLog(SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Workouts uploaded: 2.", module = "Workout"))
-        store.appendLog(SyncLogEntry("${today}T10:00:00Z", "manual", false, "Could not reach the NAS. DSM response: {\"error\":{\"code\":119}}", module = "Workout"))
-        shot("settings-workout-nas-history") {
-            Column(Modifier.padding(16.dp)) {
-                com.myself.app.modules.ModuleNasSettings(WorkoutModule, settings = shotNas)
-            }
-        }
-        rule.onNodeWithContentDescription("History, closed").performClick()
-        // The lines are read off the main thread.
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Failed · Manual").fetchSemanticsNodes().isNotEmpty() }
-        // Health's line, at the same time and as scheduled, is not Workout's.
-        rule.onAllNodesWithText("Done · Scheduled").assertCountEquals(1)
-        rule.onNodeWithText("Failed · Manual").performClick()
-        rule.onNodeWithText("Technical detail").assertExists()
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "settings-workout-nas-history.png"))
-        rule.onNodeWithText("Clear").performClick()
-        // The dialog's button, after the one that opened it.
-        rule.onAllNodesWithText("Clear").onLast().performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("No attempts yet.").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(listOf("Health"), store.log().map { it.module })
-        store.clearLog("Health")
-    }
-
-    private val shotNas = com.myself.app.settings.NasSettings(
-        baseUrl = "https://nas.example:5001",
-        username = "alex",
-        password = "secret",
-        destinationFolder = "/MyHealth/Samsung Health",
-        trustSelfSigned = true,
-    )
 
     /** Sample data only (Alex, Sam, example.com). Images land in modules/workout/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {

@@ -31,7 +31,11 @@ val MindServer = RecordServer(
     collections = setOf(ENTRY_DAY),
     all = { context -> MindStore(context.filesPath).read().dayEntries() },
     isEmpty = { context -> MindStore(context.filesPath).read().attempts.isEmpty() },
-    restore = { context, entries -> MindStore(context.filesPath).update { it.withDays(entries) } },
+    restore = { context, entries ->
+        val store = MindStore(context.filesPath)
+        val before = store.read().attempts.size
+        store.update { it.withDays(entries) }.attempts.size - before
+    },
     before = { context, queue ->
         NasToServer.moveRecords(context, MindModule, listOf(MIND_FOLDER, MIND_OLD_FOLDER), queue) { _, name, text -> nasDay(name, text) }
     },
