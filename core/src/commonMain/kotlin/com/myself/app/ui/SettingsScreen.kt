@@ -1,6 +1,7 @@
 package com.myself.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.filesPath
@@ -48,6 +50,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import com.myself.app.ui.theme.CloseButton
+import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.DismissDialog
 import androidx.compose.ui.semantics.contentDescription
@@ -59,8 +62,7 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.modules.Modules
 import com.myself.app.resources.ic_tune
 import com.myself.app.modules.AppModule
-import com.myself.app.resources.ic_arrow_down
-import com.myself.app.resources.ic_arrow_up
+import com.myself.app.resources.ic_drag_handle
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -207,8 +209,8 @@ private fun ProfileCard() {
 /**
  * A switch per module ([modules], in Home's order). Off, a module leaves the app; what it keeps
  * stays on the phone and in the backup. One that is on and has settings has its ⚙ beside the
- * switch, to its settings page. "Change order" swaps the switches for arrows that move each module
- * up or down on Home.
+ * switch, to its settings page. "Change order" swaps the switches for rows to drag up or down
+ * (held, or by their handle): Home shows the modules in that order.
  */
 @Composable
 private fun ModulesCard(
@@ -228,23 +230,25 @@ private fun ModulesCard(
     ) {
         Text(
             if (ordering) {
-                "Home shows the modules in this order."
+                "Hold a module and drag it up or down. Home shows them in this order."
             } else {
                 "A module turned off leaves the app. What it keeps stays on this phone and in the backup, and is there again when you turn it back on."
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Column {
-            modules.forEachIndexed { index, module ->
-                val on = module.id !in off
-                if (ordering) {
-                    ModuleOrderRow(
-                        module,
-                        on = on,
-                        onUp = if (index > 0) { { onMove(module.id, -1) } } else null,
-                        onDown = if (index < modules.lastIndex) { { onMove(module.id, 1) } } else null,
-                    )
-                } else {
+        if (ordering) {
+            ReorderableColumn(
+                items = modules,
+                key = { it.id },
+                label = { it.title },
+                onMove = { from, to -> onMove(modules[from].id, to - from) },
+            ) { module, lifted, handle ->
+                ModuleOrderRow(module, on = module.id !in off, lifted = lifted, handle = handle)
+            }
+        } else {
+            Column {
+                modules.forEach { module ->
+                    val on = module.id !in off
                     NoticeRow(
                         title = module.title,
                         subtitle = module.summary,
@@ -265,30 +269,27 @@ private fun ModulesCard(
     }
 }
 
-/** A module in "Change order": its name (and whether it is off) and arrows; an arrow is null at that end. */
+/** A module in "Change order": its name, whether it is off, and the handle to drag it by. */
 @Composable
-private fun ModuleOrderRow(module: AppModule, on: Boolean, onUp: (() -> Unit)?, onDown: (() -> Unit)?) {
-    Column {
+private fun ModuleOrderRow(module: AppModule, on: Boolean, lifted: Boolean, handle: Modifier) {
+    Column(Modifier.testTag("order-${module.id}")) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(module.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
                 if (!on) Text("Off", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            MoveButton(Res.drawable.ic_arrow_up, "Move ${module.title} up", onUp)
-            MoveButton(Res.drawable.ic_arrow_down, "Move ${module.title} down", onDown)
+            Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    org.jetbrains.compose.resources.painterResource(Res.drawable.ic_drag_handle),
+                    contentDescription = null,
+                    tint = if (lifted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        androidx.compose.material3.HorizontalDivider(color = com.myself.app.ui.theme.Hairline)
-    }
-}
-
-@Composable
-private fun MoveButton(icon: DrawableResource, label: String, onClick: (() -> Unit)?) {
-    androidx.compose.material3.IconButton(onClick = { onClick?.invoke() }, enabled = onClick != null, modifier = Modifier.size(48.dp)) {
-        Icon(org.jetbrains.compose.resources.painterResource(icon), contentDescription = label)
+        if (!lifted) androidx.compose.material3.HorizontalDivider(color = com.myself.app.ui.theme.Hairline)
     }
 }
 

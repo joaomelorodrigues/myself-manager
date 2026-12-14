@@ -6,7 +6,12 @@ import com.myself.app.mind.MindReminders
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -266,14 +271,53 @@ class ModulesFlowTest {
         rule.onNodeWithContentDescription("Settings").tap()
         rule.onNodeWithContentDescription("Modules, closed").tap()
         rule.onNodeWithText("Change order").tap()
-        rule.onNodeWithContentDescription("Move Workout up").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Move Health down").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Move Lists up").tap()
+        // TalkBack and VoiceOver move a module a place at a time: not the first up, nor the last down.
+        rule.onNode(hasCustomAction("Move Workout up")).assertDoesNotExist()
+        rule.onNode(hasCustomAction("Move Health down")).assertDoesNotExist()
+        rule.onNode(hasCustomAction("Move Workout down")).assertExists()
+
+        // Held, Lists lifts; dragged up past the middle of Tasks, it takes its place.
+        rule.onNodeWithTag("order-lists").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveBy(Offset(0f, -height * 0.4f))
+            moveBy(Offset(0f, -height * 0.4f))
+        }
+        shot("settings-modules-dragging")
+        rule.onNodeWithTag("order-lists").performTouchInput { up() }
+        settle()
+        assertEquals(listOf("workout", "meals", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
         shot("settings-modules-order")
+
+        // Its handle drags at once, no holding: Mind goes up two places, past Network and Tasks.
+        rule.onNodeWithTag("order-mind").performTouchInput {
+            down(centerRight - Offset(24.dp.toPx(), 0f))
+            moveBy(Offset(0f, -height * 0.6f))
+            moveBy(Offset(0f, -height * 0.6f))
+            moveBy(Offset(0f, -height * 0.6f))
+            up()
+        }
+        settle()
+        assertEquals(listOf("workout", "meals", "lists", "mind", "tasks", "network", "vitals"), app.moduleOrder().ids.value)
+
+        // And a place at a time, as TalkBack does it.
+        rule.onNode(hasCustomAction("Move Mind down")).customAction("Move Mind down")
+        settle()
+        assertEquals(listOf("workout", "meals", "lists", "tasks", "mind", "network", "vitals"), app.moduleOrder().ids.value)
+
         rule.onNodeWithText("Done").tap()
         rule.onNodeWithContentDescription("Close").tap()
         assertTrue(top("home-lists") < top("home-tasks"))
-        assertEquals(listOf("workout", "meals", "lists", "tasks", "network", "mind", "vitals"), app.moduleOrder().ids.value)
+        assertTrue(top("home-tasks") < top("home-mind"))
+    }
+
+    private fun hasCustomAction(label: String) = SemanticsMatcher("has the action \"$label\"") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
+    }
+
+    private fun SemanticsNodeInteraction.customAction(label: String) {
+        val action = fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
+        rule.runOnIdle { action.action() }
     }
 
     private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
