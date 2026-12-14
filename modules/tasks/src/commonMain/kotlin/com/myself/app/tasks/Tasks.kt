@@ -181,7 +181,13 @@ fun tasksForToday(tasks: List<Task>, today: LocalDate): List<TodayTask> =
 fun sectionOf(task: Task, project: Project): String? =
     project.sections.firstOrNull { it.id == task.sectionId }?.id ?: project.sections.firstOrNull()?.id
 
-data class SectionTasks(val section: TaskSection, val tasks: List<Task>)
+/**
+ * A section and its tasks: [open] (with those just completed here), in the order a finger sets,
+ * then the [done] ones.
+ */
+data class SectionTasks(val section: TaskSection, val open: List<Task>, val done: List<Task> = emptyList()) {
+    val tasks: List<Task> get() = open + done
+}
 
 /**
  * A project's sections with their tasks, in the tasks' own order: the open ones (and those in
@@ -193,7 +199,7 @@ fun projectSections(tasks: List<Task>, project: Project, showDone: Boolean = fal
         val all = mine[section.id].orEmpty()
         val open = all.filter { !it.done || it.id in keep }
         val done = if (showDone) all.filter { it.done && it.id !in keep } else emptyList()
-        SectionTasks(section, open + done)
+        SectionTasks(section, open, done)
     }
 }
 
@@ -288,29 +294,22 @@ object TaskEdits {
         return file.copy(tasks = file.tasks.filterNot { it.id == id } + task.copy(sectionId = sectionId))
     }
 
-    /** The tasks shown together with [task]: same project and section, and equally open or completed. */
-    private fun siblings(file: TasksFile, task: Task): List<IndexedValue<Task>> {
-        val project = file.projects.firstOrNull { it.id == task.projectId }
-        fun place(other: Task): String? = project?.let { sectionOf(other, it) }
-        return file.tasks.withIndex().filter { (_, other) ->
-            other.projectId == task.projectId && other.done == task.done && place(other) == place(task)
-        }
-    }
-
-    /** One place up ([delta] -1) or down (+1) among the tasks of its section. */
-    fun move(file: TasksFile, id: String, delta: Int): TasksFile {
-        val task = file.tasks.firstOrNull { it.id == id } ?: return file
-        val around = siblings(file, task)
-        val at = around.indexOfFirst { it.value.id == id }
-        val other = around.getOrNull(at + delta) ?: return file
+    /**
+     * A task dragged onto another of its section: it takes [targetId]'s place, and the tasks
+     * between step one place toward where it was. Nothing changes across projects or sections.
+     */
+    fun moveTo(file: TasksFile, id: String, targetId: String): TasksFile {
+        val from = file.tasks.indexOfFirst { it.id == id }
+        val to = file.tasks.indexOfFirst { it.id == targetId }
+        if (from < 0 || to < 0 || from == to) return file
+        val task = file.tasks[from]
+        val target = file.tasks[to]
+        val project = file.projects.firstOrNull { it.id == task.projectId } ?: return file
+        if (target.projectId != task.projectId || sectionOf(target, project) != sectionOf(task, project)) return file
         val tasks = file.tasks.toMutableList()
-        tasks[around[at].index] = other.value
-        tasks[other.index] = task
+        tasks.add(to, tasks.removeAt(from))
         return file.copy(tasks = tasks)
     }
-
-    /** Whether [move] by [delta] would change anything, for the menu. */
-    fun canMove(file: TasksFile, id: String, delta: Int): Boolean = move(file, id, delta) != file
 
     // ---- Subtasks
 

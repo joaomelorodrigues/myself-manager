@@ -68,6 +68,7 @@ import com.myself.app.resources.ic_arrow_down
 import com.myself.app.resources.ic_arrow_up
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_delete
+import com.myself.app.resources.ic_drag_handle
 import com.myself.app.resources.ic_more
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
@@ -81,6 +82,7 @@ import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
+import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.workout.resources.Res as WorkoutRes
@@ -413,14 +415,17 @@ private fun DayCard(
                     modifier = Modifier.padding(end = 12.dp),
                 )
             }
-            day.items.forEachIndexed { index, item ->
+            // Hold an exercise, or take it by its handle, and drag it into place.
+            ReorderableColumn(
+                items = day.items,
+                key = { it.exerciseId },
+                label = { it.name },
+                onMove = { from, to -> onMove(from, to - from) },
+            ) { item, _, handle ->
                 ItemRow(
                     item = item,
-                    first = index == 0,
-                    last = index == day.items.lastIndex,
-                    onClick = { onEditItem(index) },
-                    onUp = { onMove(index, -1) },
-                    onDown = { onMove(index, 1) },
+                    handle = handle,
+                    onClick = { onEditItem(day.items.indexOfFirst { it.exerciseId == item.exerciseId }) },
                 )
             }
             OutlinedButton(
@@ -436,10 +441,11 @@ private fun DayCard(
 }
 
 @Composable
-private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: () -> Unit, onUp: () -> Unit, onDown: () -> Unit) {
+private fun ItemRow(item: CustomItem, handle: Modifier, onClick: () -> Unit) {
     val dose = item.dose()
     Row(
         Modifier
+            .padding(vertical = 4.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClickLabel = "Change sets and reps", onClick = onClick)
@@ -463,11 +469,9 @@ private fun ItemRow(item: CustomItem, first: Boolean, last: Boolean, onClick: ()
                 Text(item.note, style = MaterialTheme.typography.bodySmall, color = Lilac, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        IconButton(onClick = onUp, enabled = !first, modifier = Modifier.size(44.dp)) {
-            Icon(painterResource(Res.drawable.ic_arrow_up), contentDescription = "Move ${item.name} up", tint = if (first) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
-        }
-        IconButton(onClick = onDown, enabled = !last, modifier = Modifier.size(44.dp)) {
-            Icon(painterResource(Res.drawable.ic_arrow_down), contentDescription = "Move ${item.name} down", tint = if (last) TextTertiary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onBackground)
+        // The handle: pressed, it lifts the exercise at once, without waiting for a hold.
+        Box(handle.size(48.dp).testTag("handle-${item.exerciseId}"), contentAlignment = Alignment.Center) {
+            Icon(painterResource(Res.drawable.ic_drag_handle), contentDescription = null, tint = TextTertiary)
         }
     }
 }

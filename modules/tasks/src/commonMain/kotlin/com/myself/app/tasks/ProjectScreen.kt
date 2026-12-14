@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,6 +70,8 @@ import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.LingerEffects
 import com.myself.app.ui.theme.CheckCircle
 import com.myself.app.ui.theme.GroupSlice
+import com.myself.app.ui.theme.ReorderableColumn
+import com.myself.app.ui.theme.groupShape
 import com.myself.app.ui.theme.GroupHeader
 import com.myself.app.ui.theme.AddFab
 import com.myself.app.ui.theme.NameColorDialog
@@ -283,26 +284,8 @@ private fun ProjectList(
                 }
             }
             if (open) {
-                // The last row of the card is "Add task".
-                val rows = group.tasks.size + 1
-                itemsIndexed(group.tasks, key = { _, task -> "$key-${task.id}" }) { index, task ->
-                    GroupSlice(index, rows, Modifier.animateItem()) {
-                        var menu by remember { mutableStateOf(false) }
-                        TaskRow(
-                            task = task,
-                            today = today,
-                            project = null,
-                            onOpen = { on.openTask(task.id) },
-                            onToggle = { asks.toggle(task) },
-                            onLongClick = { menu = true },
-                        )
-                        TaskMenu(menu, { menu = false }, task, project, state.file, on) { asks.deleteTask(task) }
-                    }
-                }
-                item(key = "add-$key") {
-                    GroupSlice(rows - 1, rows) {
-                        AddTaskRow(Modifier.testTag("add-to-${section.name}")) { on.startAdd(project.id, section.id) }
-                    }
+                item(key = "tasks-$key") {
+                    SectionCard(group, today, project, on, asks, Modifier.animateItem())
                 }
             }
         }
@@ -326,12 +309,64 @@ private fun ProjectList(
         if (sections.any { it.tasks.isNotEmpty() }) {
             item(key = "tip") {
                 Text(
-                    "Press and hold a task to move or delete it.",
+                    "Hold a task to drag it into place, or let go for more.",
                     color = TextTertiary,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
             }
+        }
+    }
+}
+
+/**
+ * A section's card in the list: its open tasks, held and dragged into their order (let go where
+ * it was, a task opens its menu), then the completed ones and "Add task".
+ */
+@Composable
+private fun SectionCard(
+    group: SectionTasks,
+    today: LocalDate,
+    project: Project,
+    on: TasksActions,
+    asks: ProjectAsks,
+    modifier: Modifier = Modifier,
+) {
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    // The last row of the card is "Add task".
+    val rows = group.tasks.size + 1
+    Column(modifier) {
+        ReorderableColumn(
+            items = group.open,
+            key = { it.id },
+            label = { it.name.ifBlank { "Untitled" } },
+            onMove = { from, to -> on.moveTo(group.open[from].id, group.open[to].id) },
+            liftedShape = groupShape(0, 1),
+            onHold = { menuFor = it.id },
+            holdLabel = "Move or delete",
+        ) { task, lifted, _ ->
+            // Lifted, the row is a card of its own.
+            val index = group.open.indexOfFirst { it.id == task.id }
+            GroupSlice(if (lifted) 0 else index, if (lifted) 1 else rows) {
+                TaskRow(task, today, project = null, onOpen = { on.openTask(task.id) }, onToggle = { asks.toggle(task) })
+                TaskMenu(menuFor == task.id, { menuFor = null }, task, project, on) { asks.deleteTask(task) }
+            }
+        }
+        group.done.forEachIndexed { at, task ->
+            key(task.id) {
+                GroupSlice(group.open.size + at, rows) {
+                    TaskRow(
+                        task, today, project = null,
+                        onOpen = { on.openTask(task.id) },
+                        onToggle = { asks.toggle(task) },
+                        onLongClick = { menuFor = task.id },
+                    )
+                    TaskMenu(menuFor == task.id, { menuFor = null }, task, project, on) { asks.deleteTask(task) }
+                }
+            }
+        }
+        GroupSlice(rows - 1, rows) {
+            AddTaskRow(Modifier.testTag("add-to-${group.section.name}")) { on.startAdd(project.id, group.section.id) }
         }
     }
 }
@@ -386,14 +421,34 @@ private fun ProjectBoard(
                         Spacer(Modifier.weight(1f))
                         SectionMenu(project, section, sectionIndex, before = "Move left", after = "Move right", on = on, asks = asks)
                     }
-                    Column(
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        group.tasks.forEach { task ->
+                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                        var menuFor by remember { mutableStateOf<String?>(null) }
+                        // Held, a card lifts and goes where it is dragged; let go where it was, its menu opens.
+                        ReorderableColumn(
+                            items = group.open,
+                            key = { it.id },
+                            label = { it.name.ifBlank { "Untitled" } },
+                            onMove = { from, to -> on.moveTo(group.open[from].id, group.open[to].id) },
+                            liftedShape = RoundedCornerShape(18.dp),
+                            spacing = 8.dp,
+                            onHold = { menuFor = it.id },
+                            holdLabel = "Move or delete",
+                        ) { task, _, _ ->
+                            BoardCard(task, today, onOpen = { on.openTask(task.id) }, onToggle = { asks.toggle(task) }) {
+                                TaskMenu(menuFor == task.id, { menuFor = null }, task, project, on) { asks.deleteTask(task) }
+                            }
+                        }
+                        // The completed ones stay below, in the order they were done.
+                        group.done.forEach { task ->
                             key(task.id) {
-                                BoardCard(task, today, onOpen = { on.openTask(task.id) }, onToggle = { asks.toggle(task) }) { close, open ->
-                                    TaskMenu(open, close, task, project, state.file, on) { asks.deleteTask(task) }
+                                BoardCard(
+                                    task, today,
+                                    onOpen = { on.openTask(task.id) },
+                                    onToggle = { asks.toggle(task) },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    onLongClick = { menuFor = task.id },
+                                ) {
+                                    TaskMenu(menuFor == task.id, { menuFor = null }, task, project, on) { asks.deleteTask(task) }
                                 }
                             }
                         }
@@ -415,7 +470,10 @@ private fun ProjectBoard(
     }
 }
 
-/** A task on the board: the tick, the name, and under it the due day and the small line. */
+/**
+ * A task on the board: the tick, the name, and under it the due day and the small line.
+ * [onLongClick], where there is one, opens its [menu].
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardCard(
@@ -423,18 +481,19 @@ private fun BoardCard(
     today: LocalDate,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
-    menu: @Composable (close: () -> Unit, open: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    menu: @Composable () -> Unit,
 ) {
-    var held by remember { mutableStateOf(false) }
-    Surface(shape = RoundedCornerShape(18.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(18.dp), color = CardColor, modifier = modifier.fillMaxWidth()) {
         Box {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .combinedClickable(
                         onClickLabel = "Open task",
-                        onLongClickLabel = "Move or delete",
-                        onLongClick = { held = true },
+                        onLongClickLabel = if (onLongClick != null) "Move or delete" else null,
+                        onLongClick = onLongClick,
                         onClick = onOpen,
                     )
                     .padding(end = 12.dp)
@@ -455,41 +514,31 @@ private fun BoardCard(
                     TaskMeta(task, project = null)
                 }
             }
-            menu({ held = false }, held)
+            menu()
         }
     }
 }
 
-/** Held on a task of a project: one place up or down, to another section, or gone. */
+/** Held on a task of a project, and let go: to another section, or gone. Its place in the section is dragged. */
 @Composable
 private fun TaskMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     task: Task,
     project: Project,
-    file: TasksFile,
     on: TasksActions,
     onDelete: () -> Unit,
 ) {
     AppMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("task-menu"), offset = DpOffset(48.dp, (-8).dp)) {
-        AppMenuItem("Move up", icon = Res.drawable.ic_arrow_up, enabled = TaskEdits.canMove(file, task.id, -1), onClick = {
-            onDismiss()
-            on.move(task.id, -1)
-        })
-        AppMenuItem("Move down", icon = Res.drawable.ic_arrow_down, enabled = TaskEdits.canMove(file, task.id, 1), onClick = {
-            onDismiss()
-            on.move(task.id, 1)
-        })
         val current = sectionOf(task, project)
         val others = project.sections.filter { it.id != current }
-        if (others.isNotEmpty()) AppMenuDivider()
         others.forEach { section ->
             AppMenuItem("Move to ${section.name}", onClick = {
                 onDismiss()
                 on.section(task.id, section.id)
             })
         }
-        AppMenuDivider()
+        if (others.isNotEmpty()) AppMenuDivider()
         AppMenuItem("Delete", icon = Res.drawable.ic_delete, destructive = true, onClick = {
             onDismiss()
             onDelete()

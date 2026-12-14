@@ -264,7 +264,7 @@ class TasksTest {
     }
 
     @Test
-    fun aTaskMovesUpAndDownWithinItsSectionOnly() {
+    fun aDraggedTaskTakesAnothersPlaceWithinItsSectionOnly() {
         val file = TasksFile(
             projects = listOf(project),
             tasks = listOf(
@@ -277,16 +277,21 @@ class TasksTest {
         )
         fun first(f: TasksFile) = projectSections(f.tasks, project)[0].tasks.map { it.id }
         assertEquals(listOf("a", "b", "c"), first(file))
-        val down = TaskEdits.move(file, "a", 1)
+        // Down onto the next: they swap.
+        val down = TaskEdits.moveTo(file, "a", "b")
         assertEquals(listOf("b", "a", "c"), first(down))
-        assertEquals(listOf("b", "c", "a"), first(TaskEdits.move(down, "a", 1)))
-        assertEquals(listOf("a", "c", "b"), first(TaskEdits.move(file, "c", -1)))
-        // The other section's task did not move.
-        assertEquals(listOf("x"), projectSections(down.tasks, project)[1].tasks.map { it.id })
-        assertFalse(TaskEdits.canMove(file, "a", -1))
-        assertTrue(TaskEdits.canMove(file, "a", 1))
-        assertFalse(TaskEdits.canMove(file, "c", 1))
-        assertFalse(TaskEdits.canMove(file, "x", 1))
+        // Down past two: it lands after the last, the others step up.
+        assertEquals(listOf("b", "c", "a"), first(TaskEdits.moveTo(file, "a", "c")))
+        // Up past two: it lands before the first.
+        val up = TaskEdits.moveTo(file, "c", "a")
+        assertEquals(listOf("c", "a", "b"), first(up))
+        // The other section's task and the completed one kept their places among their own.
+        assertEquals(listOf("x"), projectSections(up.tasks, project)[1].tasks.map { it.id })
+        assertEquals(listOf("c", "a", "b", "done"), projectSections(up.tasks, project, showDone = true)[0].tasks.map { it.id })
+        // Not onto another section, itself, or a task that is not there.
+        assertSame(file, TaskEdits.moveTo(file, "a", "x"))
+        assertSame(file, TaskEdits.moveTo(file, "a", "a"))
+        assertSame(file, TaskEdits.moveTo(file, "a", "gone"))
     }
 
     @Test

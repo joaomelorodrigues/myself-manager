@@ -93,7 +93,8 @@ interface TasksActions {
     fun priority(id: String, priority: String?) {}
     fun project(id: String, projectId: String?) {}
     fun section(id: String, sectionId: String) {}
-    fun move(id: String, delta: Int) {}
+    /** [id] dragged into [targetId]'s place, in its section. */
+    fun moveTo(id: String, targetId: String) {}
     fun delete(id: String) {}
     fun addSubtask(id: String, name: String) {}
     fun toggleSubtask(id: String, subId: String) {}
@@ -258,7 +259,7 @@ class TasksViewModel(
 
     override fun section(id: String, sectionId: String) = change { TaskEdits.setSection(it, id, sectionId) }
 
-    override fun move(id: String, delta: Int) = change { TaskEdits.move(it, id, delta) }
+    override fun moveTo(id: String, targetId: String) = change { TaskEdits.moveTo(it, id, targetId) }
 
     override fun delete(id: String) {
         change { TaskEdits.delete(it, id) }

@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -19,6 +22,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.platform.filesPath
@@ -97,6 +102,15 @@ class CustomPlanFlowTest {
         settle()
     }
 
+    private fun hasCustomAction(label: String) = SemanticsMatcher("has the action \"$label\"") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions)?.any { it.label == label } == true
+    }
+
+    private fun SemanticsNodeInteraction.customAction(label: String) {
+        val action = fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == label }
+        rule.runOnIdle { action.action() }
+    }
+
     @Test
     fun createPickSaveStartAndTrain() {
         val model = WorkoutViewModel(app)
@@ -153,6 +167,43 @@ class CustomPlanFlowTest {
         assertEquals("6–8", bench.reps)
         assertEquals("2 min", bench.rest)
         assertEquals("Pause on the chest", bench.note)
+
+        // The order, with a finger: the incline press taken by its handle above the bench press…
+        val order = { draft().days[0].items.map { it.exerciseId } }
+        rule.onNodeWithTag("item-0047").performTouchInput {
+            down(centerRight - Offset(24.dp.toPx(), 0f))
+            repeat(4) { moveBy(Offset(0f, -40.dp.toPx())) }
+            up()
+        }
+        settle()
+        assertEquals(listOf("0047", "0025"), order())
+        // …held, and dragged back below it.
+        rule.onNodeWithTag("item-0047").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(4) { moveBy(Offset(0f, 40.dp.toPx())) }
+            up()
+        }
+        settle()
+        assertEquals(listOf("0025", "0047"), order())
+        rule.onNodeWithTag("item-sheet").assertDoesNotExist()
+        // Held and let go where it is, it lifts and lands again: that is not a tap, the sheet stays shut.
+        rule.onNodeWithTag("item-0047").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            up()
+        }
+        settle()
+        assertEquals(listOf("0025", "0047"), order())
+        rule.onNodeWithTag("item-sheet").assertDoesNotExist()
+        // TalkBack and VoiceOver move it a place at a time.
+        rule.onNode(hasCustomAction("Move Barbell bench press up")).assertDoesNotExist()
+        rule.onNode(hasCustomAction("Move Barbell bench press down")).customAction("Move Barbell bench press down")
+        settle()
+        assertEquals(listOf("0047", "0025"), order())
+        rule.onNode(hasCustomAction("Move Barbell bench press up")).customAction("Move Barbell bench press up")
+        settle()
+        assertEquals(listOf("0025", "0047"), order())
 
         // Workout B: a plank from the search, through its detail, done against the clock.
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-to-Workout B"))

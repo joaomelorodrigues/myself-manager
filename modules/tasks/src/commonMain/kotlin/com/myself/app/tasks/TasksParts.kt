@@ -156,7 +156,7 @@ internal fun TaskMeta(task: Task, project: Project?, modifier: Modifier = Modifi
 
 /**
  * One task in a list: the tick, the name with its small line, and the due day on the right.
- * A tap opens it; [onLongClick], where there is one, opens the menu that moves it.
+ * A tap opens it; [onLongClick], where there is one, opens its menu.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

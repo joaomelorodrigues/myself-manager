@@ -8,6 +8,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,24 +26,34 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-
-private val LiftedShape = RoundedCornerShape(16.dp)
+import kotlin.math.abs
 
 /**
  * A column put in order with a finger, as in most apps: hold a row, or press its [handle][row]
  * at once, and it lifts; drag it up or down and the others make room; let go and it drops into
  * the gap. [onMove] then says where it came from and where it went. Each row also offers
  * "Move … up" and "Move … down" ([label] names it) to TalkBack and VoiceOver.
+ *
+ * A row held and let go without moving goes to [onHold], where there is one (its menu, say),
+ * which TalkBack offers as [holdLabel]. [liftedShape] is the lifted row's outline, for its shadow;
+ * [spacing] is the gap between rows, outside them.
  *
  * [row] draws one item: whether it is [lifted][row], and the modifier for its handle.
  */
@@ -53,6 +64,10 @@ fun <T> ReorderableColumn(
     label: (T) -> String,
     onMove: (from: Int, to: Int) -> Unit,
     modifier: Modifier = Modifier,
+    liftedShape: Shape = RoundedCornerShape(16.dp),
+    spacing: Dp = 0.dp,
+    onHold: ((T) -> Unit)? = null,
+    holdLabel: String? = null,
     row: @Composable (item: T, lifted: Boolean, handle: Modifier) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -67,15 +82,22 @@ fun <T> ReorderableColumn(
     var settling by remember { mutableStateOf(false) }
     // Where a dropped row is going, while it settles there.
     var settleTo by remember { mutableIntStateOf(-1) }
+    // How far the finger went, and whether the row was held (not taken by its handle).
+    var travelled by remember { mutableFloatStateOf(0f) }
+    var byHold by remember { mutableStateOf(false) }
+    val slop = LocalViewConfiguration.current.touchSlop
     val current by rememberUpdatedState(shown)
     val move by rememberUpdatedState(onMove)
+    val hold by rememberUpdatedState(onHold)
 
     fun heightsOf(list: List<T>) = list.map { heights[key(it)] ?: 0 }
 
-    fun start(k: Any) {
+    fun start(k: Any, held: Boolean) {
         if (lifted != null || settling) return
         lifted = k
         offset = 0f
+        travelled = 0f
+        byHold = held
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
@@ -85,6 +107,7 @@ fun <T> ReorderableColumn(
         val list = current
         val from = list.indexOfFirst { key(it) == k }
         if (from < 0) return
+        travelled += abs(by)
         val sizes = heightsOf(list)
         val before = targetIndex(sizes, from, offset)
         // Not past the first row's top or the last row's bottom.
@@ -104,6 +127,8 @@ fun <T> ReorderableColumn(
             offset = 0f
             return
         }
+        // Held and let go where it was: not a move, the row's own long press.
+        if (byHold && travelled < slop) hold?.invoke(list[from])
         val sizes = heightsOf(list)
         val to = targetIndex(sizes, from, offset)
         settleTo = to
@@ -139,7 +164,9 @@ fun <T> ReorderableColumn(
         settling -> settleTo
         else -> targetIndex(sizes, from, offset)
     }
-    Column(modifier) {
+    // A row's height here is its pitch: itself and the gap after it.
+    val gap = with(LocalDensity.current) { spacing.roundToPx() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
         shown.forEachIndexed { index, item ->
             val k = key(item)
             key(k) {
@@ -153,7 +180,7 @@ fun <T> ReorderableColumn(
                 val lift by animateFloatAsState(if (isLifted) 1f else 0f, label = "lift")
                 val handle = Modifier.pointerInput(k) {
                     detectDragGestures(
-                        onDragStart = { start(k) },
+                        onDragStart = { start(k, held = false) },
                         onDrag = { change, amount ->
                             change.consume()
                             drag(amount.y)
@@ -164,7 +191,7 @@ fun <T> ReorderableColumn(
                 }
                 Box(
                     Modifier
-                        .onSizeChanged { heights[k] = it.height }
+                        .onSizeChanged { heights[k] = it.height + gap }
                         .zIndex(if (isLifted) 1f else 0f)
                         .graphicsLayer {
                             translationY = if (isLifted) offset else shift
@@ -172,12 +199,21 @@ fun <T> ReorderableColumn(
                             scaleX = scale
                             scaleY = scale
                             shadowElevation = 12.dp.toPx() * lift
-                            shape = LiftedShape
+                            shape = liftedShape
                         }
-                        .background(SurfaceHigh.copy(alpha = lift), LiftedShape)
+                        .background(SurfaceHigh.copy(alpha = lift), liftedShape)
+                        // The finger that lets a lifted row go drops it: it is not a tap on what is under it.
+                        .pointerInput(k) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (lifted == k) event.changes.forEach { if (it.changedToUpIgnoreConsumed()) it.consume() }
+                                }
+                            }
+                        }
                         .pointerInput(k) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { start(k) },
+                                onDragStart = { start(k, held = true) },
                                 onDrag = { change, amount ->
                                     change.consume()
                                     drag(amount.y)
@@ -192,6 +228,7 @@ fun <T> ReorderableColumn(
                                 CustomAccessibilityAction("Move $name up") { step(k, -1); true }.takeIf { index > 0 },
                                 CustomAccessibilityAction("Move $name down") { step(k, 1); true }.takeIf { index < shown.lastIndex },
                             )
+                            if (onHold != null) onLongClick(holdLabel) { hold?.invoke(item); true }
                         },
                 ) {
                     row(item, isLifted, handle)
