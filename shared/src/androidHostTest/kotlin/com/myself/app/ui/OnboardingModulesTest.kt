@@ -27,8 +27,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The onboarding asks which modules to use: what is turned off there is off in the app, the NAS
- * screen names the modules that keep a copy, and with none of those the app opens right away.
+ * The onboarding asks which modules to use: what is turned off there is off in the app, and with
+ * none of them on the NAS (all are on the Myself Server now) the app opens from there.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = com.myself.app.TestApp::class, qualifiers = "w390dp-h844dp")
@@ -49,20 +49,17 @@ class OnboardingModulesTest {
     }
 
     @Test
-    fun whatIsTurnedOffHereIsOffInTheAppAndTheNasNamesTheRest() {
+    fun whatIsTurnedOffHereIsOffInTheAppAndTheRestIsOn() {
         var done = false
         start { done = true }
         tap("Lists")
         tap("Mind")
-        tap("Continue")
+        tap("Start")
 
         val switches = app.moduleSwitches()
         assertFalse(switches.isOn(ListsModule.id))
         assertFalse(switches.isOn(MindModule.id))
         assertTrue(switches.isOn(WorkoutModule.id))
-        // Workout, Meal Planner, Tasks, Lists and Mind are on the Myself Server: the NAS step leaves them out.
-        rule.onNodeWithText("Optional. Health keeps a copy", substring = true).assertExists()
-        tap("Start")
         assertTrue(done)
     }
 
@@ -87,7 +84,6 @@ class OnboardingModulesTest {
 
         tap("Skip")
         assertTrue(Modules.all.all { app.moduleSwitches().isOn(it.id) })
-        rule.onNodeWithText("NAS address").assertExists()
     }
 
     private fun tap(text: String) {

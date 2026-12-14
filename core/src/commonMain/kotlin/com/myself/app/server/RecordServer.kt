@@ -19,6 +19,8 @@ import com.myself.app.sync.SyncOutcome
  *   before goes missing.
  * - A phone with none ([isEmpty]: new, or reset) gets them back from the server ([restore]).
  * - [before] runs before each sync: a module coming from the NAS queues its files there, once.
+ * - [after] runs after each send, in the same session: what the module reads from its space
+ *   (Health, the food an assistant logged), in a few words for the sync's line; null for nothing.
  */
 class RecordServer(
     private val module: () -> AppModule,
@@ -30,6 +32,7 @@ class RecordServer(
     /** Records brought back from the server, a page at a time, for the module to keep; how many it kept. */
     private val restore: suspend (PlatformContext, List<Entry>) -> Int,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
+    private val after: suspend (PlatformContext, ServerSession, String) -> String? = { _, _, _ -> null },
     /** What its alerts are about, in its Server group. */
     override val alerts: String = "When syncing with the server needs you",
 ) : ModuleServer {
@@ -55,7 +58,7 @@ class RecordServer(
         val module = module()
         val queue = queue(context)
         before(context, queue)
-        val (sent, restored) = withModuleServer(context, module) { session ->
+        val (counts, read) = withModuleServer(context, module) { session ->
             val own = session.personalSpace(module.id)
             val prefs = context.preferences(FIRST_FILE)
             val key = "${session.account.server}|${session.account.userId}|${module.id}"
@@ -66,13 +69,15 @@ class RecordServer(
             val sent = queue.send(session.client, own)
             var restored = 0
             if (isEmpty(context)) restoreRecords(session.client, own, collections) { restored += restore(context, it) }
-            sent to restored
+            (sent to restored) to after(context, session, own)
         } ?: return null
+        val (sent, restored) = counts
         if (restored > 0) ModuleData.changed(module.id)
-        if (sent == 0 && restored == 0) return null
+        if (sent == 0 && restored == 0 && read == null) return null
         val parts = listOfNotNull(
             sent.takeIf { it > 0 }?.let { "$it sent" },
             restored.takeIf { it > 0 }?.let { "$it brought back from the server" },
+            read,
         )
         return SyncOutcome(success = true, retry = false, message = "${module.title}: ${parts.joinToString(", ")}.")
     }

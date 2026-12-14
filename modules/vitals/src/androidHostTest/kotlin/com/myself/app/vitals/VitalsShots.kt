@@ -60,7 +60,7 @@ class VitalsShots {
         VitalsDetail(topic, days, days.last().date, range = 7, onRange = {}, onBack = {})
     }
 
-    /** Health's settings with the NAS set up and "All" under way (the model itself needs WorkManager). */
+    /** Health's settings with "All" under way (the model itself needs WorkManager). */
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsHealth() = shot("settings-health") {
@@ -73,24 +73,15 @@ class VitalsShots {
                     requiredCount = 18,
                     historyGranted = false,
                     historyFeatureAvailable = true,
-                    settingsComplete = true,
+                    serverReady = true,
                     history = HistoryUi(running = true, done = 120, total = 400, uploaded = 96, alreadyOnNas = 24),
                 ),
                 onRequestAccess = {},
                 onPastDays = {},
                 onAllHistory = {},
-                nas = shotNas,
             )
         }
     }
-
-    private val shotNas = com.myself.app.settings.NasSettings(
-        baseUrl = "https://nas.example:5001",
-        username = "alex",
-        password = "secret",
-        destinationFolder = "/MyHealth/Samsung Health",
-        trustSelfSigned = true,
-    )
 
     /** Sample data only (Alex, Sam, example.com). Images land in modules/vitals/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {

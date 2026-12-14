@@ -14,6 +14,7 @@ import com.myself.app.sharelink.KIND_PERSONAL
 import com.myself.app.sharelink.MAX_BATCH
 import com.myself.app.sharelink.Me
 import com.myself.app.sharelink.MediaRef
+import com.myself.app.sharelink.NO_ENTRY
 import com.myself.app.sharelink.Member
 import com.myself.app.sharelink.NewInvite
 import com.myself.app.sharelink.NewSpace
@@ -35,7 +36,9 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.http.Parameters
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.decodeURLPart
 import io.ktor.http.headersOf
 import kotlinx.io.IOException
 import kotlinx.serialization.KSerializer
@@ -150,10 +153,10 @@ class FakeServer(
         val token = request.headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
         val me = token?.takeIf { it !in expired }?.let { users[it] }
             ?: return scope.error(HttpStatusCode.Unauthorized, "unauthorized", "Sign in again.")
-        val parts = path.trim('/').split('/')
+        val parts = path.trim('/').split('/').map { it.decodeURLPart() }
         val method = request.method
         return try {
-            route(scope, me, method, parts, query::get, body)
+            route(scope, me, method, parts, query, body)
         } catch (e: Refused) {
             scope.error(e.status, e.code, e.message.orEmpty())
         }
@@ -180,7 +183,7 @@ class FakeServer(
         me: User,
         method: HttpMethod,
         parts: List<String>,
-        query: (String) -> String?,
+        query: Parameters,
         body: String,
     ): HttpResponseData {
         val wire = ServerClient.wire
@@ -193,7 +196,7 @@ class FakeServer(
                 scope.ok(ListSerializer(Person.serializer()), people.map { users.getValue(it) }.map { Person(it.id, it.username, it.name) })
             }
             parts == listOf("spaces") && method == HttpMethod.Get -> {
-                val module = query("module")
+                val module = query["module"]
                 val mine = spaces.values.filter { me.id in it.members && (module == null || it.module == module) }
                 scope.ok(ListSerializer(Space.serializer()), mine.map { view(it, it.members.getValue(me.id)) })
             }
@@ -231,7 +234,7 @@ class FakeServer(
         me: User,
         method: HttpMethod,
         parts: List<String>,
-        query: (String) -> String?,
+        query: Parameters,
         body: String,
     ): HttpResponseData {
         val wire = ServerClient.wire
@@ -282,13 +285,18 @@ class FakeServer(
                 )
             }
             rest == listOf("entries") && method == HttpMethod.Get -> {
-                val since = query("since")?.toLongOrNull() ?: 0
-                val limit = minOf(query("limit")?.toIntOrNull() ?: MAX_BATCH, pageSize)
+                val since = query["since"]?.toLongOrNull() ?: 0
+                val limit = minOf(query["limit"]?.toIntOrNull() ?: MAX_BATCH, pageSize)
                 val from = if (since > space.seq) 0 else since
-                val after = space.entries.values.filter { it.seq > from }.sortedBy { it.seq }
+                val only = query.getAll("collection")?.toSet()
+                val after = space.entries.values.filter { it.seq > from && (only == null || it.collection in only) }.sortedBy { it.seq }
                 val page = after.take(limit)
                 val more = after.size > limit
                 scope.ok(PullResult.serializer(), PullResult(if (more) page.last().seq else space.seq, page, more))
+            }
+            rest.size == 3 && rest[0] == "entries" && method == HttpMethod.Get -> {
+                val entry = space.entries[rest[1] to rest[2]] ?: refuse(HttpStatusCode.NotFound, NO_ENTRY, "No such entry.")
+                scope.ok(Entry.serializer(), entry)
             }
             rest == listOf("entries") && method == HttpMethod.Post -> {
                 if (!role.canEdit) refuse(HttpStatusCode.Forbidden, "forbidden", "You can only view this.")

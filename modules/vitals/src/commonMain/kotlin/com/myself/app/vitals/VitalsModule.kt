@@ -18,9 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
 /**
- * Health (the days read from the phone and the NAS) as a module: its card on Home, its page, its
- * settings (the health store's access, past days and the bedtime reminder) and its side of the NAS
- * ([HealthNas]: the days sent with every sync, past days and all history).
+ * Health (the days read from the phone and the server) as a module: its card on Home, its page, its
+ * settings (the health store's access, past days and the bedtime reminder) and its side of the
+ * server ([HealthServer]: the days sent with every sync, past days and all history, and the food
+ * an assistant logged).
  * It keeps nothing of its own, so it has no field in the backup. Turned off, its days are no
  * longer sent: they wait in Health Connect or Apple Health until it is back on.
  */
@@ -32,7 +33,7 @@ object VitalsModule : AppModule {
     override val tint = HeartStart
     override val takesShares = false
     override val backup = null
-    override val nas = HealthNas
+    override val server = HealthServer
     override val reminders = VitalsReminders.all
     override val hasSettings = true
 
@@ -45,7 +46,7 @@ object VitalsModule : AppModule {
     @Composable
     override fun Settings() = HealthSettings()
 
-    /** Last night's sleep, today's steps and protein; under them, what kept its days off the NAS. */
+    /** Last night's sleep, today's steps and protein; under them, what kept its days off the server. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by vitalsViewModel().ui.collectAsStateWithLifecycle()

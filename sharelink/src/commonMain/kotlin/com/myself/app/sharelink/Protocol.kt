@@ -195,3 +195,6 @@ data class ApiError(val error: String, val message: String)
 
 /** The most changes one push may carry, and the most entries one pull returns. */
 const val MAX_BATCH = 500
+
+/** The error code of an entry a space never had, beside a space that isn't there (`not_found`). */
+const val NO_ENTRY = "no_entry"

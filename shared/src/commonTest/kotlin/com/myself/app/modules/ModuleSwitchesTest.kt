@@ -64,14 +64,11 @@ class ModuleSwitchesTest {
     }
 
     @Test
-    fun eachModuleOwnsItsFoldersOnTheNas() {
-        // The modules that renamed their folders there are on the Myself Server now: no renames left.
+    fun everyModuleThatKeepsDataIsOnTheServer() {
+        // The NAS keeps nothing of the app's any more: its folders stay there as an archive.
         assertEquals(emptyList(), Modules.nasRenames)
-        // Workout, Meal Planner, Tasks, Lists and Mind keep their data on the Myself Server now; only Network keeps nothing anywhere.
-        assertEquals(listOf("workout", "meals", "tasks", "lists", "network", "mind"), Modules.all.filter { it.nas == null }.map { it.id })
-        assertEquals(listOf("workout", "meals", "tasks", "lists", "mind"), Modules.all.filter { it.server != null }.map { it.id })
-        assertTrue(Modules.all.none { it.nas != null && it.server != null })
-        // No module keeps a whole file in sync both ways on the NAS any more.
-        assertTrue(Modules.all.none { it.nas is NasJsonFile<*> })
+        assertTrue(Modules.all.all { it.nas == null })
+        // Only Network keeps nothing anywhere but on the phone.
+        assertEquals(listOf("workout", "meals", "tasks", "lists", "mind", "vitals"), Modules.all.filter { it.server != null }.map { it.id })
     }
 }

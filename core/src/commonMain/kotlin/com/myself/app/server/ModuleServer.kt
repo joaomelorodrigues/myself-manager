@@ -105,8 +105,11 @@ internal fun PlatformContext.spaceStates(module: AppModule) = FileSpaceStates(sy
 fun PlatformContext.forgetSpace(module: AppModule, spaceId: String) = spaceStates(module).remove(spaceId)
 
 /** [module]'s client for its server, signed in; null when it has no server or no one is signed in there. */
-fun PlatformContext.serverClient(module: AppModule): ServerClient? {
-    val settings = serverSettings().get(module.id).takeIf { it.isSet } ?: return null
+fun PlatformContext.serverClient(module: AppModule): ServerClient? = serverClient(module.id)
+
+/** [serverClient] for the module with [moduleId]. */
+fun PlatformContext.serverClient(moduleId: String): ServerClient? {
+    val settings = serverSettings().get(moduleId).takeIf { it.isSet } ?: return null
     val accounts = serverAccounts()
     if (accounts.account(settings.address)?.signedIn != true) return null
     return clientFor(settings, accounts)

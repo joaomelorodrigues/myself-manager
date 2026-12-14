@@ -285,7 +285,7 @@ class HistoryBackfillTest {
         assertEquals(0, result.cursor.errorCount)
         assertEquals(0, result.cursor.emptyDays)
         assertTrue(result.cursor.finished)
-        assertTrue(result.message.contains("Uploaded 3, 3 already on the NAS, skipped 0 empty days"), result.message)
+        assertTrue(result.message.contains("Uploaded 3, 3 already sent, skipped 0 empty days"), result.message)
         val summary = Json { ignoreUnknownKeys = true }.decodeFromString<BackfillSummaryDocument>(lastSummary)
         assertEquals(3, summary.daysAlreadyOnNas)
         assertEquals(3, summary.daysUploaded)
@@ -343,7 +343,7 @@ class HistoryBackfillTest {
             uploads,
         )
         assertEquals(0, result.cursor.alreadyOnNas)
-        assertFalse(result.message.contains("already on the NAS"))
+        assertFalse(result.message.contains("already sent"))
     }
 
     @Test

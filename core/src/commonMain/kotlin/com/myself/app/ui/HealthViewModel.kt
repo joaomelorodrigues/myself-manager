@@ -19,12 +19,9 @@ import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.batteryUnrestricted
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
-import com.myself.app.settings.SettingsRepository
+import com.myself.app.server.serverClient
 import com.myself.app.store.LocalHealthStore
-import com.myself.app.sync.NasSignIn
 import com.myself.app.sync.SyncScheduler
-import com.myself.app.sync.signInToNas
-import com.myself.app.nas.simpleMessage
 
 /** Product name of the phone's health store before the gateway answers. */
 internal val defaultHealthStoreName: String get() = if (isIos) "Apple Health" else "Health Connect"
@@ -40,8 +37,8 @@ data class UiState(
     val backgroundGranted: Boolean = false,
     val historyGranted: Boolean = false,
     val dataGranted: Boolean = false,
-    /** Health's own NAS is set up (its past days need it). */
-    val settingsComplete: Boolean = false,
+    /** Someone is signed in to Health's server (its past days go there). */
+    val serverReady: Boolean = false,
     val lastError: String? = null,
     val pendingCount: Int = 0,
     val batteryUnrestricted: Boolean = false,
@@ -54,7 +51,6 @@ data class UiState(
     val banner: String? = null,
     /** The banner reports a failure, so the toast is drawn as an error. */
     val bannerError: Boolean = false,
-    val otpPrompt: OtpPrompt? = null,
 )
 
 data class HistoryUi(
@@ -65,7 +61,7 @@ data class HistoryUi(
     val total: Int = 0,
     val uploaded: Int = 0,
     val emptyDays: Int = 0,
-    /** Days not sent again because their file was already on the NAS. */
+    /** Days not sent again because they were sent already. */
     val alreadyOnNas: Int = 0,
     val errors: Int = 0,
     val earliest: String? = null,
@@ -80,13 +76,6 @@ fun historyAccessMessage(featureAvailable: Boolean): String = if (featureAvailab
 } else {
     "This version of Health Connect can't read past data. Readings are limited to about 30 days."
 }
-
-data class OtpPrompt(
-    /** Ready to show, like [UiState.banner]. */
-    val message: String,
-    val kind: String,
-    val backfillDays: Int,
-)
 
 /**
  * Status line for the health store. Android keeps its original wording; on iOS there is
@@ -103,16 +92,15 @@ internal fun healthStatusText(status: HealthStoreStatus, storeName: String): Str
     HealthStoreStatus.UNSUPPORTED -> "This device doesn't keep health data."
 }
 
-/** Health's id: its NAS is the one the past days go to. */
+/** Health's id: its server is the one the past days go to. */
 private const val HEALTH_MODULE_ID = "vitals"
 
-private const val NAS_NOT_SET_UP = "Health's NAS isn't set up yet."
+private const val NO_SERVER = "Sign in to the server in Health's settings first."
 
 private fun readAccessFirst(store: String) = "Allow read access in $store first."
 
 class HealthViewModel(private val app: PlatformContext) : ViewModel() {
     private val gateway = healthGateway(app)
-    private val settings = SettingsRepository(app, HEALTH_MODULE_ID)
     private val store = LocalHealthStore(app.filesPath)
     private val _ui = MutableStateFlow(UiState())
     val ui: StateFlow<UiState> = _ui.asStateFlow()
@@ -135,7 +123,10 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
         _ui.update { it.copy(banner = null, bannerError = false) }
     }
 
-    fun backfill(days: Int) = contactNas("backfill", days)
+    fun backfill(days: Int) {
+        if (!ready()) return
+        enqueue("backfill", days, "${if (days == 1) "1 day" else "$days days"} queued. They go to the server, and wait on the phone while it's out of reach.")
+    }
 
     fun backfillAll() {
         val state = _ui.value
@@ -144,93 +135,15 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             warn(historyAccessMessage(state.historyFeatureAvailable))
             return
         }
-        contactNas("history", 0)
+        if (!ready()) return
+        enqueue("history", 0, "Your whole history is being sent, from the first record to yesterday. Empty days are skipped.")
     }
 
-    fun dismissOtp() {
-        _ui.update { it.copy(otpPrompt = null) }
-    }
-
-    fun submitOtp(code: String) {
-        val prompt = _ui.value.otpPrompt ?: return
-        val trimmed = code.trim()
-        if (trimmed.length < 6) {
-            _ui.update {
-                it.copy(otpPrompt = prompt.copy(message = "Type the code from your authenticator app."))
-            }
-            return
-        }
-        viewModelScope.launch {
-            _ui.update { it.copy(banner = "Signing in with the code…", otpPrompt = null) }
-            val auth = withContext(Dispatchers.IO) { signInToNas(app, HEALTH_MODULE_ID, trimmed) }
-            handleAuth(auth, prompt.kind, prompt.backfillDays)
-        }
-    }
-
-    private fun contactNas(kind: String, days: Int) {
-        if (!readyForNas()) return
-        viewModelScope.launch {
-            _ui.update { it.copy(banner = "Talking to the NAS…", otpPrompt = null) }
-            val auth = withContext(Dispatchers.IO) { signInToNas(app, HEALTH_MODULE_ID, otpCode = null) }
-            handleAuth(auth, kind, days)
-        }
-    }
-
-    private suspend fun handleAuth(auth: NasSignIn, kind: String, days: Int) {
-        when (auth) {
-            is NasSignIn.Success -> {
-                val queued = when (kind) {
-                    "backfill" ->
-                        "Connected. ${if (days == 1) "1 day" else "$days days"} queued. The files stay on the phone until the NAS accepts them."
-                    "history" ->
-                        "Connected. Your whole history is being sent, from the first record to yesterday. Empty days are skipped."
-                    else ->
-                        "Connected. Sync is queued and runs when there's a network."
-                }
-                enqueue(kind, days, queued)
-                reload(
-                    syncRunning = kind != "history" || _ui.value.syncRunning,
-                    historyRunning = kind == "history" || _ui.value.history.running,
-                    banner = queued,
-                )
-            }
-            is NasSignIn.OtpRequired -> {
-                val message = simpleMessage(auth.message)
-                reload(syncRunning = _ui.value.syncRunning, banner = message, error = true)
-                _ui.update {
-                    it.copy(
-                        otpPrompt = OtpPrompt(message, kind, days),
-                        banner = message,
-                        bannerError = true,
-                    )
-                }
-            }
-            is NasSignIn.Failed -> {
-                if (auth.unreachable) {
-                    val queued = "${simpleMessage(auth.message)} It stays queued and tries again."
-                    enqueue(kind, days, queued)
-                    reload(
-                        syncRunning = kind != "history" || _ui.value.syncRunning,
-                        historyRunning = kind == "history" || _ui.value.history.running,
-                        banner = queued,
-                    )
-                } else {
-                    reload(
-                        syncRunning = _ui.value.syncRunning,
-                        historyRunning = _ui.value.history.running,
-                        banner = simpleMessage(auth.message),
-                        error = true,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun readyForNas(): Boolean {
+    private fun ready(): Boolean {
         val state = _ui.value
-        // Read now: Health's NAS may have been set up on this page a moment ago.
-        if (!settings.get().isComplete) {
-            warn(NAS_NOT_SET_UP)
+        // Read now: Health's server may have been signed in to on this page a moment ago.
+        if (app.serverClient(HEALTH_MODULE_ID) == null) {
+            warn(NO_SERVER)
             return false
         }
         if (!state.healthAvailable) {
@@ -245,21 +158,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     private fun enqueue(kind: String, days: Int, banner: String) {
-        val state = _ui.value
-        if (!state.settingsComplete) {
-            _ui.update { it.copy(banner = NAS_NOT_SET_UP) }
-            return
-        }
-        // Past days and all history are Health's: they need Health Connect. A sync does not.
-        val pastDays = kind == "backfill" || kind == "history"
-        if (pastDays && !state.healthAvailable) {
-            _ui.update { it.copy(banner = state.healthStatus) }
-            return
-        }
-        if (pastDays && !state.dataGranted) {
-            _ui.update { it.copy(banner = readAccessFirst(state.healthStore)) }
-            return
-        }
         if (kind == "history") {
             SyncScheduler.enqueueHistory(app)
         } else {
@@ -285,7 +183,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             loaded.copy(
                 banner = banner ?: current.banner,
                 bannerError = if (banner != null) error else current.bannerError,
-                otpPrompt = current.otpPrompt,
             )
         }
     }
@@ -295,7 +192,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
     }
 
     private suspend fun snapshot(syncRunning: Boolean, historyRunning: Boolean): UiState {
-        val saved = settings.get()
         val status = gateway.status()
         val available = status == HealthStoreStatus.AVAILABLE
         val needsUpdate = status == HealthStoreStatus.NEEDS_UPDATE
@@ -341,7 +237,7 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             historyFeatureAvailable = if (available) gateway.historyFeatureAvailable() else false,
             history = history,
             dataGranted = dataGranted,
-            settingsComplete = saved.isComplete,
+            serverReady = app.serverClient(HEALTH_MODULE_ID) != null,
             lastError = snapshot.lastError,
             pendingCount = store.pendingDates().size,
             batteryUnrestricted = app.batteryUnrestricted(),

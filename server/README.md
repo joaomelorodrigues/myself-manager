@@ -33,6 +33,7 @@ The server that keeps every module's data and lets people share it. Phones reach
   - A module's things (a list's items, recipes) are entries: a collection, an id and the module's JSON.
   - The last write of an entry wins.
   - Each space numbers its changes (`seq`). A phone asks for what changed after the last number it has (`GET /spaces/<id>/entries?since=`) and sends its own changes in batches (`POST`).
+  - It can ask for some collections only (`&collection=food`, repeated for more), and for one entry as it is now (`GET /spaces/<id>/entries/<collection>/<id>`, `404 no_entry` when there is none). Health reads the food and the days the phone doesn't have this way.
   - A deleted entry stays, without data, so every phone hears of it.
 - **Live.** While the app is open it listens to `GET /events` (server-sent events). It hears when a space it is in changed, and when its spaces did.
 - **Files.**

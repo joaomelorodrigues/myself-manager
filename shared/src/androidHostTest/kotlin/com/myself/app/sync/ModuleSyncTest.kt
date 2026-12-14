@@ -2,15 +2,12 @@ package com.myself.app.sync
 
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.modules.ModuleNas
-import com.myself.app.modules.keepsNasCopy
-import com.myself.app.modules.nasCopies
-import com.myself.app.modules.withModuleNas
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.modulesOn
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.store.LocalHealthStore
-import com.myself.app.vitals.HealthNas
+import com.myself.app.vitals.HealthServer
 import com.myself.app.vitals.VitalsModule
 import com.myself.app.workout.WorkoutServer
 import kotlinx.coroutines.runBlocking
@@ -35,7 +32,6 @@ class ModuleSyncTest {
     @After
     fun tearDown() {
         app.moduleSwitches().set(VitalsModule.id, on = true)
-        app.nasCopies().set(VitalsModule.id, on = true)
     }
 
     private fun part(module: String = "Workout", outcome: () -> SyncOutcome?) = SyncPart(
@@ -44,14 +40,6 @@ class ModuleSyncTest {
             override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
         },
     )
-
-    @Test
-    fun aModuleWhoseCopyIsOffHasNoPartAndDoesNotTouchTheNas() = runBlocking {
-        assertTrue(app.keepsNasCopy(VitalsModule))
-        app.nasCopies().set(VitalsModule.id, on = false)
-        assertFalse(app.keepsNasCopy(VitalsModule))
-        assertEquals(null, withModuleNas(app, VitalsModule, folder = null) { error("no session while its copy is off") })
-    }
 
     @Test
     fun aModulesSendNowIsItsPartAloneAndSaysWhenItHadNothingNew() = runBlocking {
@@ -80,11 +68,11 @@ class ModuleSyncTest {
 
     @Test
     fun healthTurnedOffHasNoPartInASync() {
-        assertTrue(HealthNas in app.modulesOn().mapNotNull { it.nas })
+        assertTrue(HealthServer in app.modulesOn().mapNotNull { it.server })
         app.moduleSwitches().set(VitalsModule.id, on = false)
-        val parts = app.modulesOn().mapNotNull { it.nas }
-        assertFalse(HealthNas in parts)
-        assertTrue(WorkoutServer in app.modulesOn().mapNotNull { it.server })
+        val parts = app.modulesOn().mapNotNull { it.server }
+        assertFalse(HealthServer in parts)
+        assertTrue(WorkoutServer in parts)
     }
 
     @Test

@@ -113,8 +113,6 @@ fun MyselfApp(onRequestHealthAccess: () -> Unit) {
         CompositionLocalProvider(LocalRequestHealthAccess provides onRequestHealthAccess) {
             AppShell(
                 health = state,
-                onDismissOtp = { model.dismissOtp() },
-                onSubmitOtp = { model.submitOtp(it) },
                 onClearBanner = model::clearBanner,
                 // The modules (Workout among them) read their own data again in the shell.
                 onImported = { model.refresh() },

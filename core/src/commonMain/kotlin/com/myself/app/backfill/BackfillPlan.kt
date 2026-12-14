@@ -148,8 +148,8 @@ fun splitByNas(
 }
 
 /** Log line for days a backfill did not send again. */
-fun alreadyOnNasNote(days: Int): String =
-    if (days == 1) "1 day was already on the NAS." else "$days days were already on the NAS."
+fun alreadySentNote(days: Int): String =
+    if (days == 1) "1 day was already sent." else "$days days were already sent."
 
 /** A day with no records is not uploaded. Read errors are a separate outcome. */
 fun emptyDayOutcome(document: HealthDayDocument): DayOutcome? {
@@ -265,7 +265,7 @@ fun summaryMessage(cursor: BackfillCursor): String {
     if (cursor.alreadyOnNas > 0) {
         append(", ")
         append(cursor.alreadyOnNas)
-        append(" already on the NAS")
+        append(" already sent")
     }
     append(", skipped ")
     append(cursor.emptyDays)

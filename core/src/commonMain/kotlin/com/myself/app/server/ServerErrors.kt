@@ -25,7 +25,7 @@ class ServerRefused(val status: Int, val code: String, message: String) : Server
      * Asked of a space: it is no longer there for this person (deleted, or they were removed from
      * it). The server answers a space someone isn't in as one that doesn't exist.
      */
-    val spaceGone: Boolean get() = status == 404
+    val spaceGone: Boolean get() = status == 404 && code != com.myself.app.sharelink.NO_ENTRY
 
     /** Their role doesn't let them (a Viewer who tried to change something). */
     val notAllowed: Boolean get() = status == 403

@@ -276,20 +276,31 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     // ------------------------------------------------------------------ Entries
 
     /**
-     * The entries changed after [since], oldest first. A page stops at [limit] entries or about
-     * [budget] bytes of data; [PullResult.more] says to ask again from its seq.
+     * The entries changed after [since], oldest first; only those of [collections] when given. A
+     * page stops at [limit] entries or about [budget] bytes of data; [PullResult.more] says to ask
+     * again from its seq.
      */
-    fun pull(userId: String, spaceId: String, since: Long, limit: Int = MAX_BATCH, budget: Int = PULL_BUDGET): PullResult = db.tx {
+    fun pull(
+        userId: String,
+        spaceId: String,
+        since: Long,
+        limit: Int = MAX_BATCH,
+        budget: Int = PULL_BUDGET,
+        collections: Set<String>? = null,
+    ): PullResult = db.tx {
         val (space, _) = access(userId, spaceId)
         val most = limit.coerceIn(1, MAX_BATCH)
         // The space's seq first: every entry up to it was committed with it.
         val top = one("select seq from spaces where id = ?", space.id) { it.getLong("seq") } ?: 0L
         // Ahead of the server (it was restored from a backup): everything again.
         val from = if (since > top) 0L else since
+        // As an array literal ({"food","day"}), read by Postgres as text[].
+        val only = collections?.joinToString(",", "{", "}") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
         val rows = query(
             """select collection, entry_id, data::text as data, deleted, seq, updated_by, updated_at from entries
-               where space_id = ? and seq > ? and seq <= ? order by seq limit ?""",
-            space.id, from, top, most + 1,
+               where space_id = ? and seq > ? and seq <= ? and (?::text[] is null or collection = any(?::text[]))
+               order by seq limit ?""",
+            space.id, from, top, only, only, most + 1,
         ) { rs ->
             Entry(
                 collection = rs.getString("collection"),
@@ -313,6 +324,26 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
             size += length
         }
         PullResult(seq = if (more) entries.last().seq else top, entries = entries, more = more)
+    }
+
+    /** One entry of the space as it is now (a deleted one says so); null when it never was. */
+    fun entry(userId: String, spaceId: String, collection: String, id: String): Entry? = db.tx {
+        val (space, _) = access(userId, spaceId)
+        one(
+            """select collection, entry_id, data::text as data, deleted, seq, updated_by, updated_at from entries
+               where space_id = ? and collection = ? and entry_id = ?""",
+            space.id, collection, id,
+        ) { rs ->
+            Entry(
+                collection = rs.getString("collection"),
+                id = rs.getString("entry_id"),
+                data = rs.getString("data")?.let(json::parseToJsonElement),
+                deleted = rs.getBoolean("deleted"),
+                seq = rs.getLong("seq"),
+                by = rs.getString("updated_by"),
+                at = rs.instant("updated_at").toString(),
+            )
+        }
     }
 
     /** Writes [changes] in order, each one later than the last: where they landed, and who to tell. */

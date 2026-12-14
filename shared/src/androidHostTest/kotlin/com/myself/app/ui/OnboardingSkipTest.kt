@@ -87,11 +87,7 @@ class OnboardingSkipTest {
 
         rule.onNodeWithContentDescription("Step 7 of 8").assertExists()
         rule.onNodeWithText("What will you ", substring = true).assertExists()
-        tap("Continue")
-
-        rule.onNodeWithContentDescription("Step 8 of 8").assertExists()
-        rule.onNodeWithText("NAS address").assertExists()
-        rule.onNodeWithText("Skip").assertDoesNotExist()
+        // No module keeps anything on the NAS: the app opens from here.
         tap("Start")
 
         assertTrue(done)
@@ -128,8 +124,7 @@ class OnboardingSkipTest {
         rule.onNodeWithContentDescription("Step 5 of 8").assertExists()
         tap("Continue")
         tap("Skip") // goal
-        tap("Continue") // modules: all of them
-        tap("Start")
+        tap("Start") // modules: all of them
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -152,22 +147,15 @@ class OnboardingSkipTest {
     }
 
     @Test
-    fun emptyNameContinuesLikeSkipAndNotNowFinishesWithoutTheNas() {
+    fun emptyNameContinuesLikeSkipAndSkippingEverythingStarts() {
         var done = false
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
         tap("Let's start")
         tap("Continue") // nothing typed: same as skipping the name
         rule.onNodeWithContentDescription("Step 2 of 8").assertExists()
-        repeat(6) { tap("Skip") } // the questions, then the modules (all of them)
-
-        rule.onNodeWithText("NAS address").performTextInput("ftp://nas.example.com")
-        rule.onNodeWithText("DSM username").performTextInput("alex")
-        rule.onNodeWithText("DSM password").performTextInput("secret")
-        tap("Connect and start")
-        rule.onNodeWithText("The NAS address must start with http:// or https://.").assertExists()
+        repeat(5) { tap("Skip") } // the questions
         assertFalse(done)
-
-        tap("Not now")
+        tap("Skip") // the modules: all of them, and the app opens
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
         assertEquals("", saved.name)
@@ -207,8 +195,7 @@ class OnboardingSkipTest {
         assertTrue(height != "170")
         tap("Continue")
         tap("Skip")
-        tap("Continue") // modules
-        tap("Start")
+        tap("Start") // modules
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
@@ -238,8 +225,7 @@ class OnboardingSkipTest {
         tap("Continue")
         rule.onNodeWithContentDescription("Your goal").assertTextEquals("running")
         tap("Continue")
-        tap("Continue") // modules
-        tap("Start")
+        tap("Start") // modules
 
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()

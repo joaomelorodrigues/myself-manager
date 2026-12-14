@@ -69,8 +69,9 @@ suspend fun ServerTestScope.push(user: String, spaceId: String, vararg changes: 
     return response.body()
 }
 
-suspend fun ServerTestScope.pull(user: String, spaceId: String, since: Long = 0, limit: Int? = null): PullResult {
-    val response = client.get("/spaces/$spaceId/entries?since=$since${limit?.let { "&limit=$it" }.orEmpty()}") { signedInAs(user) }
+suspend fun ServerTestScope.pull(user: String, spaceId: String, since: Long = 0, limit: Int? = null, collections: List<String> = emptyList()): PullResult {
+    val only = collections.joinToString("") { "&collection=$it" }
+    val response = client.get("/spaces/$spaceId/entries?since=$since${limit?.let { "&limit=$it" }.orEmpty()}$only") { signedInAs(user) }
     assertEquals(HttpStatusCode.OK, response.status)
     return response.body()
 }

@@ -35,6 +35,35 @@ import kotlin.test.assertTrue
 
 class EntriesTest {
     @Test
+    fun aPullCanAskForSomeCollectionsOnly() = serverTest {
+        val space = sharedSpace("ana")
+        push("ana", space.id, item("1", "Milk"), EntryChange("food", "2026-12-14", data("Soup")), item("2", "Bread"))
+        val food = pull("ana", space.id, collections = listOf("food"))
+        assertEquals(listOf("2026-12-14"), food.entries.map { it.id })
+        // Where the feed is, all of it: the next pull starts after what it skipped too.
+        assertEquals(3, food.seq)
+        assertEquals(listOf("1", "2"), pull("ana", space.id, collections = listOf("item", "list")).entries.map { it.id })
+    }
+
+    @Test
+    fun oneEntryIsReadAsItIsNow() = serverTest {
+        val space = sharedSpace("ana", "rui" to Role.VIEWER)
+        push("ana", space.id, item("1", "Milk"), item("1", "Oat milk"), item("2", "Bread"), deleted("2"))
+        val one = client.get("/spaces/${space.id}/entries/item/1") { signedInAs("rui") }
+        assertEquals(HttpStatusCode.OK, one.status)
+        assertEquals(data("Oat milk"), one.body<com.myself.app.sharelink.Entry>().data)
+        assertTrue(client.get("/spaces/${space.id}/entries/item/2") { signedInAs("rui") }.body<com.myself.app.sharelink.Entry>().deleted)
+
+        val missing = client.get("/spaces/${space.id}/entries/item/3") { signedInAs("rui") }
+        assertEquals(HttpStatusCode.NotFound, missing.status)
+        assertEquals(com.myself.app.sharelink.NO_ENTRY, missing.body<ApiError>().error)
+        // Someone not in the space: as if there were none.
+        val stranger = client.get("/spaces/${space.id}/entries/item/1") { signedInAs("eve") }
+        assertEquals(HttpStatusCode.NotFound, stranger.status)
+        assertEquals("not_found", stranger.body<ApiError>().error)
+    }
+
+    @Test
     fun theFeedGivesWhatChangedSinceInOrder() = serverTest {
         val space = sharedSpace("ana", "rui" to Role.EDITOR)
         val first = push("ana", space.id, item("1", "Milk"), item("2", "Bread"), item("3", "Eggs"))

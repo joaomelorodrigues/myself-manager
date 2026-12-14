@@ -28,7 +28,7 @@ data class SyncLogRow(
 /** English short month names, as `DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)` printed them. */
 private val shortMonths = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val uploadedCount = Regex("""Uploaded (\d+)""")
-private val onNasCount = Regex("""(\d+) days? (?:was|were) already on the NAS""")
+private val onNasCount = Regex("""(\d+) days? (?:was|were) already (?:on the NAS|sent)""")
 
 /**
  * Newest-first log rows for the screen. The stored list is already capped at
@@ -105,9 +105,9 @@ internal fun logSummary(entry: SyncLogEntry): String {
                 "${daysUploaded(uploaded)}, with errors"
             else -> daysKept(queued)
         }
-        // A backfill that found days already on the NAS says how many it left alone.
+        // A backfill that found days already sent says how many it left alone.
         val onNas = onNasCount.find(entry.message)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-        return if (onNas > 0) "$counted, $onNas already on the NAS" else counted
+        return if (onNas > 0) "$counted, $onNas already sent" else counted
     }
     return headline(entry.message).ifBlank { if (entry.success) "Sync finished" else "Sync failed" }
 }

@@ -19,5 +19,5 @@ data class HistoryProgress(
  * Health's), as the scheduler's long job runs it: Android's foreground job, iOS's background task.
  */
 suspend fun sendHistory(context: PlatformContext, onProgress: suspend (HistoryProgress) -> Unit = {}): SyncOutcome =
-    Modules.all.firstNotNullOfOrNull { it.nas?.sendHistory(context, onProgress) }
+    Modules.all.firstNotNullOfOrNull { (it.server ?: it.nas)?.sendHistory(context, onProgress) }
         ?: SyncOutcome(success = true, retry = false, message = "No history to send.")

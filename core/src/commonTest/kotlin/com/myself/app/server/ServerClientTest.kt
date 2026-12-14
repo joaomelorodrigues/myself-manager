@@ -1,5 +1,6 @@
 package com.myself.app.server
 
+import com.myself.app.sharelink.EntryChange
 import com.myself.app.sharelink.Role
 import com.myself.app.testing.FAKE_SERVER_URL
 import com.myself.app.testing.FakeServer
@@ -8,10 +9,12 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The server's API as the app meets it: a token renewed once, and each failure in plain words. */
@@ -67,6 +70,23 @@ class ServerClientTest {
         assertEquals(listOf("alex", "sam"), sam.members(space.id).map { it.userId })
         val refused = assertFailsWith<ServerRefused> { server.client("kim").acceptInvite(invite.code) }
         assertEquals(410, refused.status)
+    }
+
+    @Test
+    fun oneEntryOrOneCollectionIsReadWithoutTheRest() = runTest {
+        val space = server.space("alex", members = listOf("kim" to Role.VIEWER))
+        val alex = server.client("alex")
+        alex.push(space.id, listOf(
+            EntryChange("day", "2026-12-13", JsonPrimitive("steps")),
+            EntryChange("food", "2026-12-13", JsonPrimitive("soup")),
+            EntryChange("food", "2026/12 14", JsonPrimitive("bread")),
+        ))
+        val kim = server.client("kim")
+        assertEquals(listOf("2026-12-13", "2026/12 14"), kim.pull(space.id, 0, collections = setOf("food")).entries.map { it.id })
+        assertEquals(JsonPrimitive("bread"), kim.entry(space.id, "food", "2026/12 14")?.data)
+        // An entry that isn't there is no error, and doesn't read as the space being gone.
+        assertNull(kim.entry(space.id, "day", "2026-12-14"))
+        assertTrue(assertFailsWith<ServerRefused> { server.client("sam").entry(space.id, "day", "2026-12-13") }.spaceGone)
     }
 
     @Test

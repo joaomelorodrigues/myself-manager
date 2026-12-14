@@ -10,6 +10,8 @@ import com.myself.app.sharelink.KIND_PERSONAL
 import com.myself.app.sharelink.MAX_BATCH
 import com.myself.app.sharelink.Me
 import com.myself.app.sharelink.MediaRef
+import com.myself.app.sharelink.NO_ENTRY
+import com.myself.app.sharelink.Entry
 import com.myself.app.sharelink.Member
 import com.myself.app.sharelink.NewInvite
 import com.myself.app.sharelink.NewSpace
@@ -39,6 +41,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.flow.Flow
@@ -112,8 +115,19 @@ class ServerClient(
         call(HttpMethod.Post, "/invites/" + code.encodeURLPathPart() + "/accept", Space.serializer())
 
     /** What changed in the space after [since], oldest first, [limit] at most. */
-    suspend fun pull(id: String, since: Long, limit: Int = MAX_BATCH): PullResult =
-        call(HttpMethod.Get, spacePath(id) + "/entries?since=$since&limit=$limit", PullResult.serializer())
+    suspend fun pull(id: String, since: Long, limit: Int = MAX_BATCH, collections: Set<String>? = null): PullResult =
+        call(
+            HttpMethod.Get,
+            spacePath(id) + "/entries?since=$since&limit=$limit" + collections.orEmpty().joinToString("") { "&collection=${it.encodeURLParameter()}" },
+            PullResult.serializer(),
+        )
+
+    /** One entry of the space as it is now; null when it never was there. */
+    suspend fun entry(id: String, collection: String, entryId: String): Entry? = try {
+        call(HttpMethod.Get, spacePath(id) + "/entries/${collection.encodeURLPathPart()}/${entryId.encodeURLPathPart()}", Entry.serializer())
+    } catch (e: ServerRefused) {
+        if (e.code == NO_ENTRY) null else throw e
+    }
 
     /** Sends the phone's changes (at most [MAX_BATCH]); each one's place in the space's feed comes back. */
     suspend fun push(id: String, changes: List<EntryChange>): PushResult =

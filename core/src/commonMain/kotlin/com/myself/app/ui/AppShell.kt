@@ -73,8 +73,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun AppShell(
     health: UiState,
-    onDismissOtp: () -> Unit,
-    onSubmitOtp: (String) -> Unit,
     onClearBanner: () -> Unit = {},
     onImported: () -> Unit = {},
 ) {
@@ -258,17 +256,6 @@ fun AppShell(
     // An invite opened from its link: what it is for, and Join.
     val joining by AppEvents.join.collectAsStateWithLifecycle()
     joining?.let { link -> JoinDialog(link, onClose = { AppEvents.join.value = null }) }
-    health.otpPrompt?.let { prompt ->
-        var code by rememberSaveable { mutableStateOf("") }
-        DismissDialog(
-            onDismiss = onDismissOtp,
-            title = "NAS code",
-            confirm = {
-                Button(onClick = { onSubmitOtp(code) }, enabled = code.length >= 6) { Text("Sign in") }
-            },
-            dismiss = { TextButton(onClick = onDismissOtp) { Text("Cancel") } },
-        ) { ColumnDialog(prompt.message, code) { code = it } }
-    }
 }
 
 /** "Keep it in": which of the modules that take shares gets what another app shared. */
@@ -298,20 +285,6 @@ private fun ShareChooser(text: String, takers: List<AppModule>, onPick: (AppModu
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ColumnDialog(message: String, code: String, onCode: (String) -> Unit) {
-    androidx.compose.foundation.layout.Column {
-        Text(message)
-        OutlinedTextField(
-            value = code,
-            onValueChange = { onCode(it.filter { ch -> !ch.isWhitespace() }.take(12)) },
-            label = { Text("Code") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-        )
     }
 }
 

@@ -4,18 +4,20 @@ import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
-import com.myself.app.health.healthGateway
 import com.myself.app.migration.migrateLegacyFiles
-import com.myself.app.modules.withModuleNas
+import com.myself.app.nas.simpleMessage
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.delete
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isFile
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
-import com.myself.app.settings.SettingsRepository
+import com.myself.app.server.serverClient
+import com.myself.app.server.withModuleServer
 import com.myself.app.store.LocalHealthStore
 import com.myself.app.workout.WorkoutStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDate
 import okio.Path
 
@@ -31,6 +33,10 @@ class VitalsCache(root: Path) {
     fun write(name: String, body: String) {
         dir.mkdirs()
         (dir / name).writeText(body)
+    }
+
+    fun delete(name: String) {
+        (dir / name).delete()
     }
 }
 
@@ -50,6 +56,10 @@ fun HealthDayDocument.worthKeeping(): Boolean =
         records.oxygenSaturation.isNotEmpty() ||
         records.weight.isNotEmpty()
 
+/**
+ * Health's days in [dates]: each from the page's copy, from Health Connect or Apple Health, or else
+ * from the server (the days the phone no longer has), with the food an assistant logged.
+ */
 suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): VitalsLoad {
     val cache = VitalsCache(context.filesPath)
     val queue = LocalHealthStore(context.filesPath)
@@ -57,18 +67,13 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
         .mapNotNull { session -> session.hrvMs?.let { session.date to it } }
         .toMap()
     val health = mutableMapOf<LocalDate, HealthDayDocument>()
-    val food = mutableMapOf<LocalDate, FoodView>()
     for (date in dates) {
         val healthText = cache.read(healthFileName(date)) ?: queue.existingFile(date)?.readText()
         healthText?.let { text ->
             runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() }?.let { health[date] = it }
         }
-        cache.read(foodFileName(date))?.let { text ->
-            val parsed = parseFoodLog(text)
-            if (parsed.logged) food[date] = parsed
-        }
     }
-    val gateway = healthGateway(context)
+    val gateway = HealthServer.gateway(context)
     if (gateway.isAvailable()) {
         for (date in dates) {
             if (health[date]?.worthKeeping() == true) continue
@@ -78,80 +83,50 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
             cache.write(healthFileName(date), document.encode())
         }
     }
-    val settings = SettingsRepository(context, VitalsModule.id).get()
+    val food = { date: LocalDate -> cache.read(foodFileName(date))?.let(::parseFoodLog)?.takeIf { it.logged } }
     var note: String? = null
     val healthMissing = dates.filter { health[it]?.worthKeeping() != true }
-    val foodMissing = dates.filter { it !in food }
-    if (healthMissing.isNotEmpty() || foodMissing.isNotEmpty()) {
-        if (!settings.isComplete) {
-            note = "Set up Health's NAS to read the history."
-        } else {
-            val fetchedHealth = downloadMissing(context, healthMissing, ::healthFileName, cache, HEALTH_FOLDER) { text ->
-                runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() }
-            }
-            fetchedHealth.values.forEach { (date, document) -> health[date] = document }
-            val fetchedFood = downloadMissing(context, foodMissing, ::foodFileName, cache, FOOD_FOLDER) { text ->
-                parseFoodLog(text).takeIf { it.logged }
-            }
-            fetchedFood.values.forEach { (date, parsed) -> food[date] = parsed }
-            note = fetchedHealth.error ?: fetchedFood.error
-            if (note != null && (fetchedHealth.values.isNotEmpty() || fetchedFood.values.isNotEmpty())) {
-                note = null
-            }
+    if (healthMissing.isNotEmpty() || dates.any { food(it) == null }) {
+        note = try {
+            val fetched = fromServer(context, healthMissing, cache)
+            fetched?.forEach { (date, document) -> health[date] = document }
+            if (fetched == null) "Sign in to the server in Health's settings to read the history." else null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            simpleMessage(e.message).ifBlank { "Couldn't read the history on the server." }
         }
     }
     return VitalsLoad(
         days = dates.map { date ->
-        val manualHrv = manual[date.toString()]
-        val base = health[date]?.let { vitalsFromHealth(it, manualHrv) } ?: VitalsDay.empty(date)
-        base.copy(
-            food = food[date] ?: FoodView(),
-            heart = base.heart.copy(
-                hrvMs = manualHrv ?: base.heart.hrvMs,
-                hrvManual = manualHrv != null,
-            ),
-        )
-    },
+            val manualHrv = manual[date.toString()]
+            val base = health[date]?.let { vitalsFromHealth(it, manualHrv) } ?: VitalsDay.empty(date)
+            base.copy(
+                food = food(date) ?: FoodView(),
+                heart = base.heart.copy(
+                    hrvMs = manualHrv ?: base.heart.hrvMs,
+                    hrvManual = manualHrv != null,
+                ),
+            )
+        },
         note = note,
     )
 }
 
-private data class NasFetch<T>(val values: Map<LocalDate, T>, val error: String?)
-
-/** The days in [dates] that the NAS has in [folder], kept in [cache]. Nothing while Health is off. */
-private suspend fun <T> downloadMissing(
-    context: PlatformContext,
-    dates: List<LocalDate>,
-    nameOf: (LocalDate) -> String,
-    cache: VitalsCache,
-    folder: String,
-    parse: (String) -> T?,
-): NasFetch<T> {
-    if (dates.isEmpty()) return NasFetch(emptyMap(), null)
-    return try {
-        withModuleNas(context, VitalsModule, folder) { session ->
-            val found = mutableMapOf<LocalDate, T>()
-            var firstError: String? = null
-            val listed = runCatching { session.listNames().toSet() }.getOrDefault(emptySet())
-            for (date in dates) {
-                val name = nameOf(date)
-                if (listed.isNotEmpty() && name !in listed) continue
-                try {
-                    val body = session.download(name)
-                    val parsed = parse(body) ?: continue
-                    cache.write(name, body)
-                    found[date] = parsed
-                } catch (error: Exception) {
-                    if (firstError == null) firstError = com.myself.app.nas.simpleMessage(error.message)
-                }
-            }
-            NasFetch(found, if (found.isEmpty()) firstError else null)
-        } ?: NasFetch(emptyMap(), null)
-    } catch (error: Exception) {
-        NasFetch(
-            emptyMap(),
-            com.myself.app.nas.simpleMessage(error.message)
-                .ifBlank { "Couldn't read the history on the NAS." },
-        )
+/**
+ * From Health's own space on the server: the food logged since the last look (kept beside the
+ * days), and the days of [missing] it has, kept too. Null when Health has no server to ask (off,
+ * or no one signed in).
+ */
+private suspend fun fromServer(context: PlatformContext, missing: List<LocalDate>, cache: VitalsCache): Map<LocalDate, HealthDayDocument>? =
+    if (context.serverClient(VitalsModule) == null) null else withModuleServer(context, VitalsModule) { session ->
+        val own = session.personalSpace(VitalsModule.id)
+        pullFood(context, session.client, session.account, own)
+        missing.mapNotNull { date ->
+            val entry = session.client.entry(own, ENTRY_DAY, date.toString())?.takeIf { !it.deleted } ?: return@mapNotNull null
+            val text = entry.data?.toString() ?: return@mapNotNull null
+            val document = runCatching { decodeHealthDay(text) }.getOrNull()?.takeIf { it.worthKeeping() } ?: return@mapNotNull null
+            cache.write(healthFileName(date), text)
+            date to document
+        }.toMap()
     }
-}

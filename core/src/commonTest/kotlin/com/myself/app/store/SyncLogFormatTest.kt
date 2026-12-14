@@ -65,7 +65,7 @@ class SyncLogFormatTest {
         )
         val row = presentSyncLog(listOf(entry), today).single()
         assertEquals(SyncLogStatus.SUCCESS, row.status)
-        assertEquals("2 days uploaded, 28 already on the NAS", row.summary)
+        assertEquals("2 days uploaded, 28 already sent", row.summary)
 
         val nothingNew = SyncLogEntry(
             at = "2026-10-21T16:00:00+01:00",

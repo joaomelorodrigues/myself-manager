@@ -22,15 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.health.LocalRequestHealthAccess
-import com.myself.app.modules.ModuleNasSettings
-import com.myself.app.modules.rememberNasSettings
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.isIos
 import com.myself.app.platform.openHealthInstall
 import com.myself.app.platform.openHealthSettings
-import com.myself.app.settings.NasSettings
+import com.myself.app.server.ModuleServerSettings
 import com.myself.app.ui.HealthViewModel
 import com.myself.app.ui.HistoryUi
 import com.myself.app.ui.NoticeGroup
@@ -44,7 +42,7 @@ import com.myself.app.ui.theme.TextSecondary
 
 /**
  * Health's settings: the phone's health store (Health Connect or Apple Health) and its
- * permissions, its copy on the NAS (with past days and all history), and the bedtime reminder.
+ * permissions, its server (with past days and all history), and the bedtime reminder.
  */
 @Composable
 fun HealthSettings() {
@@ -60,10 +58,7 @@ fun HealthSettings() {
     )
 }
 
-/**
- * [HealthSettings] for a given [state] and NAS ([nas]): [onPastDays] sends that many days,
- * [onAllHistory] everything.
- */
+/** [HealthSettings] for a given [state]: [onPastDays] sends that many days, [onAllHistory] everything. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HealthSettingsContent(
@@ -71,7 +66,6 @@ fun HealthSettingsContent(
     onRequestAccess: () -> Unit,
     onPastDays: (Int) -> Unit,
     onAllHistory: () -> Unit,
-    nas: NasSettings = rememberNasSettings(VitalsModule),
 ) {
     val context = LocalPlatformContext.current
     val access = rememberReminderAccess()
@@ -102,8 +96,8 @@ fun HealthSettingsContent(
             }
         }
     }
-    // Past days go to the NAS, so they are in its group, while Health keeps a copy there.
-    ModuleNasSettings(VitalsModule, nas) {
+    // Past days go to the server, so they are in its group.
+    ModuleServerSettings(VitalsModule) {
         Text("Send past days. Days without data aren't sent.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(7, 30, 90, 365).forEach { days ->
@@ -131,9 +125,9 @@ internal fun historyProgress(history: HistoryUi): String? {
     if (!history.running && !history.paused && !history.finished) return null
     return buildString {
         if (history.running) append("History in progress. ")
-        append("${history.done} of ${history.total}. ${history.uploaded} ${if (history.uploaded == 1) "file" else "files"}.")
+        append("${history.done} of ${history.total}. ${history.uploaded} sent.")
         if (history.alreadyOnNas > 0) {
-            append(" ${history.alreadyOnNas} ${if (history.alreadyOnNas == 1) "was" else "were"} already on the NAS.")
+            append(" ${history.alreadyOnNas} ${if (history.alreadyOnNas == 1) "was" else "were"} already sent.")
         }
     }
 }

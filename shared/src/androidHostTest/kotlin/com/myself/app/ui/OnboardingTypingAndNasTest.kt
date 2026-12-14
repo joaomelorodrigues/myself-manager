@@ -99,8 +99,7 @@ class OnboardingTypingAndNasTest {
 
         rule.onNodeWithContentDescription("Step 6 of 8").assertExists()
         tap("Skip")
-        tap("Continue") // modules
-        tap("Start")
+        tap("Start") // modules
         assertTrue(done)
         val saved = ProfileStore(app.filesPath).read()
         assertEquals("81.5", saved.weightKg)

@@ -205,7 +205,13 @@ private fun Route.spaceRoutes(services: Services) {
         get {
             val since = call.request.queryParameters["since"]?.toLongOrNull() ?: 0L
             val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: com.myself.app.sharelink.MAX_BATCH
-            call.respond(io { store.pull(call.caller.id, call.spaceId, since, limit) })
+            // Only these collections (`collection=food&collection=day`): a phone that sends one and reads another.
+            val collections = call.request.queryParameters.getAll("collection")?.filter { it.isNotBlank() }?.toSet()?.takeIf { it.isNotEmpty() }
+            call.respond(io { store.pull(call.caller.id, call.spaceId, since, limit, collections = collections) })
+        }
+        get("/{collection}/{entry}") {
+            val entry = io { store.entry(call.caller.id, call.spaceId, call.parameters["collection"].orEmpty(), call.parameters["entry"].orEmpty()) }
+            call.respond(entry ?: noEntry())
         }
         post {
             val push = call.receive<PushRequest>()

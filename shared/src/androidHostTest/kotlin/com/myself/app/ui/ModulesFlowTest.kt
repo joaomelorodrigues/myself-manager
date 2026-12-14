@@ -88,8 +88,6 @@ class ModulesFlowTest {
         ) { HealthSyncTheme {
             AppShell(
                 health = UiState(),
-                onDismissOtp = {},
-                onSubmitOtp = {},
             )
         } }
     }
