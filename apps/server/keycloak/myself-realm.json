@@ -2,6 +2,7 @@
   "realm": "myself",
   "displayName": "Myself",
   "loginTheme": "myself",
+  "accountTheme": "myself",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,

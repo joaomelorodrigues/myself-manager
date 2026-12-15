@@ -6,7 +6,7 @@
 
 @font-face {
   font-family: "Plus Jakarta Sans";
-  src: url("../fonts/plus-jakarta-sans.ttf") format("truetype");
+  src: url("../../../common/myself/fonts/plus-jakarta-sans.ttf") format("truetype");
   font-weight: 200 800;
   font-display: swap;
 }
@@ -112,7 +112,7 @@ textarea,
   margin: 0 auto;
   padding: 0;
   border-radius: 24px;
-  background: url("../img/myself.svg") center / cover no-repeat;
+  background: url("../../../common/myself/img/myself.svg") center / cover no-repeat;
   box-shadow: 0 0 0 1px var(--m-line), 0 18px 48px rgba(215, 242, 90, 0.14);
   font-size: 0;
   color: transparent !important;

@@ -1,0 +1,317 @@
+/*
+ * Keycloak's admin console and account page (PatternFly 5) in Myself's colours and type: the
+ * app's dark surfaces, lime for what you act on, Plus Jakarta Sans, rounded controls and pill
+ * buttons. Only PatternFly's tokens and a few surfaces change, so every screen keeps working.
+ * The sign-in pages have their own file (login/resources/css/myself.css).
+ */
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../fonts/plus-jakarta-sans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+html.pf-v5-theme-dark,
+html {
+  --m-bg: #10110E;
+  --m-lift: #161814;
+  --m-s1: #1A1C16;
+  --m-s2: #22241C;
+  --m-s3: #2C2E24;
+  --m-s4: #34362C;
+  --m-lime: #D7F25A;
+  --m-lime-hi: #E6F98A;
+  --m-lilac: #B9A7F5;
+  --m-ink: #16180F;
+  --m-t1: #F7F8F2;
+  --m-t2: #C5C8B8;
+  --m-t3: #8E927F;
+  --m-line: rgba(255, 255, 255, 0.08);
+  --m-line-hi: rgba(255, 255, 255, 0.16);
+  --m-error: #FF8B7B;
+  --m-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  color-scheme: dark;
+
+  --pf-v5-global--FontFamily--text: var(--m-font);
+  --pf-v5-global--FontFamily--heading: var(--m-font);
+  --pf-v5-global--FontFamily--redhat-updated--sans-serif: var(--m-font);
+  --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: var(--m-font);
+
+  --pf-v5-global--BackgroundColor--100: var(--m-s1);
+  --pf-v5-global--BackgroundColor--200: var(--m-bg);
+  --pf-v5-global--BackgroundColor--300: var(--m-s2);
+  --pf-v5-global--BackgroundColor--400: var(--m-s2);
+  --pf-v5-global--BackgroundColor--dark-100: var(--m-lift);
+  --pf-v5-global--BackgroundColor--dark-200: var(--m-s1);
+  --pf-v5-global--BackgroundColor--dark-300: var(--m-lift);
+  --pf-v5-global--BackgroundColor--dark-400: var(--m-s2);
+  --pf-v5-global--BackgroundColor--light-100: var(--m-s1);
+  --pf-v5-global--BackgroundColor--light-200: var(--m-s2);
+  --pf-v5-global--BackgroundColor--light-300: var(--m-bg);
+
+  --pf-v5-global--Color--100: var(--m-t1);
+  --pf-v5-global--Color--200: var(--m-t2);
+  --pf-v5-global--Color--300: var(--m-t3);
+  --pf-v5-global--Color--400: var(--m-t3);
+  --pf-v5-global--Color--light-100: var(--m-t1);
+  --pf-v5-global--Color--light-200: var(--m-t2);
+  --pf-v5-global--Color--dark-100: var(--m-t1);
+  --pf-v5-global--Color--dark-200: var(--m-t2);
+
+  --pf-v5-global--primary-color--100: var(--m-lime);
+  --pf-v5-global--primary-color--200: var(--m-lime-hi);
+  --pf-v5-global--primary-color--light-100: var(--m-lime);
+  --pf-v5-global--primary-color--dark-100: var(--m-lime);
+  --pf-v5-global--active-color--100: var(--m-lime);
+  --pf-v5-global--active-color--200: var(--m-lime-hi);
+  --pf-v5-global--active-color--300: var(--m-lime);
+  --pf-v5-global--link--Color: var(--m-lime);
+  --pf-v5-global--link--Color--hover: var(--m-lime-hi);
+  --pf-v5-global--link--Color--light: var(--m-lime);
+  --pf-v5-global--link--Color--light--hover: var(--m-lime-hi);
+  --pf-v5-global--link--Color--dark: var(--m-lime);
+  --pf-v5-global--link--Color--dark--hover: var(--m-lime-hi);
+
+  --pf-v5-global--BorderColor--100: var(--m-line-hi);
+  --pf-v5-global--BorderColor--200: var(--m-line-hi);
+  --pf-v5-global--BorderColor--300: var(--m-line);
+  --pf-v5-global--BorderColor--400: var(--m-line-hi);
+  --pf-v5-global--BorderColor--dark-100: var(--m-line-hi);
+  --pf-v5-global--BorderColor--light-100: var(--m-line-hi);
+  --pf-v5-global--danger-color--100: var(--m-error);
+  --pf-v5-global--danger-color--200: var(--m-error);
+
+  --pf-v5-global--BorderRadius--sm: 10px;
+  --pf-v5-global--BorderRadius--lg: 20px;
+}
+
+body {
+  font-family: var(--m-font);
+  -webkit-font-smoothing: antialiased;
+  background: var(--m-bg);
+}
+
+::selection {
+  background: rgba(215, 242, 90, 0.35);
+}
+
+/* ---- The frame: top bar, side menu, page. */
+
+html .pf-v5-c-masthead {
+  --pf-v5-c-masthead--BackgroundColor: var(--m-lift);
+  --pf-v5-c-masthead--c-toolbar--BackgroundColor: transparent;
+  background-color: var(--m-lift);
+  border-bottom: 1px solid var(--m-line);
+}
+
+html .pf-v5-c-masthead .pf-v5-c-brand,
+html .pf-v5-c-masthead img {
+  max-height: 36px;
+  border-radius: 10px;
+}
+
+html .pf-v5-c-page {
+  --pf-v5-c-page--BackgroundColor: var(--m-bg);
+  background-color: var(--m-bg);
+}
+
+html .pf-v5-c-page__sidebar {
+  --pf-v5-c-page__sidebar--BackgroundColor: var(--m-lift);
+  background-color: var(--m-lift);
+  border-right: 1px solid var(--m-line);
+}
+
+html .pf-v5-c-page__main-section,
+html .pf-v5-c-page__main-breadcrumb,
+html .pf-v5-c-page__main-tabs,
+html .pf-v5-c-page__main-nav {
+  --pf-v5-c-page__main-section--BackgroundColor: var(--m-bg);
+  background-color: var(--m-bg);
+}
+
+html .pf-v5-c-page__main-section.pf-m-light,
+html .pf-v5-c-page__main-section.pf-m-light-100 {
+  background-color: var(--m-lift);
+}
+
+/* The side menu: the page you are on in lime, like the app's chips. */
+html .pf-v5-c-nav {
+  --pf-v5-c-nav--BackgroundColor: transparent;
+  --pf-v5-c-nav__link--Color: var(--m-t2);
+  --pf-v5-c-nav__link--hover--Color: var(--m-t1);
+  --pf-v5-c-nav__link--hover--BackgroundColor: var(--m-s2);
+  --pf-v5-c-nav__link--focus--Color: var(--m-t1);
+  --pf-v5-c-nav__link--focus--BackgroundColor: var(--m-s2);
+  --pf-v5-c-nav__link--active--Color: var(--m-t1);
+  --pf-v5-c-nav__link--active--BackgroundColor: var(--m-s2);
+  --pf-v5-c-nav__link--m-current--Color: var(--m-ink);
+  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--m-lime);
+  --pf-v5-c-nav__link--before--BorderColor: transparent;
+  --pf-v5-c-nav__link--after--BorderColor: transparent;
+  --pf-v5-c-nav__section-title--Color: var(--m-t3);
+}
+
+html .pf-v5-c-nav__link {
+  border-radius: 999px;
+  margin: 2px 12px;
+  width: calc(100% - 24px);
+  font-weight: 500;
+}
+
+html .pf-v5-c-nav__link::after,
+html .pf-v5-c-nav__link::before {
+  display: none;
+}
+
+html .pf-v5-c-nav__link.pf-m-current,
+html .pf-v5-c-nav__link.pf-m-current:hover {
+  background-color: var(--m-lime);
+  color: var(--m-ink);
+  font-weight: 600;
+}
+
+/* ---- Surfaces */
+
+html .pf-v5-c-card {
+  --pf-v5-c-card--BackgroundColor: var(--m-s1);
+  background-color: var(--m-s1);
+  border: 1px solid var(--m-line);
+  border-radius: 24px;
+  box-shadow: none;
+}
+
+html .pf-v5-c-table,
+html .pf-v5-c-toolbar,
+html .pf-v5-c-data-list,
+html .pf-v5-c-data-list__item {
+  --pf-v5-c-table--BackgroundColor: transparent;
+  --pf-v5-c-toolbar--BackgroundColor: transparent;
+  --pf-v5-c-data-list--BackgroundColor: transparent;
+  --pf-v5-c-data-list__item--BackgroundColor: transparent;
+  background-color: transparent;
+}
+
+html .pf-v5-c-table tr,
+html .pf-v5-c-table th,
+html .pf-v5-c-table td {
+  border-color: var(--m-line);
+}
+
+html .pf-v5-c-menu,
+html .pf-v5-c-dropdown__menu,
+html .pf-v5-c-select__menu,
+html .pf-v5-c-modal-box,
+html .pf-v5-c-popover__content,
+html .pf-v5-c-drawer__panel {
+  --pf-v5-c-menu--BackgroundColor: var(--m-s2);
+  --pf-v5-c-modal-box--BackgroundColor: var(--m-s1);
+  background-color: var(--m-s2);
+  border-radius: 16px;
+}
+
+html .pf-v5-c-modal-box {
+  background-color: var(--m-s1);
+  border: 1px solid var(--m-line);
+  border-radius: 28px;
+}
+
+/* ---- Controls */
+
+html .pf-v5-c-button {
+  --pf-v5-c-button--BorderRadius: 999px;
+  --pf-v5-c-button--after--BorderRadius: 999px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+html .pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--m-lime);
+  --pf-v5-c-button--m-primary--Color: var(--m-ink);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--hover--Color: var(--m-ink);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--focus--Color: var(--m-ink);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--active--Color: var(--m-ink);
+}
+
+html .pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--m-s2);
+  --pf-v5-c-button--m-secondary--Color: var(--m-t1);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--m-line-hi);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--m-s3);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--m-t1);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--m-line-hi);
+}
+
+html .pf-v5-c-button.pf-m-link {
+  --pf-v5-c-button--m-link--Color: var(--m-lime);
+  --pf-v5-c-button--m-link--hover--Color: var(--m-lime-hi);
+}
+
+html .pf-v5-c-form-control,
+html .pf-v5-c-menu-toggle,
+html .pf-v5-c-text-input-group,
+html .pf-v5-c-search-input__bar {
+  --pf-v5-c-form-control--BackgroundColor: var(--m-s1);
+  --pf-v5-c-form-control--m-disabled--BackgroundColor: var(--m-s2);
+  --pf-v5-c-form-control--m-disabled--Color: var(--m-t3);
+  --pf-v5-c-form-control--m-readonly--BackgroundColor: var(--m-s2);
+  --pf-v5-c-menu-toggle--BackgroundColor: var(--m-s1);
+  --pf-v5-c-menu-toggle--BorderRadius: 12px;
+  border-radius: 12px;
+}
+
+html .pf-v5-c-form-control::before,
+html .pf-v5-c-form-control::after,
+html .pf-v5-c-menu-toggle::before,
+html .pf-v5-c-menu-toggle::after,
+html .pf-v5-c-text-input-group__main::before,
+html .pf-v5-c-text-input-group__main::after {
+  border-radius: 12px;
+}
+
+/* One quiet outline all round, where PatternFly draws a bright line under the field only. */
+html .pf-v5-c-form-control {
+  --pf-v5-c-form-control--before--BorderTopColor: var(--m-line-hi);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--m-line-hi);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--m-line-hi);
+  --pf-v5-c-form-control--after--BorderBottomColor: var(--m-line-hi);
+}
+
+html .pf-v5-c-form-control:focus-within::after,
+html .pf-v5-c-menu-toggle:focus::after {
+  border-bottom-color: var(--m-lime);
+}
+
+html .pf-v5-c-switch {
+  --pf-v5-c-switch__input--checked__toggle--BackgroundColor: var(--m-lime);
+  --pf-v5-c-switch__input--checked__toggle--before--BackgroundColor: var(--m-ink);
+}
+
+html .pf-v5-c-tabs {
+  --pf-v5-c-tabs__link--Color: var(--m-t2);
+  --pf-v5-c-tabs__item--m-current__link--Color: var(--m-t1);
+  --pf-v5-c-tabs__link--after--BorderColor: transparent;
+  --pf-v5-c-tabs__item--m-current__link--after--BorderColor: var(--m-lime);
+  --pf-v5-c-tabs--before--BorderColor: var(--m-line);
+}
+
+html .pf-v5-c-label {
+  border-radius: 999px;
+}
+
+html .pf-v5-c-alert {
+  border-radius: 16px;
+  background-color: var(--m-s2);
+}
+
+html .pf-v5-c-title,
+html h1,
+html h2,
+html h3 {
+  font-family: var(--m-font);
+  letter-spacing: -0.01em;
+}
