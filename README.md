@@ -46,7 +46,7 @@ What File Station needs, found by trial:
 
 ## Myself Server
 
-The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker, reached through the VPN ([server/README.md](server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
+The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker, reached through the VPN ([apps/server/README.md](apps/server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
 
 - **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
 - **HTTPS over the VPN:** Keycloak has a certificate from the server's own CA, with no domain. Each phone installs the CA once, from `http://<NAS>:4010/ca.crt`. The invite's page links to it too.
@@ -54,7 +54,7 @@ The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO 
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
 - **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
 - **Health:** every sync sends today and yesterday from Health Connect or Apple Health, and brings the food an assistant logged since the last time. Its Server group can also send past days (7, 30, 90, 365 or all of them), leaving out the days sent already. On Android, **All** runs as a foreground job that picks up again after it is killed, and sends as it goes. Health's page asks the server for the days the phone no longer has.
-- **An assistant:** Claude Code (or another MCP client) reaches Myself through the server's MCP, `/mcp`. It reads and searches every module, and adds tasks, list items and recipes. It logs the day's food in Health and changes entries in the shape each module writes them. It signs in as you in the browser and has your roles. To add it, see [server/README.md](server/README.md#the-mcp).
+- **An assistant:** Claude Code (or another MCP client) reaches Myself through the server's MCP, `/mcp`. It reads and searches every module, and adds tasks, list items and recipes. It logs the day's food in Health and changes entries in the shape each module writes them. It signs in as you in the browser and has your roles. To add it, see [apps/server/README.md](apps/server/README.md#the-mcp).
 - **Coming from the NAS:** the first time, a module takes the NAS's host at port 4010 as its server, and its file (or its records' files) on the NAS one last time. The files stay there as an archive. Signing in is all that's left to do.
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
 - **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its people menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
@@ -78,10 +78,10 @@ The phone and the watch talk through the Wearable Data Layer:
 
    ```bash
    ./gradlew :app:assembleDebug
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   adb install -r apps/android/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. With the VPN on, install the server's certificate: open `http://<NAS>:4010/ca.crt` in Chrome, then install it in Android's settings as a CA certificate ([how](server/README.md#keycloak-on-https)). Signing in needs it.
+3. With the VPN on, install the server's certificate: open `http://<NAS>:4010/ca.crt` in Chrome, then install it in Android's settings as a CA certificate ([how](apps/server/README.md#keycloak-on-https)). Signing in needs it.
 4. Open Myself. The first run asks for your profile and your modules. Then, in a module's settings, set its server and **Sign in**.
 5. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
 6. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
@@ -104,7 +104,7 @@ To install:
    ```bash
    adb pair <ip>:<pairing port>          # with the code the watch shows
    adb connect <ip>:<port>
-   adb push wear/build/outputs/apk/optimized/wear-optimized.apk /data/local/tmp/myself.apk
+   adb push apps/wear/build/outputs/apk/optimized/wear-optimized.apk /data/local/tmp/myself.apk
    adb shell pm install -r /data/local/tmp/myself.apk
    adb shell am start -n com.myself.app/com.myself.wear.MainActivity
    ```
@@ -114,7 +114,7 @@ To install:
 
 **iPhone**
 
-1. Open `iosApp/iosApp.xcodeproj`. It is generated from `iosApp/project.yml` (`cd iosApp && xcodegen generate`).
+1. Open `apps/ios/iosApp.xcodeproj`. It is generated from `apps/ios/project.yml` (`cd apps/ios && xcodegen generate`).
 2. Pick your team under **Signing & Capabilities**. A free Apple ID gives a 7-day install; the paid developer program gives a year.
 3. Choose the iPhone and **Run**.
 4. In the app, go to Health's settings → **Apple Health** → **Review permissions** and allow every type.
@@ -142,16 +142,21 @@ Screenshots go to each module's `build/outputs/roborazzi`.
 
 | Path | What |
 | --- | --- |
-| `core/` | The skeleton: Today, Settings, the NAS, the backup, reminders and the module interface, with their Android and iOS parts. It imports no module. |
+| `apps/android/` | The Android app (`:app`). |
+| `apps/ios/` | The Xcode project. |
+| `apps/shared/` | The list of modules (`AppModules.kt`), the iOS entry point and the tests of the whole app (`:shared`). It builds the iOS framework. |
+| `apps/wear/` | The watch app (`:wear`). `apps/wear/core/` is its skeleton: the main list and `WatchModule`. |
+| `apps/server/` | The Myself Server (`:server`) and its Docker stack: [apps/server/README.md](apps/server/README.md). |
+| `apps/site/` | The landing page (`apps/site/public/`) and how it is published: [apps/site/README.md](apps/site/README.md). |
+| `libs/core/` | The skeleton: Today, Settings, the server and the NAS, the backup, reminders and the module interface, with their Android and iOS parts (`:core`). It imports no module. |
+| `libs/sharelink/` | What the app and the server exchange (`:sharelink`). |
+| `libs/wearlink/` | What the phone and the watch exchange (`:wearlink`). |
+| `libs/testing/` | What the tests share: a fake NAS and server, and an in-memory file system (`:testing`). |
 | `modules/<name>/` | One Gradle module per module. `workout/wear/` is Workout's side on the watch. |
-| `shared/` | The list of modules (`AppModules.kt`), the iOS entry point and the tests of the whole app. It builds the iOS framework. |
-| `app/`, `iosApp/` | The Android app and the Xcode project. |
-| `wear/` | The watch app. `wear/core/` is its skeleton: the main list and `WatchModule`. |
-| `wearlink/` | What the phone and the watch exchange. |
 | `build-logic/` | The `myself.module` Gradle plugin every module is built with. |
-| `testing/` | What the tests share: a fake NAS and an in-memory file system. |
 | `tools/catalog/` | The script that builds Workout's exercise catalogue. |
-| `site/` | The landing page (`site/public/`) and how it is published: [site/README.md](site/README.md). |
+
+The Gradle names stay short (`:app`, `:core`, `:server`): `settings.gradle.kts` says which folder each one is in.
 
 **Release key.** Release builds run R8 and ship only `arm64-v8a`. To sign them, make a keystore once:
 
@@ -167,13 +172,13 @@ Then copy `keystore.properties.example` to `keystore.properties` and fill it in.
 
 Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`, read as they are when Workout and Mind take them to the server) and the watch's paths. The code that does it is in:
 
-- `core/.../migration/`
+- `libs/core/.../migration/`
 - each module's `migration/`
 - `modules/workout/wear/.../LegacyNames.kt`
 
 The notification channels have new ids, so a custom sound goes back to the default once.
 
-Nutrition (a fixed meal plan, its recipes and fasting) was removed in December 2026: Meal Planner took its place. The first time the app opens without it, it clears what Nutrition left on the phone: its files, preferences, NAS settings, reminders, alarms and notification channels (`core/.../migration/RemovedModules.kt`). Its folders on the NAS (`Nutrition`, `Nutricao`) are left as they are, and an old backup's `nutri` field is ignored.
+Nutrition (a fixed meal plan, its recipes and fasting) was removed in December 2026: Meal Planner took its place. The first time the app opens without it, it clears what Nutrition left on the phone: its files, preferences, NAS settings, reminders, alarms and notification channels (`libs/core/.../migration/RemovedModules.kt`). Its folders on the NAS (`Nutrition`, `Nutricao`) are left as they are, and an old backup's `nutri` field is ignored.
 
 ## Licence and credits
 

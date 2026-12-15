@@ -21,4 +21,7 @@ captures/
 agent-tools/
 
 # The server run on the Mac
-server/data/
+apps/server/data/
+
+# Local logs
+logs/
