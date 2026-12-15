@@ -1,7 +1,7 @@
 package com.myself.app.sync
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.ModuleNas
+import com.myself.app.modules.ModuleSync
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.modulesOn
 import com.myself.app.platform.PlatformContext
@@ -36,7 +36,8 @@ class ModuleSyncTest {
 
     private fun part(module: String = "Workout", outcome: () -> SyncOutcome?) = SyncPart(
         module,
-        object : ModuleNas {
+        object : ModuleSync {
+            override val alerts = ""
             override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
         },
     )
@@ -46,7 +47,9 @@ class ModuleSyncTest {
         val store = LocalHealthStore(app.filesPath)
         var synced = 0
         var sent = 0
-        val nas = object : ModuleNas {
+        val mind = object : ModuleSync {
+            override val alerts = ""
+
             override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? {
                 synced += 1
                 return null
@@ -57,7 +60,7 @@ class ModuleSyncTest {
                 return null
             }
         }
-        val outcome = SyncRunner(app, only = "mind", parts = { listOf(SyncPart("Mind", nas, "mind")) }).run("manual", null)
+        val outcome = SyncRunner(app, only = "mind", parts = { listOf(SyncPart("Mind", mind, "mind")) }).run("manual", null)
         assertEquals(0, synced)
         assertEquals(1, sent)
         assertTrue(outcome.success)

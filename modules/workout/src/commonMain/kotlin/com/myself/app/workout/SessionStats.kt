@@ -1,6 +1,7 @@
 package com.myself.app.workout
 
 import com.myself.app.platform.isBefore
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.minusDays
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -47,7 +48,7 @@ fun recap(session: WorkoutSession, earlier: List<WorkoutSession>): SessionRecap 
  */
 fun sessionsOfPlan(history: List<WorkoutSession>, program: TrainingProgram, start: LocalDate): List<WorkoutSession> =
     history.filter { session ->
-        val date = runCatching { LocalDate.parse(session.date) }.getOrNull()
+        val date = isoDateOrNull(session.date)
         session.finishedAt != null && date != null && !date.isBefore(start) &&
             (session.planId == program.id || currentPlanId(session.planId) == program.id)
     }
@@ -83,7 +84,7 @@ fun bestReps(history: List<WorkoutSession>, limit: Int = 4): List<Pair<String, I
 fun currentStreak(finished: List<WorkoutSession>, today: LocalDate): Int {
     val dates = finished
         .filter { it.finishedAt != null }
-        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+        .mapNotNull { isoDateOrNull(it.date) }
         .distinct()
         .sortedDescending()
     if (dates.isEmpty() || dates.first().isBefore(today.minusDays(6))) return 0
@@ -98,6 +99,6 @@ fun currentStreak(finished: List<WorkoutSession>, today: LocalDate): Int {
 /** The days with a finished workout, once each: the month on Progress marks them, and reminders skip them. */
 fun trainedCalendar(finished: List<WorkoutSession>): List<LocalDate> =
     finished.filter { it.finishedAt != null }
-        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+        .mapNotNull { isoDateOrNull(it.date) }
         .distinct()
 

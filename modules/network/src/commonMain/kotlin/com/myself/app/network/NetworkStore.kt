@@ -3,16 +3,14 @@ package com.myself.app.network
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
-import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
-import com.myself.app.platform.writeText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
+import com.myself.app.platform.writeTextAtomically
 
 @Serializable
 internal data class PeopleFile(val people: List<Person> = emptyList())
@@ -46,14 +44,5 @@ class NetworkStore(root: Path) {
         return runCatching { json.decodeFromString<PeopleFile>(file.readText()).people }.getOrDefault(emptyList())
     }
 
-    private fun write(people: List<Person>) {
-        folder.mkdirs()
-        val text = json.encodeToString(PeopleFile(people))
-        val tmp = folder / (file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.writeText(text)
-            tmp.delete()
-        }
-    }
+    private fun write(people: List<Person>) = file.writeTextAtomically(json.encodeToString(PeopleFile(people)))
 }

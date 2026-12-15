@@ -55,6 +55,7 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
 import kotlinx.datetime.LocalDate
+import com.myself.app.platform.isoDateOrNull
 
 @Composable
 fun NetworkTab(onClose: (() -> Unit)? = null) {
@@ -217,7 +218,7 @@ private fun PersonList(
                                 val subtitle = person.subtitle()
                                 if (subtitle.isNotBlank()) Text(subtitle, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            contactDate(person.lastContact)?.let {
+                            isoDateOrNull(person.lastContact)?.let {
                                 Text(shortDate(it), color = Muted, style = MaterialTheme.typography.labelSmall)
                             }
                         }
@@ -283,7 +284,7 @@ private fun PersonDetail(
         if (person.phone.isNotBlank()) Field("Phone", person.phone)
         if (person.email.isNotBlank()) Field("Email", person.email)
         if (person.met.isNotBlank()) Field("How we met", person.met)
-        contactDate(person.lastContact)?.let { date -> Field("Last contact", shortDate(date)) }
+        isoDateOrNull(person.lastContact)?.let { date -> Field("Last contact", shortDate(date)) }
         if (person.tags.isNotEmpty()) {
             Text("Tags", color = Muted, style = MaterialTheme.typography.labelMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -316,7 +317,7 @@ private fun PersonForm(
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val picked = contactDate(draft.lastContact)
+    val picked = isoDateOrNull(draft.lastContact)
     var picking by remember { mutableStateOf(false) }
     if (picking) {
         ContactDatePicker(

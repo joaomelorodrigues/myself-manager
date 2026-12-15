@@ -5,7 +5,6 @@ import com.myself.app.meals.MealsBackup
 import com.myself.app.workout.WorkoutBackupSection
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -72,14 +71,6 @@ class BackupParseTest {
     @Test
     fun summaryCountsWhatCameIn() {
         val file = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
-        val line = importSummary(file, needsPassword = true)
-        assertEquals("Backup imported: 0 workouts, 0 contacts. Enter the NAS password again in each module's settings.", line)
-        assertTrue(line.contains("password"))
-    }
-
-    @Test
-    fun summaryOnlyAsksForThePasswordWhenItIsMissing() {
-        val file = parseBackup("""{"version": 2, "workouts": []}""")
-        assertFalse(importSummary(file, needsPassword = false).contains("password"))
+        assertEquals("Backup imported: 0 workouts, 0 contacts.", importSummary(file))
     }
 }

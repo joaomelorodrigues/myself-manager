@@ -65,9 +65,6 @@ class ModuleSwitchesTest {
 
     @Test
     fun everyModuleThatKeepsDataIsOnTheServer() {
-        // The NAS keeps nothing of the app's any more: its folders stay there as an archive.
-        assertEquals(emptyList(), Modules.nasRenames)
-        assertTrue(Modules.all.all { it.nas == null })
         // Only Network keeps nothing anywhere but on the phone.
         assertEquals(listOf("workout", "meals", "tasks", "lists", "mind", "vitals"), Modules.all.filter { it.server != null }.map { it.id })
     }

@@ -16,9 +16,8 @@ import okio.Path
 /*
  * The names this app saved in Portuguese until December 2026, and the English names it uses now.
  *
- * Files and folders on the phone, preference keys, ids inside saved data, backups and the app's
- * folders on the NAS that still carry an old name are moved or read through here, so data from an
- * older version keeps working. The names inside one module's data (its ids, its preferences, its
+ * Files and folders on the phone, preference keys, ids inside saved data and backups that still
+ * carry an old name are moved or read through here, so data from an older version keeps working. The names inside one module's data (its ids, its preferences, its
  * folder on the NAS) are in that module's own Legacy<Module>Names.kt, in this same package. Once
  * no phone, backup or NAS folder has them any more, these files and their callers can go.
  */
@@ -130,15 +129,3 @@ val LEGACY_CHANNEL_IDS = listOf("myself_treino", "myself_nutricao", "myself_jeju
 
 /** Alarm actions of the Mind and Wellbeing reminders, scheduled by an older version: action → request code. */
 val LEGACY_ALARM_ACTIONS = mapOf("com.myself.app.MENTE" to 22, "com.myself.app.BEMESTAR" to 23)
-
-// ---------------------------------------------------------------- NAS
-
-/** One of the app's folders on the NAS: its old name, its new one and how the files in it were renamed. */
-data class NasFolderRename(val old: String, val new: String, val filePrefixes: Map<String, String>) {
-    /** The new name of [file] in this folder, or null when it keeps its name. */
-    fun newFileName(file: String): String? =
-        filePrefixes.entries.firstOrNull { file.startsWith(it.key) }?.let { it.value + file.removePrefix(it.key) }
-}
-
-// Each module's own rename is in its Legacy<Module>Names.kt, given in its
-// [com.myself.app.modules.ModuleNas.renames].

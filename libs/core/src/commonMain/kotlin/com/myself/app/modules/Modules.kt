@@ -1,6 +1,5 @@
 package com.myself.app.modules
 
-import com.myself.app.migration.NasFolderRename
 import com.myself.app.platform.PlatformContext
 import com.myself.app.settings.BackupSection
 
@@ -23,9 +22,6 @@ object Modules {
 
     /** Every module's field in the backup, whether the module is on or off. */
     val backupSections: List<BackupSection<*>> get() = all.mapNotNull { it.backup }
-
-    /** Every module's older NAS folder names, whether the module is on or off: renamed once per phone. */
-    val nasRenames: List<NasFolderRename> get() = all.flatMap { it.nas?.renames.orEmpty() }
 
     /** The reminders (their actions) of the modules in [off]. */
     fun remindersOf(off: Set<String>): Set<String> =

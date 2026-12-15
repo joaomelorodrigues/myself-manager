@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.myself.app.modules.AppModule
-import com.myself.app.modules.ModuleSends
 import com.myself.app.modules.Modules
 import com.myself.app.modules.NasHistory
 import com.myself.app.modules.NasProblems
@@ -45,6 +44,8 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.batteryUnrestricted
 import com.myself.app.platform.hasBatteryOptimization
 import com.myself.app.platform.openBatteryOptimizationSettings
+import com.myself.app.sync.NOTHING_NEW
+import com.myself.app.sync.SyncRunner
 import com.myself.app.ui.NasKeyboards
 import com.myself.app.ui.NoticeGroup
 import com.myself.app.ui.NoticeRow
@@ -328,5 +329,46 @@ internal object ServerSignIns {
     private fun onServer(context: PlatformContext, address: String): List<AppModule> {
         val servers = context.serverSettings()
         return Modules.all.filter { it.server != null && servers.get(it.id).address == address }
+    }
+}
+
+/**
+ * Each module's "Send now", run in the app's scope so leaving its settings does not stop it, and
+ * what it last said (by module id): "Sending…" while it runs. Why it did not send is the module's
+ * problem, shown above it.
+ */
+internal object ModuleSends {
+    const val SENDING = "Sending…"
+
+    /** What "Send now" said, for a file synced both ways. */
+    fun asSync(line: String): String = when (line) {
+        "Not sent." -> "Not synced."
+        "Nothing new to send." -> "Already the same on both sides."
+        "Sent." -> "Synced."
+        else -> line
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _notes = MutableStateFlow<Map<String, String>>(emptyMap())
+    val notes: StateFlow<Map<String, String>> = _notes.asStateFlow()
+
+    fun send(context: PlatformContext, module: AppModule) {
+        if (_notes.value[module.id] == SENDING) return
+        _notes.update { it + (module.id to SENDING) }
+        scope.launch {
+            val line = try {
+                val outcome = SyncRunner(context, only = module.id).run("manual", null)
+                when {
+                    !outcome.success -> "Not sent."
+                    outcome.message == NOTHING_NEW -> "Nothing new to send."
+                    else -> "Sent."
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "Not sent."
+            }
+            _notes.update { it + (module.id to line) }
+        }
     }
 }

@@ -10,10 +10,10 @@ import org.jetbrains.compose.resources.DrawableResource
 
 /**
  * A part of the app that can be turned off in Settings → Modules. The app is a skeleton (Home,
- * Settings, the NAS and server connections) that knows a module only through this: each one that is on has its
- * card on Home, which opens its page. One that is off (or that a build leaves out) has no card, no
- * page, no reminders, takes no shares and does not touch the NAS or the server. What it keeps stays on the phone and in the backup either way,
- * so turning it back on finds everything where it was.
+ * Settings, the server connection) that knows a module only through this: each one that is on has
+ * its card on Home, which opens its page. One that is off (or that a build leaves out) has no card,
+ * no page, no reminders, takes no shares and does not touch the server. What it keeps stays on the
+ * phone and in the backup either way, so turning it back on finds everything where it was.
  *
  * [Modules] lists the modules this build has.
  */
@@ -36,13 +36,7 @@ interface AppModule {
     /** The reminders it owns, planned by [com.myself.app.notify.ReminderScheduler]: none while it is off. */
     val reminders: List<ModuleReminder> get() = emptyList()
 
-    /** What it keeps on the NAS and does in a sync, or null for a module that keeps nothing there. */
-    val nas: ModuleNas? get() = null
-
-    /**
-     * What it keeps on the Myself Server and does in a sync, or null for a module that keeps
-     * nothing there. A module is on the NAS or on the server, not both.
-     */
+    /** What it keeps on the Myself Server and does in a sync, or null for a module that keeps nothing there. */
     val server: ModuleServer? get() = null
 
     /** Its live side, one for the whole app. Asked for whether the module is on or off. */

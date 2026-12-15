@@ -8,10 +8,6 @@ import com.myself.app.lists.STATE_DONE
 import com.myself.app.lists.STATE_ONGOING
 import com.myself.app.mind.MindBackup
 import com.myself.app.mind.MindStore
-import com.myself.app.nas.NamedBytes
-import com.myself.app.nas.NasUploadSession
-import com.myself.app.nas.SynologyUploadFailed
-import com.myself.app.nas.UploadOneResult
 import com.myself.app.network.NetworkBackup
 import com.myself.app.network.NetworkStore
 import com.myself.app.platform.MemoryPrefs
@@ -34,9 +30,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 
 /** Data saved by a version from before December 2026, with its Portuguese names, still loads. */
@@ -203,63 +197,5 @@ class LegacyNamesTest {
         // A value already under the new key wins.
         assertFalse(reminders.getBoolean("wellbeing", true))
         listOf("mente", "menteHour", "bemestar", "bemestarMinute").forEach { assertFalse(reminders.contains(it), it) }
-    }
-
-    @Test
-    fun theNasFoldersAndTheirFilesTakeTheirNewNames() = runTest {
-        val nas = FakeNas(
-            mutableMapOf(
-                "Treinos" to mutableListOf("treino_2026-11-16_A.json", "notes.txt"),
-                "Mente" to mutableListOf("mente_2026-11-16.json"),
-                "Nutricao" to mutableListOf("plano_nutricao.json", "fasting_choices.json"),
-                "Nutrition" to mutableListOf(),
-                "Samsung Health" to mutableListOf("health_2026-11-16.json"),
-            ),
-        )
-        renameNasFolders(nas, listOf(WORKOUT_NAS_RENAME))
-        assertEquals<List<String>?>(listOf("workout_2026-11-16_A.json", "notes.txt"), nas.folders["Workouts"])
-        assertNull(nas.folders["Treinos"])
-        // Mind is on the Myself Server: it takes its old folder there as it is.
-        assertEquals<List<String>?>(listOf("mente_2026-11-16.json"), nas.folders["Mente"])
-        assertNull(nas.folders["Mind"])
-        // Nutrition's folders, old and new, are left as they are: the module is gone.
-        assertEquals<List<String>?>(listOf("plano_nutricao.json", "fasting_choices.json"), nas.folders["Nutricao"])
-        assertEquals<List<String>?>(emptyList(), nas.folders["Nutrition"])
-        assertEquals(emptyList(), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
-        assertEquals<List<String>?>(listOf("health_2026-11-16.json"), nas.folders["Samsung Health"])
-    }
-
-    @Test
-    fun aRenameTheNasRefusesIsSkipped() = runTest {
-        val nas = FakeNas(mutableMapOf("Treinos" to mutableListOf("treino_a.json")), refuse = setOf("Treinos"))
-        renameNasFolders(nas, listOf(WORKOUT_NAS_RENAME))
-        assertEquals<List<String>?>(listOf("treino_a.json"), nas.folders["Treinos"])
-        assertEquals(listOf("Treinos/treino_a.json"), legacyNasFiles(nas, WORKOUT_NAS_RENAME))
-    }
-
-    /** A base folder on the NAS: its subfolders and their files. */
-    private class FakeNas(
-        val folders: MutableMap<String, MutableList<String>>,
-        private val refuse: Set<String> = emptySet(),
-    ) : NasUploadSession {
-        override val deviceId: String? = null
-        override suspend fun upload(file: NamedBytes) = UploadOneResult(file.fileName, success = true)
-        override suspend fun listNames(): List<String> = emptyList()
-        override suspend fun listNames(subfolder: String): List<String> = folders[subfolder].orEmpty().toList()
-        override suspend fun listFolders(): List<String> = folders.keys.toList()
-        override suspend fun download(name: String): String = error("not used")
-        override suspend fun close() = Unit
-
-        override suspend fun rename(path: String, newName: String) {
-            if (path in refuse) throw SynologyUploadFailed(105, "refused", transient = false)
-            val folder = path.substringBefore('/', "")
-            if (folder.isEmpty()) {
-                if (newName in folders) throw SynologyUploadFailed(414, "exists", transient = false)
-                folders[newName] = folders.remove(path)!!
-            } else {
-                val files = folders.getValue(folder)
-                files[files.indexOf(path.substringAfter('/'))] = newName
-            }
-        }
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -82,14 +81,7 @@ class ModulesFlowTest {
 
     @Composable
     private fun Shell() {
-        // No password store here: the modules' NAS groups show a NAS that is not set up.
-        androidx.compose.runtime.CompositionLocalProvider(
-            com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
-        ) { HealthSyncTheme {
-            AppShell(
-                health = UiState(),
-            )
-        } }
+        HealthSyncTheme { AppShell(health = UiState()) }
     }
 
     private fun settle() {

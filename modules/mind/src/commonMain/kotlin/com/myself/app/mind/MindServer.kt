@@ -6,6 +6,7 @@ import com.myself.app.migration.NasToServer
 import com.myself.app.migration.inEnglish
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.server.RecordServer
 import com.myself.app.sharelink.Entry
 import com.myself.app.sharelink.EntryChange
@@ -58,7 +59,7 @@ internal fun MindFile.dayEntry(day: LocalDate): EntryChange? =
     mindDayEntry(MindDay(day.toString(), attempts.filter { attemptDay(it.at) == day.toString() }))
 
 private fun mindDayEntry(day: MindDay): EntryChange? =
-    if (day.attempts.isEmpty() || runCatching { LocalDate.parse(day.date) }.isFailure) null
+    if (day.attempts.isEmpty() || isoDateOrNull(day.date) == null) null
     else EntryChange(ENTRY_DAY, day.date, json.encodeToJsonElement(day))
 
 /** A day's file on the NAS (`mind_<day>.json`, or by its old name), as its entry; none for another file. */

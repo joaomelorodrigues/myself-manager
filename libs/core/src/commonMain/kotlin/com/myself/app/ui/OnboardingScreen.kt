@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,21 +57,15 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.notify.ReminderScheduler
-import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
-import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.vibrate
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_arrow_back
-import com.myself.app.settings.NasSettings
 import com.myself.app.settings.ProfileStore
-import com.myself.app.settings.SettingsRepository
 import com.myself.app.settings.UserProfile
-import com.myself.app.sync.NasSignIn
-import com.myself.app.sync.signInToNas
-import com.myself.app.nas.simpleMessage
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Lime
@@ -81,19 +73,16 @@ import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.SurfaceLow
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import com.myself.app.ui.theme.TextTertiary
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.floor
 
 /** Returns the first problem with the profile fields, or null when they can be saved. */
 internal fun profileProblem(birth: String, height: String, weight: String): String? {
     val b = birth.trim()
-    if (b.isNotEmpty() && runCatching { LocalDate.parse(b) }.isFailure) return "Pick your date of birth on the calendar."
+    if (b.isNotEmpty() && isoDateOrNull(b) == null) return "Pick your date of birth on the calendar."
     val h = height.trim().replace(',', '.')
     if (h.isNotEmpty() && h.toDoubleOrNull()?.let { it in 100.0..250.0 } != true) return "Height must be 100 to 250 cm."
     val w = weight.trim().replace(',', '.')
@@ -136,68 +125,27 @@ fun OnboardingScreen(onDone: () -> Unit) {
     OnboardingFlow(onDone)
 }
 
-/** Where the NAS screen saves the settings and signs in. Tests pass a fake, so nothing reaches a real NAS. */
-interface OnboardingNas {
-    /** Saves what [change] makes of the NAS settings stored now. */
-    fun save(change: (NasSettings) -> NasSettings)
-
-    /** Logs in to DSM. With [code], the one-time code, DSM is asked to trust this phone from then on. */
-    suspend fun signIn(code: String?): NasSignIn
-}
-
 /**
- * The phone's NAS: the one typed here goes to every module with a side on the NAS (each can change
- * its own later, in its settings), through the same [SettingsRepository] and [signInToNas] as
- * there. They are all on the same account, so one sign-in (and one code) is theirs.
- */
-private class PhoneNas(private val context: PlatformContext) : OnboardingNas {
-    private val modules get() = Modules.all.filter { it.nas != null }.map { it.id }
-
-    override fun save(change: (NasSettings) -> NasSettings) {
-        modules.forEach { id ->
-            val repo = SettingsRepository(context, id)
-            repo.save(change(repo.get()))
-        }
-    }
-
-    override suspend fun signIn(code: String?): NasSignIn {
-        val first = modules.firstOrNull() ?: return NasSignIn.Failed("No module keeps anything on the NAS.")
-        return signInToNas(context, first, code)
-    }
-}
-
-/** What the NAS screen shows: the form, the boxes for the one-time code, or the tick once DSM said yes. */
-internal enum class NasStage { Form, Code, Connected }
-
-/** How long "Connected to the NAS" stays before the app opens. */
-private const val CONNECTED_PAUSE_MS = 1200L
-
-/**
- * One question per screen: welcome, name, sex, birth date, weight, height, goal, modules, NAS.
+ * One question per screen: welcome, name, sex, birth date, weight, height, goal, modules.
  * "Continue" keeps the answer, "Skip" leaves that question blank, the arrow and the
  * system back go one screen back. The modules chosen are switched on and off as the person
- * leaves their screen ("Skip" keeps them all); when none of them keeps anything on the NAS,
- * the app opens from there. Otherwise the NAS screen saves; with a NAS it signs in right
- * away (asking for the one-time code when DSM wants one), then [onDone] runs.
+ * leaves their screen ("Skip" keeps them all), and the app opens from there ([onDone]).
  */
 @Composable
 fun OnboardingFlow(
     onDone: () -> Unit,
     start: OnboardingStep = OnboardingStep.Welcome,
     today: LocalDate = LisbonTime.today(),
-    nas: OnboardingNas? = null,
 ) {
     val context = LocalPlatformContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    val nasLink = nas ?: remember(context) { PhoneNas(context) }
     var stepIndex by rememberSaveable { mutableIntStateOf(start.ordinal) }
     val step = OnboardingStep.entries[stepIndex]
     var answers by rememberSaveable(stateSaver = AnswersSaver) { mutableStateOf(OnboardingAnswers()) }
     // The modules turned off on the Modules screen (as a list, so it survives a rotation).
     var modulesOff by rememberSaveable { mutableStateOf(context.moduleSwitches().off.value.sorted()) }
     val chosen = Modules.all.filter { it.id !in modulesOff }
-    val needsNas = chosen.any { it.nas != null }
 
     // Where each input stands; "Continue" copies it into the answers. A profile left
     // from before (an older version, a restored copy) only sets where the inputs start.
@@ -215,18 +163,7 @@ fun OnboardingFlow(
     var heightTyped by rememberSaveable { mutableStateOf<String?>(null) }
     var typedTried by rememberSaveable { mutableStateOf(false) }
 
-    var nasUrl by rememberSaveable { mutableStateOf("") }
-    var nasUser by rememberSaveable { mutableStateOf("") }
-    var nasPassword by rememberSaveable { mutableStateOf("") }
-    var base by rememberSaveable { mutableStateOf(NasSettings.DEFAULT_BASE_FOLDER) }
-    var device by rememberSaveable { mutableStateOf(NasSettings.DEFAULT_DEVICE_NAME) }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
-    var nasStage by remember { mutableStateOf(NasStage.Form) }
-    var nasCode by rememberSaveable { mutableStateOf("") }
-    var nasBusy by remember { mutableStateOf(false) }
-    var nasFailed by remember { mutableStateOf(false) }
-    var nasJob by remember { mutableStateOf<Job?>(null) }
-    val nasFilled = nasUrl.isNotBlank() && nasUser.isNotBlank() && nasPassword.isNotBlank()
 
     val tick: () -> Unit = { runCatching { context.vibrate(5) } }
 
@@ -245,23 +182,10 @@ fun OnboardingFlow(
     }
 
     fun next() {
-        if (step != OnboardingStep.Nas) goTo(OnboardingStep.entries[step.ordinal + 1])
-    }
-
-    /** Stops a sign-in in progress and shows the NAS form again. */
-    fun backToNasForm() {
-        nasJob?.cancel()
-        nasBusy = false
-        nasStage = NasStage.Form
-        note = null
-        focus.clearFocus()
+        if (step != OnboardingStep.entries.last()) goTo(OnboardingStep.entries[step.ordinal + 1])
     }
 
     fun back() {
-        if (step == OnboardingStep.Nas && (nasBusy || nasStage != NasStage.Form)) {
-            backToNasForm()
-            return
-        }
         if (step != OnboardingStep.Welcome) goTo(OnboardingStep.entries[step.ordinal - 1])
     }
 
@@ -279,98 +203,10 @@ fun OnboardingFlow(
         runCatching { ReminderScheduler.reschedule(context) }
     }
 
-    /** Past the Modules screen: on to the NAS, or straight into the app when no module chosen keeps anything there. */
+    /** Past the Modules screen: the modules as chosen, then into the app. */
     fun leaveModules() {
         applyModules()
-        // Read again: "Skip" has just turned them all on.
-        if (Modules.all.any { it.id !in modulesOff && it.nas != null }) next() else complete()
-    }
-
-    /** Signs in to the NAS saved a moment ago; [code] is the one-time code, once DSM asked for it. */
-    fun connect(code: String?) {
-        focus.clearFocus()
-        note = null
-        nasBusy = true
-        nasJob?.cancel()
-        nasJob = scope.launch {
-            val result = try {
-                nasLink.signIn(code)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                NasSignIn.Failed(e.message.orEmpty())
-            }
-            nasBusy = false
-            when (result) {
-                is NasSignIn.Success -> {
-                    nasStage = NasStage.Connected
-                    delay(CONNECTED_PAUSE_MS)
-                    complete()
-                }
-                is NasSignIn.OtpRequired -> {
-                    nasStage = NasStage.Code
-                    nasCode = ""
-                    note = when {
-                        result.revoked -> simpleMessage(result.message)
-                        code != null -> "That code wasn't accepted. Type the code the app shows now."
-                        else -> null
-                    }
-                }
-                is NasSignIn.Failed -> {
-                    nasFailed = true
-                    note = simpleMessage(result.message)
-                }
-            }
-        }
-    }
-
-    fun finish(withNas: Boolean) {
-        val folder = base.trim().ifBlank { NasSettings.DEFAULT_BASE_FOLDER }
-        if (withNas && !folder.startsWith("/")) {
-            note = "The base folder must start with /."
-            return
-        }
-        val normalized = if (withNas) {
-            runCatching { normalizeNasBaseUrl(nasUrl.trim()) }.getOrElse {
-                note = if (it.message.orEmpty().contains("http")) {
-                    "The NAS address must start with http:// or https://."
-                } else {
-                    "The NAS address isn't valid."
-                }
-                return
-            }
-        } else {
-            null
-        }
-        val error = runCatching {
-            nasLink.save { current ->
-                if (normalized != null) {
-                    current.copy(
-                        baseUrl = normalized,
-                        username = nasUser.trim(),
-                        password = nasPassword,
-                        baseFolder = folder,
-                        deviceName = device.ifBlank { NasSettings.DEFAULT_DEVICE_NAME },
-                        destinationFolder = folder,
-                    )
-                } else {
-                    current
-                }
-            }
-        }.exceptionOrNull()
-        if (error != null && normalized != null) {
-            note = "Couldn't save the NAS. Try again."
-            return
-        }
-        if (normalized != null) connect(code = null) else complete()
-    }
-
-    /** "Not now": the app opens without (finishing) the NAS. What was saved stays for each module's settings. */
-    fun skipNas() {
-        nasJob?.cancel()
-        nasBusy = false
-        note = null
-        finish(withNas = false)
+        complete()
     }
 
     /** OK on a typed weight or height: keep it when it can be used, otherwise say why. */
@@ -411,12 +247,6 @@ fun OnboardingFlow(
             }
             OnboardingStep.Goal -> { answers = answers.copy(goal = goalValue(goalPick, goalOther)); next() }
             OnboardingStep.Modules -> if (chosen.isNotEmpty()) leaveModules()
-            OnboardingStep.Nas -> when {
-                nasBusy -> Unit
-                nasStage == NasStage.Code -> if (nasCode.length == NAS_CODE_LENGTH) connect(nasCode)
-                nasStage == NasStage.Connected -> { nasJob?.cancel(); complete() }
-                else -> finish(withNas = nasFilled)
-            }
         }
     }
 
@@ -522,31 +352,6 @@ fun OnboardingFlow(
                     off = modulesOff.toSet(),
                     onToggle = { id -> modulesOff = if (id in modulesOff) modulesOff - id else (modulesOff + id).sorted() },
                 )
-                OnboardingStep.Nas -> AnimatedContent(
-                    targetState = nasStage,
-                    transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
-                    label = "nasStage",
-                ) { stage ->
-                    when (stage) {
-                        NasStage.Form -> NasPage(
-                            nasUrl, { nasUrl = it; note = null },
-                            nasUser, { nasUser = it },
-                            nasPassword, { nasPassword = it },
-                            base, { base = it; note = null },
-                            device, { device = it },
-                            enabled = !nasBusy,
-                            keeps = chosen.filter { it.nas != null }.map { it.title },
-                        )
-                        NasStage.Code -> NasCodePage(
-                            code = nasCode,
-                            onCode = { nasCode = it; note = null },
-                            onSubmit = ::proceed,
-                            onEdit = ::backToNasForm,
-                            enabled = !nasBusy,
-                        )
-                        NasStage.Connected -> NasConnectedPage()
-                    }
-                }
             }
         }
         Column(
@@ -565,50 +370,22 @@ fun OnboardingFlow(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            val onNas = step == OnboardingStep.Nas
             val enabled = when (step) {
                 OnboardingStep.Sex -> answers.sex.isNotEmpty()
                 OnboardingStep.Goal -> goalValue(goalPick, goalOther).isNotEmpty()
                 OnboardingStep.Modules -> chosen.isNotEmpty()
-                OnboardingStep.Nas -> !nasBusy && (nasStage != NasStage.Code || nasCode.length == NAS_CODE_LENGTH)
                 else -> true
             }
             GlowButton(onClick = ::proceed, enabled = enabled, modifier = Modifier.fillMaxWidth().height(58.dp)) {
-                if (onNas && nasBusy) {
-                    CircularProgressIndicator(
-                        color = Lime,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                }
                 Text(
-                    when {
-                        step == OnboardingStep.Welcome -> "Let's start"
-                        step == OnboardingStep.Modules && !needsNas -> "Start"
-                        !onNas -> "Continue"
-                        nasBusy && nasStage == NasStage.Code -> "Checking the code…"
-                        nasBusy -> "Connecting to the NAS…"
-                        nasStage == NasStage.Code -> "Confirm code"
-                        nasStage == NasStage.Connected -> "Continue"
-                        nasFilled && nasFailed -> "Try again"
-                        nasFilled -> "Connect and start"
-                        else -> "Start"
+                    when (step) {
+                        OnboardingStep.Welcome -> "Let's start"
+                        OnboardingStep.Modules -> "Start"
+                        else -> "Continue"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-            }
-            if (onNas) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                    when {
-                        nasStage == NasStage.Connected -> Unit
-                        nasFilled -> TextButton(onClick = ::skipNas, modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text("Not now", color = TextSecondary)
-                        }
-                        else -> Text("You can connect it later, in each module's settings.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
             }
         }
     }

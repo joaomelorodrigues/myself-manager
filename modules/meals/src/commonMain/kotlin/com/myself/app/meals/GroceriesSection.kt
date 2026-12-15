@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.meals.resources.Res as MealsRes
 import com.myself.app.meals.resources.ic_cart
 import com.myself.app.meals.resources.ic_pantry
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.plusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
@@ -311,7 +312,7 @@ internal fun PantrySection(state: MealsUi, on: MealsActions) {
 
 @Composable
 private fun PantryRow(item: PantryItem, today: LocalDate, on: MealsActions, onEdit: () -> Unit) {
-    val expires = item.expires?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val expires = isoDateOrNull(item.expires)
     Row(
         Modifier
             .fillMaxWidth()

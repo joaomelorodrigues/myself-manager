@@ -25,12 +25,6 @@ interface NasUploadSession {
     suspend fun listNames(subfolder: String): List<String> =
         if (subfolder.isEmpty()) listNames() else throw UnsupportedOperationException("listNames(subfolder)")
 
-    /** The folders directly in the session folder. */
-    suspend fun listFolders(): List<String> = throw UnsupportedOperationException("listFolders")
-
-    /** Renames [path] (below the session folder) to [newName], in the same folder. Throws when the NAS refuses. */
-    suspend fun rename(path: String, newName: String): Unit = throw UnsupportedOperationException("rename")
-
     /** Logs out. Runs to the end even when the calling coroutine is cancelled. */
     suspend fun close()
 }
@@ -70,8 +64,6 @@ data class DiscoveredApis(
     val listVersion: Int = 2,
     val downloadPath: String = "entry.cgi",
     val downloadVersion: Int = 2,
-    val renamePath: String = "entry.cgi",
-    val renameVersion: Int = 2,
 )
 
 sealed class SynologyException(message: String, cause: Throwable? = null) : Exception(message, cause)

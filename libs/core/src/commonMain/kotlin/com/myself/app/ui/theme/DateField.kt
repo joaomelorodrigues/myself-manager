@@ -31,6 +31,7 @@ import com.myself.app.resources.ic_event
 import com.myself.app.ui.shortDate
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
+import com.myself.app.platform.isoDateOrNull
 
 private const val DAY_MILLIS = 86_400_000L
 
@@ -116,7 +117,7 @@ fun DateField(
     latest: LocalDate? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val date = remember(value) { runCatching { LocalDate.parse(value.trim()) }.getOrNull() }
+    val date = remember(value) { isoDateOrNull(value.trim()) }
     Box(modifier) {
         OutlinedTextField(
             value = date?.let { shortDate(it) } ?: value,

@@ -72,6 +72,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.swatchColor
 import com.myself.app.ui.theme.CheckCircle
+import com.myself.app.platform.isoDateOrNull
 
 @Composable
 internal fun NotFound(message: String, onBack: () -> Unit) {
@@ -190,8 +191,8 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
         Subtasks(task, on)
         Text(
             listOfNotNull(
-                isoDay(task.createdOn)?.let { "Created on ${shortDate(it)}" },
-                isoDay(task.completedOn)?.let { "Completed on ${shortDate(it)}" },
+                isoDateOrNull(task.createdOn)?.let { "Created on ${shortDate(it)}" },
+                isoDateOrNull(task.completedOn)?.let { "Completed on ${shortDate(it)}" },
             ).joinToString(" · "),
             color = TextTertiary,
             style = MaterialTheme.typography.bodySmall,

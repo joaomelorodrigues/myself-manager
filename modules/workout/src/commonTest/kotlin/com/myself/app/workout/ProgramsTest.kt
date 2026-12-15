@@ -1,6 +1,5 @@
 package com.myself.app.workout
 
-import com.myself.app.platform.plusDays
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

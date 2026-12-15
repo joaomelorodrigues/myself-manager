@@ -7,13 +7,14 @@ import com.myself.app.settings.UserProfile
 import com.myself.app.ui.theme.rulerSnap
 import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
+import com.myself.app.platform.isoDateOrNull
 
 /** The onboarding screens, one question each, in order. */
 enum class OnboardingStep {
-    Welcome, Name, Sex, Birth, Weight, Height, Goal, Modules, Nas;
+    Welcome, Name, Sex, Birth, Weight, Height, Goal, Modules;
 
-    /** Screens with a question that "Skip" can skip (everything between the welcome and the NAS). */
-    val skippable: Boolean get() = this != Welcome && this != Nas
+    /** Screens with a question that "Skip" can skip (all but the welcome). */
+    val skippable: Boolean get() = this != Welcome
 
     companion object {
         /** Steps counted by the progress bar (the welcome screen is not one). */
@@ -43,7 +44,7 @@ data class OnboardingAnswers(
         OnboardingStep.Height -> copy(heightCm = "")
         OnboardingStep.Goal -> copy(goal = "")
         // Skipping the modules keeps every one on: that is in the module switches, not here.
-        OnboardingStep.Welcome, OnboardingStep.Modules, OnboardingStep.Nas -> this
+        OnboardingStep.Welcome, OnboardingStep.Modules -> this
     }
 
     fun toProfile(): UserProfile = onboardingProfile(name, sex, birth, heightCm, weightKg, goal)
@@ -57,7 +58,7 @@ val DEFAULT_BIRTH = LocalDate(1990, 1, 1)
 /** The wheel's starting date: the saved one when it is valid, otherwise 1 Jan 1990. */
 fun birthStart(saved: String, today: LocalDate): LocalDate {
     val range = birthRange(today)
-    val parsed = runCatching { LocalDate.parse(saved.trim()) }.getOrNull()
+    val parsed = isoDateOrNull(saved.trim())
     return (parsed ?: DEFAULT_BIRTH).coerceIn(range.start, range.endInclusive)
 }
 
@@ -185,11 +186,4 @@ fun goalValue(choice: String, other: String): String = when (choice) {
     GOAL_OTHER -> other.trim()
     in GOAL_OPTIONS -> choice
     else -> ""
-}
-
-/** "Health", "Health and Workout", "Health, Workout and Mind". */
-internal fun joinTitles(titles: List<String>): String = when (titles.size) {
-    0 -> ""
-    1 -> titles[0]
-    else -> titles.dropLast(1).joinToString(", ") + " and " + titles.last()
 }

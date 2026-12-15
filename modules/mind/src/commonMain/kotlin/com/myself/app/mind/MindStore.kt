@@ -2,6 +2,7 @@ package com.myself.app.mind
 
 import com.myself.app.migration.inEnglish
 import com.myself.app.migration.migrateLegacyFiles
+import com.myself.app.platform.writeTextAtomically
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.LocalDate
@@ -9,10 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.myself.app.platform.isFile
-import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
-import com.myself.app.platform.writeText
 import okio.Path
 
 @Serializable
@@ -76,13 +74,7 @@ class MindStore(root: Path) {
         runCatching { json.decodeFromString<MindFile>(file.readText()).inEnglish() }.getOrDefault(MindFile())
     }
 
-    fun write(data: MindFile): Unit = synchronized(lock) {
-        folder.mkdirs()
-        val text = json.encodeToString(data)
-        val tmp = folder / "history.json.tmp"
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) file.writeText(text)
-    }
+    fun write(data: MindFile): Unit = synchronized(lock) { file.writeTextAtomically(json.encodeToString(data)) }
 
     /** [change] made to the file as it is now, with nothing else writing it meanwhile (a restore, the page). */
     fun update(change: (MindFile) -> MindFile): MindFile = synchronized(lock) {

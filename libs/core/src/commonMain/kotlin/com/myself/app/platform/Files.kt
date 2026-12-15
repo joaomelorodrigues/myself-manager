@@ -78,8 +78,20 @@ fun Path.renameTo(target: Path): Boolean = try {
     false
 }
 
-val Path.nameWithoutExtension: String
-    get() = name.substringBeforeLast('.')
+/**
+ * Writes [text] to a `.tmp` beside this file, then renames it over the file, so nothing ever reads
+ * half a file; where the rename fails, the file is written directly. Its folder is made first.
+ */
+fun Path.writeTextAtomically(text: String) {
+    val folder = checkNotNull(parent) { "$this has no folder" }
+    folder.mkdirs()
+    val tmp = folder / "$name.tmp"
+    tmp.writeText(text)
+    if (!tmp.renameTo(this)) {
+        writeText(text)
+        tmp.delete()
+    }
+}
 
 val Path.extension: String
     get() = name.substringAfterLast('.', "")

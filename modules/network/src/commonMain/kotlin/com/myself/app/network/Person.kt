@@ -1,7 +1,6 @@
 package com.myself.app.network
 
 import kotlinx.serialization.Serializable
-import kotlinx.datetime.LocalDate
 
 @Serializable
 data class Person(
@@ -59,6 +58,3 @@ fun matchesQuery(person: Person, query: String): Boolean {
 
 fun sortPeople(people: List<Person>): List<Person> =
     people.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name.trim() })
-
-fun contactDate(value: String?): LocalDate? =
-    value?.let { runCatching { LocalDate.parse(it) }.getOrNull() }

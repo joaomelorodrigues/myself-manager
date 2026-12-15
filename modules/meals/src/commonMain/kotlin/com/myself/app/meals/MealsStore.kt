@@ -3,10 +3,8 @@ package com.myself.app.meals
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.lastModified
-import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
-import com.myself.app.platform.writeText
+import com.myself.app.platform.writeTextAtomically
 import com.myself.app.sharelink.Role
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -50,8 +48,7 @@ class MealsStore(root: Path) {
         if (household == null) {
             householdFile.delete()
         } else {
-            folder.mkdirs()
-            writeWhole(householdFile, mealsJson.encodeToString(Household.serializer(), household))
+            householdFile.writeTextAtomically(mealsJson.encodeToString(Household.serializer(), household))
         }
     }
 
@@ -98,19 +95,7 @@ class MealsFileStore internal constructor(private val file: Path) {
         return runCatching { mealsJson.decodeFromString(MealsFile.serializer(), file.readText()) }.getOrDefault(MealsFile())
     }
 
-    private fun save(data: MealsFile) {
-        file.parent?.mkdirs()
-        writeWhole(file, MealsStore.encode(data))
-    }
-}
-
-private fun writeWhole(file: Path, text: String) {
-    val tmp = file.parent!! / (file.name + ".tmp")
-    tmp.writeText(text)
-    if (!tmp.renameTo(file)) {
-        file.writeText(text)
-        tmp.delete()
-    }
+    private fun save(data: MealsFile) = file.writeTextAtomically(MealsStore.encode(data))
 }
 
 private val mealsJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }

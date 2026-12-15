@@ -788,17 +788,12 @@ class SynologyClientTest {
     }
 
     @Test
-    fun foldersSubfoldersAndRenames() = runTest {
-        val renames = mutableListOf<String>()
-        var renameAnswer = """{"success":true,"data":{"files":[]}}"""
+    fun filesAndSubfolders() = runTest {
         val client = synology { request ->
             val path = request.path
             val body = request.body
             when {
-                path.contains("query.cgi") -> {
-                    assertTrue(path.contains("SYNO.FileStation.Rename"))
-                    json(infoJson())
-                }
+                path.contains("query.cgi") -> json(infoJson())
                 body.contains("method=login") -> json("""{"success":true,"data":{"sid":"SIDL"}}""")
                 isCreate(path, body) -> json("""{"success":true}""")
                 path.contains("SYNO.FileStation.List") && body.contains("folder_path=%2FMyHealth%2FWorkouts") -> json(
@@ -808,27 +803,14 @@ class SynologyClientTest {
                     """{"success":true,"data":{"offset":0,"total":3,"files":[""" +
                         """{"isdir":true,"name":"Workouts"},{"isdir":true,"name":"Mind"},{"isdir":false,"name":"a.json"}]}}""",
                 )
-                path.contains("SYNO.FileStation.Rename") -> {
-                    assertTrue(path.contains("method=rename"))
-                    assertTrue(path.contains("_sid=SIDL"))
-                    renames += body
-                    json(renameAnswer)
-                }
                 path.contains("method=logout") -> json("""{"success":true}""")
                 else -> status(500, path)
             }
         }
         val session = client.openSession("alex", "s3cret", "/MyHealth")
-        assertEquals(listOf("Workouts", "Mind"), session.listFolders())
+        // Folders are left out of a folder's files.
         assertEquals(listOf("a.json"), session.listNames())
         assertEquals(listOf("w.json"), session.listNames("Workouts"))
-        session.rename("Old", "New")
-        // Version 2 takes JSON arrays: path=["/MyHealth/Old"], name=["New"].
-        assertTrue(renames.single().contains("path=%5B%22%2FMyHealth%2FOld%22%5D"), renames.single())
-        assertTrue(renames.single().contains("name=%5B%22New%22%5D"), renames.single())
-        renameAnswer = """{"success":false,"error":{"code":414}}"""
-        val error = runCatching { session.rename("Workouts/w.json", "x.json") }.exceptionOrNull()
-        assertTrue(error is SynologyUploadFailed, error.toString())
         session.close()
     }
 

@@ -2,6 +2,7 @@ package com.myself.app.network
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import com.myself.app.platform.isoDateOrNull
 
 /** Someone it's time to talk to again. */
 data class FollowUp(val personId: String, val name: String, val daysSince: Int)
@@ -15,7 +16,7 @@ const val FOLLOW_UP_AFTER_DAYS = 30
  */
 fun followUps(people: List<Person>, today: LocalDate, afterDays: Int = FOLLOW_UP_AFTER_DAYS): List<FollowUp> =
     people.mapNotNull { person ->
-        contactDate(person.lastContact)?.let { date -> FollowUp(person.id, person.name.trim(), date.daysUntil(today)) }
+        isoDateOrNull(person.lastContact)?.let { date -> FollowUp(person.id, person.name.trim(), date.daysUntil(today)) }
     }
         .filter { it.daysSince >= afterDays }
         .sortedWith(compareByDescending<FollowUp> { it.daysSince }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })

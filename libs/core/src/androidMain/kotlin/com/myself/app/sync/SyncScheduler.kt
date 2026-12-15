@@ -29,7 +29,6 @@ actual object SyncScheduler {
 
     const val KEY_KIND = "kind"
     const val KEY_BACKFILL_DAYS = "backfillDays"
-    const val KEY_PHASE = "phase"
     const val KEY_CURRENT = "current"
     const val KEY_DONE = "done"
     const val KEY_TOTAL = "total"

@@ -25,7 +25,6 @@ import com.myself.app.resources.plus_jakarta_sans
 import org.jetbrains.compose.resources.Font
 
 val Background = Color(0xFF10110E)
-val BackgroundLift = Color(0xFF161814)
 val SurfaceLow = Color(0xFF1A1C16)
 val Surface = Color(0xFF22241C)
 val SurfaceHigh = Color(0xFF2C2E24)
@@ -52,10 +51,7 @@ val FoodEnd = Color(0xFFFFE08A)
 val BodyStart = Color(0xFF7EE0C6)
 val BodyEnd = Color(0xFFB8F3E4)
 val TaskStart = Color(0xFF8CC8FF)
-val TaskEnd = Color(0xFFC2E2FF)
 
-val Navy = Background
-val NavyCard = Surface
 val Blue = Primary
 val Muted = TextSecondary
 

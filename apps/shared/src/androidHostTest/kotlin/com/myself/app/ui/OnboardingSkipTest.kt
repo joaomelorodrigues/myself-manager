@@ -51,18 +51,18 @@ class OnboardingSkipTest {
         rule.onNodeWithText("Skip").assertDoesNotExist()
         tap("Let's start")
 
-        rule.onNodeWithContentDescription("Step 1 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 1 of 7").assertExists()
         rule.onNodeWithContentDescription("Name").performTextInput("Ana Lima")
         tap("Continue")
 
-        rule.onNodeWithContentDescription("Step 2 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
         rule.onNodeWithText("Nice to meet you, Ana!", substring = true).assertExists()
         rule.onNodeWithText("Continue").assertIsNotEnabled()
         tap("Female") // selects and moves on by itself
         rule.mainClock.advanceTimeBy(600)
         rule.waitForIdle()
 
-        rule.onNodeWithContentDescription("Step 3 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 3 of 7").assertExists()
         rule.onNodeWithText("36 years").assertExists() // 1 Jan 1990 until the wheels move
         setWheel("Year", 59f) // 1926 + 59
         setWheel("Month", 2f) // March
@@ -70,24 +70,24 @@ class OnboardingSkipTest {
         rule.onNodeWithText("41 years").assertExists()
         tap("Continue")
 
-        rule.onNodeWithContentDescription("Step 4 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 4 of 7").assertExists()
         setWheel("Weight", 81.5f)
         rule.onNodeWithText("81.5").assertExists()
         tap("Continue")
 
-        rule.onNodeWithContentDescription("Step 5 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
         setWheel("Height", 58f) // 178 cm, then skipped anyway
         tap("Skip")
 
-        rule.onNodeWithContentDescription("Step 6 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 6 of 7").assertExists()
         rule.onNodeWithText("Continue").assertIsNotEnabled()
         tap("Get stronger")
         rule.onNodeWithText("Continue").assertIsEnabled()
         tap("Continue")
 
-        rule.onNodeWithContentDescription("Step 7 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 7 of 7").assertExists()
         rule.onNodeWithText("What will you ", substring = true).assertExists()
-        // No module keeps anything on the NAS: the app opens from here.
+        // The last step: the app opens from here.
         tap("Start")
 
         assertTrue(done)
@@ -108,20 +108,20 @@ class OnboardingSkipTest {
         tap("Let's start")
         rule.onNodeWithContentDescription("Name").performTextInput("Rui")
         tap("Continue")
-        rule.onNodeWithContentDescription("Step 2 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
 
         tapIcon("Back")
-        rule.onNodeWithContentDescription("Step 1 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 1 of 7").assertExists()
         rule.onNodeWithContentDescription("Name").assertTextEquals("Rui")
         tap("Skip") // the name was answered, but skipping it now leaves it out
 
         tap("Prefer not to say")
-        rule.onNodeWithContentDescription("Step 3 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 3 of 7").assertExists()
         tap("Skip") // birth date
         tap("Skip") // weight
         tap("Continue") // height: the wheel's 170 cm
         tapIcon("Back")
-        rule.onNodeWithContentDescription("Step 5 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 5 of 7").assertExists()
         tap("Continue")
         tap("Skip") // goal
         tap("Start") // modules: all of them
@@ -152,7 +152,7 @@ class OnboardingSkipTest {
         rule.setContent { HealthSyncTheme { OnboardingFlow({ done = true }, today = today) } }
         tap("Let's start")
         tap("Continue") // nothing typed: same as skipping the name
-        rule.onNodeWithContentDescription("Step 2 of 8").assertExists()
+        rule.onNodeWithContentDescription("Step 2 of 7").assertExists()
         repeat(5) { tap("Skip") } // the questions
         assertFalse(done)
         tap("Skip") // the modules: all of them, and the app opens

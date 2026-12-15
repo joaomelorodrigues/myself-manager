@@ -391,12 +391,12 @@ class TasksTest {
         val data = TasksFile(projects = listOf(project), tasks = listOf(task("a", project = "p1", section = "s1"), task("b")))
         val parsed = parseBackup(encodeBackup(BackupFile(parts = listOf(BackupPart(TasksBackup, data)))))
         assertEquals(data, parsed.valueOf(TasksBackup))
-        assertTrue(importSummary(parsed, needsPassword = false).contains("2 tasks"))
-        assertTrue(importSummary(BackupFile(parts = listOf(BackupPart(TasksBackup, TasksFile(tasks = listOf(task("a")))))), needsPassword = false).contains("1 task."))
+        assertTrue(importSummary(parsed).contains("2 tasks"))
+        assertTrue(importSummary(BackupFile(parts = listOf(BackupPart(TasksBackup, TasksFile(tasks = listOf(task("a"))))))).contains("1 task."))
         // A file from before Tasks: nothing to restore, and nothing said about tasks.
         val old = parseBackup("""{"version": 2, "workouts": [], "network": []}""")
         assertNull(old.valueOf(TasksBackup))
-        assertFalse(importSummary(old, needsPassword = false).contains("task"))
+        assertFalse(importSummary(old).contains("task"))
         // A file with nothing but tasks is a backup too.
         assertEquals(1, parseBackup("""{"version": 2, "tarefas": {"tasks": [{"id": "x", "name": "One"}]}}""").valueOf(TasksBackup)?.tasks?.size)
     }

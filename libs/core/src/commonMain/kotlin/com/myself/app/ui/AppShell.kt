@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,14 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.migration.clearRemovedModules
-import com.myself.app.modules.NasJsonFiles
 import com.myself.app.modules.Modules
 import com.myself.app.modules.WatchModulesLink
 import com.myself.app.modules.inOrder
@@ -95,16 +90,11 @@ fun AppShell(
     }
     // What a module no longer in the app left on the phone, cleared once.
     LaunchedEffect(ctx) { withContext(Dispatchers.IO) { runCatching { clearRemovedModules(ctx) } } }
-    // The modules' files on the NAS and their data on the Myself Server: what changed there comes
-    // in as the app comes to the front (and, from the server, live while it stays there), and what
-    // changed here goes up as it leaves.
+    // The modules' data on the Myself Server: what changed there comes in as the app comes to the
+    // front (and live while it stays there), and what changed here goes up as it leaves.
     LifecycleResumeEffect(ctx) {
-        NasJsonFiles.front(ctx)
         ServerSyncs.front(ctx)
-        onPauseOrDispose {
-            NasJsonFiles.back(ctx)
-            ServerSyncs.back(ctx)
-        }
+        onPauseOrDispose { ServerSyncs.back(ctx) }
     }
     // Modules: each one's live side whether it is on or off, so an import reaches them all.
     val switches = remember(ctx) { ctx.moduleSwitches() }

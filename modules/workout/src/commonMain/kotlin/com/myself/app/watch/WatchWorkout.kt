@@ -2,6 +2,7 @@ package com.myself.app.watch
 
 import com.myself.app.migration.englishPlanId
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.LoggedExercise
 import com.myself.app.workout.LoggedSet
@@ -113,7 +114,7 @@ fun sessionFromWatch(result: WearSession, existing: WorkoutSession?, active: Act
     // A watch app from before December 2026 sends the plan's old id.
     val planId = englishPlanId(result.planId)
     val program = findProgram(planId)
-    val date = runCatching { LocalDate.parse(result.date) }.getOrNull() ?: return null
+    val date = isoDateOrNull(result.date) ?: return null
     val week = if (program != null && active?.planId == planId) {
         weekOf(active.startDate(), date, program.weeks)
     } else {

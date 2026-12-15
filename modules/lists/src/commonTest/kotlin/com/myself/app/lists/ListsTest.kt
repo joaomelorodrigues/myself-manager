@@ -510,7 +510,7 @@ class ListsTest {
         val parsed = parseBackup(text)
         assertEquals(data, parsed.valueOf(ListsBackup))
         // Only Lists in this file: the line counts only what it has.
-        assertEquals("Backup imported: 2 lists.", importSummary(parsed, needsPassword = false))
+        assertEquals("Backup imported: 2 lists.", importSummary(parsed))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "network": []}""").valueOf(ListsBackup))
         assertNull(parseBackup("""{"version": 2, "workouts": [], "lists": null}""").valueOf(ListsBackup))
         assertNotNull(parseBackup("""{"version": 2, "listas": {"lists": [{"id": "x", "name": "One"}]}}""").valueOf(ListsBackup))

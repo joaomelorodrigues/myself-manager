@@ -1,7 +1,6 @@
 package com.myself.app.settings
 
 import com.myself.app.migration.renamedBaseFolder
-import com.myself.app.modules.Modules
 import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
@@ -147,19 +146,6 @@ class SettingsRepository internal constructor(
 
 /** [module]'s NAS. */
 fun PlatformContext.nasSettings(moduleId: String): SettingsRepository = SettingsRepository(this, moduleId)
-
-/** The modules with a side on the NAS, each with its NAS as saved. */
-fun PlatformContext.moduleNasSettings(): List<Pair<String, NasSettings>> =
-    Modules.all.filter { it.nas != null }.map { it.id to nasSettings(it.id).get() }
-
-/**
- * The ids of the modules whose NAS is the same account as [settings] (address and user): a sign-in
- * that works, or a code, is theirs too.
- */
-fun PlatformContext.modulesOnAccount(settings: NasSettings): List<String> {
-    val account = nasAccount(settings.baseUrl, settings.username) ?: return emptyList()
-    return moduleNasSettings().filter { (_, other) -> nasAccount(other.baseUrl, other.username) == account }.map { it.first }
-}
 
 /** A NAS account as the trust is kept by: the address (normalised) and the user. Null without both. */
 internal fun nasAccount(baseUrl: String, username: String): String? {

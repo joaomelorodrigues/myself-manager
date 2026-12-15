@@ -10,6 +10,7 @@ import com.myself.app.ui.weekdayName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.serialization.Serializable
+import com.myself.app.platform.isoDateOrNull
 
 /*
  * Tasks: projects with sections, tasks with a due day, subtasks and a description. One person
@@ -90,10 +91,7 @@ fun repeatLabel(key: String?): String = REPEATS.firstOrNull { it.first == key }?
 
 fun priorityLabel(key: String?): String? = PRIORITIES.firstOrNull { it.first == key }?.second
 
-/** A day as the file keeps it (ISO, `2026-11-20`); null when there is none or it doesn't read. */
-internal fun isoDay(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-
-fun Task.dueDate(): LocalDate? = isoDay(due)
+fun Task.dueDate(): LocalDate? = isoDateOrNull(due)
 
 // ---------------------------------------------------------------- Due days
 

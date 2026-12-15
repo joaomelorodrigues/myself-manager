@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -44,7 +43,6 @@ import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
 import com.myself.app.settings.importBackup
 import com.myself.app.settings.importSummary
-import com.myself.app.settings.nasNeedsPassword
 import com.myself.app.settings.BackupRejected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -104,11 +102,6 @@ fun SettingsScreen(
         BackupCard(onImported)
         androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { contentDescription = text })
 }
 
 @Composable
@@ -316,7 +309,7 @@ private fun BackupCard(onImported: () -> Unit) {
             importBackup(context, bytes.decodeToString())
         }.onSuccess { file ->
             failed = false
-            note = importSummary(file, needsPassword = context.nasNeedsPassword())
+            note = importSummary(file)
             com.myself.app.notify.ReminderScheduler.reschedule(context)
             onImported()
         }.onFailure {

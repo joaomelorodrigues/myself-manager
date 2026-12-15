@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.myself.app.meals.resources.Res as MealsRes
 import com.myself.app.meals.resources.ic_cart
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.plusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
@@ -235,7 +236,7 @@ private fun MealRow(meal: PlannedMeal, state: MealsUi, on: MealsActions, onMove:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveDialog(meal: PlannedMeal, state: MealsUi, onDismiss: () -> Unit, onMove: (LocalDate) -> Unit) {
-    val from = runCatching { LocalDate.parse(meal.day) }.getOrNull() ?: state.today
+    val from = isoDateOrNull(meal.day) ?: state.today
     DismissDialog(onDismiss = onDismiss, title = "Move to", dismiss = { TextButton(onClick = onDismiss) { Text("Cancel") } }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             dayChoices(state.today, state.week).filter { it != from }.forEach { day ->

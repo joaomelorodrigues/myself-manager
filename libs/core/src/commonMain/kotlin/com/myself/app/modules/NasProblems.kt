@@ -10,8 +10,6 @@ import com.myself.app.platform.Prefs
 import com.myself.app.platform.preferences
 import com.myself.app.nas.sanitizeNasMessage
 import com.myself.app.nas.simpleMessage
-import com.myself.app.settings.modulesOnAccount
-import com.myself.app.settings.nasSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -88,10 +86,9 @@ class NasProblems(private val prefs: Prefs) {
 
 fun PlatformContext.nasProblems(): NasProblems = NasProblems(preferences(NasProblems.FILE))
 
-/** A sign-in with [moduleId]'s NAS worked: no module on that account shows a connection problem any more. */
+/** A sign-in for [moduleId] worked: it no longer shows a connection problem. */
 fun PlatformContext.connectionWorks(moduleId: String) {
-    val ids = modulesOnAccount(nasSettings(moduleId).get()).ifEmpty { listOf(moduleId) }
-    nasProblems().connectionWorks(ids)
+    nasProblems().connectionWorks(listOf(moduleId))
 }
 
 /** [module]'s problem with the NAS (its own, else the connection's), for its card on Home; null when there is none. */

@@ -43,7 +43,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,11 +50,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -71,9 +68,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,9 +80,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -817,207 +810,5 @@ private fun ModuleChoice(module: AppModule, on: Boolean, onClick: () -> Unit) {
             Text(module.summary, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         RadioMark(on)
-    }
-}
-
-/**
- * The NAS form, as before: address, DSM user and password, base folder, device name.
- * The fields stay put but cannot be edited while the app signs in ([enabled] false).
- * [keeps] names the modules that keep a copy there.
- */
-@Composable
-internal fun NasPage(
-    url: String,
-    onUrl: (String) -> Unit,
-    user: String,
-    onUser: (String) -> Unit,
-    password: String,
-    onPassword: (String) -> Unit,
-    base: String,
-    onBase: (String) -> Unit,
-    device: String,
-    onDevice: (String) -> Unit,
-    enabled: Boolean = true,
-    keeps: List<String> = emptyList(),
-) {
-    var showPassword by rememberSaveable { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Spacer(Modifier.height(0.dp))
-        QuestionHeader(
-            "Connect your *NAS*",
-            if (keeps.isEmpty()) {
-                "Optional. Keeps a copy of your data on your Synology NAS. Without a NAS, everything stays on this phone."
-            } else {
-                "Optional. ${joinTitles(keeps)} keep${if (keeps.size == 1) "s" else ""} a copy on your Synology NAS. Without a NAS, everything stays on this phone."
-            },
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            url, onUrl,
-            enabled = enabled,
-            label = { Text("NAS address") },
-            placeholder = { Text("https://nas.example.com:5001") },
-            singleLine = true,
-            keyboardOptions = NasKeyboards.address(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            user, onUser,
-            enabled = enabled,
-            label = { Text("DSM username") },
-            singleLine = true,
-            keyboardOptions = NasKeyboards.user(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            password, onPassword,
-            enabled = enabled,
-            label = { Text("DSM password") },
-            singleLine = true,
-            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = NasKeyboards.password(),
-            trailingIcon = {
-                TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Hide" else "Show") }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            base, onBase,
-            enabled = enabled,
-            label = { Text("Base folder") },
-            singleLine = true,
-            keyboardOptions = NasKeyboards.folder(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            device, onDevice,
-            enabled = enabled,
-            label = { Text("Device name") },
-            singleLine = true,
-            keyboardOptions = NasKeyboards.device(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(4.dp))
-    }
-}
-
-const val NAS_CODE_LENGTH = 6
-
-/**
- * The NAS screen once DSM asks for a one-time code: six boxes for the code from the
- * authenticator app. [onSubmit] runs on the keyboard's OK once all six digits are in.
- */
-@Composable
-internal fun NasCodePage(
-    code: String,
-    onCode: (String) -> Unit,
-    onSubmit: () -> Unit,
-    onEdit: () -> Unit,
-    enabled: Boolean = true,
-) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(12.dp))
-        QuestionHeader(
-            "Just the *code* left",
-            "Type the code from your authenticator app. We only ask this once: after that, this phone is trusted on the NAS.",
-        )
-        Spacer(Modifier.height(32.dp))
-        CodeField(code, onCode, onSubmit, enabled)
-        Spacer(Modifier.height(12.dp))
-        TextButton(onClick = onEdit, enabled = enabled, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Change the NAS details", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
-private fun CodeField(code: String, onCode: (String) -> Unit, onSubmit: () -> Unit, enabled: Boolean) {
-    val focus = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    // Opens the number pad once the code screen has faded in.
-    LaunchedEffect(Unit) {
-        delay(300)
-        runCatching { focus.requestFocus() }
-    }
-    BasicTextField(
-        value = code,
-        // Digits only, so a pasted "123 456" or an autofilled code still fits.
-        onValueChange = { onCode(it.filter { ch -> ch in '0'..'9' }.take(NAS_CODE_LENGTH)) },
-        enabled = enabled,
-        singleLine = true,
-        // The digits are drawn in the boxes; the field itself stays invisible.
-        textStyle = TextStyle(color = Color.Transparent),
-        cursorBrush = SolidColor(Color.Transparent),
-        keyboardOptions = NasKeyboards.code(),
-        keyboardActions = KeyboardActions(onDone = { if (code.length == NAS_CODE_LENGTH) onSubmit() }),
-        modifier = Modifier
-            .widthIn(max = 380.dp)
-            .fillMaxWidth()
-            .focusRequester(focus)
-            .onFocusChanged { focused = it.isFocused }
-            .semantics {
-                contentDescription = "$NAS_CODE_LENGTH-digit code"
-                contentType = ContentType.SmsOtpCode
-            },
-        decorationBox = { inner ->
-            Box {
-                Box(Modifier.matchParentSize()) { inner() }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(NAS_CODE_LENGTH) { i ->
-                        val active = focused && enabled && i == code.length.coerceAtMost(NAS_CODE_LENGTH - 1)
-                        CodeBox(code.getOrNull(i), active, Modifier.weight(1f))
-                    }
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun CodeBox(digit: Char?, active: Boolean, modifier: Modifier) {
-    val shape = RoundedCornerShape(16.dp)
-    val border by animateColorAsState(if (active) Lime else SurfaceHigh, tween(160), label = "codeBox")
-    Box(
-        modifier
-            .height(64.dp)
-            .clip(shape)
-            .background(SurfaceLow)
-            .border(1.5.dp, border, shape)
-            .clearAndSetSemantics {}, // the field itself reads out the code
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(digit?.toString().orEmpty(), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-    }
-}
-
-/** The NAS screen after DSM accepted the login: a lime tick that pops in. */
-@Composable
-internal fun NasConnectedPage() {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val pop by animateFloatAsState(
-        if (shown) 1f else 0.6f,
-        spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow),
-        label = "nasTick",
-    )
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(
-            Modifier.size(112.dp).scale(pop).clip(CircleShape).background(Lime),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(56.dp))
-        }
-        Spacer(Modifier.height(28.dp))
-        QuestionHeader("Connected to the *NAS*", "This phone is now trusted. From now on, your data has a copy on your NAS.")
     }
 }

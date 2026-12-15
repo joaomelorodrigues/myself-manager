@@ -3,13 +3,13 @@ package com.myself.app.vitals
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.hhmm
-import kotlinx.datetime.LocalDate
+import com.myself.app.platform.isoDateOrNull
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 fun vitalsFromHealth(document: HealthDayDocument, manualHrv: Double? = null): VitalsDay {
-    val date = runCatching { LocalDate.parse(document.date) }.getOrDefault(LisbonTime.today())
+    val date = isoDateOrNull(document.date) ?: LisbonTime.today()
     val summary = document.summary
     val sleepSessions = document.records.sleepSessions
     val bedtime = sleepSessions.minOfOrNull { it.start }?.let(::clockOf)

@@ -1,10 +1,8 @@
 package com.myself.app.workout
 
 import com.myself.app.modules.Modules
-import com.myself.app.platform.plusDays
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
-import com.myself.app.settings.BackupFile
 import com.myself.app.settings.encodeBackup
 import com.myself.app.settings.parseBackup
 import com.myself.app.settings.workout

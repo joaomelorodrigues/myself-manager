@@ -4,14 +4,11 @@ import com.myself.app.migration.inEnglish
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.migration.migrateListsPrefs
 import com.myself.app.platform.PlatformContext
-import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
 import com.myself.app.platform.lastModified
-import com.myself.app.platform.mkdirs
 import com.myself.app.platform.preferences
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
-import com.myself.app.platform.writeText
+import com.myself.app.platform.writeTextAtomically
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.encodeToString
@@ -54,16 +51,7 @@ class ListsStore(root: Path) {
         return runCatching { json.decodeFromString<ListsFile>(file.readText()).inEnglish().ranked() }.getOrDefault(ListsFile())
     }
 
-    private fun save(data: ListsFile) {
-        folder.mkdirs()
-        val text = json.encodeToString(data)
-        val tmp = folder / (file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.writeText(text)
-            tmp.delete()
-        }
-    }
+    private fun save(data: ListsFile) = file.writeTextAtomically(json.encodeToString(data))
 
     private companion object {
         // One for every store: the page's and a sync's are different objects on the same file.

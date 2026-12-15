@@ -5,14 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.myself.app.modules.LocalNasSettings
-import com.myself.app.testing.completeNasSettings
 import com.myself.app.ui.theme.HealthSyncTheme
 import kotlinx.datetime.LocalDate
 import org.junit.BeforeClass
@@ -102,14 +99,12 @@ class TasksShots {
 
     /** Its settings page: the NAS group of a file kept in sync both ways, with a NAS set up. */
     @Test
-    fun settingsNas() {
+    fun settings() {
         rule.setContent {
-            CompositionLocalProvider(LocalNasSettings provides completeNasSettings()) {
-                HealthSyncTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { TasksModule.Settings() } }
-            }
+            HealthSyncTheme { Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) { TasksModule.Settings() } }
         }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "tasks-settings-nas.png"))
+        rule.onRoot().captureRoboImage(File(dir, "tasks-settings.png"))
     }
 
     private fun shot(name: String, state: TasksUi) {

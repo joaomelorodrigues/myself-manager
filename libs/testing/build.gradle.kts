@@ -1,5 +1,5 @@
-// What the tests of :core and of every module share: a fake NAS, an in-memory file system, a
-// health store and a NAS profile, and stand-in modules for the skeleton's tests.
+// What the tests of :core and of every module share: a fake Myself Server, an in-memory file
+// system, a health store, and stand-in modules for the skeleton's tests.
 plugins {
     id("myself.module")
 }

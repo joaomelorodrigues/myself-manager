@@ -6,11 +6,9 @@ import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.fileSystem
 import com.myself.app.platform.isFile
-import com.myself.app.platform.mkdirs
 import com.myself.app.platform.randomUuid
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
-import com.myself.app.platform.writeText
+import com.myself.app.platform.writeTextAtomically
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -338,16 +336,7 @@ class CustomPlanStore(private val root: Path) {
         return runCatching { decodeCustomPlans(file.readText()) }.getOrDefault(emptyList())
     }
 
-    private fun writeLocked(plans: List<CustomPlan>) {
-        root.mkdirs()
-        val text = encodeCustomPlans(plans)
-        val tmp = root / "$FILE_NAME.tmp"
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.writeText(text)
-            tmp.delete()
-        }
-    }
+    private fun writeLocked(plans: List<CustomPlan>) = file.writeTextAtomically(encodeCustomPlans(plans))
 
     companion object {
         const val FILE_NAME = "workout-plans.json"

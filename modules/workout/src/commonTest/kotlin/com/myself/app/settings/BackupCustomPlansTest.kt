@@ -54,7 +54,7 @@ class BackupCustomPlansTest {
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         assertEquals("Strength 2 days", programById("my-test01").name)
         assertEquals(listOf(session), WorkoutStore(root).list())
-        assertTrue(importSummary(parsed, needsPassword = false).contains("1 plan of yours"))
+        assertTrue(importSummary(parsed).contains("1 plan of yours"))
     }
 
     @Test
@@ -70,7 +70,7 @@ class BackupCustomPlansTest {
         restoreWorkout(root, parseBackup("""{"version": 2, "workouts": [], "activePlan": {"planId": "ginasio-12", "start": "2026-11-09"}}""").workout()!!)
         assertEquals("my-test01", WorkoutStore(root).readActive()?.planId)
         // Mind and Network were not in the file, so the line does not count them.
-        assertEquals("Backup imported: 0 workouts.", importSummary(old, needsPassword = false))
+        assertEquals("Backup imported: 0 workouts.", importSummary(old))
     }
 
     @Test

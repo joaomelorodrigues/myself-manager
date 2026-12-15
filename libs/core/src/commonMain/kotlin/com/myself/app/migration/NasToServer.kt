@@ -1,18 +1,36 @@
 package com.myself.app.migration
 
+import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
+import com.myself.app.modules.ModuleSwitches
 import com.myself.app.modules.NasJsonFile
-import com.myself.app.modules.nasCopies
-import com.myself.app.modules.openModuleNas
+import com.myself.app.modules.connectionProblemLine
+import com.myself.app.modules.connectionWorks
+import com.myself.app.modules.nasProblemLine
+import com.myself.app.modules.nasProblems
+import com.myself.app.nas.NasHttp
 import com.myself.app.nas.NasUploadSession
+import com.myself.app.nas.SynologyClient
+import com.myself.app.nas.SynologyAuthFailed
+import com.myself.app.nas.SynologyDeviceTokenRevoked
+import com.myself.app.nas.SynologyException
+import com.myself.app.nas.SynologyOtpRejected
+import com.myself.app.nas.SynologyTwoFactorRequired
+import com.myself.app.nas.SynologyUnreachable
+import com.myself.app.nas.sanitizeNasMessage
+import com.myself.app.nas.normalizeNasBaseUrl
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.filesPath
 import com.myself.app.platform.preferences
 import com.myself.app.server.RecordQueue
 import com.myself.app.server.ServerSettings
 import com.myself.app.server.serverSettings
+import com.myself.app.settings.SettingsRepository
 import com.myself.app.settings.nasSettings
 import com.myself.app.sharelink.EntryChange
+import com.myself.app.store.LocalHealthStore
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 
 /**
  * A module that kept its data on the NAS moving to the Myself Server, once per phone, before its
@@ -34,6 +52,7 @@ object NasToServer {
     const val SERVER_PORT = 4010
 
     private const val FILE = "nas_to_server"
+    private const val NAS_COPIES = "module_nas"
     private const val TRIES = 5
     private const val DONE = -1
 
@@ -93,7 +112,8 @@ object NasToServer {
         if (!servers.get(module.id).isSet) {
             serverOnNas(nas.baseUrl)?.let { servers.save(module.id, ServerSettings(it, nas.trustSelfSigned)) }
         }
-        if (!context.nasCopies().isOn(module.id)) {
+        // The switch an older version had for a module's copy on the NAS: one turned off has none to take.
+        if (!ModuleSwitches(context.preferences(NAS_COPIES)).isOn(module.id)) {
             prefs.edit().putInt(module.id, DONE).apply()
             return
         }
@@ -119,4 +139,77 @@ object NasToServer {
         if (host.isBlank()) return null
         return "http://$host:$SERVER_PORT"
     }
+
+    /**
+     * Opens a session on [module]'s NAS at [folder] (below the base folder), runs [block] and closes
+     * the session, keeping the phone's device id; null when its NAS is not set up. Each failure is
+     * kept where the module shows it ([com.myself.app.modules.NasProblems]), then thrown: a failed
+     * connection (sign-in, code, out of reach) as the connection's problem, anything else the NAS
+     * refused as the module's own.
+     */
+    private suspend fun <T> openModuleNas(
+        context: PlatformContext,
+        module: AppModule,
+        folder: String,
+        block: suspend (NasUploadSession) -> T,
+    ): T? {
+        val repository = SettingsRepository(context, module.id)
+        val settings = repository.get()
+        val problems = context.nasProblems()
+        if (!settings.isComplete) {
+            problems.clear(module.id)
+            return null
+        }
+        val status = LocalHealthStore(context.filesPath)
+        fun keep(e: Exception) {
+            if (e is SynologyException && e.isConnectionProblem()) {
+                // Kept in the sync status; a code DSM wants is asked for, as a sync does.
+                when (e) {
+                    is SynologyDeviceTokenRevoked, is SynologyOtpRejected -> repository.updateSession(null, otpNeeded = true)
+                    is SynologyTwoFactorRequired -> repository.updateSession(settings.deviceId, otpNeeded = true)
+                    else -> Unit
+                }
+                status.recordError(LisbonTime.format(Clock.System.now()), sanitizeNasMessage(e.message))
+                problems.setConnection(module.id, connectionProblemLine(e.message))
+            } else {
+                problems.set(module.id, nasProblemLine(e.message))
+            }
+        }
+        val base = normalizeNasBaseUrl(settings.baseUrl)
+        val session = try {
+            SynologyClient(base, NasHttp.client(base, settings.trustSelfSigned)).openSession(
+                username = settings.username,
+                password = settings.password,
+                destinationFolder = settings.folder(folder),
+                deviceId = settings.deviceId,
+                deviceName = settings.deviceName,
+            )
+        } catch (e: SynologyException) {
+            keep(e)
+            throw e
+        }
+        // Signed in: whatever was wrong with the connection no longer is, for every module on this account.
+        status.clearError()
+        context.connectionWorks(module.id)
+        try {
+            val result = block(session)
+            problems.worked(module.id, LisbonTime.format(Clock.System.now()))
+            return result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            keep(e)
+            throw e
+        } finally {
+            runCatching { session.close() }
+            session.deviceId?.let { repository.updateSession(it, otpNeeded = false) }
+        }
+    }
+
+    /**
+     * A failure of the connection itself (sign-in, one-time code, out of reach), the same for every
+     * module on that account. Anything else the NAS refuses (a folder, a file) is the module's own.
+     */
+    private fun SynologyException.isConnectionProblem(): Boolean =
+        this is SynologyTwoFactorRequired || this is SynologyOtpRejected || this is SynologyAuthFailed || this is SynologyUnreachable
 }

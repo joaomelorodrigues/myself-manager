@@ -6,7 +6,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 
 ## Modules
 
-**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps a copy on the NAS, its **NAS** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
+**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
 
 | Module | What it does | On the NAS, below the base folder |
 | --- | --- | --- |
@@ -26,17 +26,11 @@ Each Health day has every record of that Lisbon day, with its unit and source ap
 
 ## NAS
 
-- **Each module has its own NAS:** address, DSM account, base folder (default `/Myself`), device name, and whether to trust the NAS's own certificate (for that host only). **Same as …** copies another module's.
-- **Sign-in:** with DSM 2-step verification, the first sign-in asks for a code once per account. The phone then keeps DSM's device id, in the Android Keystore or the iOS Keychain.
-- **Syncs:** they run every 6 hours and around 06:00 Europe/Lisbon. What can't be sent waits on the phone until an upload works.
-- **Problems:** a problem shows on that module's card on Today.
-- **The NAS group:** each module's has **Send now**, **Test connection**, alerts, and the module's history (its last 50 runs).
+Every module that keeps data is on the [Myself Server](#myself-server) now. The NAS keeps what the modules had there before, as an archive: the first time a module syncs with the server, it takes its file (or its records' files) from its NAS one last time, with the NAS an older version saved for it (address, DSM account, base folder, and DSM's device id once a one-time code trusted the phone).
 
 ### File Station
 
-Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways, and Workout, Mind and Health a file per session or day. They are on the [Myself Server](#myself-server) now: each took its files there one last time, and they stay as an archive.
-
-What File Station needs, found by trial:
+Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways, and Workout, Mind and Health a file per session or day. What File Station needs, found by trial:
 
 - Use the version `SYNO.API.Info` reports (2 or 3).
 - Put `api`, `version`, `method` and `_sid` on the query string only.
@@ -48,7 +42,7 @@ What File Station needs, found by trial:
 
 The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker, reached through the VPN ([apps/server/README.md](apps/server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
 
-- **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
+- **Each module has its server** in its **Server** group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
 - **HTTPS over the VPN:** Keycloak has a certificate from the server's own CA, with no domain. Each phone installs the CA once, from `http://<NAS>:4010/ca.crt`. The invite's page links to it too.
 - **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
@@ -151,9 +145,9 @@ Screenshots go to each module's `build/outputs/roborazzi`.
 | `libs/core/` | The skeleton: Today, Settings, the server and the NAS, the backup, reminders and the module interface, with their Android and iOS parts (`:core`). It imports no module. |
 | `libs/sharelink/` | What the app and the server exchange (`:sharelink`). |
 | `libs/wearlink/` | What the phone and the watch exchange (`:wearlink`). |
-| `libs/testing/` | What the tests share: a fake NAS and server, and an in-memory file system (`:testing`). |
+| `libs/testing/` | What the tests share: a fake Myself Server, an in-memory file system and a health store (`:testing`). |
 | `modules/<name>/` | One Gradle module per module. `workout/wear/` is Workout's side on the watch. |
-| `build-logic/` | The `myself.module` Gradle plugin every module is built with. |
+| `build-logic/` | The `myself.module` Gradle plugin every module, `:shared` and `:testing` are built with. |
 | `tools/catalog/` | The script that builds Workout's exercise catalogue. |
 
 The Gradle names stay short (`:app`, `:core`, `:server`): `settings.gradle.kts` says which folder each one is in.

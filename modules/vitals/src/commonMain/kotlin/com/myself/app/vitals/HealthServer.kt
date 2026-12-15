@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
+import com.myself.app.platform.isoDateOrNull
 
 /** Health's folder on the NAS, before the server: one `health_<day>.json` per day. */
 const val HEALTH_FOLDER = "Samsung Health"
@@ -191,7 +192,7 @@ internal fun sentNames(store: LocalHealthStore): Set<String> =
     store.readLedger().days
         .filterValues { it.status == LocalHealthStore.STATUS_UPLOADED }
         .keys
-        .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+        .mapNotNull { isoDateOrNull(it) }
         .map(::healthFileName)
         .toSet()
 
@@ -222,7 +223,7 @@ internal fun nasRecord(name: String, text: String): List<EntryChange> {
         name.startsWith("food_") -> ENTRY_FOOD to "food_"
         else -> return emptyList()
     }
-    val date = runCatching { LocalDate.parse(name.removePrefix(prefix).removeSuffix(".json")) }.getOrNull() ?: return emptyList()
+    val date = isoDateOrNull(name.removePrefix(prefix).removeSuffix(".json")) ?: return emptyList()
     if (collection == ENTRY_DAY && runCatching { decodeHealthDay(text) }.isFailure) return emptyList()
     val data = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return emptyList()
     return listOf(EntryChange(collection, date.toString(), data))
@@ -241,7 +242,7 @@ internal suspend fun pullFood(context: PlatformContext, client: ServerClient, ac
     while (true) {
         val page = client.pull(own, since, collections = setOf(ENTRY_FOOD))
         for (entry in page.entries) {
-            val date = runCatching { LocalDate.parse(entry.id) }.getOrNull() ?: continue
+            val date = isoDateOrNull(entry.id) ?: continue
             val data = entry.data
             if (entry.deleted || data == null) cache.delete(foodFileName(date)) else cache.write(foodFileName(date), data.toString())
             count += 1

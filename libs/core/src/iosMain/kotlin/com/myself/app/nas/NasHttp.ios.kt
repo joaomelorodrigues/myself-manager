@@ -2,6 +2,7 @@ package com.myself.app.nas
 
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.darwin.Darwin
+import kotlinx.cinterop.convert
 import platform.Foundation.NSURLAuthenticationMethodServerTrust
 import platform.Foundation.NSURLCredential
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
@@ -25,9 +26,9 @@ internal actual fun nasEngine(host: String, trustSelfSigned: Boolean): HttpClien
                 sameNasHost(space.host, host) &&
                 trust != null
             ) {
-                completionHandler(NSURLSessionAuthChallengeUseCredential, NSURLCredential.credentialForTrust(trust))
+                completionHandler(NSURLSessionAuthChallengeUseCredential.convert(), NSURLCredential.credentialForTrust(trust))
             } else {
-                completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, null)
+                completionHandler(NSURLSessionAuthChallengePerformDefaultHandling.convert(), null)
             }
         }
     }

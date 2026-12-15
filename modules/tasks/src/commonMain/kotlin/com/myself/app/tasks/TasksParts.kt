@@ -73,6 +73,7 @@ import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.swatchColor
 import com.myself.app.ui.theme.CheckCircle
 import com.myself.app.ui.theme.PickChip
+import com.myself.app.platform.isoDateOrNull
 
 internal fun tickLabel(task: Task): String =
     if (task.done) "Reopen ${task.name.ifBlank { "task" }}" else "Complete ${task.name.ifBlank { "task" }}"
@@ -206,7 +207,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
     var picking by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val due = isoDay(draft.due)
+    val due = isoDateOrNull(draft.due)
     val project = projects.firstOrNull { it.id == draft.projectId }
     val section = project?.sections?.firstOrNull { it.id == draft.sectionId }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

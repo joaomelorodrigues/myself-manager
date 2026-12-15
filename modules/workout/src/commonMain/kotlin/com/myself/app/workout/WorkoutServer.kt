@@ -3,7 +3,7 @@ package com.myself.app.workout
 import com.myself.app.migration.NasToServer
 import com.myself.app.migration.inEnglish
 import com.myself.app.migration.OLD_WORKOUT_FILE_PREFIX
-import com.myself.app.migration.WORKOUT_NAS_RENAME
+import com.myself.app.migration.OLD_WORKOUT_FOLDER
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.server.RecordQueue
@@ -38,7 +38,7 @@ val WorkoutServer = RecordServer(
     before = { context, queue ->
         WatchLink.planChanged(context)
         queuePending(context, queue)
-        NasToServer.moveRecords(context, WorkoutModule, listOf(WORKOUT_FOLDER, WORKOUT_NAS_RENAME.old), queue) { _, name, text -> nasSession(name, text) }
+        NasToServer.moveRecords(context, WorkoutModule, listOf(WORKOUT_FOLDER, OLD_WORKOUT_FOLDER), queue) { _, name, text -> nasSession(name, text) }
     },
     alerts = "Workout sent, and when sending needs you",
 )

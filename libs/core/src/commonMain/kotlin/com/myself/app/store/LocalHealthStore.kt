@@ -8,7 +8,6 @@ import com.myself.app.platform.isFile
 import com.myself.app.platform.length
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
 import com.myself.app.platform.writeText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -21,6 +20,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okio.Path
+import com.myself.app.platform.writeTextAtomically
+import com.myself.app.platform.isoDateOrNull
 
 @Serializable
 data class DayLedgerEntry(
@@ -93,7 +94,7 @@ class LocalHealthStore(private val root: Path) {
         readLedgerLocked().days
             .filterValues { it.status == STATUS_PENDING }
             .keys
-            .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+            .mapNotNull { isoDateOrNull(it) }
             .toSet()
     }
 
@@ -238,16 +239,7 @@ class LocalHealthStore(private val root: Path) {
         }
     }
 
-    private inline fun <reified T> write(file: Path, value: T) {
-        root.mkdirs()
-        val text = json.encodeToString(value)
-        val tmp = (file.parent ?: root) / (file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.writeText(text)
-            tmp.delete()
-        }
-    }
+    private inline fun <reified T> write(file: Path, value: T) = file.writeTextAtomically(json.encodeToString(value))
 
     companion object {
         const val STATUS_PENDING = "pending"

@@ -5,11 +5,12 @@ import com.myself.app.migration.inEnglish
 import com.myself.app.migration.migrateLegacyFiles
 import com.myself.app.platform.delete
 import com.myself.app.platform.isFile
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.listFiles
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
-import com.myself.app.platform.renameTo
 import com.myself.app.platform.writeText
+import com.myself.app.platform.writeTextAtomically
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.datetime.LocalDate
@@ -40,7 +41,7 @@ fun migrateActive(plan: ActivePlan, @Suppress("UNUSED_PARAMETER") today: LocalDa
 fun ActivePlan.program(): TrainingProgram? = findProgram(planId)
 
 /** The day the plan started; the library's first Monday when the file has no readable date. */
-fun ActivePlan.startDate(): LocalDate = runCatching { LocalDate.parse(start) }.getOrDefault(PLAN_START)
+fun ActivePlan.startDate(): LocalDate = isoDateOrNull(start) ?: PLAN_START
 
 /** One JSON file per session under filesDir/workouts. Works with no network. */
 class WorkoutStore(root: Path) {
@@ -130,15 +131,5 @@ class WorkoutStore(root: Path) {
         }.sortedByDescending { it.date + it.day }
     }
 
-    private fun saveLocked(session: WorkoutSession) {
-        dir.mkdirs()
-        val file = dir / session.fileName()
-        val text = session.encode()
-        val tmp = dir / (file.name + ".tmp")
-        tmp.writeText(text)
-        if (!tmp.renameTo(file)) {
-            file.writeText(text)
-            tmp.delete()
-        }
-    }
+    private fun saveLocked(session: WorkoutSession) = (dir / session.fileName()).writeTextAtomically(session.encode())
 }

@@ -29,6 +29,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
+import com.myself.app.platform.isoDateOrNull
 
 /**
  * The full history: from the earliest health record through yesterday, one Lisbon day at a time,
@@ -106,7 +107,7 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
             readDay = { date, types -> gateway.readDay(date, Clock.System.now(), types) },
             upload = upload@{ name, bytes ->
                 // The run's summary is for its own line, not the server's.
-                val date = runCatching { LocalDate.parse(name.removePrefix("health_").removeSuffix(".json")) }.getOrNull()
+                val date = isoDateOrNull(name.removePrefix("health_").removeSuffix(".json"))
                 if (date == null || name != healthFileName(date)) return@upload DayUpload(success = true)
                 queue.add(listOf(dayEntry(date, bytes.decodeToString())))
                 sizes[date] = bytes.size.toLong()

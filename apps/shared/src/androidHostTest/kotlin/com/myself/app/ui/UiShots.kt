@@ -152,9 +152,6 @@ class UiShots {
     @Config(qualifiers = "w360dp-h620dp-xhdpi")
     fun onboardingGoalSmall() = shot("onboarding-goal-small") { OnboardingFlow({}, OnboardingStep.Goal, SHOT_TODAY) }
 
-    @Test
-    fun onboardingNas() = shot("onboarding-nas") { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY) }
-
     /** Weight typed by hand: the big number is a field and the ruler has moved to it. */
     @Test
     fun onboardingWeightTyped() {
@@ -187,68 +184,10 @@ class UiShots {
         rule.onRoot().captureRoboImage(File(dir, "onboarding-height-typed.png"))
     }
 
-    /** DSM asked for the one-time code; three digits typed so far. */
-    @Test
-    fun onboardingNasCode() {
-        val nas = FakeNas { com.myself.app.sync.NasSignIn.OtpRequired("Synology needs a one-time code.", revoked = false) }
-        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
-        fillNas()
-        rule.onNodeWithText("Connect and start").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("6-digit code").performTextInput("482")
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-code.png"))
-    }
-
-    /** Signing in: the fields are locked and the button turns. */
-    @Test
-    fun onboardingNasConnecting() {
-        val never = kotlinx.coroutines.CompletableDeferred<com.myself.app.sync.NasSignIn>()
-        val nas = FakeNas { never.await() }
-        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
-        fillNas()
-        rule.onNodeWithText("Connect and start").performClick()
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-connecting.png"))
-    }
-
-    @Test
-    fun onboardingNasConnected() {
-        val nas = FakeNas { com.myself.app.sync.NasSignIn.Success("Connected.") }
-        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
-        fillNas()
-        rule.mainClock.autoAdvance = false
-        rule.onNodeWithText("Connect and start").performClick()
-        rule.mainClock.advanceTimeBy(700)
-        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-connected.png"))
-    }
-
-    @Test
-    fun onboardingNasError() {
-        val nas = FakeNas {
-            com.myself.app.sync.NasSignIn.Failed("Could not reach the NAS. It is only available on home Wi-Fi or while OpenVPN is connected.", unreachable = true)
-        }
-        rule.setContent { HealthSyncTheme { OnboardingFlow({}, OnboardingStep.Nas, SHOT_TODAY, nas) } }
-        fillNas()
-        rule.onNodeWithText("Connect and start").performClick()
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "onboarding-nas-error.png"))
-    }
-
-    private fun fillNas() {
-        rule.onNodeWithText("NAS address").performTextInput("https://nas.example.com:5001")
-        rule.onNodeWithText("DSM username").performTextInput("alex")
-        rule.onNodeWithText("DSM password").performTextInput("secret")
-        rule.waitForIdle()
-    }
-
     /** Sample data only (Alex, Sam, example.com). Images land in apps/shared/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent {
-            // No password store here: the modules' NAS groups show a NAS that is not set up.
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
-            ) { HealthSyncTheme(content) }
+            HealthSyncTheme(content)
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))

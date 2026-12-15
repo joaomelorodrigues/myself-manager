@@ -25,7 +25,7 @@ data class NasSettings(
         return if (root.startsWith("/")) root else "/$root"
     }
 
-    /** A module's folder [name] (its own, see [com.myself.app.modules.ModuleNas]) below the base folder. */
+    /** A module's folder [name] below the base folder. */
     fun folder(name: String): String = "${baseFolderPath()}/$name"
 
     companion object {

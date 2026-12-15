@@ -127,7 +127,6 @@ fun discoverApis(envelope: SynologyEnvelope?): DiscoveredApis {
     val create = envelope?.services?.get("SYNO.FileStation.CreateFolder")
     val list = envelope?.services?.get("SYNO.FileStation.List")
     val download = envelope?.services?.get("SYNO.FileStation.Download")
-    val rename = envelope?.services?.get("SYNO.FileStation.Rename")
     val authVersion = ((auth?.maxVersion ?: 6).coerceAtMost(7)).coerceAtLeast(3)
     return DiscoveredApis(
         authPath = cgiPath(auth),
@@ -140,12 +139,8 @@ fun discoverApis(envelope: SynologyEnvelope?): DiscoveredApis {
         listVersion = preferredVersion(list, preferred = 2),
         downloadPath = cgiPath(download),
         downloadVersion = preferredVersion(download, preferred = 2),
-        renamePath = cgiPath(rename),
-        renameVersion = preferredVersion(rename, preferred = 2),
     )
 }
-
-fun parseListedNames(body: String): List<String> = parseListedPage(body).names
 
 /**
  * One page of SYNO.FileStation.List.
@@ -153,13 +148,11 @@ fun parseListedNames(body: String): List<String> = parseListedPage(body).names
  * @property names file names on this page (folders left out).
  * @property entries how many entries the page had, folders included, to move `offset` on.
  * @property total entries in the whole folder, when DSM reports it.
- * @property folders folder names on this page.
  */
 data class ListedPage(
     val names: List<String>,
     val entries: Int,
     val total: Int?,
-    val folders: List<String> = emptyList(),
 )
 
 fun parseListedPage(body: String): ListedPage {
@@ -174,14 +167,11 @@ fun parseListedPage(body: String): ListedPage {
     val total = (data?.get("total") as? JsonPrimitive)?.intOrNull
     val files = data?.get("files") as? JsonArray
         ?: return ListedPage(emptyList(), entries = 0, total = total)
-    val names = mutableListOf<String>()
-    val folders = mutableListOf<String>()
-    files.forEach { element ->
-        val obj = element as? JsonObject ?: return@forEach
-        val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@forEach
-        if (obj["isdir"]?.jsonPrimitive?.booleanOrNull == true) folders += name else names += name
+    val names = files.mapNotNull { element ->
+        val obj = element as? JsonObject ?: return@mapNotNull null
+        if (obj["isdir"]?.jsonPrimitive?.booleanOrNull == true) null else obj["name"]?.jsonPrimitive?.contentOrNull
     }
-    return ListedPage(names, entries = files.size, total = total, folders = folders)
+    return ListedPage(names, entries = files.size, total = total)
 }
 
 fun splitDestination(folder: String): Pair<String, String> {

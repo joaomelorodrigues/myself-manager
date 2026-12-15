@@ -4,23 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.myself.app.modules.nasProblems
-import com.myself.app.platform.filesPath
-import com.myself.app.store.SyncLogEntry
 import com.myself.app.ui.ModuleSettingsPage
 import com.myself.app.ui.theme.HealthSyncTheme
 import java.io.File
 import kotlinx.datetime.LocalDate
-import org.junit.Assert.assertEquals
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -312,10 +303,7 @@ class WorkoutShots {
     /** Sample data only (Alex, Sam, example.com). Images land in modules/workout/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent {
-            // No password store here: the modules' NAS groups show a NAS that is not set up.
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
-            ) { HealthSyncTheme(content) }
+            HealthSyncTheme(content)
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))

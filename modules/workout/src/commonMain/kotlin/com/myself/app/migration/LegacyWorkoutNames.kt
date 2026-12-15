@@ -2,8 +2,6 @@ package com.myself.app.migration
 
 import com.myself.app.workout.ActivePlan
 import com.myself.app.workout.CustomPlan
-import com.myself.app.workout.WORKOUT_FILE_PREFIX
-import com.myself.app.workout.WORKOUT_FOLDER
 import com.myself.app.workout.WorkoutBackup
 import com.myself.app.workout.WorkoutSession
 
@@ -57,5 +55,5 @@ fun WorkoutBackup.inEnglish(): WorkoutBackup = copy(
     customPlans = customPlans?.map { it.inEnglish() },
 )
 
-/** Workout's folder and sessions, by their old names. */
-val WORKOUT_NAS_RENAME = NasFolderRename("Treinos", WORKOUT_FOLDER, mapOf(OLD_WORKOUT_FILE_PREFIX to WORKOUT_FILE_PREFIX))
+/** Workout's folder on the NAS by its old name; its sessions are taken to the server from there too. */
+const val OLD_WORKOUT_FOLDER = "Treinos"

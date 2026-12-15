@@ -9,7 +9,6 @@ import com.myself.app.sharelink.InvitePreview
 import com.myself.app.sharelink.KIND_PERSONAL
 import com.myself.app.sharelink.MAX_BATCH
 import com.myself.app.sharelink.Me
-import com.myself.app.sharelink.MediaRef
 import com.myself.app.sharelink.NO_ENTRY
 import com.myself.app.sharelink.Entry
 import com.myself.app.sharelink.Member
@@ -39,7 +38,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.TextContent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
@@ -132,12 +130,6 @@ class ServerClient(
     /** Sends the phone's changes (at most [MAX_BATCH]); each one's place in the space's feed comes back. */
     suspend fun push(id: String, changes: List<EntryChange>): PushResult =
         call(HttpMethod.Post, spacePath(id) + "/entries", PushResult.serializer(), body = encode(PushRequest.serializer(), PushRequest(changes)))
-
-    /** Keeps a photo or a document in the space; the same file twice is kept once. */
-    suspend fun uploadMedia(id: String, bytes: ByteArray, contentType: String): MediaRef =
-        call(HttpMethod.Post, spacePath(id) + "/media", MediaRef.serializer()) {
-            setBody(ByteArrayContent(bytes, ContentType.parse(contentType)))
-        }
 
     /**
      * What changes for the person on the server, live, while it is collected: a space whose

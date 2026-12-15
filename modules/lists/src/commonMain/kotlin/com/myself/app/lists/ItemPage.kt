@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +56,7 @@ import com.myself.app.lists.resources.ic_remove
 import com.myself.app.lists.resources.ic_star
 import com.myself.app.lists.resources.ic_star_outline
 import com.myself.app.platform.LocalPlatformContext
+import com.myself.app.platform.isoDateOrNull
 import com.myself.app.platform.openUri
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
@@ -84,7 +84,6 @@ import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
 import com.myself.app.ui.theme.swatchColor
-import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -173,7 +172,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                     }
                 }
                 item.doneOn?.takeIf { item.status == STATE_DONE }?.let { day ->
-                    runCatching { LocalDate.parse(day) }.getOrNull()?.let {
+                    isoDateOrNull(day)?.let {
                         Text("${kind.itemState(STATE_DONE)?.label} on ${shortDate(it)}", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -219,7 +218,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
         }
         Text(
             listOfNotNull(
-                runCatching { LocalDate.parse(item.addedOn) }.getOrNull()?.let { "Added on ${shortDate(it)}" },
+                isoDateOrNull(item.addedOn)?.let { "Added on ${shortDate(it)}" },
                 record?.takeIf { it.source != SOURCE_LINK }?.let { "Details from ${sourceLabel(it.source)}" },
             ).joinToString(" · "),
             color = TextTertiary,

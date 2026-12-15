@@ -86,10 +86,7 @@ class VitalsShots {
     /** Sample data only (Alex, Sam, example.com). Images land in modules/vitals/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent {
-            // No password store here: the modules' NAS groups show a NAS that is not set up.
-            androidx.compose.runtime.CompositionLocalProvider(
-                com.myself.app.modules.LocalNasSettings provides com.myself.app.settings.NasSettings.defaults(),
-            ) { HealthSyncTheme(content) }
+            HealthSyncTheme(content)
         }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(dir, "$name.png"))
