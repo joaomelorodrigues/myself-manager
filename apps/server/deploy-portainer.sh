@@ -17,7 +17,7 @@
 #
 # The Portainer token comes from $PORTAINER_TOKEN or ~/.portainer-token. apps/server/.env.production
 # (not in git) has PORTAINER_URL and every variable of apps/server/env.example. The VPN must be on, and jq installed.
-# Docker makes DATA_DIR, with everything the stack keeps (the backups too): no folder to make first.
+# The script makes DATA_DIR's folders (everything the stack keeps, the backups too): no folder to make first.
 
 set -euo pipefail
 
@@ -93,7 +93,7 @@ pack() { # tar name, folder, entries…
 }
 pack api "$SERVER_DIR" Dockerfile build/install/myself-server
 pack db "$SERVER_DIR/db" Dockerfile init.sh backup.sh certs.sh
-pack keycloak "$SERVER_DIR/keycloak" Dockerfile myself-realm.json
+pack keycloak "$SERVER_DIR/keycloak" Dockerfile myself-realm.json themes
 
 build() { # tar name, image
   echo "→ Building the image $2 on the NAS"
@@ -109,6 +109,25 @@ build() { # tar name, image
 build api myself-server:latest
 build db myself-db:latest
 build keycloak myself-keycloak:latest
+
+# Synology's Docker doesn't make a missing bind mount's folder, as plain Docker does: make DATA_DIR's
+# folders first, from a container that only runs mkdir and goes.
+make_folders() {
+  local top body id code
+  top="/$(cut -d/ -f2 <<<"$DATA_DIR")"
+  body="$(jq -n --arg top "$top" --arg dir "/host${DATA_DIR}" \
+    '{Image: "myself-db:latest", Entrypoint: ["mkdir", "-p"],
+      Cmd: [($dir + "/postgres"), ($dir + "/minio"), ($dir + "/certs"), ($dir + "/backups")],
+      HostConfig: {Binds: ["\($top):/host\($top)"]}}')"
+  id="$(api -X POST -H "Content-Type: application/json" "${DOCKER}/containers/create" -d "$body" | jq -r '.Id // empty')"
+  [[ -n "$id" ]] || { echo "Couldn't make the container that makes ${DATA_DIR}'s folders" >&2; exit 1; }
+  api -X POST "${DOCKER}/containers/${id}/start" -o /dev/null
+  code="$(api -X POST "${DOCKER}/containers/${id}/wait" | jq -r '.StatusCode')"
+  api -X DELETE "${DOCKER}/containers/${id}?force=true" -o /dev/null
+  [[ "$code" == "0" ]] || { echo "Making ${DATA_DIR}'s folders failed (exit ${code})" >&2; exit 1; }
+}
+echo "→ Making ${DATA_DIR}'s folders"
+make_folders
 
 # The stack's variables (interpolated into docker-compose.yml by Portainer).
 STACK_ENV="$(jq -n \

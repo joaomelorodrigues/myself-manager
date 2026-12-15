@@ -1,6 +1,7 @@
 {
   "realm": "myself",
   "displayName": "Myself",
+  "loginTheme": "myself",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": true,

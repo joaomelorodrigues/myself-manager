@@ -5,7 +5,7 @@ The server that keeps every module's data and lets people share it. Phones reach
 | Service | What |
 | --- | --- |
 | `api` | The Myself Server (Kotlin, Ktor): spaces, people and roles, invites, entries, files |
-| `keycloak` | Sign-in (OpenID Connect): accounts, passwords, 2-step verification. The realm `myself` comes from `keycloak/myself-realm.json` |
+| `keycloak` | Sign-in (OpenID Connect): accounts, passwords, 2-step verification. The realm `myself` comes from `keycloak/myself-realm.json`, its pages' look from `keycloak/themes/myself` |
 | `db` | PostgreSQL 18: the api's database and Keycloak's, each with its own user |
 | `minio` | The files (photos, PDFs), over S3: MinIO, from Pigsty's maintained fork (`pgsty/silo`), because MinIO's own images are gone. Only the api reaches it |
 | `backup` | Once a day, a dump of both databases to `DATA_DIR/backups`, kept for `KEEP_DAYS` |
@@ -54,6 +54,7 @@ The server that keeps every module's data and lets people share it. Phones reach
   - Each person can add 2-step verification (an authenticator app) in their account page, `AUTH_URL/realms/myself/account`.
   - The api takes tokens signed by the realm's keys, issued by `AUTH_URL/realms/myself`, for the audience `myself-server`.
   - Keycloak is on HTTPS, with a certificate from the stack's own CA. Each phone and computer installs that CA once ([Keycloak on HTTPS](#keycloak-on-https)).
+  - The sign-in pages (sign in, create an account, the authenticator, errors, sign out) are Keycloak's own (`keycloak.v2`) in the app's look: the theme `myself`, in `keycloak/themes/myself/login`. It changes only the CSS and some words, so every page Keycloak has keeps working. The image carries it, and the realm names it (`loginTheme`). A realm imported before it existed takes it in the console: **Realm settings → Themes → Login theme**.
 
 ## The MCP
 
@@ -123,7 +124,7 @@ Portainer runs the stack `myself-server`, and `apps/server/deploy-portainer.sh` 
 | `APP_UID`, `APP_GID` | The user the api and the backups run as. Any user will do: the stack makes `DATA_DIR/backups` theirs. |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | MinIO's user, which the api uses too. The password is letters and digits, 16 or more. |
 
-Docker makes `DATA_DIR` and everything in it, so there is no folder to make first. Then:
+The script makes `DATA_DIR` and its folders (Synology's Docker, unlike plain Docker, doesn't make a missing bind mount's folder), so there is no folder to make first. Then:
 
 ```bash
 CHECK_ONLY=1 apps/server/deploy-portainer.sh   # checks the token, Portainer, the ports and the settings; changes nothing
