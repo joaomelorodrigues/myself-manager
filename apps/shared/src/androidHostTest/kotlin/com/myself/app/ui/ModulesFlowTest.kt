@@ -112,27 +112,26 @@ class ModulesFlowTest {
     private val cards = listOf("home-workout", "home-meals", "home-tasks", "home-lists", "home-network", "home-mind", "home-vitals")
 
     @Test
-    fun aModulesNasProblemShowsOnItsOwnCardUntilItIsCleared() {
-        app.nasProblems().set(WorkoutModule.id, "1 workout isn't on the NAS yet. The NAS account can't write to this folder.")
+    fun aModulesProblemShowsOnItsOwnCardUntilItIsCleared() {
+        app.nasProblems().set(WorkoutModule.id, "The server refused 1 workout.")
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithText("1 workout isn't on the NAS yet. The NAS account can't write to this folder.").assertExists()
-        shot("home_nas_problem")
-        // A later upload that works clears it, even from a sync in the background.
+        rule.onNodeWithText("The server refused 1 workout.").assertExists()
+        shot("home_module_problem")
+        // A later sync that works clears it, even in the background.
         app.nasProblems().set(WorkoutModule.id, null)
         settle()
-        rule.onNodeWithText("1 workout isn't on the NAS yet", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("The server refused 1 workout.").assertDoesNotExist()
     }
 
     @Test
     fun aConnectionProblemAModuleMetShowsOnItsCardAndNotInSettings() {
-        app.nasProblems().setConnection(com.myself.app.vitals.VitalsModule.id, "The NAS can't be reached. Your data stays on the phone.")
+        app.nasProblems().setConnection(com.myself.app.vitals.VitalsModule.id, com.myself.app.server.OUT_OF_REACH)
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithText("The NAS can't be reached. Your data stays on the phone.").assertExists()
+        rule.onNodeWithText(com.myself.app.server.OUT_OF_REACH).assertExists()
         rule.onNodeWithContentDescription("Settings").tap()
-        rule.onNodeWithText("The NAS failed").assertDoesNotExist()
-        rule.onNodeWithText("The NAS can't be reached. Your data stays on the phone.").assertDoesNotExist()
+        rule.onNodeWithText(com.myself.app.server.OUT_OF_REACH).assertDoesNotExist()
         app.nasProblems().clear(com.myself.app.vitals.VitalsModule.id)
     }
 
@@ -473,12 +472,12 @@ class ModulesFlowTest {
         listOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING).forEach { assertTrue(it, it in off) }
         assertFalse(VitalsReminders.ACTION_BED in off)
 
-        // Its settings (reminders, NAS and NAS alerts) go with it; the others' stay. Notifications
-        // only says what the system does: the NAS alerts are each module's.
+        // Its settings (reminders, server and its alerts) go with it; the others' stay. Notifications
+        // only says what the system does: the server alerts are each module's.
         rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()
         rule.onNodeWithContentDescription("Mind settings").assertExists()
         rule.onNodeWithContentDescription("Notifications, closed").tap()
-        rule.onNodeWithContentDescription("NAS alerts").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Server alerts").assertDoesNotExist()
         rule.onNodeWithText("Training day reminder").assertDoesNotExist()
 
         rule.onNodeWithContentDescription("Close").tap()

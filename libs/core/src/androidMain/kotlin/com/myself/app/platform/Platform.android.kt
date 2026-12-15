@@ -33,10 +33,7 @@ actual fun uptimeMillis(): Long = SystemClock.uptimeMillis()
 actual fun PlatformContext.preferences(name: String): Prefs =
     SharedPrefs(getSharedPreferences(name, Context.MODE_PRIVATE))
 
-/**
- * Same file, master key and schemes as the pre-multiplatform `SettingsRepository`, so the
- * saved NAS profile is still readable after the update.
- */
+/** EncryptedSharedPreferences, with its master key in the Android Keystore. */
 actual fun PlatformContext.securePreferences(name: String): Prefs = synchronized(encrypted) {
     encrypted.getOrPut(name) {
         val app = applicationContext

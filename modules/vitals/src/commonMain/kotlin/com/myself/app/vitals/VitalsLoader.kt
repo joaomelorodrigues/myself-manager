@@ -5,7 +5,7 @@ import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
 import com.myself.app.migration.migrateLegacyFiles
-import com.myself.app.nas.simpleMessage
+import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.delete
 import com.myself.app.platform.filesPath

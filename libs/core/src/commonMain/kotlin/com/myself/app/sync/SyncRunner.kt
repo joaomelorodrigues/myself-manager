@@ -3,7 +3,6 @@ package com.myself.app.sync
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.ModuleSync
 import com.myself.app.modules.modulesOn
-import com.myself.app.nas.sanitizeNasMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
@@ -54,7 +53,7 @@ class SyncRunner(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                SyncOutcome(success = false, retry = false, message = sanitizeNasMessage(e.message))
+                SyncOutcome(success = false, retry = false, message = redacted(e.message))
             }
             outcome?.let { part.module to it }
         }
@@ -69,10 +68,7 @@ class SyncRunner(
             store.appendLog(SyncLogEntry(at, kind, true, if (module != null) NOTHING_NEW else NOTHING_TO_SYNC, module = module))
             if (module != null) return@withContext SyncOutcome(success = true, retry = false, message = NOTHING_NEW)
         }
-        val outcome = mergeSyncOutcomes(outcomes.map { it.second })
-        // With no part that keeps the status (Health off), a run that worked is the last success.
-        if (unlogged.isNotEmpty() && !outcome.logged && outcome.success) store.recordSuccess(at)
-        outcome
+        mergeSyncOutcomes(outcomes.map { it.second })
     }
 }
 

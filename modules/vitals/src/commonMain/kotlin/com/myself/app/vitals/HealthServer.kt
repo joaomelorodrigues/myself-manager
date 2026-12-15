@@ -12,10 +12,9 @@ import com.myself.app.export.healthFileName
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.ModuleData
 import com.myself.app.modules.nasProblems
-import com.myself.app.nas.simpleMessage
+import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos
@@ -38,16 +37,10 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import com.myself.app.platform.isoDateOrNull
 
-/** Health's folder on the NAS, before the server: one `health_<day>.json` per day. */
-const val HEALTH_FOLDER = "Samsung Health"
-
-/** The food log's folder on the NAS, before the server (an assistant wrote it): one `food_<day>.json` per day. */
-const val FOOD_FOLDER = "Food Log"
-
 /** A day as Health Connect or Apple Health had it: `day/<date>`, the day's health document. */
 const val ENTRY_DAY = "day"
 
-/** What was eaten on a day: `food/<date>`, as an assistant logged it (the Food Log's file, as it was on the NAS). */
+/** What was eaten on a day: `food/<date>`, as an assistant logged it. */
 const val ENTRY_FOOD = "food"
 
 /**
@@ -56,8 +49,6 @@ const val ENTRY_FOOD = "food"
  * waiting on the phone while the server is out of reach; then it reads the food an assistant
  * logged since the last time. "All history" sends everything ([HistoryBackfillRunner]). Health's
  * page reads from the server the days the phone no longer has ([loadVitals]).
- *
- * Coming from the NAS, the days and the food log there go up once, with the days the NAS never took.
  */
 object HealthServer : ModuleServer {
     /** Health Connect or Apple Health; tests give their own. */
@@ -72,7 +63,6 @@ object HealthServer : ModuleServer {
         restore = { _, _ -> 0 },
         before = { context, queue ->
             queueLeftovers(LocalHealthStore(context.filesPath), queue, LisbonTime.format(Clock.System.now()))
-            NasToServer.moveRecords(context, VitalsModule, listOf(HEALTH_FOLDER, FOOD_FOLDER), queue) { _, name, text -> nasRecord(name, text) }
         },
         after = { context, session, own ->
             val days = pullFood(context, session.client, session.account, own)
@@ -187,7 +177,7 @@ internal class HealthDays(
     }
 }
 
-/** The days handed over to the server already (or to the NAS before it), as the NAS named their files. */
+/** The days handed over already, by their files' names (`health_<date>.json`). */
 internal fun sentNames(store: LocalHealthStore): Set<String> =
     store.readLedger().days
         .filterValues { it.status == LocalHealthStore.STATUS_UPLOADED }
@@ -201,7 +191,7 @@ internal fun dayEntry(date: LocalDate, body: String): EntryChange =
     EntryChange(ENTRY_DAY, date.toString(), Json.parseToJsonElement(body))
 
 /**
- * The days the NAS never took, kept on the phone as files: they go to the server instead, and the
+ * The days an older version left waiting on the phone as files: they go to the server, and the
  * files go. What can't be read is left out.
  */
 internal suspend fun queueLeftovers(store: LocalHealthStore, queue: RecordQueue, at: String) {
@@ -216,22 +206,9 @@ internal suspend fun queueLeftovers(store: LocalHealthStore, queue: RecordQueue,
     }
 }
 
-/** A file of Health's on the NAS as records: a day (`health_<date>.json`) or a day's food (`food_<date>.json`); none for any other. */
-internal fun nasRecord(name: String, text: String): List<EntryChange> {
-    val (collection, prefix) = when {
-        name.startsWith("health_") -> ENTRY_DAY to "health_"
-        name.startsWith("food_") -> ENTRY_FOOD to "food_"
-        else -> return emptyList()
-    }
-    val date = isoDateOrNull(name.removePrefix(prefix).removeSuffix(".json")) ?: return emptyList()
-    if (collection == ENTRY_DAY && runCatching { decodeHealthDay(text) }.isFailure) return emptyList()
-    val data = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return emptyList()
-    return listOf(EntryChange(collection, date.toString(), data))
-}
-
 /**
  * The days' food an assistant logged in [own] since the last look, kept for Health's page (a
- * `food_<date>.json` each, as the NAS had them); how many days changed.
+ * `food_<date>.json` each); how many days changed.
  */
 internal suspend fun pullFood(context: PlatformContext, client: ServerClient, account: ServerAccount, own: String): Int {
     val prefs = context.preferences(FOOD_SEQ_FILE)

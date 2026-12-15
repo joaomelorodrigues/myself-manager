@@ -7,9 +7,8 @@ import com.myself.app.workout.WorkoutSession
 
 /*
  * Workout's names as an older version saved them, in Portuguese until December 2026: the plans'
- * ids in workouts, the active plan, your plans and backups, and Workout's folder and sessions on
- * the NAS. The texts inside plans and workouts are in LegacyPlanTexts.kt; the names the whole app
- * shares are in core's LegacyNames.kt.
+ * ids in workouts, the active plan, your plans and backups. The texts inside plans and workouts
+ * are in LegacyPlanTexts.kt; the names the whole app shares are in core's LegacyNames.kt.
  */
 
 /** The ready-made plans that left the app; their workouts still name them. */
@@ -54,6 +53,3 @@ fun WorkoutBackup.inEnglish(): WorkoutBackup = copy(
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },
 )
-
-/** Workout's folder on the NAS by its old name; its sessions are taken to the server from there too. */
-const val OLD_WORKOUT_FOLDER = "Treinos"

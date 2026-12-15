@@ -95,7 +95,7 @@ fun SettingsScreen(
         }
         ProfileCard()
         ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
-        // Each module's reminders, NAS and NAS alerts are on its own settings page; here, what the system does.
+        // Each module's reminders, server and server alerts are on its own settings page; here, what the system does.
         SettingsCard("Notifications", detail = "Allowed by the system", icon = Res.drawable.ic_bell) {
             NotificationSettings()
         }
@@ -296,7 +296,7 @@ private fun BackupCard(onImported: () -> Unit) {
         // null: the person closed the picker.
         result?.onSuccess {
             failed = false
-            note = "Backup saved. It doesn't include the NAS password."
+            note = "Backup saved."
         }?.onFailure {
             failed = true
             note = "Couldn't save the backup."
@@ -318,7 +318,7 @@ private fun BackupCard(onImported: () -> Unit) {
         }
     }
     SettingsCard("Backup", detail = "Export or import a JSON file", icon = Res.drawable.ic_layers) {
-        Text("A JSON file on this phone. Contacts, tasks, workouts, Mind, Meal Planner and profile. Without the NAS password.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("A JSON file on this phone. Contacts, tasks, workouts, Mind, Meal Planner and profile. Without passwords.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { export.save("myself-backup.json") { exportBackup(context).encodeToByteArray() } },

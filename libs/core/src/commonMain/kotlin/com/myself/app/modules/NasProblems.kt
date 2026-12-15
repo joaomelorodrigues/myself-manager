@@ -8,21 +8,18 @@ import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
 import com.myself.app.platform.preferences
-import com.myself.app.nas.sanitizeNasMessage
-import com.myself.app.nas.simpleMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Each module's state with the NAS, which the module shows on its card on Home and in its
- * settings: when it last synced with the NAS, and its last problem. A problem is either its own (Health
- * Connect, its folder, its files) or the connection's when the module tried to send and could not
- * (sign-in, one-time code, the NAS out of reach). Each module has its own NAS; modules on the
- * same account share its sign-in. The module's next NAS action that works clears both; a sign-in
- * that works clears the connection problem of every module on that account
- * ([PlatformContext.connectionWorks]).
+ * Each module's state with the Myself Server, which the module shows on its card on Home and in
+ * its settings: when it last synced, and its last problem. A problem is either its own (Health
+ * Connect, what the server refused) or the connection's when the module tried to send and could
+ * not (sign-in, the server out of reach). The module's next sync that works clears both; a
+ * sign-in that works clears the connection problem of every module on that account
+ * ([connectionWorks]).
  */
 class NasProblems(private val prefs: Prefs) {
     /** What the module shows: its own problem, else the connection's. Null when there is none. */
@@ -34,7 +31,7 @@ class NasProblems(private val prefs: Prefs) {
     /** The connection's problem, when this module last tried to send. */
     fun connection(id: String): String? = read(LINK + id)
 
-    /** When the module last sent to or read from the NAS (an ISO time), or null when it never has. */
+    /** When the module last synced (an ISO time), or null when it never has. */
     fun syncedAt(id: String): String? = read(SYNCED + id)
 
     /** Its own problem; null clears it. */
@@ -43,14 +40,14 @@ class NasProblems(private val prefs: Prefs) {
     /** The connection failed when the module tried to send; null clears it. */
     fun setConnection(id: String, problem: String?) = write(LINK + id, problem)
 
-    /** Its NAS action worked at [at]: no problem of its own or of the connection any more. */
+    /** Its sync worked at [at]: no problem of its own or of the connection any more. */
     fun worked(id: String, at: String) {
         write(KEY + id, null)
         write(LINK + id, null)
         write(SYNCED + id, at)
     }
 
-    /** Nothing to show (the NAS is not set up, or it keeps no copy there). */
+    /** Nothing to show (the module is not on a server). */
     fun clear(id: String) {
         write(KEY + id, null)
         write(LINK + id, null)
@@ -86,43 +83,10 @@ class NasProblems(private val prefs: Prefs) {
 
 fun PlatformContext.nasProblems(): NasProblems = NasProblems(preferences(NasProblems.FILE))
 
-/** A sign-in for [moduleId] worked: it no longer shows a connection problem. */
-fun PlatformContext.connectionWorks(moduleId: String) {
-    nasProblems().connectionWorks(listOf(moduleId))
-}
-
-/** [module]'s problem with the NAS (its own, else the connection's), for its card on Home; null when there is none. */
+/** [module]'s problem (its own, else the connection's), for its card on Home; null when there is none. */
 @Composable
 fun nasProblem(module: AppModule): String? {
     val context = LocalPlatformContext.current
     val tick by NasProblems.changes.collectAsState()
     return remember(tick, module.id) { context.nasProblems().of(module.id) }
-}
-
-/**
- * What the NAS refused, in one plain sentence for a module's card: its folder, its space or its
- * rights; otherwise the first sentence of what DSM said, without codes or its raw answer.
- */
-fun nasProblemLine(raw: String?): String {
-    val head = sanitizeNasMessage(raw)
-        .substringBefore(" DSM response:")
-        .replace(Regex("\\s*\\(error -?\\d+\\)"), "")
-        .trim()
-    return when {
-        head.contains("disk space", true) || head.contains("quota", true) -> "The NAS is out of space."
-        head.contains("permission", true) || head.contains("refused this file operation", true) ->
-            "The NAS account can't write to this folder."
-        head.contains("folder", true) || head.contains("destination path", true) ->
-            "Its folder on the NAS isn't valid. Check the base folder in its settings, under NAS."
-        else -> head.substringBefore(". ").trimEnd('.').take(120).ifBlank { "The NAS refused it" } + "."
-    }
-}
-
-/**
- * A failed connection, in plain words for a module that tried to send: out of reach says its data
- * waits on the phone; anything the person fixes (password, one-time code, address) says where.
- */
-fun connectionProblemLine(raw: String?): String {
-    val plain = simpleMessage(raw)
-    return if (plain.contains("can't be reached")) plain else "$plain Fix it in its settings, under NAS."
 }

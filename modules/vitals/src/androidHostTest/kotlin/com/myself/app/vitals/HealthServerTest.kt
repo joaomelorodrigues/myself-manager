@@ -6,7 +6,6 @@ import com.myself.app.export.encode
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthStoreStatus
 import com.myself.app.health.healthGateway
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.delete
@@ -69,7 +68,6 @@ class HealthServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, VitalsModule.id)
         app.serverSettings().save(VitalsModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
     }

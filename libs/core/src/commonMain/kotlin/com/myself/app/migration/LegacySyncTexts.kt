@@ -28,21 +28,11 @@ object LegacySyncTexts {
  * the English ones. Matched ignoring case.
  */
 object LegacySyncWords {
-    val unreachable = listOf("não está acessível")
-    val revoked = listOf("já não reconhece")
-    val oneTimeCode = listOf("autenticador")
-    val password = listOf("palavra-passe")
     val permission = listOf("permissão")
     val notInstalled = listOf("não está instalado")
-    val notSetUp = listOf("Falta configurar")
     val logCleared = listOf("limpo")
-    val connected = listOf("Ligação ao NAS")
     val finished = listOf("concluída", "Treinos enviados")
     val queued = listOf("fila")
-
-    /** The app's own progress lines, shown as they are: "Ligado. …", "Definições do NAS guardadas.", "A falar com o NAS…". */
-    fun isProgressLine(text: String): Boolean =
-        text.contains("Ligado.") || text.contains("Definições do NAS") || text.startsWith("A falar") || text.startsWith("A entrar")
 
     /** A Portuguese line (an accented letter, or starting with the article "O " or "A "): the app's own words, shown as they are. */
     fun isPortuguese(text: String): Boolean =

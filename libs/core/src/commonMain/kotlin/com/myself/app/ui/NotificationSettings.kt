@@ -18,7 +18,7 @@ fun NotificationSettings() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ReminderNotices(access, late = "reminders and the end of rest")
         Text(
-            "Each module's reminders and NAS alerts are in its settings: the ⚙ on its page, or Modules above.",
+            "Each module's reminders and server alerts are in its settings: the ⚙ on its page, or Modules above.",
             color = TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )

@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
@@ -79,7 +78,6 @@ class TasksServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, TasksModule.id)
         app.serverSettings().save(TasksModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
         store().write(TasksFile(listOf(home), listOf(task("paint"), task("shelves"), task("lamp"))))

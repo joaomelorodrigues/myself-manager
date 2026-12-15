@@ -1,6 +1,5 @@
 package com.myself.app.lists
 
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.ModuleData
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
@@ -28,14 +27,12 @@ const val ENTRY_ITEM = "item"
 /**
  * Lists on the Myself Server: the person's own lists in their own space, and each shared list in a
  * space of its own ([KIND_LIST]) with the people it is shared with. Each list and each item is an
- * entry, so two phones changing different items never undo each other. Before its first sync it
- * takes its last copy on the NAS ([NasToServer]).
+ * entry, so two phones changing different items never undo each other.
  */
 val ListsServer = DocumentServer(
     module = { ListsModule },
     personal = { ListsEntries(ListsStore(it.filesPath), spaceId = null, role = null) },
     sharing = ListsSharing,
-    before = { NasToServer.move(it, ListsModule, ListsNas) },
 )
 
 /** How Lists shares: one list per space. */
@@ -201,7 +198,7 @@ internal fun ListsFile.onlyEditable(after: ListsFile): Boolean {
 }
 
 /**
- * [own]'s lists (a backup restored, the NAS's last copy) in place of the person's own, with the
+ * [own]'s lists (a backup restored) in place of the person's own, with the
  * shared lists as the phone has them: those are the server's, and one missing from [own] must not
  * be deleted for everyone in it.
  */

@@ -1,6 +1,5 @@
 package com.myself.app.server
 
-import com.myself.app.nas.nasEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
@@ -19,7 +18,7 @@ import kotlinx.serialization.json.Json
  * The HTTP clients for the Myself Server and its sign-in (Keycloak), one per host and certificate
  * setting, kept and reused. Each talks only to its host: a request anywhere else is refused before
  * it is sent, and redirects are not followed. "Trust this server's certificate" relaxes the check
- * for that host alone, as for the NAS.
+ * for that host alone ([serverEngine]).
  */
 object ServerHttp {
     private val lock = SynchronizedObject()
@@ -27,12 +26,12 @@ object ServerHttp {
 
     /** The client for the server at [address]: what [ServerClient] sends, and its live events. */
     fun client(address: String, trustSelfSigned: Boolean): HttpClient = cached("api", address, trustSelfSigned) { host ->
-        HttpClient(nasEngine(host, trustSelfSigned)) { configureServer(host) }
+        HttpClient(serverEngine(host, trustSelfSigned)) { configureServer(host) }
     }
 
     /** The client for the sign-in's calls to [issuer] (the tokens), which reads their JSON itself. */
     fun signInClient(issuer: String, trustSelfSigned: Boolean): HttpClient = cached("oidc", issuer, trustSelfSigned) { host ->
-        HttpClient(nasEngine(host, trustSelfSigned)) {
+        HttpClient(serverEngine(host, trustSelfSigned)) {
             configureServer(host)
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; explicitNulls = false }) }
         }

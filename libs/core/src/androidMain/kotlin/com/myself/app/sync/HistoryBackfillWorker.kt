@@ -88,7 +88,7 @@ class HistoryBackfillWorker(
                 "Myself",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Shows while your health history goes to the NAS."
+            channel.description = "Shows while your health history goes to the server."
             manager.createNotificationChannel(channel)
         }
         val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)

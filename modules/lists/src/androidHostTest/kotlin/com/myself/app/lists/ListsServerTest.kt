@@ -3,7 +3,6 @@ package com.myself.app.lists
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
@@ -77,7 +76,6 @@ class ListsServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, ListsModule.id)
         app.serverSettings().save(ListsModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
         store().write(ListsFile(lists = listOf(UserList("shopping", "Shopping")), items = listOf(Item("milk", "shopping", "Milk"))))

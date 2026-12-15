@@ -6,8 +6,8 @@ import com.myself.app.platform.preferences
 
 /*
  * Mind's names as an older version saved them, in Portuguese until December 2026: the exercises'
- * ids in mind files and backups, the games' sound switch and Mind's folder on the NAS. The names
- * the whole app shares are in core's LegacyNames.kt.
+ * ids in mind files and backups, and the games' sound switch. The names the whole app shares are
+ * in core's LegacyNames.kt.
  */
 
 private val MIND_IDS = mapOf(
@@ -48,7 +48,3 @@ fun migrateGamesPrefs(context: PlatformContext, file: String, key: String) {
     if (!new.contains(key)) new.edit().putBoolean(key, old.getBoolean("som", true)).commit()
     old.edit().remove("som").commit()
 }
-
-/** Mind's folder on the NAS and its days' files, by their old names: taken to the server as they are. */
-internal const val MIND_OLD_FOLDER = "Mente"
-internal const val MIND_OLD_PREFIX = "mente_"

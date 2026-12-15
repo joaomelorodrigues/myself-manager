@@ -26,7 +26,7 @@ class SyncWorker(
         }
         val kind = inputData.getString(SyncScheduler.KEY_KIND) ?: "scheduled"
         val backfill = inputData.getInt(SyncScheduler.KEY_BACKFILL_DAYS, 0).takeIf { it > 0 }
-        // Each module's new NAS problem in its own notification.
+        // Each module's new problem with the server in its own notification.
         val outcome = withNasAlerts(applicationContext) { SyncRunner(applicationContext).run(kind, backfill) }
         return when {
             outcome.success -> Result.success()
@@ -58,13 +58,13 @@ class SyncWorker(
                 "Myself",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            channel.description = "Shows while the app syncs with the NAS."
+            channel.description = "Shows while the app syncs with the server."
             manager.createNotificationChannel(channel)
         }
         return NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_sync)
             .setContentTitle("Myself")
-            .setContentText("Syncing with the NAS")
+            .setContentText("Syncing with the server")
             .setOngoing(true)
             .build()
     }

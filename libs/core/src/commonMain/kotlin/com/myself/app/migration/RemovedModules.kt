@@ -1,6 +1,9 @@
 package com.myself.app.migration
 
+import com.myself.app.modules.Modules
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.Prefs
+import com.myself.app.platform.delete
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.preferences
@@ -12,6 +15,10 @@ import com.myself.app.platform.securePreferences
  * cleared once: its files, its preferences, its NAS (password included) and its reminder switches.
  * Its alarms and notification channels go with an older version's, each time the reminders are
  * planned and the channels made. Its folder on the NAS is left as it is.
+ *
+ * The NAS went in December 2026 too: the Myself Server keeps everything. What the phone kept for
+ * it is cleared once: each module's address, account and password, the certificates trusted, what
+ * the move to the server noted, and the last sync's error. Its folders on the NAS are left as they are.
  */
 
 /** Nutrition's alarms: action → request code. */
@@ -32,11 +39,22 @@ private val REMOVED_REMINDER_KEYS = listOf("meal", "mealLead", "supper", "batch"
 
 private const val DONE_FILE = "myself_removed"
 private const val NUTRITION = "nutri"
+private const val NAS = "nas"
 
-/** Clears what Nutrition left on the phone; nothing after the first time. */
+/** The NAS's plain preferences: the move to the server, the switches for a copy there, the files' revisions. */
+internal val NAS_FILES = listOf("nas_to_server", "module_nas", "nas_json")
+
+/** The last sync's success and error, which only the NAS wrote. */
+private const val NAS_SNAPSHOT = "sync-snapshot.json"
+
+/** Clears what Nutrition and the NAS left on the phone; nothing after the first time. */
 fun clearRemovedModules(context: PlatformContext) {
     val done = context.preferences(DONE_FILE)
-    if (done.getBoolean(NUTRITION, false)) return
+    if (!done.getBoolean(NUTRITION, false)) clearNutrition(context, done)
+    if (!done.getBoolean(NAS, false)) clearNas(context, done)
+}
+
+private fun clearNutrition(context: PlatformContext, done: Prefs) {
     (context.filesPath / NUTRITION).deleteRecursively()
     context.preferences("myself_nutri").edit().clear().commit()
     // Its NAS password: the encrypted store can fail to open (a keystore that was reset).
@@ -45,4 +63,15 @@ fun clearRemovedModules(context: PlatformContext) {
     REMOVED_REMINDER_KEYS.forEach(reminders::remove)
     reminders.commit()
     done.edit().putBoolean(NUTRITION, true).commit()
+}
+
+private fun clearNas(context: PlatformContext, done: Prefs) {
+    // Each module's, the one they all shared before, the certificates: each on its own, as the
+    // encrypted store can fail to open (a keystore that was reset).
+    (Modules.all.map { "nas_settings_${it.id}" } + "nas_settings" + "nas_trust").forEach { name ->
+        runCatching { context.securePreferences(name).edit().clear().commit() }
+    }
+    NAS_FILES.forEach { context.preferences(it).edit().clear().commit() }
+    (context.filesPath / NAS_SNAPSHOT).delete()
+    done.edit().putBoolean(NAS, true).commit()
 }

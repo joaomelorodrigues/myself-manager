@@ -1,6 +1,5 @@
 package com.myself.app.tasks
 
-import com.myself.app.migration.NasToServer
 import com.myself.app.platform.filesPath
 import com.myself.app.server.DocumentServer
 import com.myself.app.server.EntryKey
@@ -16,13 +15,11 @@ const val ENTRY_TASK = "task"
 
 /**
  * Tasks on the Myself Server, in the person's own space: each project and each task is an entry,
- * so two phones changing different tasks never undo each other. Before its first sync it takes
- * its last copy on the NAS ([NasToServer]).
+ * so two phones changing different tasks never undo each other.
  */
 val TasksServer = DocumentServer(
     module = { TasksModule },
     personal = { TasksEntries(TasksStore(it.filesPath)) },
-    before = { NasToServer.move(it, TasksModule, TasksNas) },
 )
 
 /** The projects and tasks of the phone, as entries. */

@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** What Nutrition left on a phone goes the first time the app opens without it, and only then. */
+/** What Nutrition and the NAS left on a phone goes the first time the app opens without them, and only then. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = com.myself.app.TestApp::class)
 class RemovedModulesTest {
@@ -41,5 +41,22 @@ class RemovedModulesTest {
         folder.mkdirs()
         clearRemovedModules(app)
         assertTrue(folder.exists())
+    }
+
+    @Test
+    fun whatTheNasLeftGoesOnce() {
+        app.preferences("nas_to_server").edit().putInt("workout", -1).commit()
+        app.preferences("module_nas").edit().putBoolean("vitals", true).commit()
+        val snapshot = app.filesPath / "sync-snapshot.json"
+        snapshot.writeText("""{"lastError":"NAS unreachable"}""")
+
+        clearRemovedModules(app)
+        assertFalse(app.preferences("nas_to_server").contains("workout"))
+        assertFalse(app.preferences("module_nas").contains("vitals"))
+        assertFalse(snapshot.exists())
+
+        app.preferences("module_nas").edit().putBoolean("vitals", true).commit()
+        clearRemovedModules(app)
+        assertTrue(app.preferences("module_nas").contains("vitals"))
     }
 }

@@ -10,7 +10,7 @@ import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblems
-import com.myself.app.nas.simpleMessage
+import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isIos

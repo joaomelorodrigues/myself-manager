@@ -53,16 +53,10 @@ data class SyncLogFile(
     val entries: List<SyncLogEntry> = emptyList(),
 )
 
-@Serializable
-data class SyncSnapshot(
-    val lastSuccessAt: String? = null,
-    val lastError: String? = null,
-    val lastErrorAt: String? = null,
-)
-
 /**
- * JSON files waiting to upload, plus the ledger of which Lisbon days made it
- * to the NAS. Files stay on disk until an upload is confirmed.
+ * Health's days an older version left waiting as files, the ledger of which Lisbon days reached
+ * the server, the modules' sync history and the backfill's cursor. A day's file stays on disk
+ * until the server has it.
  */
 class LocalHealthStore(private val root: Path) {
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
@@ -70,7 +64,6 @@ class LocalHealthStore(private val root: Path) {
     private val queueDir = root / "health-queue"
     private val ledgerFile = root / "upload-ledger.json"
     private val logFile = root / "sync-log.json"
-    private val snapshotFile = root / "sync-snapshot.json"
     private val backfillFile = root / "backfill-cursor.json"
 
     fun writeDay(date: LocalDate, body: String): Path = synchronized(lock) {
@@ -133,40 +126,6 @@ class LocalHealthStore(private val root: Path) {
         }
     }
 
-    fun snapshot(): SyncSnapshot = synchronized(lock) { snapshotLocked() }
-
-    fun recordSuccess(at: String) {
-        synchronized(lock) {
-            write(snapshotFile, SyncSnapshot(lastSuccessAt = at, lastError = null, lastErrorAt = null))
-        }
-    }
-
-    /**
-     * A NAS sign-in just worked, so the last error no longer describes the NAS.
-     * The last success time stays; a later failure is recorded again as usual.
-     */
-    fun clearError() {
-        synchronized(lock) {
-            val previous = snapshotLocked()
-            if (previous.lastError == null && previous.lastErrorAt == null) return@synchronized
-            write(snapshotFile, SyncSnapshot(lastSuccessAt = previous.lastSuccessAt, lastError = null, lastErrorAt = null))
-        }
-    }
-
-    fun recordError(at: String, message: String) {
-        synchronized(lock) {
-            val previous = snapshotLocked()
-            write(
-                snapshotFile,
-                SyncSnapshot(
-                    lastSuccessAt = previous.lastSuccessAt,
-                    lastError = message,
-                    lastErrorAt = at,
-                ),
-            )
-        }
-    }
-
     /** Newest first, keeping the last [LOG_LIMIT] lines of each module (a busy one does not push out the others'). */
     fun appendLog(entry: SyncLogEntry) {
         synchronized(lock) {
@@ -186,7 +145,7 @@ class LocalHealthStore(private val root: Path) {
     /** [module]'s lines (its name, as the log has it), newest first. */
     fun log(module: String): List<SyncLogEntry> = log().filter { it.module == module }
 
-    /** Drops [module]'s lines from the log. The success and error snapshot is left as it is. */
+    /** Drops [module]'s lines from the log. */
     fun clearLog(module: String) {
         synchronized(lock) {
             write(logFile, SyncLogFile(readLogLocked().filterNot { it.module == module }))
@@ -218,10 +177,7 @@ class LocalHealthStore(private val root: Path) {
 
     private fun readLedgerLocked(): LedgerFile = read(ledgerFile, LedgerFile())
 
-    /** An error saved in Portuguese by an older version reads back in English ([LegacySyncTexts]). */
-    private fun snapshotLocked(): SyncSnapshot =
-        read(snapshotFile, SyncSnapshot()).let { it.copy(lastError = it.lastError?.let(LegacySyncTexts::inEnglish)) }
-
+    /** A line saved in Portuguese by an older version reads back in English ([LegacySyncTexts]). */
     private fun readLogLocked(): List<SyncLogEntry> =
         read(logFile, SyncLogFile()).entries.map { it.copy(message = LegacySyncTexts.inEnglish(it.message)) }
 

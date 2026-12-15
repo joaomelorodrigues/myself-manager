@@ -3,7 +3,6 @@ package com.myself.app.meals
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
@@ -86,7 +85,6 @@ class MealsServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, MealsModule.id)
         app.serverSettings().save(MealsModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
         store().own.write(MealsFile(recipes = listOf(curry), groceries = listOf(GroceryItem("milk", "Milk")), aisles = mapOf("oat milk" to Aisle.DAIRY.key)))

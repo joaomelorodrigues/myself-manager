@@ -750,7 +750,7 @@ internal fun WritingGame(onFinished: (PlayResult) -> Unit, onNote: (String, Stri
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Expressive writing", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Write without editing. It doesn't go to the NAS. ${minutesSeconds(left)}", color = TextSecondary)
+        Text("Write without editing. It stays on this phone. ${minutesSeconds(left)}", color = TextSecondary)
         OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().height(160.dp), label = { Text("What's worrying you") })
         Text("Stress now: $stress", color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

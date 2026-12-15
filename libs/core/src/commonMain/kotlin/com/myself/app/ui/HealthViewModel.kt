@@ -39,7 +39,6 @@ data class UiState(
     val dataGranted: Boolean = false,
     /** Someone is signed in to Health's server (its past days go there). */
     val serverReady: Boolean = false,
-    val lastError: String? = null,
     val pendingCount: Int = 0,
     val batteryUnrestricted: Boolean = false,
     val syncRunning: Boolean = false,
@@ -203,7 +202,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             HealthAccess()
         }
         val dataGranted = available && access.dataGranted
-        val snapshot = store.snapshot()
         val cursor = store.readBackfill()
         val history = if (cursor == null) {
             HistoryUi(running = historyRunning)
@@ -238,7 +236,6 @@ class HealthViewModel(private val app: PlatformContext) : ViewModel() {
             history = history,
             dataGranted = dataGranted,
             serverReady = app.serverClient(HEALTH_MODULE_ID) != null,
-            lastError = snapshot.lastError,
             pendingCount = store.pendingDates().size,
             batteryUnrestricted = app.batteryUnrestricted(),
             syncRunning = syncRunning,

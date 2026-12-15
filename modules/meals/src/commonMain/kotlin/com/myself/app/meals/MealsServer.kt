@@ -1,6 +1,5 @@
 package com.myself.app.meals
 
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.ModuleData
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
@@ -36,14 +35,12 @@ const val ENTRY_AISLE = "aisle"
  * Meal Planner on the Myself Server: the person's own in their own space, and, when they are in a
  * household (like a family in Paprika), the household's in its space, shared with the people who
  * cook and shop with them. Each recipe, meal, grocery, pantry item and aisle chosen by hand is an
- * entry, so two people ticking groceries never undo each other. Before its first sync it takes its
- * last copy on the NAS ([NasToServer]).
+ * entry, so two people ticking groceries never undo each other.
  */
 val MealsServer = DocumentServer(
     module = { MealsModule },
     personal = { MealsEntries(MealsStore(it.filesPath).own) },
     sharing = MealsHouseholds,
-    before = { NasToServer.move(it, MealsModule, MealsNas) },
 )
 
 /** How Meal Planner shares: all of it, as a household's, one household at a time. */

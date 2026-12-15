@@ -42,13 +42,4 @@ class MindDaysTest {
         assertFalse(body.contains("drink water"))
         assertNull(data.dayEntry(LocalDate.parse("2026-11-12")))
     }
-
-    @Test
-    fun aDaysFileOnTheNasByEitherNameIsItsEntry() {
-        val text = """{"date":"2026-11-16","attempts":[{"exercise":"nback","at":"2026-11-16T10:00:00Z","score":2.0,"detail":"N 2","level":2}]}"""
-        assertEquals(listOf("2026-11-16"), nasDay("mind_2026-11-16.json", text).map { it.id })
-        assertEquals(listOf("2026-11-16"), nasDay("mente_2026-11-16.json", text).map { it.id })
-        assertEquals(emptyList(), nasDay("summary.json", text))
-        assertEquals(emptyList(), nasDay("mind_2026-11-17.json", """{"date":"2026-11-17","attempts":[]}"""))
-    }
 }

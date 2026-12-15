@@ -1,7 +1,6 @@
 package com.myself.app.workout
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
@@ -66,7 +65,6 @@ class WorkoutServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, WorkoutModule.id)
         app.serverSettings().save(WorkoutModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
     }

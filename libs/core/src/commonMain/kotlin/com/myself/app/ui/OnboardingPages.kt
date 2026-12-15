@@ -186,7 +186,7 @@ internal fun WelcomePage() {
         Text("Welcome to Myself", style = MaterialTheme.typography.headlineSmall, color = TextPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Workouts, meals, mind and health in one place, with a copy of everything on your NAS.",
+            "Workouts, meals, mind and health in one place, kept on your own server.",
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
             textAlign = TextAlign.Center,

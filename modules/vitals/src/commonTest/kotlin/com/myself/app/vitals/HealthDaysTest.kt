@@ -11,8 +11,6 @@ import com.myself.app.testing.stepDay
 import com.myself.app.testing.useFakeFileSystem
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonObject
 import okio.Path
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -74,19 +72,6 @@ class HealthDaysTest {
         assertEquals(1, queue.size())
         assertNull(store.existingFile(left))
         assertTrue(store.pendingDates().isEmpty())
-    }
-
-    @Test
-    fun theNasFilesAreReadAsDaysAndFood() {
-        val day = nasRecord("health_2026-11-10.json", stepDay(LocalDate.parse("2026-11-10")).encode()).single()
-        assertEquals(ENTRY_DAY to "2026-11-10", day.collection to day.id)
-        val food = nasRecord("food_2026-11-10.json", """{"date":"2026-11-10","meals":[{"meal":"lunch"}]}""").single()
-        assertEquals(ENTRY_FOOD to "2026-11-10", food.collection to food.id)
-        assertEquals(JsonPrimitive("2026-11-10"), food.data!!.jsonObject["date"])
-        // A run's summary, a day that isn't one, a name with no date: none.
-        assertTrue(nasRecord("backfill_summary.json", "{}").isEmpty())
-        assertTrue(nasRecord("health_2026-11-11.json", "not json").isEmpty())
-        assertTrue(nasRecord("food_latest.json", "{}").isEmpty())
     }
 }
 

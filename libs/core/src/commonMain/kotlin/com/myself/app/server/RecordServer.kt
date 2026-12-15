@@ -18,7 +18,8 @@ import com.myself.app.sync.SyncOutcome
  * - The first time on the server, every record the phone has ([all]) is queued, so nothing made
  *   before goes missing.
  * - A phone with none ([isEmpty]: new, or reset) gets them back from the server ([restore]).
- * - [before] runs before each sync: a module coming from the NAS queues its files there, once.
+ * - [before] runs before each sync: what the module queues first (Workout's sessions from the
+ *   watch, Health's days an older version left on the phone).
  * - [after] runs after each send, in the same session: what the module reads from its space
  *   (Health, the food an assistant logged), in a few words for the sync's line; null for nothing.
  */

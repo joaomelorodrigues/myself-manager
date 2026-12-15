@@ -1,7 +1,6 @@
 package com.myself.app.mind
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.migration.NasToServer
 import com.myself.app.modules.nasProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
@@ -59,7 +58,6 @@ class MindServerTest {
         ServerWiring.http = { _, _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
-        NasToServer.skip(app, MindModule.id)
         app.serverSettings().save(MindModule.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
     }

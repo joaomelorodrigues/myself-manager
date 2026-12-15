@@ -93,7 +93,6 @@ class ModuleSyncTest {
         assertTrue(outcome.success)
         assertEquals("Workouts uploaded: 2.", store.log().first().message)
         assertEquals("Workout", store.log().first().module)
-        assertEquals(null, store.snapshot().lastError)
     }
 
     @Test
@@ -103,7 +102,6 @@ class ModuleSyncTest {
         assertFalse(failed.success)
         assertFalse(store.log().first().success)
         assertEquals("Workout", store.log().first().module)
-        assertEquals(null, store.snapshot().lastError)
     }
 
     @Test

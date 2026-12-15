@@ -235,7 +235,7 @@ fun AppShell(
                     shellNote != null -> clearShellNote
                     else -> dismissModuleNote
                 },
-                error = healthNote != null && (health.bannerError || health.banner == health.lastError),
+                error = healthNote != null && health.bannerError,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
             )
         }

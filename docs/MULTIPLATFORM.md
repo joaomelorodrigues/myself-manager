@@ -6,7 +6,7 @@ Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI for A
 
 | Path | What lives there |
 | --- | --- |
-| `libs/core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the syncs and the Myself Server's client, what reads the NAS once (`migration/NasToServer`), settings and the backup, reminders, reading web pages and keeping their pictures (`web/`), the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myself.app.resources`) holds the font and the icons shared by several modules. |
+| `libs/core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the syncs and the Myself Server's client, settings and the backup, reminders, reading web pages and keeping their pictures (`web/`), the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myself.app.resources`) holds the font and the icons shared by several modules. |
 | `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
 | `apps/shared/` | `appModules` (`AppModules.kt`), the one place that names the modules. Also the iOS entry point (`MainViewController`, `IosApp`) and the tests of the whole app. |
 | `apps/wear/` | The watch app (`MainActivity` installs the watch modules). `apps/wear/core/` is its skeleton. |
@@ -57,7 +57,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 | `reminders` | Its `ModuleReminder`s. `ReminderScheduler.reschedule` plans them all, and cancels those of modules that are off. |
 | `backup` | Its `BackupSection`: its own field in the backup, with old keys and upgrades. Kept whether the module is on or off. |
 | `AppEffects(open)` | What it does while the app is open, such as `AppEvents` (a reminder tapped, a workout from the watch). |
-| `server` | Its `ModuleServer`: its part of a sync, **Send now**, Health's whole history, and what it takes from the NAS once. |
+| `server` | Its `ModuleServer`: its part of a sync, **Send now** and Health's whole history. |
 
 `ModuleSwitches` keeps which modules are off; every module is on until turned off. `ModuleOrder` keeps the order, and `modulesOn()` gives the modules that are on, in that order.
 
@@ -68,16 +68,11 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 - `SyncRunner` runs `ModuleSync.sync` for each module that is on and keeps its data on the server, and merges the outcomes.
 - `SyncRunner(context, only = id)` is a module's **Send now**.
 
-**A module on the Myself Server** has a `server` (`libs/core/.../server/`). A document module (Lists, Tasks, Meal Planner) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it (`mergeById`). What a finger orders keeps a place of its own (`ranked`, in `Ranks.kt`), so a drag sends one change. `NasToServer` takes the NAS's last copy once, before the first sync. A module that keeps records (Mind, Workout, Health) uses `RecordServer`: `record` puts a record in its `RecordQueue` (a file each, in `server/<module>/queue/`), a sync sends what waits, and a phone with none gets them back (`restoreRecords`); `NasToServer.moveRecords` queues its files on the NAS once. Health reads its days into the queue itself (`HealthDays`), brings the food down after each send (`RecordServer`'s `after`, with the entries feed asked for one collection), and its page reads a missing day with `ServerClient.entry`. Meal Planner keeps a household's file beside the person's own and shows whichever is in use (`MealsStore.active`); its `ModuleSharing` takes one household at a time (`cantJoin`).
+**A module on the Myself Server** has a `server` (`libs/core/.../server/`). A document module (Lists, Tasks, Meal Planner) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it (`mergeById`). What a finger orders keeps a place of its own (`ranked`, in `Ranks.kt`), so a drag sends one change. A module that keeps records (Mind, Workout, Health) uses `RecordServer`: `record` puts a record in its `RecordQueue` (a file each, in `server/<module>/queue/`), a sync sends what waits, and a phone with none gets them back (`restoreRecords`). Health reads its days into the queue itself (`HealthDays`), brings the food down after each send (`RecordServer`'s `after`, with the entries feed asked for one collection), and its page reads a missing day with `ServerClient.entry`. Meal Planner keeps a household's file beside the person's own and shows whichever is in use (`MealsStore.active`); its `ModuleSharing` takes one household at a time (`cantJoin`).
 
 **What an assistant may write** through the server's MCP is in `EntrySchemas` (`:sharelink`): a JSON Schema per module and collection. Each module's `*SchemaTest` checks that its own entries fit it with every field, so a field added to a module goes into its schema too.
 
 **Problems show on the module.** Its card shows the problem with `HomeItem(problem = nasProblem(this))`, and so does its Server group (`ModuleServerSettings`). The problems are kept in `NasProblems`, by module.
-
-**From the NAS.** No module keeps anything on the NAS now. `NasToServer` takes each module's files there once, with the module's NAS as an older version saved it (`SettingsRepository`, one encrypted file per module, and `NasTrust`, DSM's device id by account):
-
-- a module that kept one JSON file (Lists, Tasks, Meal Planner) describes it with a `NasJsonFile`; `syncJsonFile` brings the two copies up to date one last time (the side that changed wins; when both did, the newer `updatedAt`, with the other kept beside it as a `.conflict-` file), and a copy taken from the NAS is announced in `ModuleData.changes`, for the module's page to read it again;
-- a module that kept records (Workout, Mind, Health) has each file read and queued (`NasToServer.moveRecords`).
 
 ## The watch
 
@@ -138,7 +133,7 @@ The helpers are in `com.myself.app.platform`.
 | `Normalizer`, `"%.1f"`, `"%02d"` | `stripAccents`, `formatFixed(x, 1)`, `pad2(n)` |
 | `HealthConnectGateway` | `healthGateway(context)` |
 | a GIF through Coil | `AnimatedGif("files/gifs/x.gif")`, `AnimatedGifFile(path)` |
-| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The NAS uses `NasHttp.client`, which trusts a self-signed certificate only for the NAS host; never use `plainHttpClient` for the NAS. |
+| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The Myself Server uses `ServerHttp`, which trusts a self-signed certificate only for the server's host; never use `plainHttpClient` for it. |
 
 `java.time` becomes `kotlinx-datetime` and `kotlin.time`:
 
@@ -166,4 +161,4 @@ Each test lives in the Gradle module of the code it checks:
 - **A module's tests** install only that module, with a `FakeModule` for any it doesn't depend on.
 - **The whole app** is tested in `:shared`.
 
-The tests use `kotlin.test`. Use `useFakeFileSystem()` and `restoreFileSystem()` instead of `TemporaryFolder`, and Ktor's `MockEngine` for the NAS.
+The tests use `kotlin.test`. Use `useFakeFileSystem()` and `restoreFileSystem()` instead of `TemporaryFolder`, and Ktor's `MockEngine` for the server.

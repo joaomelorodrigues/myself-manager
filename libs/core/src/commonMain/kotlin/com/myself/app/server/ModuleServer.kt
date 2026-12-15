@@ -178,8 +178,6 @@ class DocumentServer(
     override val sharing: ModuleSharing? = null,
     /** Whether the phone changed something since the last sync, so leaving the app needn't sync when it didn't. */
     private val changed: (PlatformContext) -> Boolean = { true },
-    /** Runs before each sync (a module coming from the NAS takes its last copy there first). */
-    private val before: suspend (PlatformContext) -> Unit = {},
 ) : ModuleServer {
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? =
         if (backfillDays != null) null else syncNow(context)
@@ -194,7 +192,6 @@ class DocumentServer(
     /** One sync now, of the person's own space and of each shared one; null when nothing changed or it has no server. */
     suspend fun syncNow(context: PlatformContext): SyncOutcome? {
         val module = module()
-        before(context)
         val result = withModuleServer(context, module) { session ->
             val engine = EntrySync(context.spaceStates(module))
             var total = EntrySyncResult(0, 0)

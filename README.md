@@ -1,6 +1,6 @@
 # Myself
 
-A personal app for one person's Android phone, iPhone and Galaxy Watch. It is a skeleton with modules installed in it. Each module keeps its data on the phone and can keep a copy on a Synology NAS, or on the [Myself Server](#myself-server), the app's own server, where a part of it can be shared with other people. The app is in no store: Android sideloads the APK, and the iPhone installs from Xcode.
+A personal app for one person's Android phone, iPhone and Galaxy Watch. It is a skeleton with modules installed in it. Each module keeps its data on the phone and on the [Myself Server](#myself-server), the app's own server, where a part of it can be shared with other people. The app is in no store: Android sideloads the APK, and the iPhone installs from Xcode.
 
 It is one Kotlin Multiplatform project. Android and iOS share a Compose Multiplatform UI, and the watch has a Wear OS app. Where code goes: [docs/MULTIPLATFORM.md](docs/MULTIPLATFORM.md).
 
@@ -8,35 +8,21 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 
 **Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
 
-| Module | What it does | On the NAS, below the base folder |
+| Module | What it does | On the [Myself Server](#myself-server) |
 | --- | --- | --- |
-| Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health, and the food an assistant logged | None now: on the [Myself Server](#myself-server), a Europe/Lisbon day each, and a day's food each. `Samsung Health/` and `Food Log/` stay there as an archive |
-| Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | None now: on the [Myself Server](#myself-server), a finished session each. `Workouts/` stays there as an archive |
-| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**). It can be a household's, shared with the people you cook and shop with | None now: on the [Myself Server](#myself-server). `Meal Planner/meal_planner.json` stays there as an archive |
-| Mind | Today's session and exercises | None now: on the [Myself Server](#myself-server), a day's scores each. `Mind/` stays there as an archive |
-| Tasks | Projects, deadlines and what's to do | None now: on the [Myself Server](#myself-server). `Tasks/tasks.json` stays there as an archive |
-| Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**). A list can be shared with other people | None now: on the [Myself Server](#myself-server). `Lists/lists.json` stays there as an archive |
-| Network | People and contacts | — |
+| Health | Sleep, activity, heart and body, from Health Connect (Android, where Samsung Health syncs) or Apple Health, and the food an assistant logged | A Europe/Lisbon day each, and a day's food each |
+| Workout | Your plan, built from a catalogue of 1,324 exercises; the workout player, history, Progress and the watch | A finished session each |
+| Meal Planner | Your own recipe box, filled from any recipe page's address; the week's meals; groceries by aisle; the pantry; cooking with the screen on and timers from the steps. Android shares into it (**Share → Myself**). It can be a household's, shared with the people you cook and shop with | Each recipe, meal, grocery and pantry item |
+| Mind | Today's session and exercises | A day's scores each |
+| Tasks | Projects, deadlines and what's to do | Each project and task |
+| Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**). A list can be shared with other people | Each list and item |
+| Network | People and contacts | — (only on the phone) |
 
 A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself** asks which one keeps it.
 
 Meal Planner reads a recipe page the way search engines do: its schema.org JSON-LD (what WordPress's recipe plugins, the BBC, NYT Cooking and most Portuguese sites publish), else its microdata. A page with neither opens the editor with its title and photo. Ingredient lines are read in English and Portuguese ("1½ cups flour", "200 g de farinha") so a recipe scales and the same thing from two recipes adds up on the grocery list.
 
 Each Health day has every record of that Lisbon day, with its unit and source app. That covers steps, distance, calories, exercise sessions, heart rate, resting heart rate, HRV, sleep, weight, body fat, lean mass, height, SpO₂, blood pressure, respiratory rate, nutrition and hydration. A `summary` of the day comes with them.
-
-## NAS
-
-Every module that keeps data is on the [Myself Server](#myself-server) now. The NAS keeps what the modules had there before, as an archive: the first time a module syncs with the server, it takes its file (or its records' files) from its NAS one last time, with the NAS an older version saved for it (address, DSM account, base folder, and DSM's device id once a one-time code trusted the phone).
-
-### File Station
-
-Meal Planner, Tasks and Lists used to keep their whole file on the NAS, in sync both ways, and Workout, Mind and Health a file per session or day. What File Station needs, found by trial:
-
-- Use the version `SYNO.API.Info` reports (2 or 3).
-- Put `api`, `version`, `method` and `_sid` on the query string only.
-- Send the multipart body as exactly `path`, `create_parents=true`, `overwrite`, then the file. The overwrite value is `overwrite` on version 3 and `true` on version 2.
-- Send the path raw, spaces included.
-- On a bare 400 or 401, try once more with the other version.
 
 ## Myself Server
 
@@ -49,7 +35,6 @@ The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO 
 - **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
 - **Health:** every sync sends today and yesterday from Health Connect or Apple Health, and brings the food an assistant logged since the last time. Its Server group can also send past days (7, 30, 90, 365 or all of them), leaving out the days sent already. On Android, **All** runs as a foreground job that picks up again after it is killed, and sends as it goes. Health's page asks the server for the days the phone no longer has.
 - **An assistant:** Claude Code (or another MCP client) reaches Myself through the server's MCP, `/mcp`. It reads and searches every module, and adds tasks, list items and recipes. It logs the day's food in Health and changes entries in the shape each module writes them. It signs in as you in the browser and has your roles. To add it, see [apps/server/README.md](apps/server/README.md#the-mcp).
-- **Coming from the NAS:** the first time, a module takes the NAS's host at port 4010 as its server, and its file (or its records' files) on the NAS one last time. The files stay there as an archive. Signing in is all that's left to do.
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
 - **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its people menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
 
@@ -142,7 +127,7 @@ Screenshots go to each module's `build/outputs/roborazzi`.
 | `apps/wear/` | The watch app (`:wear`). `apps/wear/core/` is its skeleton: the main list and `WatchModule`. |
 | `apps/server/` | The Myself Server (`:server`) and its Docker stack: [apps/server/README.md](apps/server/README.md). |
 | `apps/site/` | The landing page (`apps/site/public/`) and how it is published: [apps/site/README.md](apps/site/README.md). |
-| `libs/core/` | The skeleton: Today, Settings, the server and the NAS, the backup, reminders and the module interface, with their Android and iOS parts (`:core`). It imports no module. |
+| `libs/core/` | The skeleton: Today, Settings, the server, the backup, reminders and the module interface, with their Android and iOS parts (`:core`). It imports no module. |
 | `libs/sharelink/` | What the app and the server exchange (`:sharelink`). |
 | `libs/wearlink/` | What the phone and the watch exchange (`:wearlink`). |
 | `libs/testing/` | What the tests share: a fake Myself Server, an in-memory file system and a health store (`:testing`). |
@@ -164,7 +149,7 @@ Then copy `keystore.properties.example` to `keystore.properties` and fill it in.
 
 ## Older versions
 
-Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups, the NAS folders (`Treinos`, `Mente`, read as they are when Workout and Mind take them to the server) and the watch's paths. The code that does it is in:
+Until December 2026, the app's files, folders, settings and ids had Portuguese names. They are moved, or read as they are, the first time they are used. That covers the phone's files, old backups and the watch's paths. The code that does it is in:
 
 - `libs/core/.../migration/`
 - each module's `migration/`
@@ -173,6 +158,8 @@ Until December 2026, the app's files, folders, settings and ids had Portuguese n
 The notification channels have new ids, so a custom sound goes back to the default once.
 
 Nutrition (a fixed meal plan, its recipes and fasting) was removed in December 2026: Meal Planner took its place. The first time the app opens without it, it clears what Nutrition left on the phone: its files, preferences, NAS settings, reminders, alarms and notification channels (`libs/core/.../migration/RemovedModules.kt`). Its folders on the NAS (`Nutrition`, `Nutricao`) are left as they are, and an old backup's `nutri` field is ignored.
+
+Until December 2026 too, the modules kept their files on a Synology NAS, through File Station, and took them to the Myself Server once. The app no longer reads the NAS: the first time it opens without it, it clears what it kept for it (each module's address, account and password, the certificates trusted). The folders on the NAS stay there as an archive, and an old backup's NAS fields are ignored.
 
 ## Licence and credits
 
@@ -187,7 +174,6 @@ The code is under the [MIT licence](LICENSE). It doesn't cover what others made:
 Check these by hand on the real devices:
 
 - the permission screens
-- a live File Station upload
 - Samsung Health writing into Health Connect
 - Apple Health data and background refresh
 - the first exercise animation downloaded from GitHub

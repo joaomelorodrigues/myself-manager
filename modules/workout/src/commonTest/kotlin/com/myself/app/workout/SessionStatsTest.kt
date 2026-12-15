@@ -1,6 +1,5 @@
 package com.myself.app.workout
 
-import com.myself.app.nas.simpleMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,19 +21,6 @@ class SessionStatsTest {
         assertEquals(12, weeklyVolume(listOf(first.copy(finishedAt = "x"))).size)
         assertEquals(320.0, weeklyVolume(listOf(first.copy(finishedAt = "x")))[0].second, 0.01)
         assertEquals(2, currentStreak(listOf(first, second), LocalDate.parse("2026-11-16")))
-    }
-
-    @Test
-    fun plainMessagesHideNasCodes() {
-        val text = simpleMessage(
-            "Synology upload failed (error 401). DSM response: {\"error\":{\"code\":401}}",
-        )
-        assertTrue(!text.contains("401"))
-        assertTrue(!text.contains("DSM"))
-        assertEquals(
-            "The NAS can't be reached. Your data stays on the phone.",
-            simpleMessage("Could not reach the NAS. It is only available on home Wi-Fi or while OpenVPN is connected."),
-        )
     }
 
     private fun session(date: String, day: String, id: String, name: String, kg: Double, reps: Int) = WorkoutSession(

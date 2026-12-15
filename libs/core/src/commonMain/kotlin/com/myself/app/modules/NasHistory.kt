@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.myself.app.nas.simpleMessage
+import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.localDateNow
