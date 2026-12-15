@@ -31,18 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.network.resources.Res
 import com.myself.app.network.resources.ic_network
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.PlatformContext
-import com.myself.app.platform.appContext
 import com.myself.app.platform.epochDayToDate
 import com.myself.app.platform.localDateNow
 import com.myself.app.platform.openUri
@@ -370,23 +367,6 @@ private fun PersonForm(
             Text("Save", style = MaterialTheme.typography.titleMedium)
         }
         Box(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun ModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    androidx.compose.material3.Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (selected) Violet else Color.Transparent,
-        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, com.myself.app.ui.theme.Hairline),
-    ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = if (selected) com.myself.app.ui.theme.Ink else TextSecondary,
-            style = MaterialTheme.typography.titleSmall,
-        )
     }
 }
 

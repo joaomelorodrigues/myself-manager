@@ -65,24 +65,17 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
     private suspend fun runBackfill(at: String, onProgress: suspend (HistoryProgress) -> Unit): SyncOutcome {
         // Turned off since it was asked for: the cursor waits.
         if (!switches.isOn(VitalsModule.id)) {
-            return done(at, false, false, "Health is off. Turn it on in Settings → Modules to send its history.")
+            return stopped(at, "Health is off. Turn it on in Settings → Modules to send its history.")
         }
         if (context.serverClient(VitalsModule) == null) {
-            return done(at, false, false, "Sign in to the server in Health's settings to send its history.")
+            return stopped(at, "Sign in to the server in Health's settings to send its history.")
         }
         if (!gateway.isAvailable()) {
-            return done(
-                at,
-                false,
-                false,
-                storeUnavailableMessage(gateway, android = "Health Connect is not available. Install or update it, then allow past data."),
-            )
+            return stopped(at, storeUnavailableMessage(gateway, android = "Health Connect is not available. Install or update it, then allow past data."))
         }
         if (!gateway.historyFeatureAvailable()) {
-            return done(
+            return stopped(
                 at,
-                false,
-                false,
                 if (isIos) {
                     "${gateway.storeName} cannot read past data on this device."
                 } else {
@@ -91,10 +84,8 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
             )
         }
         if (!gateway.access().historyGranted) {
-            return done(
+            return stopped(
                 at,
-                false,
-                false,
                 "Health Connect limits reads to about 30 days before the first permission grant. " +
                     "Allow past data for Myself, then run All history again.",
             )
@@ -102,7 +93,7 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
         val scan = try {
             gateway.findEarliest()
         } catch (e: HealthPermissionException) {
-            return done(at, false, false, e.message ?: "Health Connect permission denied.")
+            return stopped(at, e.message ?: "Health Connect permission denied.")
         }
         val queue = HealthServer.records.queue(context)
         var waiting = 0
@@ -178,11 +169,11 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
     }
 
     /** Ends a run that couldn't start: why, on Health's card and in its line of the log. */
-    private fun done(at: String, success: Boolean, retry: Boolean, message: String): SyncOutcome {
+    private fun stopped(at: String, message: String): SyncOutcome {
         val clean = simpleMessage(message)
-        if (success) problems.worked(VitalsModule.id, at) else problems.set(VitalsModule.id, clean)
-        store.appendLog(SyncLogEntry(at, KIND, success, clean, module = VitalsModule.title))
-        return SyncOutcome(success, retry, clean)
+        problems.set(VitalsModule.id, clean)
+        store.appendLog(SyncLogEntry(at, KIND, false, clean, module = VitalsModule.title))
+        return SyncOutcome(success = false, retry = false, message = clean)
     }
 
     private companion object {

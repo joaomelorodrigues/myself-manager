@@ -21,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +52,6 @@ import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.EmptyState
 import com.myself.app.ui.theme.GroupHeader
 import com.myself.app.ui.theme.GroupSlice
-import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.LingerEffects
 import com.myself.app.ui.theme.NameColorDialog
 import com.myself.app.ui.theme.SegmentedTabs
@@ -238,11 +236,7 @@ private fun MyTasks(state: TasksUi, today: LocalDate, on: TasksActions) {
             }
         }
         if (doneTotal > 0) {
-            item(key = "done") {
-                TextButton(onClick = { on.showDone(!state.showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                    Text(if (state.showDone) "Hide completed" else "Show completed ($doneTotal)", color = Lilac)
-                }
-            }
+            item(key = "done") { ShowDoneButton(state.showDone, doneTotal, on) }
         }
     }
 }

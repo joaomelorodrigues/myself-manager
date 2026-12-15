@@ -72,7 +72,6 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.swatchColor
 import com.myself.app.ui.theme.CheckCircle
-import com.myself.app.ui.theme.DeleteDialog
 
 @Composable
 internal fun NotFound(message: String, onBack: () -> Unit) {
@@ -142,16 +141,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                 if (due != null) {
                     FieldLine()
                     FieldRow(label = "Repeat", value = repeatLabel(task.repeat), valueColor = if (task.repeat == null) TextTertiary else TextPrimary) { close ->
-                        AppMenuItem("Never", onClick = {
-                            close()
-                            on.repeat(task.id, null)
-                        })
-                        REPEATS.forEach { (key, label) ->
-                            AppMenuItem(label, onClick = {
-                                close()
-                                on.repeat(task.id, key)
-                            })
-                        }
+                        MenuChoices("Never", REPEATS, close) { on.repeat(task.id, it) }
                     }
                 }
                 FieldLine()
@@ -161,16 +151,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                     valueColor = if (project == null) TextTertiary else TextPrimary,
                     dot = project?.let { swatchColor(it.color) },
                 ) { close ->
-                    AppMenuItem("No project", onClick = {
-                        close()
-                        on.project(task.id, null)
-                    })
-                    state.projects.forEach { option ->
-                        AppMenuItem(option.name, onClick = {
-                            close()
-                            on.project(task.id, option.id)
-                        })
-                    }
+                    MenuChoices("No project", state.projects.map { it.id to it.name }, close) { on.project(task.id, it) }
                 }
                 if (project != null) {
                     val current = sectionOf(task, project)
@@ -190,16 +171,7 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
                     value = priorityLabel(task.priority) ?: "None",
                     valueColor = if (task.priority == null) TextTertiary else priorityColor(task.priority),
                 ) { close ->
-                    AppMenuItem("None", onClick = {
-                        close()
-                        on.priority(task.id, null)
-                    })
-                    PRIORITIES.forEach { (key, label) ->
-                        AppMenuItem(label, onClick = {
-                            close()
-                            on.priority(task.id, key)
-                        })
-                    }
+                    MenuChoices("None", PRIORITIES, close) { on.priority(task.id, it) }
                 }
             }
         }
@@ -218,8 +190,8 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
         Subtasks(task, on)
         Text(
             listOfNotNull(
-                runCatching { LocalDate.parse(task.createdOn) }.getOrNull()?.let { "Created on ${shortDate(it)}" },
-                task.completedOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.let { "Completed on ${shortDate(it)}" },
+                isoDay(task.createdOn)?.let { "Created on ${shortDate(it)}" },
+                isoDay(task.completedOn)?.let { "Completed on ${shortDate(it)}" },
             ).joinToString(" · "),
             color = TextTertiary,
             style = MaterialTheme.typography.bodySmall,
@@ -237,16 +209,11 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
         )
     }
     if (deleting) {
-        DeleteDialog(
-            title = "Delete this task?",
-            body = "${task.name.ifBlank { "The task" }} is removed from this phone.",
-            onDismiss = { deleting = false },
-            onConfirm = {
-                deleting = false
-                on.delete(task.id)
-                onBack()
-            },
-        )
+        DeleteTaskDialog(task, onDismiss = { deleting = false }) {
+            deleting = false
+            on.delete(task.id)
+            onBack()
+        }
     }
 }
 

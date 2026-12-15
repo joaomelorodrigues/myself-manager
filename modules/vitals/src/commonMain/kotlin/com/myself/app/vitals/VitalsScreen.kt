@@ -1,6 +1,5 @@
 package com.myself.app.vitals
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -13,15 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,16 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
-import com.myself.app.ui.theme.AccentChip
+import com.myself.app.ui.weekdayName
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.ActivityEnd
 import com.myself.app.ui.theme.ActivityStart
@@ -68,7 +54,6 @@ import com.myself.app.ui.theme.MetricRing
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SleepEnd
 import com.myself.app.ui.theme.SleepStart
-import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
@@ -280,7 +265,6 @@ fun VitalsDetail(
 
 @Composable
 private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (LocalDate) -> Unit) {
-    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
     val scroll = rememberScrollState()
     LaunchedEffect(selected) {
         withFrameNanos { }
@@ -296,7 +280,7 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
                 modifier = Modifier.size(width = 48.dp, height = 60.dp),
             ) {
                 Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(names[date.dayOfWeek.isoDayNumber - 1], color = if (on) com.myself.app.ui.theme.Ink else Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(shortWeekday(date), color = if (on) com.myself.app.ui.theme.Ink else Muted, style = MaterialTheme.typography.labelMedium)
                     Text("${date.day}", color = if (on) com.myself.app.ui.theme.Ink else TextPrimary, style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -305,97 +289,24 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
 }
 
 @Composable
-private fun SleepCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Sleep", SleepStart, onClick) {
-        Text(formatHours(day.sleep.hours), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text(
-            listOfNotNull(day.sleep.bedtime?.let { "Bed $it" }, day.sleep.wake?.let { "Wake $it" }).joinToString(" · ").ifBlank { "No sleep session" },
-            color = Muted,
-        )
-        AccentChip(bedtimeNote(day.sleep.bedtime), SleepEnd)
-        Stages(day.sleep)
-        GradientBars(week.map { (it.sleep.hours ?: 0.0).toFloat() }, weekLabels(week), SleepStart, SleepEnd, target = SLEEP_TARGET_HOURS.toFloat(), targetLabel = "target 7h", valueText = { formatHours(it.toDouble()) })
-    }
-}
-
-@Composable
-private fun ActivityCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Activity", ActivityStart, onClick) {
-        Text(formatSteps(day.activity.steps), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text("${formatKcal(day.activity.activeKcal?.roundToInt())} active · ${formatKm(day.activity.distanceKm)}", color = Muted)
-        GradientBars(week.map { (it.activity.steps ?: 0L).toFloat() }, weekLabels(week), ActivityStart, ActivityEnd, target = STEP_TARGET.toFloat(), targetLabel = "target 9,000", valueText = { formatSteps(it.toLong()) })
-    }
-}
-
-@Composable
-private fun HeartCard(day: VitalsDay, onClick: () -> Unit) {
-    SectionCard("Heart", HeartStart, onClick) {
-        Text(heartLine(day.heart), color = TextPrimary, style = MaterialTheme.typography.bodyLarge)
-        if (day.heart.spo2Dip) {
-            AccentChip("SpO2 below 88%", HeartStart)
-        }
-    }
-}
-
-@Composable
-private fun BodyCard(week: List<VitalsDay>, onClick: () -> Unit) {
-    val day = week.last()
-    SectionCard("Body", BodyStart, onClick) {
-        Text(formatKg(day.body.weightKg), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text("${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle", color = Muted)
-        AreaChart(week.map { (it.body.weightKg ?: 0.0).toFloat() }, weekLabels(week), BodyStart, BodyEnd, valueText = { formatKg(it.toDouble()) })
-    }
-}
-
-@Composable
-private fun FoodCard(day: VitalsDay, week: List<VitalsDay>, onClick: () -> Unit) {
-    SectionCard("Food", FoodStart, onClick) {
-        if (!day.food.logged) {
-            EmptyLine("No food logged on this day.")
-        } else {
-            Text(formatKcal(day.food.kcal), style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-            Text("Protein ${formatGrams(day.food.proteinG)} · target 120–165 g", color = Muted)
-            val protein = ((day.food.proteinG ?: 0.0) / PROTEIN_MAX_G).toFloat().coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)).background(SurfaceHigh)) {
-                Box(Modifier.fillMaxWidth(protein).height(8.dp).background(Brush.horizontalGradient(listOf(FoodStart, FoodEnd))))
-            }
-            Text("${formatGrams(day.food.carbsG)} carbs · ${formatGrams(day.food.fatG)} fat", color = Muted, style = MaterialTheme.typography.bodySmall)
-            day.food.meals.take(3).forEach { MealRow(it) }
-        }
-        GradientBars(week.map { (it.food.kcal ?: 0).toFloat() }, weekLabels(week), FoodStart, FoodEnd, valueText = { "${it.roundToInt()} kcal" })
-    }
-}
-
-@Composable
-private fun SectionCard(title: String, accent: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
-    AppCard(onClick = onClick, accent = accent, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(8.dp).background(accent, CircleShape))
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        }
-        content()
-    }
-}
-
-@Composable
 private fun Stages(sleep: SleepView) {
     val parts = listOf(
-        sleep.deepMin to Color(0xFF7C6CFF),
-        sleep.lightMin to SleepEnd,
-        sleep.remMin to BodyStart,
-        sleep.awakeMin to FoodStart,
+        Triple("Deep", sleep.deepMin, Color(0xFF7C6CFF)),
+        Triple("Light", sleep.lightMin, SleepEnd),
+        Triple("REM", sleep.remMin, BodyStart),
+        Triple("Awake", sleep.awakeMin, FoodStart),
     )
-    val total = parts.sumOf { it.first }.takeIf { it > 0.0 } ?: return
+    val total = parts.sumOf { it.second }.takeIf { it > 0.0 } ?: return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().height(12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            parts.forEach { (minutes, color) ->
+            parts.forEach { (_, minutes, color) ->
                 if (minutes > 0) {
                     Box(Modifier.weight((minutes / total).toFloat()).height(12.dp).background(color, RoundedCornerShape(6.dp)))
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Deep" to Color(0xFF7C6CFF), "Light" to SleepEnd, "REM" to BodyStart, "Awake" to FoodStart).forEach { (name, color) ->
+            parts.forEach { (name, _, color) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(6.dp).background(color, CircleShape))
                     Text(name, color = TextTertiary, style = MaterialTheme.typography.labelSmall)
@@ -438,11 +349,12 @@ private fun ChartCard(
     }
 }
 
-private fun weekLabels(days: List<VitalsDay>): List<String> {
-    val names = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    return if (days.size > 10) days.map { if (it.date.day == 1 || it.date.dayOfWeek.isoDayNumber == 1) names[it.date.dayOfWeek.isoDayNumber - 1] else "" }
-    else days.map { names[it.date.dayOfWeek.isoDayNumber - 1] }
-}
+private fun weekLabels(days: List<VitalsDay>): List<String> =
+    if (days.size > 10) days.map { if (it.date.day == 1 || it.date.dayOfWeek.isoDayNumber == 1) shortWeekday(it.date) else "" }
+    else days.map { shortWeekday(it.date) }
+
+/** "Mon". */
+private fun shortWeekday(date: LocalDate): String = weekdayName(date).take(3)
 
 @Composable
 private fun Headline(value: String, caption: String) {

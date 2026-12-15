@@ -2,13 +2,13 @@ package com.myself.app.vitals
 
 import com.myself.app.platform.formatFixed
 import com.myself.app.platform.minusDays
+import com.myself.app.platform.pad2
 import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 const val SLEEP_TARGET_HOURS = 7.0
 const val STEP_TARGET = 9_000
 const val PROTEIN_MIN_G = 120.0
-const val PROTEIN_MAX_G = 165.0
 const val BED_TARGET_MINUTES = 23 * 60 + 30
 const val SPO2_DIP = 88.0
 
@@ -96,7 +96,7 @@ fun mealLabel(raw: String?): String = when (raw?.trim()?.lowercase()) {
 fun formatHours(hours: Double?): String {
     if (hours == null) return "—"
     val minutes = (hours * 60).roundToInt().coerceAtLeast(0)
-    return "${minutes / 60}h${(minutes % 60).toString().padStart(2, '0')}"
+    return "${minutes / 60}h${pad2(minutes % 60)}"
 }
 
 fun formatSteps(steps: Long?): String = steps?.let { grouped(it) } ?: "—"
@@ -105,13 +105,13 @@ fun formatGrams(value: Double?): String = value?.let { "${it.roundToInt()} g" } 
 
 fun formatKcal(value: Int?): String = value?.let { "${grouped(it.toLong())} kcal" } ?: "—"
 
-fun formatKm(value: Double?): String = value?.let { "${oneDecimal(it)} km" } ?: "—"
+fun formatKm(value: Double?): String = value?.let { "${formatFixed(it, 1)} km" } ?: "—"
 
 fun formatBpm(value: Int?): String = value?.let { "$it bpm" } ?: "—"
 
-fun formatKg(value: Double?): String = value?.let { "${oneDecimal(it)} kg" } ?: "—"
+fun formatKg(value: Double?): String = value?.let { "${formatFixed(it, 1)} kg" } ?: "—"
 
-fun formatPercent(value: Double?): String = value?.let { "${oneDecimal(it)}%" } ?: "—"
+fun formatPercent(value: Double?): String = value?.let { "${formatFixed(it, 1)}%" } ?: "—"
 
 fun bedtimeNote(bedtime: String?): String {
     val minutes = clockMinutes(bedtime) ?: return "No bedtime"
@@ -142,5 +142,3 @@ fun windowEnding(days: List<VitalsDay>, end: LocalDate, count: Int): List<Vitals
 
 private fun grouped(value: Long): String =
     value.toString().reversed().chunked(3).joinToString(",").reversed()
-
-private fun oneDecimal(value: Double): String = formatFixed(value, 1)

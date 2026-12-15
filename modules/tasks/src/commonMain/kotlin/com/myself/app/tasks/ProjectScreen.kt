@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,7 +57,6 @@ import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.Hairline
-import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.SegmentedTabs
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceLow
@@ -232,15 +230,10 @@ internal fun ProjectPage(state: TasksUi, project: Project?, today: LocalDate, on
         )
     }
     droppingTask?.let { task ->
-        DeleteDialog(
-            title = "Delete this task?",
-            body = "${task.name.ifBlank { "The task" }} is removed from this phone.",
-            onDismiss = { droppingTask = null },
-            onConfirm = {
-                droppingTask = null
-                on.delete(task.id)
-            },
-        )
+        DeleteTaskDialog(task, onDismiss = { droppingTask = null }) {
+            droppingTask = null
+            on.delete(task.id)
+        }
     }
     if (deleting) {
         val count = state.tasks.count { it.projectId == project.id }
@@ -290,21 +283,10 @@ private fun ProjectList(
             }
         }
         item(key = "new-section") {
-            OutlinedButton(
-                onClick = asks.newSection,
-                modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("new-section"),
-            ) {
-                Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("New section")
-            }
+            NewSectionButton(asks.newSection, Modifier.padding(top = 16.dp).fillMaxWidth())
         }
         if (done > 0) {
-            item(key = "done") {
-                TextButton(onClick = { on.showDone(!state.showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-                    Text(if (state.showDone) "Hide completed" else "Show completed ($done)", color = Lilac)
-                }
-            }
+            item(key = "done") { ShowDoneButton(state.showDone, done, on) }
         }
         if (sections.any { it.tasks.isNotEmpty() }) {
             item(key = "tip") {
@@ -459,14 +441,17 @@ private fun ProjectBoard(
                 }
             }
         }
-        OutlinedButton(
-            onClick = asks.newSection,
-            modifier = Modifier.width(200.dp).heightIn(min = 48.dp).testTag("new-section"),
-        ) {
-            Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("New section")
-        }
+        NewSectionButton(asks.newSection, Modifier.width(200.dp))
+    }
+}
+
+/** "New section", after the last section of the list or the board. */
+@Composable
+private fun NewSectionButton(onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag("new-section")) {
+        Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text("New section")
     }
 }
 

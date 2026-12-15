@@ -90,7 +90,10 @@ fun repeatLabel(key: String?): String = REPEATS.firstOrNull { it.first == key }?
 
 fun priorityLabel(key: String?): String? = PRIORITIES.firstOrNull { it.first == key }?.second
 
-fun Task.dueDate(): LocalDate? = due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+/** A day as the file keeps it (ISO, `2026-11-20`); null when there is none or it doesn't read. */
+internal fun isoDay(text: String?): LocalDate? = text?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+fun Task.dueDate(): LocalDate? = isoDay(due)
 
 // ---------------------------------------------------------------- Due days
 
@@ -157,9 +160,10 @@ data class TaskGroup(val bucket: Bucket, val tasks: List<Task>)
  * so the tick can be seen (and undone). [showDone] adds "Completed", latest first.
  */
 fun myTasks(tasks: List<Task>, today: LocalDate, showDone: Boolean = false, keep: Set<String> = emptySet()): List<TaskGroup> {
-    val shown = tasks.filter { !it.done || it.id in keep }
-    val groups = shown.groupBy { bucketOf(it.dueDate(), today) }
-        .mapValues { (_, list) -> list.sortedBy { it.dueDate() ?: LocalDate(9999, 12, 31) } }
+    // Each due day read once, not again for every comparison of the sort.
+    val shown = tasks.filter { !it.done || it.id in keep }.map { it to it.dueDate() }
+    val groups = shown.groupBy { (_, due) -> bucketOf(due, today) }
+        .mapValues { (_, list) -> list.sortedBy { (_, due) -> due ?: LocalDate(9999, 12, 31) }.map { (task, _) -> task } }
     val open = listOf(Bucket.TODAY, Bucket.WEEK, Bucket.LATER, Bucket.NO_DATE)
         .mapNotNull { bucket -> groups[bucket]?.let { TaskGroup(bucket, it) } }
     if (!showDone) return open

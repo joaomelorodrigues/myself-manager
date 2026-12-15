@@ -1,11 +1,7 @@
 package com.myself.app.tasks
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,16 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,35 +30,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.myself.app.platform.plusDays
 import com.myself.app.resources.Res
-import com.myself.app.resources.ic_add
-import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_event
 import com.myself.app.resources.ic_layers
 import com.myself.app.ui.theme.AppMenu
@@ -74,23 +56,19 @@ import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.ChipShape
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DateDialog
+import com.myself.app.ui.theme.DeleteDialog
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.GlowButton
-import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
-import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TaskStart
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.TextTertiary
-import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import com.myself.app.ui.theme.swatchColor
 import com.myself.app.ui.theme.CheckCircle
@@ -228,7 +206,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
     var picking by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
-    val due = draft.due?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val due = isoDay(draft.due)
     val project = projects.firstOrNull { it.id == draft.projectId }
     val section = project?.sections?.firstOrNull { it.id == draft.sectionId }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -304,15 +282,8 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                             modifier = Modifier.testTag("quick-add-project"),
                         )
                         AppMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, offset = DpOffset(0.dp, 4.dp)) {
-                            AppMenuItem("No project", onClick = {
-                                projectMenu = false
-                                on.editAdd(draft.copy(name = name, projectId = null))
-                            })
-                            projects.forEach { option ->
-                                AppMenuItem(option.name, onClick = {
-                                    projectMenu = false
-                                    on.editAdd(draft.copy(name = name, projectId = option.id))
-                                })
+                            MenuChoices("No project", projects.map { it.id to it.name }, close = { projectMenu = false }) {
+                                on.editAdd(draft.copy(name = name, projectId = it))
                             }
                         }
                     }
@@ -368,7 +339,36 @@ internal fun NameDialog(
     }
 }
 
+/** The choices of a menu: [none] first, then each of [options] (key to label). A tap closes the menu and picks the key, null for [none]. */
 @Composable
-internal fun Gap(height: Dp) {
-    Spacer(Modifier.height(height))
+internal fun MenuChoices(none: String, options: List<Pair<String, String>>, close: () -> Unit, pick: (String?) -> Unit) {
+    AppMenuItem(none, onClick = {
+        close()
+        pick(null)
+    })
+    options.forEach { (key, label) ->
+        AppMenuItem(label, onClick = {
+            close()
+            pick(key)
+        })
+    }
+}
+
+/** "Delete this task?", with its name. */
+@Composable
+internal fun DeleteTaskDialog(task: Task, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    DeleteDialog(
+        title = "Delete this task?",
+        body = "${task.name.ifBlank { "The task" }} is removed from this phone.",
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    )
+}
+
+/** Under a list of tasks: shows the [count] completed ones, or hides them again. */
+@Composable
+internal fun ShowDoneButton(showDone: Boolean, count: Int, on: TasksActions) {
+    TextButton(onClick = { on.showDone(!showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
+        Text(if (showDone) "Hide completed" else "Show completed ($count)", color = Lilac)
+    }
 }

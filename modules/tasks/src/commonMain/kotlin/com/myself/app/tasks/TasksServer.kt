@@ -56,25 +56,20 @@ internal fun TasksFile.taking(changes: Map<EntryKey, JsonElement?>): TasksFile {
     val tasks = tasks.toMutableList()
     for ((key, value) in changes) {
         when (key.collection) {
-            ENTRY_PROJECT -> {
-                val at = projects.indexOfFirst { it.id == key.id }
-                val project = value?.let { runCatching { entryJson.decodeFromJsonElement<Project>(it) }.getOrNull()?.takeIf { it.id == key.id } ?: continue }
-                when {
-                    project == null -> if (at >= 0) projects.removeAt(at)
-                    at >= 0 -> projects[at] = project
-                    else -> projects += project
-                }
-            }
-            ENTRY_TASK -> {
-                val at = tasks.indexOfFirst { it.id == key.id }
-                val task = value?.let { runCatching { entryJson.decodeFromJsonElement<Task>(it) }.getOrNull()?.takeIf { it.id == key.id } ?: continue }
-                when {
-                    task == null -> if (at >= 0) tasks.removeAt(at)
-                    at >= 0 -> tasks[at] = task
-                    else -> tasks += task
-                }
-            }
+            ENTRY_PROJECT -> projects.take(key.id, value, { it.id }) { entryJson.decodeFromJsonElement<Project>(it) }
+            ENTRY_TASK -> tasks.take(key.id, value, { it.id }) { entryJson.decodeFromJsonElement<Task>(it) }
         }
     }
     return TasksFile(projects, tasks).inPlaceOrder().ranked()
+}
+
+/** [value] for [id] kept in this list: in its place, after the others when new, out when null. One it can't read is left out. */
+private fun <T> MutableList<T>.take(id: String, value: JsonElement?, idOf: (T) -> String, decode: (JsonElement) -> T) {
+    val at = indexOfFirst { idOf(it) == id }
+    if (value == null) {
+        if (at >= 0) removeAt(at)
+        return
+    }
+    val one = runCatching { decode(value) }.getOrNull()?.takeIf { idOf(it) == id } ?: return
+    if (at >= 0) this[at] = one else add(one)
 }

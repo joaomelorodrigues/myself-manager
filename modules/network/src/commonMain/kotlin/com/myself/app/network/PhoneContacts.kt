@@ -56,7 +56,9 @@ fun whatsAppNumber(phone: String, defaultCountry: String = "351"): String? {
 /** The last 9 digits identify a number whether or not it was saved with +351 / 00351. */
 private fun phoneKey(raw: String): String = phoneDigits(raw).takeLast(9)
 
-private fun nameKey(raw: String): String = stripAccents(raw.trim().lowercase()).replace(Regex("\\s+"), " ")
+private fun nameKey(raw: String): String = stripAccents(raw.trim().lowercase()).replace(SPACES, " ")
+
+private val SPACES = Regex("\\s+")
 
 /** True when this contact is already in Network: same name, or a shared phone number or email. */
 fun alreadyInNetwork(contact: PhoneContact, people: List<Person>): Boolean {

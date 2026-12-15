@@ -66,6 +66,7 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
     val manual = WorkoutStore(context.filesPath).list()
         .mapNotNull { session -> session.hrvMs?.let { session.date to it } }
         .toMap()
+    // Only days worth keeping go in: a day missing here is read from the next place.
     val health = mutableMapOf<LocalDate, HealthDayDocument>()
     for (date in dates) {
         val healthText = cache.read(healthFileName(date)) ?: queue.existingFile(date)?.readText()
@@ -76,7 +77,7 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
     val gateway = HealthServer.gateway(context)
     if (gateway.isAvailable()) {
         for (date in dates) {
-            if (health[date]?.worthKeeping() == true) continue
+            if (date in health) continue
             val document = runCatching { gateway.readDay(date) }.getOrNull() ?: continue
             if (!document.worthKeeping()) continue
             health[date] = document
@@ -85,7 +86,7 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
     }
     val food = { date: LocalDate -> cache.read(foodFileName(date))?.let(::parseFoodLog)?.takeIf { it.logged } }
     var note: String? = null
-    val healthMissing = dates.filter { health[it]?.worthKeeping() != true }
+    val healthMissing = dates.filter { it !in health }
     if (healthMissing.isNotEmpty() || dates.any { food(it) == null }) {
         note = try {
             val fetched = fromServer(context, healthMissing, cache)

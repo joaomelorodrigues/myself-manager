@@ -74,7 +74,9 @@ fun ContactImportScreen(
     LaunchedEffect(Unit) {
         if (PhoneContacts.hasAccess(context)) onAccess(true) else ask()
     }
-    val shown = remember(state, people) { shownContacts(state) }
+    val shown = remember(state.contacts, state.query, state.whatsOnly) { shownContacts(state) }
+    // Who is in Network already: once per address book and people, not on every tick.
+    val known = remember(state.contacts, people) { state.contacts.filter { alreadyInNetwork(it, people) }.mapTo(HashSet()) { it.id } }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Import contacts", color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
@@ -123,13 +125,13 @@ fun ContactImportScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (shown.size == 1) "1 contact" else "${shown.size} contacts", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onToggleAll(shown) }) {
-                        val open = shown.filterNot { alreadyInNetwork(it, people) }
+                        val open = shown.filterNot { it.id in known }
                         Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "None" else "All", color = Violet)
                     }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(shown, key = { it.id }) { contact ->
-                        val inNetwork = alreadyInNetwork(contact, people)
+                        val inNetwork = contact.id in known
                         val checked = contact.id in state.selected
                         Row(
                             Modifier

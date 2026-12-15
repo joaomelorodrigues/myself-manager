@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.ui.theme.FoodEnd
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextPrimary
-import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.ui.theme.Violet
 import kotlin.math.PI
 import kotlin.math.cos
@@ -64,6 +63,8 @@ fun groupKey(person: Person): String = when {
 fun layoutNetwork(people: List<Person>): NetworkLayout {
     val nodes = mutableListOf(MapNode(null, "Me", "", NODE_ME, 0f, 0f, Primary))
     val links = mutableListOf<MapLink>()
+    // Each person's node, with the person and their group, for the links across groups.
+    val placed = mutableListOf<Triple<Int, Person, String>>()
     val groups = people.groupBy(::groupKey).entries.sortedBy { it.key.lowercase() }
     groups.forEachIndexed { groupIndex, (key, members) ->
         val color = clusterColors[groupIndex % clusterColors.size]
@@ -84,20 +85,19 @@ fun layoutNetwork(people: List<Person>): NetworkLayout {
                 (sin(at) * 0.78f).toFloat(),
                 color,
             )
+            placed += Triple(nodes.lastIndex, person, key)
             links += MapLink(0, nodes.lastIndex, true)
         }
         for (index in firstPerson until nodes.lastIndex) links += MapLink(index, index + 1, true)
     }
-    val peopleNodes = nodes.mapIndexedNotNull { index, node -> if (node.kind == NODE_PERSON) index to node.id else null }
-    for (left in peopleNodes.indices) {
-        for (right in left + 1 until peopleNodes.size) {
-            val a = people.first { it.id == peopleNodes[left].second }
-            val b = people.first { it.id == peopleNodes[right].second }
-            val sameGroup = groupKey(a) == groupKey(b)
+    for (left in placed.indices) {
+        for (right in left + 1 until placed.size) {
+            val (from, a, groupA) = placed[left]
+            val (to, b, groupB) = placed[right]
             val sharedTag = a.tags.intersect(b.tags.toSet()).isNotEmpty()
             val sameRole = a.role.isNotBlank() && a.role.equals(b.role, ignoreCase = true)
-            if (!sameGroup && (sharedTag || sameRole)) {
-                links += MapLink(peopleNodes[left].first, peopleNodes[right].first, false)
+            if (groupA != groupB && (sharedTag || sameRole)) {
+                links += MapLink(from, to, false)
             }
         }
     }
