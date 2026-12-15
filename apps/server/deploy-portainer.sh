@@ -17,7 +17,7 @@
 #
 # The Portainer token comes from $PORTAINER_TOKEN or ~/.portainer-token. apps/server/.env.production
 # (not in git) has PORTAINER_URL and every variable of apps/server/env.example. The VPN must be on, and jq installed.
-# The folders EXPORT_DIR and BACKUP_DIR must exist on the NAS, writable by APP_UID; DATA_DIR is made by Docker.
+# Docker makes DATA_DIR, with everything the stack keeps (the backups too): no folder to make first.
 
 set -euo pipefail
 
@@ -31,7 +31,7 @@ ENV_FILE="$SERVER_DIR/.env.production"
 set -a; source "$ENV_FILE"; set +a
 
 : "${PORTAINER_URL:?Set PORTAINER_URL in apps/server/.env.production}"
-for name in PUBLIC_URL AUTH_URL API_PORT AUTH_PORT DATA_DIR EXPORT_DIR BACKUP_DIR APP_UID APP_GID \
+for name in PUBLIC_URL AUTH_URL API_PORT AUTH_PORT DATA_DIR APP_UID APP_GID \
             POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD \
             MINIO_ROOT_USER MINIO_ROOT_PASSWORD; do
   [[ -n "${!name:-}" ]] || { echo "Set ${name} in apps/server/.env.production" >&2; exit 1; }
@@ -39,9 +39,7 @@ done
 for name in POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD MINIO_ROOT_PASSWORD; do
   [[ "${!name}" != "change-me" && "${!name}" =~ ^[A-Za-z0-9]{16,}$ ]] || { echo "${name} must be 16 or more letters and digits" >&2; exit 1; }
 done
-for dir in DATA_DIR EXPORT_DIR BACKUP_DIR; do
-  [[ "${!dir}" == /* && "${!dir}" != */homes/* ]] || { echo "${dir} must be an absolute path on the NAS, outside /homes" >&2; exit 1; }
-done
+[[ "$DATA_DIR" == /* && "$DATA_DIR" != */homes/* ]] || { echo "DATA_DIR must be an absolute path on the NAS, outside /homes" >&2; exit 1; }
 # Keycloak answers only on HTTPS, with the stack's own certificate (the certs service).
 [[ "$AUTH_URL" == https://* ]] || { echo "AUTH_URL must be https:// (Keycloak serves HTTPS with the stack's own certificate): see \"Keycloak on HTTPS\" in apps/server/README.md" >&2; exit 1; }
 
@@ -115,7 +113,7 @@ build keycloak myself-keycloak:latest
 # The stack's variables (interpolated into docker-compose.yml by Portainer).
 STACK_ENV="$(jq -n \
   --arg PUBLIC_URL "$PUBLIC_URL" --arg AUTH_URL "$AUTH_URL" --arg API_PORT "$API_PORT" --arg AUTH_PORT "$AUTH_PORT" \
-  --arg DATA_DIR "$DATA_DIR" --arg EXPORT_DIR "$EXPORT_DIR" --arg BACKUP_DIR "$BACKUP_DIR" --arg CERT_NAMES "${CERT_NAMES:-}" \
+  --arg DATA_DIR "$DATA_DIR" --arg CERT_NAMES "${CERT_NAMES:-}" \
   --arg APP_UID "$APP_UID" --arg APP_GID "$APP_GID" \
   --arg POSTGRES_PASSWORD "$POSTGRES_PASSWORD" --arg MYSELF_DB_PASSWORD "$MYSELF_DB_PASSWORD" --arg KEYCLOAK_DB_PASSWORD "$KEYCLOAK_DB_PASSWORD" \
   --arg KEYCLOAK_ADMIN "$KEYCLOAK_ADMIN" --arg KEYCLOAK_ADMIN_PASSWORD "$KEYCLOAK_ADMIN_PASSWORD" \
@@ -172,7 +170,7 @@ deploy_stack
 # docker compose only recreates a container when its image tag changed: recreate those that
 # still run an older build of the same tag.
 stale=0
-for pair in api:myself-server:latest keycloak:myself-keycloak:latest db:myself-db:latest backup:myself-db:latest; do
+for pair in api:myself-server:latest keycloak:myself-keycloak:latest db:myself-db:latest backup:myself-db:latest certs:myself-db:latest; do
   service="${pair%%:*}"; image="${pair#*:}"
   id="$(container "$service")"
   if [[ -n "$id" && "$(api "${DOCKER}/containers/${id}/json" | jq -r '.Image')" != "$(image_of "$image")" ]]; then

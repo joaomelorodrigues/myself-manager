@@ -1,5 +1,6 @@
 # The Myself Server: the api, Keycloak (sign-in, on HTTPS with the stack's own certificate),
-# PostgreSQL and MinIO (the files, over S3), with a daily dump.
+# PostgreSQL and MinIO (the files, over S3), with a daily dump. Everything it keeps is in DATA_DIR:
+# the databases, the files, the certificates and the backups (DATA_DIR/backups).
 # The same file runs on the Mac (Docker Desktop) and on the NAS (stack "myself-server" in Portainer).
 #
 #   On the Mac:  see apps/server/README.md (build the four images, copy env.example to .env)
@@ -32,7 +33,7 @@ services:
       retries: 10
 
   # The files (photos, PDFs), over S3. MinIO as Pigsty maintains it: MinIO's own images are gone.
-  # Only the api reaches it, inside the stack; the api copies its files to BACKUP_DIR every night.
+  # Only the api reaches it, inside the stack; the api copies its files to DATA_DIR/backups every night.
   minio:
     image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z
     restart: unless-stopped
@@ -66,6 +67,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # DATA_DIR/backups belongs to APP_UID, who the api and the dumps run as: Docker makes it as root.
+  folders:
+    image: myself-db:latest
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c", "chown ${APP_UID:-1000}:${APP_GID:-1000} /backups && chmod 750 /backups"]
+    volumes:
+      - ${DATA_DIR:?}/backups:/backups
 
   keycloak:
     image: myself-keycloak:latest
@@ -114,6 +123,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      folders:
+        condition: service_completed_successfully
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?}
       OIDC_ISSUER: ${AUTH_URL:?}/realms/myself
@@ -125,16 +136,14 @@ services:
       S3_BUCKET: myself-media
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:?}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
-      EXPORT_DIR: /export
-      # The files' copy beside the dumps (BACKUP_DIR/media), kept as long as they are.
+      # The files' copy beside the dumps (DATA_DIR/backups/media), kept as long as they are.
       BACKUP_DIR: /backups
       KEEP_DAYS: ${KEEP_DAYS:-14}
       # Served at /ca.crt, for phones and computers to trust Keycloak's certificate.
       CA_CERT: /certs/ca.crt
       TZ: ${TZ:-Europe/Lisbon}
     volumes:
-      - ${EXPORT_DIR:?}:/export
-      - ${BACKUP_DIR:?}:/backups
+      - ${DATA_DIR:?}/backups:/backups
       - ${DATA_DIR:?}/certs/public:/certs:ro
     mem_limit: 512m
     ports:
@@ -147,6 +156,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      folders:
+        condition: service_completed_successfully
     entrypoint: ["/bin/sh", "/usr/local/bin/myself-backup.sh"]
     environment:
       PGHOST: db
@@ -155,4 +166,4 @@ services:
       TZ: ${TZ:-Europe/Lisbon}
       KEEP_DAYS: ${KEEP_DAYS:-14}
     volumes:
-      - ${BACKUP_DIR:?}:/backups
+      - ${DATA_DIR:?}/backups:/backups

@@ -4,12 +4,13 @@ The server that keeps every module's data and lets people share it. Phones reach
 
 | Service | What |
 | --- | --- |
-| `api` | The Myself Server (Kotlin, Ktor): spaces, people and roles, invites, entries, files, the daily JSON copy |
+| `api` | The Myself Server (Kotlin, Ktor): spaces, people and roles, invites, entries, files |
 | `keycloak` | Sign-in (OpenID Connect): accounts, passwords, 2-step verification. The realm `myself` comes from `keycloak/myself-realm.json` |
 | `db` | PostgreSQL 18: the api's database and Keycloak's, each with its own user |
 | `minio` | The files (photos, PDFs), over S3: MinIO, from Pigsty's maintained fork (`pgsty/silo`), because MinIO's own images are gone. Only the api reaches it |
-| `backup` | Once a day, a dump of both databases to `BACKUP_DIR`, kept for `KEEP_DAYS` |
+| `backup` | Once a day, a dump of both databases to `DATA_DIR/backups`, kept for `KEEP_DAYS` |
 | `certs` | Keycloak's certificate, from a CA of the stack's own ([Keycloak on HTTPS](#keycloak-on-https)) |
+| `folders` | Gives `DATA_DIR/backups` to `APP_UID`, who the api and `backup` run as, then stops |
 
 ## How it works
 
@@ -41,10 +42,10 @@ The server that keeps every module's data and lets people share it. Phones reach
 - **Files.**
   - Photos and PDFs (`POST /spaces/<id>/media`, at most 25 MB) are kept in MinIO's bucket `myself-media`, at `<module>/<space>/<sha256>`. The api makes the bucket the first time.
   - The people of the space read them with `GET /media/<id>`.
-  - Every night the api copies the new files to `BACKUP_DIR/media`, beside the dumps ([Backups](#backups)).
+  - Every night the api copies the new files to `DATA_DIR/backups/media`, beside the dumps ([Backups](#backups)).
   - Any S3 can take MinIO's place: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_REGION` if it needs one.
-- **The daily copy.**
-  - At 03:30 (`EXPORT_AT`, in `TZ`), every space is written to `EXPORT_DIR/<module>/<file>.json`, with its people and its entries.
+- **The daily copy** (off in the stack).
+  - With `EXPORT_DIR` set, every space is written at 03:30 (`EXPORT_AT`, in `TZ`) to `EXPORT_DIR/<module>/<file>.json`, with its people and its entries. To turn it on, give the api a folder and `EXPORT_DIR` in `docker-compose.yml`.
   - The copy is only for reading. Changes go through the app (or the MCP).
 - **Sign-in.**
   - The app signs in through the phone's browser: the `myself-app` client, authorization code with PKCE, back to `myself://auth/callback`.
@@ -118,12 +119,11 @@ Portainer runs the stack `myself-server`, and `apps/server/deploy-portainer.sh` 
 | `PUBLIC_URL` | The NAS's address as phones on the VPN see it, with `API_PORT`. Example: `http://10.8.0.1:4010`. |
 | `AUTH_URL` | Keycloak on HTTPS, at the same address, with `AUTH_PORT`. Example: `https://10.8.0.1:4011`. The tokens' issuer is built from it, so changing it later signs every phone out. |
 | `CERT_NAMES` | Optional: more addresses Keycloak's certificate is for, space-separated (for example the NAS on the home LAN). Only private addresses. |
-| `DATA_DIR` | Outside the shared folders. Example: `/volume1/docker/myself-server`. |
-| `EXPORT_DIR`, `BACKUP_DIR` | With the Myself files. Example: `/volume1/joao-personal/Myself/Export` and `…/Backups`. Never `/homes`. |
-| `APP_UID`, `APP_GID` | A user who may write those two folders. |
+| `DATA_DIR` | Everything the stack keeps, the backups included. Outside the shared folders, never `/homes`. Example: `/volume1/docker/myself-server`. |
+| `APP_UID`, `APP_GID` | The user the api and the backups run as. Any user will do: the stack makes `DATA_DIR/backups` theirs. |
 | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | MinIO's user, which the api uses too. The password is letters and digits, 16 or more. |
 
-`EXPORT_DIR` and `BACKUP_DIR` must exist before the first deploy. Docker makes `DATA_DIR`. Then:
+Docker makes `DATA_DIR` and everything in it, so there is no folder to make first. Then:
 
 ```bash
 CHECK_ONLY=1 apps/server/deploy-portainer.sh   # checks the token, Portainer, the ports and the settings; changes nothing
@@ -164,7 +164,7 @@ It should print `https://10.8.0.1:4011/realms/myself`.
 
 ## Backups
 
-`BACKUP_DIR` has everything needed to start again:
+`DATA_DIR/backups` has everything needed to start again:
 
 - **`myself-<day>.sql.gz`**, once a day after 04:00: both databases, kept for `KEEP_DAYS`.
 - **`media/<module>/<space>/<sha256>`**: every file in MinIO, copied at 03:30 (`EXPORT_AT`) when it is new. A file MinIO no longer has stays here for `KEEP_DAYS` more, as long as the dumps that know it.
@@ -175,9 +175,9 @@ To restore into an empty database:
 gunzip -c myself-<day>.sql.gz | docker exec -i <db container> psql -U postgres -d postgres
 ```
 
-Then restart the api. At start, it puts back into MinIO every file the database knows that MinIO lacks, from `BACKUP_DIR/media`. That covers a MinIO that lost its data.
+Then restart the api. At start, it puts back into MinIO every file the database knows that MinIO lacks, from `DATA_DIR/backups/media`. That covers a MinIO that lost its data.
 
-The daily copy of the spaces, in JSON, is in `EXPORT_DIR`.
+The backups sit beside the data. They cover a broken database, an update gone wrong or something deleted by mistake, but not losing `DATA_DIR` or the disk: for that, back up `DATA_DIR` somewhere else (on a Synology, Hyper Backup).
 
 ## Tests
 
