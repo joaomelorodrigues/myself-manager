@@ -92,8 +92,6 @@ class MindStore(root: Path) {
         after
     }
 
-    fun attempts(exercise: String): List<MindAttempt> = read().attempts.filter { it.exercise == exercise }
-
     private companion object {
         // One for every store: the page's and a sync's are different objects on the same file.
         val lock = SynchronizedObject()

@@ -3,11 +3,10 @@ package com.myself.app.mind
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -15,8 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.myself.app.ui.theme.Background
-import com.myself.app.ui.theme.BodyStart
+import androidx.compose.ui.graphics.drawscope.withTransform
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.LilacDeep
 import com.myself.app.ui.theme.Lime
@@ -46,17 +44,12 @@ fun breathLevel(seconds: Float): Float {
     return if (t < INHALE_SECONDS) easeInOutSine(t / INHALE_SECONDS) else 1f - easeInOutSine((t - INHALE_SECONDS) / EXHALE_SECONDS)
 }
 
-/** Breathing in or out at [seconds], how far into that phase (0–1), and whole seconds left in it. */
-data class BreathPhase(val inhale: Boolean, val progress: Float, val secondsLeft: Int)
+/** Breathing in or out at [seconds], and how far into that phase (0–1). */
+data class BreathPhase(val inhale: Boolean, val progress: Float)
 
 fun breathPhase(seconds: Float): BreathPhase {
     val t = ((seconds % BREATH_CYCLE_SECONDS) + BREATH_CYCLE_SECONDS) % BREATH_CYCLE_SECONDS
-    return if (t < INHALE_SECONDS) {
-        BreathPhase(true, t / INHALE_SECONDS, kotlin.math.ceil(INHALE_SECONDS - t).toInt().coerceAtLeast(1))
-    } else {
-        val into = t - INHALE_SECONDS
-        BreathPhase(false, into / EXHALE_SECONDS, kotlin.math.ceil(EXHALE_SECONDS - into).toInt().coerceAtLeast(1))
-    }
+    return if (t < INHALE_SECONDS) BreathPhase(true, t / INHALE_SECONDS) else BreathPhase(false, (t - INHALE_SECONDS) / EXHALE_SECONDS)
 }
 
 private class Particle(
@@ -86,19 +79,20 @@ private val particles: List<Particle> = Random(7).let { random ->
 
 /**
  * Continuous clock for the scene, in seconds. Uses the infinite-animation frame clock, so UI
- * tests (which pause infinite animations) are not kept busy by it.
+ * tests (which pause infinite animations) are not kept busy by it. A state, so only what reads it
+ * follows every frame.
  */
 @Composable
-fun rememberSceneSeconds(animate: Boolean): Float {
-    var seconds by remember { mutableFloatStateOf(0f) }
+fun rememberSceneSeconds(animate: Boolean): FloatState {
+    val seconds = remember { mutableFloatStateOf(0f) }
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
         var start = -1L
-        val offset = seconds
+        val offset = seconds.floatValue
         while (true) {
             withInfiniteAnimationFrameNanos { now ->
                 if (start < 0) start = now
-                seconds = offset + (now - start) / 1_000_000_000f
+                seconds.floatValue = offset + (now - start) / 1_000_000_000f
             }
         }
     }
@@ -167,6 +161,10 @@ private fun DrawScope.drawHalos(center: Offset, orb: Float, seconds: Float, leve
     }
 }
 
+/** A particle's glow, white or lime fading out, at unit size: scaled into place, so a frame makes no new gradients. */
+private val GlowWhite = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = Offset.Zero, radius = 1f)
+private val GlowLime = Brush.radialGradient(listOf(Lime, Color.Transparent), center = Offset.Zero, radius = 1f)
+
 private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, seconds: Float, level: Float, front: Boolean) {
     val focal = unit * 1.6f
     for (p in particles) {
@@ -185,13 +183,14 @@ private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, sec
         val twinkle = 0.55f + 0.45f * sin(seconds * 1.7f + p.twinkle)
         val alpha = (0.18f + 0.62f * depth) * twinkle
         val radius = unit * 0.0045f * p.size * scale * (0.9f + 0.3f * level)
-        val color = if (p.warm) Lime else Color.White
-        drawCircle(
-            Brush.radialGradient(listOf(color.copy(alpha = alpha * 0.55f), Color.Transparent), center = screen, radius = radius * 3.5f),
-            radius = radius * 3.5f,
-            center = screen,
-        )
-        drawCircle(color.copy(alpha = alpha), radius = radius, center = screen)
+        val glow = radius * 3.5f
+        withTransform({
+            translate(screen.x, screen.y)
+            scale(glow, glow, pivot = Offset.Zero)
+        }) {
+            drawCircle(if (p.warm) GlowLime else GlowWhite, radius = 1f, center = Offset.Zero, alpha = alpha * 0.55f)
+        }
+        drawCircle((if (p.warm) Lime else Color.White).copy(alpha = alpha), radius = radius, center = screen)
     }
 }
 

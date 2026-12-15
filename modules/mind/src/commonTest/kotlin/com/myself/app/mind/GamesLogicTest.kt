@@ -341,7 +341,7 @@ class GamesLogicTest {
             attempts = listOf(MindAttempt("game-tone", "2026-11-12T10:00:00Z", 431.0, "431 points · streak 3 · level 5 · 86%", 5)),
             games = mapOf("game-tone" to GameBest(431, 3, 5, 1)),
         )
-        val body = mindDayPayload(data, kotlinx.datetime.LocalDate(2026, 11, 12))
+        val body = data.dayEntry(kotlinx.datetime.LocalDate(2026, 11, 12))?.data.toString()
         assertEquals(
             "{\"date\":\"2026-11-12\",\"attempts\":[{\"exercise\":\"game-tone\",\"at\":\"2026-11-12T10:00:00Z\",\"score\":431.0,\"detail\":\"431 points · streak 3 · level 5 · 86%\",\"level\":5}]}",
             body,

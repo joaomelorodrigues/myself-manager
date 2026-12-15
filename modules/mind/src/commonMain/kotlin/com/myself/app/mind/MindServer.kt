@@ -43,7 +43,7 @@ val MindServer = RecordServer(
 
 /** [day]'s exercises in [data], to go up; nothing for a day without any. */
 suspend fun recordMindDay(context: PlatformContext, data: MindFile, day: LocalDate) {
-    val entry = mindDayEntry(MindDay(day.toString(), data.attempts.filter { attemptDay(it.at) == day.toString() }))
+    val entry = data.dayEntry(day)
     if (entry != null) MindServer.record(context, listOf(entry))
 }
 
@@ -53,9 +53,9 @@ internal data class MindDay(val date: String, val attempts: List<MindAttempt>)
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** The day's text as it went to the NAS, scores only. */
-fun mindDayPayload(data: MindFile, day: LocalDate): String =
-    json.encodeToString(MindDay.serializer(), MindDay(day.toString(), data.attempts.filter { attemptDay(it.at) == day.toString() }))
+/** [day]'s exercises as its entry, scores only; none for a day without any. */
+internal fun MindFile.dayEntry(day: LocalDate): EntryChange? =
+    mindDayEntry(MindDay(day.toString(), attempts.filter { attemptDay(it.at) == day.toString() }))
 
 private fun mindDayEntry(day: MindDay): EntryChange? =
     if (day.attempts.isEmpty() || runCatching { LocalDate.parse(day.date) }.isFailure) null

@@ -2,7 +2,6 @@ package com.myself.app.mind
 
 import kotlin.math.abs
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -36,11 +35,9 @@ class BreathSceneTest {
         val first = breathPhase(1f)
         assertTrue(first.inhale)
         near(0.25f, first.progress)
-        assertEquals(3, first.secondsLeft)
         val out = breathPhase(7f)
         assertFalse(out.inhale)
         near(0.5f, out.progress)
-        assertEquals(3, out.secondsLeft)
         assertTrue(breathPhase(10.2f).inhale)
     }
 }

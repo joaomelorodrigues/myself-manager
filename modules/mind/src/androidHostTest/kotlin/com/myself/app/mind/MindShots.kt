@@ -74,6 +74,12 @@ class MindShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myself.app.TestApp::class)
     fun settingsMind() = shot("settings-mind") { ModuleSettingsPage(MindModule, onClose = {}) }
 
+    private fun sampleAttempts(): List<MindAttempt> = listOf(
+        MindAttempt("schulte", "2026-11-09T10:00:00Z", 48.0, "48 s", 1),
+        MindAttempt("schulte", "2026-11-10T10:00:00Z", 41.0, "41 s", 1),
+        MindAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80%", 2),
+    )
+
     /** Sample data only (Alex, Sam, example.com). Images land in modules/mind/build/outputs/roborazzi. */
     private fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         rule.setContent {

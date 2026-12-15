@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -71,6 +70,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -108,7 +109,6 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_play
 import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.BodyStart
-import com.myself.app.ui.theme.CardShape
 import com.myself.app.ui.theme.ChipShape
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.FoodStart
@@ -144,9 +144,6 @@ import org.jetbrains.compose.resources.painterResource
 // ---------------------------------------------------------------------------------------------
 // Look and motion
 // ---------------------------------------------------------------------------------------------
-
-/** Overshoots a little and settles: cubic-bezier(.34, 1.56, .64, 1). */
-internal val SpringyEasing = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
 internal fun gameAccent(id: String): Color = when (id) {
     "game-tone" -> Lilac
@@ -695,7 +692,6 @@ internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifi
             }
         }
     }
-    val color = lerp(HeartStart, accent, (left.value / 0.3f).coerceIn(0f, 1f))
     Box(
         modifier
             .fillMaxWidth()
@@ -704,7 +700,18 @@ internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifi
             .background(SurfaceHigh)
             .semantics { contentDescription = "Time" },
     ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(left.value).clip(ChipShape).background(color))
+        // What is left is read while measuring and drawing, so the drain never recomposes the bar.
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .layout { measurable, constraints ->
+                    val width = (constraints.maxWidth * left.value).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
+                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+                }
+                .clip(ChipShape)
+                .drawBehind { drawRect(lerp(HeartStart, accent, (left.value / 0.3f).coerceIn(0f, 1f))) },
+        )
     }
 }
 
@@ -949,71 +956,32 @@ internal fun DrawScope.drawTilt(degrees: Float, color: Color, width: Float, half
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun GamesList(
-    games: Map<String, GameBest>,
-    sound: Boolean,
-    onSound: (Boolean) -> Unit,
-    onPlay: (String) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Short games with points and records. Play whenever you like.",
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
-            )
-            SoundButton(sound, onSound)
-        }
-        GAMES.forEach { game -> GameCard(game, games[game.id]) { onPlay(game.id) } }
-        val plays = games.values.sumOf { it.plays }
-        if (plays > 0) {
-            Text(
-                "${plural(plays, "game", "games")} played. Records are kept in the backup.",
-                color = TextTertiary,
-                style = MaterialTheme.typography.bodySmall,
-            )
+internal fun GameCard(game: Game, best: GameBest?, onClick: () -> Unit) {
+    val accent = gameAccent(game.id)
+    MindListCard(
+        accent = accent,
+        onClick = onClick,
+        modifier = Modifier.testTag(game.title),
+        icon = { GameEmblem(game.id, Modifier.size(48.dp), fg = accent, onAccent = false) },
+        action = {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
+                Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+            }
+        },
+    ) {
+        Text(game.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text(game.tagline, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (best != null && best.plays > 0) {
+            Text("Record ${formatPoints(best.points)} · streak ${best.streak}", color = accent, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
-@Composable
-internal fun GameCard(game: Game, best: GameBest?, onClick: () -> Unit) {
-    val accent = gameAccent(game.id)
-    Surface(
-        onClick = onClick,
-        shape = CardShape,
-        color = com.myself.app.ui.theme.Surface,
-        modifier = Modifier.fillMaxWidth().testTag(game.title),
-    ) {
-        Row(
-            Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                GameEmblem(game.id, Modifier.size(48.dp), fg = accent, onAccent = false)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(game.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(game.tagline, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (best != null && best.plays > 0) {
-                    Text(
-                        "Record ${formatPoints(best.points)} · streak ${best.streak}",
-                        color = accent,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-            Box(Modifier.size(40.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
-                Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
-            }
-        }
-    }
-}
+/** True colour's emblem: a ring through the hues. */
+private val EmblemHues = Brush.sweepGradient(List(7) { Color.hsv(it * 60f % 360f, 0.55f, 0.95f) })
+
+/** Dot rain's emblem: the dots already fallen. */
+private val EmblemDrops = listOf(0.22f to 0.7f, 0.5f to 0.78f, 0.78f to 0.66f, 0.36f to 0.48f, 0.66f to 0.42f)
 
 /** Small moving picture of each game, for the list and the intro card. */
 @Composable
@@ -1024,8 +992,7 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
         val s = size.minDimension
         when (id) {
             "game-tone" -> {
-                val hues = List(7) { Color.hsv(it * 60f % 360f, 0.55f, 0.95f) }
-                drawCircle(Brush.sweepGradient(hues), radius = s * 0.44f, style = Stroke(s * 0.11f))
+                drawCircle(EmblemHues, radius = s * 0.44f, style = Stroke(s * 0.11f))
                 drawCircle(Color.hsv(t * 360f % 360f, 0.5f, 0.95f), radius = s * 0.26f)
                 if (onAccent) drawCircle(fg, radius = s * 0.26f, style = Stroke(s * 0.03f))
             }
@@ -1041,8 +1008,7 @@ internal fun GameEmblem(id: String, modifier: Modifier, fg: Color, onAccent: Boo
                 }
             }
             "game-rain" -> {
-                val spots = listOf(0.22f to 0.7f, 0.5f to 0.78f, 0.78f to 0.66f, 0.36f to 0.48f, 0.66f to 0.42f)
-                spots.forEach { (x, y) -> drawCircle(fg, radius = s * 0.075f, center = Offset(x * s, y * s)) }
+                EmblemDrops.forEach { (x, y) -> drawCircle(fg, radius = s * 0.075f, center = Offset(x * s, y * s)) }
                 val fall = (t * 1.25f).coerceAtMost(1f)
                 drawCircle(
                     fg.copy(alpha = 1f - (t - 0.8f).coerceAtLeast(0f) * 5f),

@@ -81,6 +81,13 @@ class MindScoringTest {
     }
 
     @Test
+    fun timersShowMinutesAndTwoDigitSeconds() {
+        assertEquals("3:00", minutesSeconds(180))
+        assertEquals("0:05", minutesSeconds(5))
+        assertEquals("10:00", minutesSeconds(600))
+    }
+
+    @Test
     fun nBackScoresTheLevelPlayedNotTheNextOne() {
         assertEquals(2, nBackScore(2, 90))
         assertEquals(2, nBackScore(2, 70))

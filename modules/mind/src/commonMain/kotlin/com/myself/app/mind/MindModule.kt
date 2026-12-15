@@ -7,7 +7,6 @@ import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.nasProblem
-import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath

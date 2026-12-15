@@ -2,6 +2,7 @@ package com.myself.app.mind
 
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.formatFixed
+import com.myself.app.platform.pad2
 import com.myself.app.platform.stripAccents
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +79,7 @@ fun corsiSequence(span: Int, random: Random): List<Int> {
 
 fun schulteHit(value: Int, next: Int): Boolean = value == next
 
-fun sameCells(a: List<Pair<Int, Int>>, b: List<Pair<Int, Int>>): Boolean = a.map { it.first to it.second }.toSet() == b.toSet()
+fun sameCells(a: List<Pair<Int, Int>>, b: List<Pair<Int, Int>>): Boolean = a.toSet() == b.toSet()
 
 fun mirrorIsRotation(shape: List<Pair<Int, Int>>): Boolean {
     val mirrored = mirrorOf(shape)
@@ -108,10 +109,6 @@ fun probeColors(base: List<Int>, probe: Int, changed: Boolean, replacement: Int)
 }
 
 fun motTargetsMatch(picked: Set<Int>, targets: Set<Int>): Boolean = picked == targets
-
-fun greatestName(chain: List<String>): String = chain.first()
-
-fun spanLettersShown(letters: List<Char>): String = letters.joinToString(" ")
 
 fun multitaskCost(singleHits: Int, singleChances: Int, dualHits: Int, dualChances: Int): Double {
     val single = if (singleChances == 0) 1.0 else singleHits.toDouble() / singleChances
@@ -227,3 +224,6 @@ fun prospectiveScore(hits: Int, cues: Int, falseAlarms: Int): Double {
 fun handsCheckIns(fast: Boolean): Int = if (fast) 3 else 8
 
 fun plural(count: Int, one: String, many: String): String = if (count == 1) "1 $one" else "$count $many"
+
+/** Seconds left on a timed exercise, as "m:ss". */
+fun minutesSeconds(seconds: Int): String = "${seconds / 60}:${pad2(seconds % 60)}"

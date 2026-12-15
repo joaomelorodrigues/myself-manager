@@ -1,8 +1,11 @@
 package com.myself.app.mind
 
 import com.myself.app.sharelink.Entry
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Mind's days as records on the Myself Server: one per Lisbon day, scores only, and back again. */
@@ -27,8 +30,22 @@ class MindDaysTest {
     }
 
     @Test
+    fun theDaySentToTheServerHasScoresOnly() {
+        val data = MindFile(
+            attempts = listOf(MindAttempt("nback", "2026-11-11T10:00:00Z", 2.0, "N 2", 2)),
+            notes = listOf(PrivateNote("1", "gratitude", "2026-11-11T10:00:00Z", "journal secret", 3, 4)),
+            intentions = listOf(Intention("1", "if I get home then drink water", "2026-11-11")),
+        )
+        val body = data.dayEntry(LocalDate.parse("2026-11-11"))?.data.toString()
+        assertTrue(body.contains("nback"))
+        assertFalse(body.contains("secret"))
+        assertFalse(body.contains("drink water"))
+        assertNull(data.dayEntry(LocalDate.parse("2026-11-12")))
+    }
+
+    @Test
     fun aDaysFileOnTheNasByEitherNameIsItsEntry() {
-        val text = mindDayPayload(MindFile(attempts = listOf(attempt("2026-11-16T10:00:00Z", 2.0))), kotlinx.datetime.LocalDate(2026, 11, 16))
+        val text = """{"date":"2026-11-16","attempts":[{"exercise":"nback","at":"2026-11-16T10:00:00Z","score":2.0,"detail":"N 2","level":2}]}"""
         assertEquals(listOf("2026-11-16"), nasDay("mind_2026-11-16.json", text).map { it.id })
         assertEquals(listOf("2026-11-16"), nasDay("mente_2026-11-16.json", text).map { it.id })
         assertEquals(emptyList(), nasDay("summary.json", text))

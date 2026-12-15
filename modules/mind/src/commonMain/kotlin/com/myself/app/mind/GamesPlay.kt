@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -68,7 +69,6 @@ import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.HeartStart
-import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.SurfaceHigh
@@ -89,6 +89,45 @@ import kotlin.time.TimeSource
 
 internal enum class Step { SHOW, BUILD, REVEAL, NEXT }
 
+/**
+ * The round loop every game shares: the [step] of the round on the board and its [turn]. After a
+ * reveal, [advance] ends the game when the run is over, or has [deal] set up the next round and
+ * starts it at [first].
+ */
+@Stable
+internal class RoundLoop(private val session: GameSession, private val first: Step, private val deal: () -> Unit) {
+    var step by mutableStateOf(first)
+    var turn by mutableIntStateOf(0)
+        private set
+
+    fun advance() {
+        if (step != Step.REVEAL) return
+        session.clearFeedback()
+        if (session.run.over) {
+            step = Step.NEXT
+            session.finish()
+        } else {
+            // Straight into the next round's first step: the new round is never drawn as a reveal.
+            deal()
+            step = first
+            turn++
+        }
+    }
+}
+
+/** A game's [RoundLoop]: a reveal stays on the board for [revealMs], then the loop moves on. */
+@Composable
+internal fun rememberRoundLoop(session: GameSession, first: Step, revealMs: () -> Long, deal: () -> Unit): RoundLoop {
+    val loop = remember { RoundLoop(session, first, deal) }
+    LaunchedEffect(loop.step) {
+        if (loop.step == Step.REVEAL) {
+            MindPace.hold(revealMs())
+            loop.advance()
+        }
+    }
+    return loop
+}
+
 private const val RAIN_ASK_MS = 8000L
 
 // ---------------------------------------------------------------------------------------------
@@ -98,50 +137,32 @@ private const val RAIN_ASK_MS = 8000L
 @Composable
 internal fun TonePlay(session: GameSession) {
     var round by remember { mutableStateOf(toneRound(session.run.level, session.random)) }
-    var turn by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Step.SHOW) }
     var guess by remember { mutableStateOf(round.start) }
-    fun advance() {
-        if (step != Step.REVEAL) return
-        session.clearFeedback()
-        if (session.run.over) {
-            step = Step.NEXT
-            session.finish()
-        } else {
-            // Straight into the next round's first step: the new round is never drawn as a reveal.
-            round = toneRound(session.run.level, session.random)
-            guess = round.start
-            step = Step.SHOW
-            turn++
-        }
+    val loop = rememberRoundLoop(session, Step.SHOW, revealMs = { 2200 }) {
+        round = toneRound(session.run.level, session.random)
+        guess = round.start
     }
-    LaunchedEffect(turn) {
-        step = Step.SHOW
+    LaunchedEffect(loop.turn) {
+        loop.step = Step.SHOW
         MindPace.hold(round.memorizeMs)
         guess = round.start
-        step = Step.BUILD
-    }
-    LaunchedEffect(step) {
-        if (step == Step.REVEAL) {
-            MindPace.hold(2200)
-            advance()
-        }
+        loop.step = Step.BUILD
     }
     ToneBoard(
         round = round,
         guess = guess,
-        step = step,
+        step = loop.step,
         feedback = session.feedback,
-        turn = turn,
-        onGuess = { if (step == Step.BUILD) guess = it },
+        turn = loop.turn,
+        onGuess = { if (loop.step == Step.BUILD) guess = it },
         onConfirm = {
-            if (step == Step.BUILD) {
+            if (loop.step == Step.BUILD) {
                 val accuracy = colourAccuracy(round.target, guess)
-                step = Step.REVEAL
+                loop.step = Step.REVEAL
                 session.scoreAccuracy(accuracy, "ΔE ${oneDecimal(deltaE(round.target, guess))}", Recap.Colour(round.target, guess, accuracy))
             }
         },
-        onContinue = { advance() },
+        onContinue = { loop.advance() },
     )
 }
 
@@ -232,45 +253,28 @@ private fun mine(guess: Hsv): Color = guess.toColor()
 @Composable
 internal fun OddOneOutPlay(session: GameSession) {
     var board by remember { mutableStateOf(oddOneOutBoard(session.run.level, session.random)) }
-    var turn by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Step.BUILD) }
     var picked by remember { mutableStateOf<Int?>(null) }
     var started by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
-    fun advance() {
-        if (step != Step.REVEAL) return
-        session.clearFeedback()
-        if (session.run.over) {
-            step = Step.NEXT
-            session.finish()
-        } else {
-            board = oddOneOutBoard(session.run.level, session.random)
-            picked = null
-            started = TimeSource.Monotonic.markNow()
-            step = Step.BUILD
-            turn++
-        }
+    val loop = rememberRoundLoop(session, Step.BUILD, revealMs = { if (session.lastHit) 700 else 1600 }) {
+        board = oddOneOutBoard(session.run.level, session.random)
+        picked = null
+        started = TimeSource.Monotonic.markNow()
     }
-    LaunchedEffect(turn) {
-        val mine = turn
-        step = Step.BUILD
+    LaunchedEffect(loop.turn) {
+        val mine = loop.turn
+        loop.step = Step.BUILD
         started = TimeSource.Monotonic.markNow()
         MindPace.hold(board.seconds * 1000L)
         // Only this round's timer may end this round, even if the next round started in the same instant.
-        if (step == Step.BUILD && turn == mine) {
-            step = Step.REVEAL
+        if (loop.step == Step.BUILD && loop.turn == mine) {
+            loop.step = Step.REVEAL
             session.miss(missVerdict(Miss.TIMEOUT), "It was the ringed one.")
         }
     }
-    LaunchedEffect(step) {
-        if (step == Step.REVEAL) {
-            MindPace.hold(if (session.lastHit) 700 else 1600)
-            advance()
-        }
-    }
-    OddOneOutBoardView(board, step, picked, session.feedback, session.shake, turn) { index ->
-        if (step != Step.BUILD) return@OddOneOutBoardView
+    OddOneOutBoardView(board, loop.step, picked, session.feedback, session.shake, loop.turn) { index ->
+        if (loop.step != Step.BUILD) return@OddOneOutBoardView
         picked = index
-        step = Step.REVEAL
+        loop.step = Step.REVEAL
         val left = (1f - started.elapsedNow().inWholeMilliseconds / (board.seconds * 1000f)).coerceIn(0f, 1f)
         if (index == board.oddIndex) {
             session.hit(oddOneOutPoints(board.level, left), hitVerdict(left, session.run.streak + 1, session.run.played), "ΔE ${oneDecimal(board.deltaE)}")
@@ -381,27 +385,16 @@ private fun OddOneOutTile(
 @Composable
 internal fun RainPlay(session: GameSession) {
     var round by remember { mutableStateOf(rainRound(session.run.level, session.random)) }
-    var turn by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Step.SHOW) }
     var shown by remember { mutableIntStateOf(0) }
     var picked by remember { mutableStateOf<Int?>(null) }
-    fun advance() {
-        if (step != Step.REVEAL) return
-        session.clearFeedback()
-        if (session.run.over) {
-            step = Step.NEXT
-            session.finish()
-        } else {
-            round = rainRound(session.run.level, session.random)
-            shown = 0
-            picked = null
-            step = Step.SHOW
-            turn++
-        }
+    val loop = rememberRoundLoop(session, Step.SHOW, revealMs = { if (session.lastHit) 800 else 1700 }) {
+        round = rainRound(session.run.level, session.random)
+        shown = 0
+        picked = null
     }
-    LaunchedEffect(turn) {
-        val mine = turn
-        step = Step.SHOW
+    LaunchedEffect(loop.turn) {
+        val mine = loop.turn
+        loop.step = Step.SHOW
         shown = 0
         picked = null
         MindPace.hold(450)
@@ -411,23 +404,17 @@ internal fun RainPlay(session: GameSession) {
             MindPace.hold(round.intervalMs)
         }
         MindPace.hold(200)
-        step = Step.BUILD
+        loop.step = Step.BUILD
         MindPace.hold(RAIN_ASK_MS)
-        if (step == Step.BUILD && turn == mine) {
-            step = Step.REVEAL
+        if (loop.step == Step.BUILD && loop.turn == mine) {
+            loop.step = Step.REVEAL
             session.miss(missVerdict(Miss.TIMEOUT), "There were ${round.answer}.")
         }
     }
-    LaunchedEffect(step) {
-        if (step == Step.REVEAL) {
-            MindPace.hold(if (session.lastHit) 800 else 1700)
-            advance()
-        }
-    }
-    RainBoardView(round, step, shown, picked, session.feedback, session.shake, turn) { n ->
-        if (step != Step.BUILD) return@RainBoardView
+    RainBoardView(round, loop.step, shown, picked, session.feedback, session.shake, loop.turn) { n ->
+        if (loop.step != Step.BUILD) return@RainBoardView
         picked = n
-        step = Step.REVEAL
+        loop.step = Step.REVEAL
         if (n == round.answer) {
             session.hit(rainPoints(round.level), hitVerdict(null, session.run.streak + 1, session.run.played), "There were $n.")
         } else {
@@ -558,32 +545,21 @@ private fun OptionButton(label: String, fill: Color, enabled: Boolean, visible: 
 internal fun EchoPlay(session: GameSession) {
     var chain by remember { mutableStateOf(echoChain(echoLength(session.run.level), echoPads(session.run.level), session.random)) }
     var pads by remember { mutableIntStateOf(echoPads(session.run.level)) }
-    var turn by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Step.SHOW) }
     var lit by remember { mutableStateOf<Int?>(null) }
     var played by remember { mutableIntStateOf(0) }
     var input by remember { mutableStateOf(listOf<Int>()) }
     var wrong by remember { mutableStateOf<Int?>(null) }
     var flash by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    fun advance() {
-        if (step != Step.REVEAL) return
-        session.clearFeedback()
-        if (session.run.over) {
-            step = Step.NEXT
-            session.finish()
-        } else {
-            val level = session.run.level
-            pads = echoPads(level)
-            chain = echoChain(echoLength(level), pads, session.random)
-            input = emptyList()
-            wrong = null
-            played = 0
-            step = Step.SHOW
-            turn++
-        }
+    val loop = rememberRoundLoop(session, Step.SHOW, revealMs = { if (session.lastHit) 650 else 1600 }) {
+        val level = session.run.level
+        pads = echoPads(level)
+        chain = echoChain(echoLength(level), pads, session.random)
+        input = emptyList()
+        wrong = null
+        played = 0
     }
-    LaunchedEffect(turn) {
-        step = Step.SHOW
+    LaunchedEffect(loop.turn) {
+        loop.step = Step.SHOW
         input = emptyList()
         wrong = null
         lit = null
@@ -598,13 +574,7 @@ internal fun EchoPlay(session: GameSession) {
             lit = null
             MindPace.hold(echoGapMs(level))
         }
-        step = Step.BUILD
-    }
-    LaunchedEffect(step) {
-        if (step == Step.REVEAL) {
-            MindPace.hold(if (session.lastHit) 650 else 1600)
-            advance()
-        }
+        loop.step = Step.BUILD
     }
     LaunchedEffect(flash) {
         if (flash != null) {
@@ -615,27 +585,27 @@ internal fun EchoPlay(session: GameSession) {
     EchoBoardView(
         chain = chain,
         pads = pads,
-        step = step,
+        step = loop.step,
         lit = lit ?: flash?.first,
-        progress = if (step == Step.SHOW) played else input.size,
+        progress = if (loop.step == Step.SHOW) played else input.size,
         wrong = wrong,
         expected = if (wrong != null) chain.getOrNull(input.size - 1) else null,
         feedback = session.feedback,
         shake = session.shake,
     ) { pad ->
-        if (step != Step.BUILD) return@EchoBoardView
+        if (loop.step != Step.BUILD) return@EchoBoardView
         session.fx.pad(pad)
         flash = pad to ((flash?.second ?: 0) + 1)
         val next = input + pad
         input = next
         if (pad != chain[next.size - 1]) {
             wrong = pad
-            step = Step.REVEAL
+            loop.step = Step.REVEAL
             session.miss(missVerdict(Miss.ORDER), "The right key flashes.")
             return@EchoBoardView
         }
         if (next.size == chain.size) {
-            step = Step.REVEAL
+            loop.step = Step.REVEAL
             session.hit(echoPoints(chain.size), hitVerdict(null, session.run.streak + 1, session.run.played), "${chain.size} keys")
         }
     }
@@ -748,50 +718,33 @@ private fun EchoPad(index: Int, on: Boolean, hint: Boolean, wrong: Boolean, enab
 @Composable
 internal fun ClockHandPlay(session: GameSession) {
     var round by remember { mutableStateOf(clockHandRound(session.run.level, session.random)) }
-    var turn by remember { mutableIntStateOf(0) }
-    var step by remember { mutableStateOf(Step.SHOW) }
     var angle by remember { mutableFloatStateOf(round.start) }
-    fun advance() {
-        if (step != Step.REVEAL) return
-        session.clearFeedback()
-        if (session.run.over) {
-            step = Step.NEXT
-            session.finish()
-        } else {
-            round = clockHandRound(session.run.level, session.random)
-            angle = round.start
-            step = Step.SHOW
-            turn++
-        }
+    val loop = rememberRoundLoop(session, Step.SHOW, revealMs = { 2200 }) {
+        round = clockHandRound(session.run.level, session.random)
+        angle = round.start
     }
-    LaunchedEffect(turn) {
-        step = Step.SHOW
+    LaunchedEffect(loop.turn) {
+        loop.step = Step.SHOW
         MindPace.hold(round.memorizeMs)
         angle = round.start
-        step = Step.BUILD
-    }
-    LaunchedEffect(step) {
-        if (step == Step.REVEAL) {
-            MindPace.hold(2200)
-            advance()
-        }
+        loop.step = Step.BUILD
     }
     ClockHandBoardView(
         round = round,
         angle = angle,
-        step = step,
+        step = loop.step,
         feedback = session.feedback,
-        turn = turn,
-        onAngle = { if (step == Step.BUILD) angle = it },
+        turn = loop.turn,
+        onAngle = { if (loop.step == Step.BUILD) angle = it },
         onConfirm = {
-            if (step == Step.BUILD) {
+            if (loop.step == Step.BUILD) {
                 val off = angleOff(round.target, angle)
                 val accuracy = angleAccuracy(off)
-                step = Step.REVEAL
+                loop.step = Step.REVEAL
                 session.scoreAccuracy(accuracy, "Off by ${oneDecimal(off.toDouble())}°", Recap.Angle(round.target, angle, accuracy))
             }
         },
-        onContinue = { advance() },
+        onContinue = { loop.advance() },
     )
 }
 
@@ -951,22 +904,18 @@ fun sampleBests(): Map<String, GameBest> = mapOf(
     "game-echo" to GameBest(points = 380, streak = 5, level = 6, plays = 3),
 )
 
+/** A game's page for a screenshot: its top bar, then [body], under the HUD of [run] if there is one. */
 @Composable
-private fun PreviewFrame(id: String, run: GameRun, gain: Gain? = null, body: @Composable () -> Unit) {
+private fun PreviewFrame(id: String, run: GameRun? = null, gain: Gain? = null, body: @Composable () -> Unit) {
     val game = game(id)
     Column(Modifier.fillMaxSize()) {
         GameTopBar(game.title, true, {}, {})
-        Playfield(game, run, gain) { body() }
+        if (run != null) Playfield(game, run, gain) { body() } else body()
     }
 }
 
 @Composable
-fun GameIntroPreview() {
-    Column(Modifier.fillMaxSize()) {
-        GameTopBar(game("game-tone").title, true, {}, {})
-        GameIntro(game("game-tone"), sampleBests()["game-tone"]) {}
-    }
-}
+fun GameIntroPreview() = PreviewFrame("game-tone") { GameIntro(game("game-tone"), sampleBests()["game-tone"]) {} }
 
 @Composable
 fun GameOddOneOutPreview() {
@@ -1035,8 +984,5 @@ fun GameResultsPreview() {
         Recap.Colour(round.target, guess, colourAccuracy(round.target, guess))
     }
     val outcome = GameOutcome("game-tone", points = 431, bestStreak = 3, level = 5, played = 5, hits = 3, accuracy = recaps.map { it.accuracy }.average().toInt())
-    Column(Modifier.fillMaxSize()) {
-        GameTopBar(game("game-tone").title, true, {}, {})
-        GameResults(game("game-tone"), outcome, "New record!", recaps, sampleBests()["game-tone"], {}, {})
-    }
+    PreviewFrame("game-tone") { GameResults(game("game-tone"), outcome, "New record!", recaps, sampleBests()["game-tone"], {}, {}) }
 }

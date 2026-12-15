@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -38,21 +36,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.filesPath
 import com.myself.app.network.NetworkStore
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.random.Random
 
 private val palette = listOf(
     Color(0xFFF43F5E), Color(0xFF22C55E), Color(0xFF4F7CFF), Color(0xFFFBBF24),
     Color(0xFF8B5CF6), Color(0xFF06B6D4), Color(0xFFF97316), Color(0xFFE2E8F0),
 )
+
+/** [palette]'s colours by name, for screen readers. */
+private val paletteNames = listOf("red", "green", "blue", "yellow", "violet", "cyan", "orange", "white")
 
 @Composable
 internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
@@ -83,13 +81,9 @@ internal fun MotGame(startTargets: Int, onFinished: (PlayResult) -> Unit) {
         } else if (phase == "move") {
             val steps = MindPace.count(90, 2)
             repeat(steps) {
-                val next = positions.mapIndexed { index, spot ->
-                    val (sx, sy) = direction[index]
-                    val moved = stepBall(spot.x, spot.y, sx, sy, speed)
-                    direction = direction.mapIndexed { at, pair -> if (at == index) moved[2] to moved[3] else pair }
-                    Offset(moved[0], moved[1])
-                }
-                positions = next
+                val moved = positions.mapIndexed { index, spot -> stepBall(spot.x, spot.y, direction[index].first, direction[index].second, speed) }
+                positions = moved.map { Offset(it[0], it[1]) }
+                direction = moved.map { it[2] to it[3] }
                 MindPace.hold(40)
             }
             phase = "pick"
@@ -167,10 +161,7 @@ private fun BallField(
 
 @Composable
 fun MotPreview() {
-    val spots = List(8) { index ->
-        val angle = index * 6.283f / 8f
-        Offset(0.5f + cos(angle) * 0.32f, 0.5f + sin(angle) * 0.32f)
-    }
+    val spots = List(8) { index -> motRing(index, 8).let { Offset(it.first, it.second) } }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Tracking · 2 targets", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
         Text("Follow the ones that flashed.", color = TextSecondary)
@@ -207,10 +198,8 @@ internal fun ChangeGame(startN: Int, onFinished: (PlayResult) -> Unit) {
         phase = "show"
         open = false
     }
-    LaunchedEffect(index) { deal() }
     LaunchedEffect(index) {
-        phase = "show"
-        open = false
+        deal()
         MindPace.hold(500)
         phase = "blank"
         MindPace.hold(1000)
@@ -240,7 +229,7 @@ internal fun ChangeGame(startN: Int, onFinished: (PlayResult) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val visible = if (phase == "probe") shown else base
             visible.forEachIndexed { i, colorIndex ->
-                val name = listOf("red", "green", "blue", "yellow", "violet", "cyan", "orange", "white").getOrElse(colorIndex) { "colour" }
+                val name = paletteNames.getOrElse(colorIndex) { "colour" }
                 val mark = phase == "probe" && i == probe
                 Box(
                     Modifier.weight(1f).height(72.dp).clip(RoundedCornerShape(12.dp))
@@ -305,20 +294,14 @@ internal fun SpanGame(startLen: Int, onFinished: (PlayResult) -> Unit) {
                 modifier = Modifier.semantics { contentDescription = "Letter ${letters.lastOrNull() ?: ""}" },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigButton("True", Modifier.weight(1f)) {
-                    mathTries++
-                    if (equationTrue) mathHits++
-                    if (step + 1 >= length) picking = true else {
-                        step++
-                        nextEquation()
-                    }
-                }
-                BigButton("False", Modifier.weight(1f)) {
-                    mathTries++
-                    if (!equationTrue) mathHits++
-                    if (step + 1 >= length) picking = true else {
-                        step++
-                        nextEquation()
+                listOf("True" to true, "False" to false).forEach { (label, claim) ->
+                    BigButton(label, Modifier.weight(1f)) {
+                        mathTries++
+                        if (equationTrue == claim) mathHits++
+                        if (step + 1 >= length) picking = true else {
+                            step++
+                            nextEquation()
+                        }
                     }
                 }
             }
@@ -696,7 +679,7 @@ internal fun OpenAwarenessGame(onFinished: (PlayResult) -> Unit, onEngage: () ->
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Open monitoring", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Notice what comes up, without holding on. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
+        Text("Notice what comes up, without holding on. ${minutesSeconds(left)}", color = TextSecondary)
         if (!running) BigButton("Start 3 min") { onEngage(); running = true }
         if (running && left == 0) Text("The 3 minutes are up. You can finish.", color = MindAccent)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -767,7 +750,7 @@ internal fun WritingGame(onFinished: (PlayResult) -> Unit, onNote: (String, Stri
     }
     Column(gamePage().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Expressive writing", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
-        Text("Write without editing. It doesn't go to the NAS. ${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextSecondary)
+        Text("Write without editing. It doesn't go to the NAS. ${minutesSeconds(left)}", color = TextSecondary)
         OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth().height(160.dp), label = { Text("What's worrying you") })
         Text("Stress now: $stress", color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

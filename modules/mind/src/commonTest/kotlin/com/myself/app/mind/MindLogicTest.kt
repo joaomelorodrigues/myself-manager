@@ -1,6 +1,5 @@
 package com.myself.app.mind
 
-import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,19 +81,6 @@ class MindLogicTest {
     }
 
     @Test
-    fun theDayFileSentToTheNasHasScoresOnly() {
-        val data = MindFile(
-            attempts = listOf(MindAttempt("nback", "2026-11-11T10:00:00Z", 2.0, "N 2", 2)),
-            notes = listOf(PrivateNote("1", "gratitude", "2026-11-11T10:00:00Z", "journal secret", 3, 4)),
-            intentions = listOf(Intention("1", "if I get home then drink water", "2026-11-11")),
-        )
-        val body = mindDayPayload(data, LocalDate.parse("2026-11-11"))
-        assertTrue(body.contains("nback"))
-        assertFalse(body.contains("secret"))
-        assertFalse(body.contains("drink water"))
-    }
-
-    @Test
     fun sessionAdvanceStopsAfterTheLastExercise() {
         assertEquals(1 to "visual-field", nextSessionStep(listOf("breathe", "visual-field"), 0))
         assertEquals(null, nextSessionStep(listOf("breathe", "visual-field"), 1))
@@ -104,10 +90,5 @@ class MindLogicTest {
     fun stroopChecksTheInkNotTheWord() {
         assertTrue(stroopIsInk("Green", "Green"))
         assertFalse(stroopIsInk("Green", "Red"))
-    }
-
-    @Test
-    fun theGreatestNameIsTheFirstOfTheChain() {
-        assertEquals("Amy", greatestName(listOf("Amy", "Ben", "Lily")))
     }
 }

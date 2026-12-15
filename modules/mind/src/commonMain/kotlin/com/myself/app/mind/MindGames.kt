@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +20,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -45,7 +46,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.plusDays
@@ -71,6 +71,9 @@ private val ink = listOf(
     "Yellow" to Color(0xFFFBBF24),
 )
 
+/** Exercises that count as started only when the person starts them (a button, a first tap, a first word). */
+private val MANUAL_START = setOf("visual-field", "breathe", "schulte", "hands", "loci", "recall", "prospective", "open-monitoring", "gratitude", "expressive-writing")
+
 @Composable
 fun MindGame(
     id: String,
@@ -85,8 +88,7 @@ fun MindGame(
     onEngage: () -> Unit = {},
     onIntention: (String) -> Unit = {},
 ) {
-    val manual = id in setOf("visual-field", "breathe", "schulte", "hands", "loci", "recall", "prospective", "open-monitoring", "gratitude", "expressive-writing")
-    androidx.compose.runtime.LaunchedEffect(id) { if (!manual) onEngage() }
+    LaunchedEffect(id) { if (id !in MANUAL_START) onEngage() }
     when (id) {
         "visual-field" -> FieldGame(startLevel, onFinished, onEngage)
         "nback" -> NBackGame(startLevel.coerceAtLeast(1), onFinished)
@@ -174,16 +176,12 @@ private fun FieldGame(startMs: Int, onFinished: (PlayResult) -> Unit, onEngage: 
                 Text("★", color = Color(0xFFFBBF24), modifier = Modifier.align(ringSlot(slot)).semantics { contentDescription = "Star ${slot + 1}" })
             }
             "center" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    BigButton("Car") {
-                        centerOk = vehicle == 0
-                        phase = "where"
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    BigButton("Lorry") {
-                        centerOk = vehicle == 1
-                        phase = "where"
+                listOf("Car", "Lorry").forEachIndexed { kind, label ->
+                    Box(Modifier.weight(1f)) {
+                        BigButton(label) {
+                            centerOk = vehicle == kind
+                            phase = "where"
+                        }
                     }
                 }
             }
@@ -798,22 +796,14 @@ private fun BreatheGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngage
     // Where the idle swell was when the exercise started, so the first breath eases out of it.
     var startedAt by remember { mutableStateOf<Float?>(null) }
     var startLevel by remember { mutableStateOf(0f) }
-    val idle = 0.32f + 0.12f * kotlin.math.sin(clock * 0.55f)
     LaunchedEffect(running) {
         if (running) {
-            startLevel = idle
-            startedAt = clock
+            startLevel = idleSwell(clock.floatValue)
+            startedAt = clock.floatValue
         }
     }
-    val breathSeconds = startedAt?.let { clock - it } ?: 0f
-    val level = if (running && startedAt != null) {
-        val blend = (breathSeconds / 1.6f).coerceIn(0f, 1f)
-        val eased = blend * blend * (3 - 2 * blend)
-        startLevel + (breathLevel(breathSeconds) - startLevel) * eased
-    } else {
-        idle
-    }
-    val phase = breathPhase(breathSeconds)
+    // Only the scene follows the clock every frame; the page changes when the breath turns.
+    val inhale by remember { derivedStateOf { breathPhase(startedAt?.let { clock.floatValue - it } ?: 0f).inhale } }
     Column(
         gamePage().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -827,15 +817,9 @@ private fun BreatheGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngage
                 .clip(RoundedCornerShape(32.dp)),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            BreathScene(
-                seconds = clock,
-                level = level,
-                phaseProgress = if (running) phase.progress else null,
-                inhale = phase.inhale,
-                modifier = Modifier.matchParentSize(),
-            )
+            LiveBreathScene(clock, running, startedAt, startLevel, Modifier.matchParentSize())
             androidx.compose.animation.AnimatedContent(
-                targetState = if (!running) "Ready when you are" else if (phase.inhale) "Breathe in" else "Breathe out",
+                targetState = if (!running) "Ready when you are" else if (inhale) "Breathe in" else "Breathe out",
                 transitionSpec = {
                     (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(700)) +
                         androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(700), initialScale = 0.92f))
@@ -856,7 +840,7 @@ private fun BreatheGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngage
                 }
             }
         }
-        Text("${left / 60}:${(left % 60).toString().padStart(2, '0')}", color = TextPrimary, style = MaterialTheme.typography.displaySmall)
+        Text(minutesSeconds(left), color = TextPrimary, style = MaterialTheme.typography.displaySmall)
         if (!running) {
             Text(
                 "Breathe in for 4 s and out for 6 s, following the sphere. When your mind wanders, tap ‘I drifted’ and come back to the breath.",
@@ -871,6 +855,24 @@ private fun BreatheGame(minutes: Int, onFinished: (PlayResult) -> Unit, onEngage
         }
     }
 }
+
+/** The scene at [clock]'s time: an idle swell, then from [startedAt] the breath, eased out of [startLevel] over 1.6 s. */
+@Composable
+private fun LiveBreathScene(clock: FloatState, running: Boolean, startedAt: Float?, startLevel: Float, modifier: Modifier) {
+    val seconds = clock.floatValue
+    val breathSeconds = startedAt?.let { seconds - it } ?: 0f
+    val level = if (running && startedAt != null) {
+        val blend = (breathSeconds / 1.6f).coerceIn(0f, 1f)
+        val eased = blend * blend * (3 - 2 * blend)
+        startLevel + (breathLevel(breathSeconds) - startLevel) * eased
+    } else {
+        idleSwell(seconds)
+    }
+    val phase = breathPhase(breathSeconds)
+    BreathScene(seconds, level, phaseProgress = if (running) phase.progress else null, inhale = phase.inhale, modifier = modifier)
+}
+
+private fun idleSwell(seconds: Float): Float = 0.32f + 0.12f * kotlin.math.sin(seconds * 0.55f)
 
 /** Static frame of the breathing scene, for screenshots. */
 @Composable

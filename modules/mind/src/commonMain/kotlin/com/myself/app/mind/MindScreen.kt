@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.export.LisbonTime
 import com.myself.app.migration.englishMindDetail
 import com.myself.app.migration.migrateGamesPrefs
@@ -42,10 +41,8 @@ import com.myself.app.mind.resources.ic_info
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.ModuleData
 import com.myself.app.notify.ReminderScheduler
-import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.PlatformContext
-import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.preferences
 import com.myself.app.platform.randomUuid
@@ -56,10 +53,8 @@ import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_level
 import com.myself.app.resources.ic_mind
 import com.myself.app.resources.ic_target
-import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
-import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
@@ -85,17 +80,29 @@ data class MindUi(
     val engaged: Boolean = false,
     val confirmLeave: Boolean = false,
     val sound: Boolean = true,
-)
+) {
+    /** Where Mind is, for [mindBack]. */
+    val place: MindPlace get() = MindPlace(page, queue, step, exerciseId, engaged, confirmLeave)
 
-class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
-    private val context = app
-    private val store = MindStore(app.filesPath)
+    /** The same state, moved to [place]. */
+    fun at(place: MindPlace) = copy(
+        page = place.page,
+        queue = place.queue,
+        step = place.step,
+        exerciseId = place.exerciseId,
+        engaged = place.engaged,
+        confirmLeave = place.confirmLeave,
+    )
+}
+
+class MindViewModel(private val context: PlatformContext) : ViewModel(), ModuleController {
+    private val store = MindStore(context.filesPath)
     private val today get() = LisbonTime.today()
     private val _ui = MutableStateFlow(
         MindUi(
             file = store.read(),
             breath = breathMinutes(today),
-            sound = gamesSound(app),
+            sound = gamesSound(context),
         ),
     )
     val ui: StateFlow<MindUi> = _ui.asStateFlow()
@@ -112,13 +119,18 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
     }
 
     fun info(id: String) = _ui.update { it.copy(page = "info", exerciseId = id, engaged = false, confirmLeave = false) }
-    fun play(id: String) = _ui.update { it.copy(page = "play", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false) }
+    fun play(id: String) = open("play", id)
+    fun playGame(id: String) = open("game", id)
     fun engage() = _ui.update { it.copy(engaged = true) }
 
-
-    fun playGame(id: String) = _ui.update {
-        it.copy(page = "game", exerciseId = id, queue = emptyList(), step = 0, engaged = false, confirmLeave = false)
+    fun startSession() {
+        val plan = sessionPlan(today)
+        open("play", plan.first(), plan)
     }
+
+    /** [id] on [page], at the start of [queue] (a session) or on its own. */
+    private fun open(page: String, id: String, queue: List<String> = emptyList()) =
+        _ui.update { it.copy(page = page, exerciseId = id, queue = queue, step = 0, engaged = false, confirmLeave = false) }
 
     fun setSound(on: Boolean) {
         setGamesSound(context, on)
@@ -133,70 +145,51 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
         val state = _ui.value
         if (state.page != "game" || state.confirmLeave || state.exerciseId != outcome.game) return
         val attempt = MindAttempt(outcome.game, Clock.System.now().toString(), outcome.points.toDouble(), gameDetail(outcome), outcome.level)
-        val saved = state.file.copy(
-            attempts = state.file.attempts + attempt,
-            games = state.file.games + (outcome.game to state.file.games[outcome.game].updatedWith(outcome)),
-        )
-        store.write(saved)
-        viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
-        runCatching { ReminderScheduler.reschedule(context) }
+        val best = state.file.games + (outcome.game to state.file.games[outcome.game].updatedWith(outcome))
+        val saved = saveAttempt(state.file.copy(games = best), attempt, reschedule = true)
         _ui.update { it.copy(file = saved, engaged = false, confirmLeave = false) }
     }
-    fun back() = apply(mindBack(place()))
 
-    fun confirmLeave() = apply(MindBack.Update(leaveExercise(place())))
-
-    private fun place() = _ui.value.let {
-        MindPlace(it.page, it.queue, it.step, it.exerciseId, it.engaged, it.confirmLeave)
+    fun back() {
+        val result = mindBack(_ui.value.place)
+        if (result is MindBack.Update) _ui.update { it.at(result.place) }
     }
 
-    private fun apply(result: MindBack) {
-        when (result) {
-            MindBack.Close -> Unit
-            is MindBack.Update -> _ui.update {
-                it.copy(
-                    page = result.place.page,
-                    queue = result.place.queue,
-                    step = result.place.step,
-                    exerciseId = result.place.exerciseId,
-                    engaged = result.place.engaged,
-                    confirmLeave = result.place.confirmLeave,
-                )
-            }
-        }
-    }
+    fun confirmLeave() = _ui.update { it.at(leaveExercise(it.place)) }
 
-    fun startSession() {
-        val plan = sessionPlan(today)
-        _ui.update { it.copy(page = "play", queue = plan, step = 0, exerciseId = plan.first(), engaged = false, confirmLeave = false) }
-    }
+    fun savePlaces(places: List<String>) = save { it.copy(places = places) }
 
-    fun savePlaces(places: List<String>) {
-        val next = _ui.value.file.copy(places = places)
-        store.write(next)
-        _ui.update { it.copy(file = next) }
-    }
-
-    fun saveCards(cards: List<RecallCard>) {
-        val next = _ui.value.file.copy(cards = cards)
-        store.write(next)
-        _ui.update { it.copy(file = next) }
-    }
+    fun saveCards(cards: List<RecallCard>) = save { it.copy(cards = cards) }
 
     fun saveNote(kind: String, body: String, before: Int, after: Int) {
         if (body.isBlank()) return
         val note = PrivateNote(randomUuid(), kind, Clock.System.now().toString(), body, before, after)
-        val next = _ui.value.file.copy(notes = _ui.value.file.notes + note)
-        store.write(next)
-        _ui.update { it.copy(file = next) }
+        save { it.copy(notes = it.notes + note) }
     }
 
     fun saveIntention(text: String) {
         if (text.isBlank()) return
         val item = Intention(randomUuid(), text.trim(), today.toString(), null)
-        val next = _ui.value.file.copy(intentions = _ui.value.file.intentions + item)
+        save { it.copy(intentions = it.intentions + item) }
+    }
+
+    /** [change] made to the file on screen, and written. */
+    private fun save(change: (MindFile) -> MindFile) {
+        val next = change(_ui.value.file)
         store.write(next)
         _ui.update { it.copy(file = next) }
+    }
+
+    /**
+     * [attempt] added to [file] and written, and its day queued for the server. With [reschedule]
+     * the reminders are planned again: today's session may be done.
+     */
+    private fun saveAttempt(file: MindFile, attempt: MindAttempt, reschedule: Boolean): MindFile {
+        val saved = file.copy(attempts = file.attempts + attempt)
+        store.write(saved)
+        viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
+        if (reschedule) runCatching { ReminderScheduler.reschedule(context) }
+        return saved
     }
 
     /**
@@ -211,26 +204,21 @@ class MindViewModel(app: PlatformContext) : ViewModel(), ModuleController {
     }
 
     fun finish(result: PlayResult) {
-        if (_ui.value.page != "play") return
-        val id = _ui.value.exerciseId ?: return
-        val next = if (result.skipped) {
-            _ui.value.file
-        } else {
-            val attempt = MindAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level)
-            _ui.value.file.copy(attempts = _ui.value.file.attempts + attempt).also { saved ->
-                store.write(saved)
-                viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
-                if (_ui.value.queue.isEmpty() || nextSessionStep(_ui.value.queue, _ui.value.step) == null) {
-                    runCatching { ReminderScheduler.reschedule(context) }
-                }
-            }
-        }
         val state = _ui.value
+        if (state.page != "play") return
+        val id = state.exerciseId ?: return
         val advanced = nextSessionStep(state.queue, state.step)
-        if (advanced != null) {
-            _ui.update { it.copy(file = next, step = advanced.first, exerciseId = advanced.second, engaged = false, confirmLeave = false) }
+        val file = if (result.skipped) {
+            state.file
         } else {
-            _ui.update { it.copy(file = next, page = "hub", exerciseId = null, queue = emptyList(), engaged = false, confirmLeave = false) }
+            saveAttempt(state.file, MindAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level), reschedule = advanced == null)
+        }
+        _ui.update {
+            if (advanced != null) {
+                it.copy(file = file, step = advanced.first, exerciseId = advanced.second, engaged = false, confirmLeave = false)
+            } else {
+                it.copy(file = file, page = "hub", exerciseId = null, queue = emptyList(), engaged = false, confirmLeave = false)
+            }
         }
     }
 }
@@ -249,8 +237,7 @@ fun MindScreen(onClose: () -> Unit, onSettings: (() -> Unit)? = null) {
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MindPace.paused.value = false } }
     PlatformBackHandler {
-        val result = mindBack(MindPlace(state.page, state.queue, state.step, state.exerciseId, state.engaged, state.confirmLeave))
-        if (result is MindBack.Close) onClose() else model.back()
+        if (mindBack(state.place) is MindBack.Close) onClose() else model.back()
     }
     when (state.page) {
         "info" -> MindInfo(mindExercise(state.exerciseId ?: "visual-field"), state.file.attempts, model::back)
@@ -440,14 +427,24 @@ private fun groupIcon(group: String) = when (group) {
     else -> Res.drawable.ic_mind
 }
 
-/** A research-based exercise, drawn like the arcade games' cards. */
+/**
+ * A card on the Mind list, the same for an arcade game and an exercise: [icon] on a tile in its
+ * [accent], its lines of [text], then [action].
+ */
 @Composable
-private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () -> Unit, onInfo: () -> Unit) {
+internal fun MindListCard(
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    action: @Composable () -> Unit,
+    text: @Composable ColumnScope.() -> Unit,
+) {
     androidx.compose.material3.Surface(
-        onClick = onPlay,
+        onClick = onClick,
         shape = com.myself.app.ui.theme.CardShape,
         color = com.myself.app.ui.theme.Surface,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier.padding(14.dp),
@@ -455,22 +452,33 @@ private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () 
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(Violet.copy(alpha = 0.14f)),
+                Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp))
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                // How strong the evidence is lives behind the "i".
-                Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                if (last != null) {
-                    Text("Last: ${englishMindDetail(last.detail)}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+            ) { icon() }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp), content = text)
+            action()
+        }
+    }
+}
+
+/** A research-based exercise on the Mind list. */
+@Composable
+private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () -> Unit, onInfo: () -> Unit) {
+    MindListCard(
+        accent = Violet,
+        onClick = onPlay,
+        icon = { androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = Violet, modifier = Modifier.size(30.dp)) },
+        action = {
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
                 androidx.compose.material3.Icon(painterResource(MindRes.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
             }
+        },
+    ) {
+        Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        // How strong the evidence is lives behind the "i".
+        Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        if (last != null) {
+            Text("Last: ${englishMindDetail(last.detail)}", color = Violet, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -513,12 +521,6 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
         }
     }
 }
-
-fun sampleAttempts(): List<MindAttempt> = listOf(
-    MindAttempt("schulte", "2026-11-09T10:00:00Z", 48.0, "48 s", 1),
-    MindAttempt("schulte", "2026-11-10T10:00:00Z", 41.0, "41 s", 1),
-    MindAttempt("nback", "2026-11-10T10:05:00Z", 2.0, "N 2 · 80%", 2),
-)
 
 private const val GAMES_PREFS = "mind_games"
 private const val SOUND = "sound"
