@@ -64,8 +64,7 @@ fun wearPlanFor(active: ActivePlan?, sessions: List<WorkoutSession>, today: Loca
                 val dose = prescriptionFor(program, week, plan, light = false)
                 val work = timedWork(dose.reps)
                 // Done as its substitute: the substitute's animation and equipment, as on the phone.
-                val swapped = logged.substitute || (logged.id != plan.id && logged.id == plan.substitute.id)
-                val cue = cueOf(plan).let { if (swapped) it.copy(gif = plan.substitute.gif.takeUnless { gif -> gif.isBlank() }, equip = plan.substitute.equip) else it }
+                val cue = cueOf(plan, logged)
                 WearExercise(
                     id = logged.id,
                     name = logged.name,

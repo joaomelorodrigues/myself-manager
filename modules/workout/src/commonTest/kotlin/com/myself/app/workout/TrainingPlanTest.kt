@@ -5,47 +5,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.datetime.LocalDate
 
 class TrainingPlanTest {
     @Test
-    fun weekAndDayFollowTheMondayStart() {
-        assertEquals(1 to DayKey.A, selectionFor(LocalDate.parse("2026-11-09")))
-        assertEquals(1 to DayKey.B, selectionFor(LocalDate.parse("2026-11-10")))
-        assertEquals(1 to DayKey.C, selectionFor(LocalDate.parse("2026-11-13")))
-        assertEquals(1 to DayKey.Z, selectionFor(LocalDate.parse("2026-11-14")))
-        assertEquals(2 to DayKey.A, selectionFor(LocalDate.parse("2026-11-15")))
-        assertEquals(8 to DayKey.A, selectionFor(LocalDate.parse("2026-12-28")))
-        assertEquals("DL", phaseOf(8).key)
-        assertEquals(12 to DayKey.Z, selectionFor(LocalDate.parse("2027-01-31")))
-        assertEquals(12 to DayKey.Z, selectionFor(LocalDate.parse("2027-02-02")))
-        assertEquals(1 to DayKey.A, selectionFor(LocalDate.parse("2026-11-01")))
-        assertEquals(LocalDate.parse("2026-11-09"), WorkoutViewModel.dateFor(1, DayKey.A))
-        assertEquals(LocalDate.parse("2026-11-11"), WorkoutViewModel.dateFor(1, DayKey.B))
-        assertEquals(LocalDate.parse("2026-12-28"), WorkoutViewModel.dateFor(8, DayKey.A))
-    }
-
-    @Test
     fun prescriptionsMatchThePhaseTableIncludingLightAndDeload() {
         val squat = planExercise(DayKey.A, "0043")!!
-        val phase1 = prescription(1, squat, DayKey.A, light = false)
+        val phase1 = phasePrescription("F1", squat, light = false, zone2 = false)
         assertEquals(3, phase1.sets)
         assertEquals("8–10", phase1.reps)
         assertEquals("6–7", phase1.rpe)
-        val light = prescription(1, squat, DayKey.A, light = true)
+        val light = phasePrescription("F1", squat, light = true, zone2 = false)
         assertEquals(2, light.sets)
         assertEquals("6–7 (−1)", light.rpe)
-        val hyper = prescription(5, squat, DayKey.A, light = false)
+        val hyper = phasePrescription("F2", squat, light = false, zone2 = false)
         assertEquals(4, hyper.sets)
         assertEquals("6–8", hyper.reps)
-        val deload = prescription(8, squat, DayKey.A, light = false)
+        val deload = phasePrescription("DL", squat, light = false, zone2 = false)
         assertEquals(2, deload.sets)
         assertEquals("6", deload.rpe)
         val split = planExercise(DayKey.B, "0410")!!
-        assertEquals("8–10 per leg", prescription(5, split, DayKey.B, false).reps)
-        val zone = prescription(9, PLAN_DAYS.getValue(DayKey.Z).exercises.single(), DayKey.Z, false)
-        assertEquals("40 min", zone.reps)
-        assertEquals("30 min", prescription(9, PLAN_DAYS.getValue(DayKey.Z).exercises.single(), DayKey.Z, true).reps)
+        assertEquals("8–10 per leg", phasePrescription("F2", split, light = false, zone2 = false).reps)
+        val walk = PLAN_DAYS.getValue(DayKey.Z).exercises.single()
+        assertEquals("40 min", phasePrescription("F3", walk, light = false, zone2 = true).reps)
+        assertEquals("30 min", phasePrescription("F3", walk, light = true, zone2 = true).reps)
     }
 
     @Test

@@ -67,7 +67,7 @@ object WorkoutReminders {
             val hour = if (afternoon) ReminderPrefs.trainingHour(context) else ReminderPrefs.morningHour(context)
             val minute = if (afternoon) ReminderPrefs.trainingMinute(context) else ReminderPrefs.morningMinute(context)
             val finished = store.list().filter { it.finishedAt != null }
-            val next = nextTrainingReminder(store.readActive(), lisbonNow(), hour, minute, trainedDays(context), finished = finished)
+            val next = nextTrainingReminder(store.readActive(), lisbonNow(), hour, minute, trainedCalendar(finished).toSet(), finished = finished)
                 ?: return null
             val (title, body) = workoutCopy(next.program.name, next.session, afternoon)
             return TimedNote(next.at, title, body)
@@ -82,10 +82,7 @@ object WorkoutReminders {
         WorkoutStore(context.filesPath).readActive()?.program() != null
 
     private fun trainedDays(context: PlatformContext): Set<LocalDate> =
-        WorkoutStore(context.filesPath).list()
-            .filter { it.finishedAt != null }
-            .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
-            .toSet()
+        trainedCalendar(WorkoutStore(context.filesPath).list()).toSet()
 }
 
 /**

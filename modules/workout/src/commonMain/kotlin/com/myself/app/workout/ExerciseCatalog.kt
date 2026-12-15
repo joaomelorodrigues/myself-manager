@@ -194,7 +194,6 @@ fun CatalogExercise.isLegs(): Boolean =
 
 class ExerciseCatalog(val exercises: List<CatalogExercise>, val mediaBase: String = DATASET_MEDIA_BASE) {
     private val byId: Map<String, CatalogExercise> = exercises.associateBy { it.id }
-    private val byMedia: Map<String, CatalogExercise> = exercises.associateBy { it.media }
 
     /** Everything the search box can match, without accents and in lower case, per exercise. */
     private val haystacks: Map<String, String> by lazy {
@@ -217,33 +216,28 @@ class ExerciseCatalog(val exercises: List<CatalogExercise>, val mediaBase: Strin
         }
     }
 
+    /** Each exercise's name as the search ranks it, worked out once rather than at every comparison. */
+    private val searchNames: Map<String, String> by lazy { exercises.associate { it.id to normalizeSearch(it.name) } }
+
     val size: Int get() = exercises.size
 
     fun byId(id: String): CatalogExercise? = byId[id]
 
     /** The exercise whose GIF is [fileName] ("0043-qXTaZnJ.gif"). */
-    fun byGif(fileName: String): CatalogExercise? = byMedia[mediaOfGif(fileName)]
+    fun byGif(fileName: String): CatalogExercise? = mediaOfGif(fileName).let { media -> exercises.lastOrNull { it.media == media } }
 
     /**
      * Exercises matching every word of the query (accents and case ignored) and every chip. Names
      * that start with the query come first, then names that contain it.
      */
     fun search(filter: CatalogFilter): List<CatalogExercise> {
-        val body = filter.bodyPart?.let { label -> BODY_PART_FILTERS.firstOrNull { it.label == label }?.values }
-        val equipment = filter.equipment?.let { label -> EQUIPMENT_FILTERS.firstOrNull { it.label == label }?.values }
-        val target = filter.target?.let { label -> TARGET_FILTERS.firstOrNull { it.label == label }?.values }
         val query = normalizeSearch(filter.query)
-        val words = query.split(' ').filter { it.isNotBlank() }
-        val hits = exercises.filter { exercise ->
-            (body == null || exercise.bodyPart in body) &&
-                (equipment == null || exercise.equipment in equipment) &&
-                (target == null || exercise.target in target) &&
-                (words.isEmpty() || haystacks.getValue(exercise.id).let { hay -> words.all { hay.contains(it) } })
-        }
+        val words = searchWords(query)
+        val hits = matches(filter, words)
         if (words.isEmpty()) return hits.sortedBy { it.name }
         return hits.sortedWith(
             compareBy<CatalogExercise> { exercise ->
-                val name = normalizeSearch(exercise.name)
+                val name = searchNames.getValue(exercise.id)
                 when {
                     name.startsWith(query) -> 0
                     name.contains(query) -> 1
@@ -254,18 +248,33 @@ class ExerciseCatalog(val exercises: List<CatalogExercise>, val mediaBase: Strin
         )
     }
 
+    private fun searchWords(query: String): List<String> = query.split(' ').filter { it.isNotBlank() }
+
+    /** The exercises [search] finds, unsorted. */
+    private fun matches(filter: CatalogFilter, words: List<String> = searchWords(normalizeSearch(filter.query))): List<CatalogExercise> {
+        val body = filter.bodyPart?.let { label -> BODY_PART_FILTERS.firstOrNull { it.label == label }?.values }
+        val equipment = filter.equipment?.let { label -> EQUIPMENT_FILTERS.firstOrNull { it.label == label }?.values }
+        val target = filter.target?.let { label -> TARGET_FILTERS.firstOrNull { it.label == label }?.values }
+        return exercises.filter { exercise ->
+            (body == null || exercise.bodyPart in body) &&
+                (equipment == null || exercise.equipment in equipment) &&
+                (target == null || exercise.target in target) &&
+                (words.isEmpty() || haystacks.getValue(exercise.id).let { hay -> words.all { hay.contains(it) } })
+        }
+    }
+
     /**
      * Chips worth showing: options with at least one exercise for the rest of [filter] (the chip's
      * own row aside), so a chip never leads to an empty list. A chosen chip always stays.
      */
     fun bodyPartOptions(filter: CatalogFilter = CatalogFilter()): List<FilterOption> =
-        available(BODY_PART_FILTERS, filter.bodyPart, search(filter.copy(bodyPart = null))) { it.bodyPart }
+        available(BODY_PART_FILTERS, filter.bodyPart, matches(filter.copy(bodyPart = null))) { it.bodyPart }
 
     fun equipmentOptions(filter: CatalogFilter = CatalogFilter()): List<FilterOption> =
-        available(EQUIPMENT_FILTERS, filter.equipment, search(filter.copy(equipment = null))) { it.equipment }
+        available(EQUIPMENT_FILTERS, filter.equipment, matches(filter.copy(equipment = null))) { it.equipment }
 
     fun targetOptions(filter: CatalogFilter = CatalogFilter()): List<FilterOption> =
-        available(TARGET_FILTERS, filter.target, search(filter.copy(target = null))) { it.target }
+        available(TARGET_FILTERS, filter.target, matches(filter.copy(target = null))) { it.target }
 
     private fun available(
         options: List<FilterOption>,
@@ -287,7 +296,9 @@ fun groupThousands(value: Int): String {
 
 /** Lower case, no accents, single spaces: "Incline Bench " → "incline bench". */
 fun normalizeSearch(text: String): String =
-    stripAccents(text).lowercase().replace(Regex("[^a-z0-9°/]+"), " ").trim()
+    stripAccents(text).lowercase().replace(NOT_SEARCHED, " ").trim()
+
+private val NOT_SEARCHED = Regex("[^a-z0-9°/]+")
 
 /** Names the app's own plans give to dataset exercises, so a plan's name for an exercise finds it. */
 private fun builtInNames(): Map<String, String> =

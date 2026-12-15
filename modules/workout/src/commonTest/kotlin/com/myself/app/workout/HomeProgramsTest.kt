@@ -28,7 +28,7 @@ class HomeProgramsTest {
 
     @Test
     fun manyDifferentExercisesAndHarderVersionsLater() {
-        val distinct = distinctHomeExercises()
+        val distinct = PROGRAMS.filter { it.home }.flatMap { plan -> plan.days.flatMap { it.allExercises() } }.distinctBy { it.id }
         println("Different exercises at home: ${distinct.size}")
         assertTrue(distinct.size >= 60, "only ${distinct.size}")
         // Later phases really change the strength days: at least four moves are new by the last phase.
@@ -43,7 +43,6 @@ class HomeProgramsTest {
         assertEquals("3533", exercisesFor(home, "EA", 8)[2].id) // the deload keeps the phase-2 list
         assertEquals("1759", exercisesFor(home, "EA", 9)[2].id) // pistol
         assertEquals("3294", exercisesFor(home, "EA", 12)[3].id) // archer push-up
-        assertEquals(listOf(0 to 1..3, 1 to 4..8, 2 to 9..12), stageWeeks(home))
     }
 
     @Test

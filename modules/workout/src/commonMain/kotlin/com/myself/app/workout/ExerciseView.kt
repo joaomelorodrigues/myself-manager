@@ -115,20 +115,14 @@ fun ExercisePager(
     current: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    complete: (Int) -> Boolean = { false },
 ) {
     Box(modifier.fillMaxWidth().testTag("exercise-pager"), contentAlignment = Alignment.Center) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             names.forEachIndexed { index, name ->
-                val done = complete(index)
                 Surface(
                     onClick = { onSelect(index) },
                     shape = RoundedCornerShape(50),
-                    color = when {
-                        index == current -> Lilac
-                        done -> Lime.copy(alpha = 0.18f)
-                        else -> com.myself.app.ui.theme.Surface
-                    },
+                    color = if (index == current) Lilac else com.myself.app.ui.theme.Surface,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .widthIn(min = 48.dp)
@@ -137,7 +131,7 @@ fun ExercisePager(
                     Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                         Text(
                             "${index + 1}",
-                            color = if (index == current) Ink else if (done) Lime else TextSecondary,
+                            color = if (index == current) Ink else TextSecondary,
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }

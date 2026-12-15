@@ -1,6 +1,5 @@
 package com.myself.app.workout
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,9 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,6 +40,7 @@ import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.GradientBars
+import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.Violet
@@ -53,11 +48,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.painterResource
 
-/**
- * Workouts done, volume and the month. [program] is the active plan, null without one: then the
- * volume chart (it counts plan weeks) is left out and the month shows the days trained only.
- * [onStart] starts today's workout, or opens Workout to pick a plan when there is none.
- */
 @Composable
 private fun ProgressTitle(onClose: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -66,6 +56,11 @@ private fun ProgressTitle(onClose: (() -> Unit)?) {
     }
 }
 
+/**
+ * Workouts done, volume and the month. [program] is the active plan, null without one: then the
+ * volume chart (it counts plan weeks) is left out and the month shows the days trained only.
+ * [onStart] starts today's workout, or opens Workout to pick a plan when there is none.
+ */
 @Composable
 fun ProgressScreen(
     history: List<WorkoutSession>,
@@ -105,7 +100,7 @@ fun ProgressScreen(
             }
             BestLifts(finished)
             BestReps(finished)
-            MonthCard(trainedCalendar(finished), today, planned = false)
+            MonthCard(trainedCalendar(finished).toSet(), today)
             Spacer(Modifier.height(8.dp))
             return@Column
         }
@@ -134,7 +129,7 @@ fun ProgressScreen(
                 VolumeChart(shown)
             }
             BestLifts(finished)
-            MonthCard(trainedCalendar(finished), today, planned = false)
+            MonthCard(trainedCalendar(finished).toSet(), today)
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -276,10 +271,9 @@ private fun BestReps(history: List<WorkoutSession>) {
     }
 }
 
-/** The month; [planned] false (no plan) leaves "missed" and "planned" out of the legend. */
+/** The month, with the days [trained] marked. */
 @Composable
-private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Boolean = true) {
-    val marks = cells.associate { it.date to it.mark }
+private fun MonthCard(trained: Set<LocalDate>, today: LocalDate) {
     val first = today.withDayOfMonth(1)
     val lead = first.dayOfWeek.isoDayNumber - 1
     val length = today.lengthOfMonth()
@@ -309,37 +303,18 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Bool
                         val dayNum = row * 7 + column - lead + 1
                         Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
                             if (dayNum in 1..length) {
-                                val date = first.withDayOfMonth(dayNum)
-                                val mark = marks[date]
-                                val color = when (mark) {
-                                    DayMark.DONE -> Primary
-                                    DayMark.TODAY -> Violet
-                                    DayMark.MISSED -> MissedDay
-                                    DayMark.AHEAD -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    null -> Color.Transparent
-                                }
-                                val label = when (mark) {
-                                    DayMark.DONE -> "done"
-                                    DayMark.MISSED -> "missed"
-                                    DayMark.TODAY -> "today"
-                                    DayMark.AHEAD -> "planned"
-                                    null -> "no workout"
-                                }
+                                val done = first.withDayOfMonth(dayNum) in trained
                                 Box(
                                     Modifier
                                         .size(34.dp)
-                                        .background(color, CircleShape)
-                                        .semantics { contentDescription = "$dayNum $label" },
+                                        .background(if (done) Primary else Color.Transparent, CircleShape)
+                                        .semantics { contentDescription = "$dayNum ${if (done) "done" else "no workout"}" },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         "$dayNum",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = when (mark) {
-                                            null -> Muted
-                                            DayMark.DONE, DayMark.TODAY -> com.myself.app.ui.theme.Ink
-                                            else -> Color.White
-                                        },
+                                        color = if (done) Ink else Muted,
                                     )
                                 }
                             }
@@ -347,22 +322,10 @@ private fun MonthCard(cells: List<CalendarCell>, today: LocalDate, planned: Bool
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 4.dp)) {
-                listOfNotNull(
-                    Primary to "done",
-                    if (planned) Violet to "today" else null,
-                    if (planned) MissedDay to "missed" else null,
-                    if (planned) MaterialTheme.colorScheme.surfaceContainerHigh to "planned" else null,
-                ).forEach { (color, label) ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(10.dp).background(color, CircleShape))
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted)
-                    }
-                }
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(10.dp).background(Primary, CircleShape))
+                Text("done", style = MaterialTheme.typography.labelMedium, color = Muted)
             }
         }
     }
 }
-
-/** Missed sessions: a soft coral, visible on the dark card without shouting. */
-private val MissedDay = com.myself.app.ui.theme.HeartStart.copy(alpha = 0.38f)

@@ -1,5 +1,6 @@
 package com.myself.app.workout
 
+import com.myself.app.platform.pad2
 import kotlin.math.roundToInt
 
 /*
@@ -93,5 +94,5 @@ fun programSessionSeconds(program: TrainingProgram): Int {
 /** "≈ 8 min", "≈ 1 h 05". Rounded to the minute, at least 1 min. */
 fun durationLabel(seconds: Int): String {
     val minutes = maxOf(1, (seconds / 60.0).roundToInt())
-    return if (minutes < 60) "≈ $minutes min" else "≈ ${minutes / 60} h ${(minutes % 60).toString().padStart(2, '0')}"
+    return if (minutes < 60) "≈ $minutes min" else "≈ ${minutes / 60} h ${pad2(minutes % 60)}"
 }

@@ -127,6 +127,6 @@ class PlanMigrationTest {
         assertEquals(listOf("2026-11-09", "2026-11-11"), sessionsOfPlan(history, gym, start).map { it.date }.sorted())
         assertEquals(960.0, weeklyVolume(sessionsOfPlan(history, gym, start))[0].second, 0.01)
         // The calendar marks the days trained, whatever plan the workout was saved with.
-        assertEquals(listOf("2026-11-02", "2026-11-09", "2026-11-10", "2026-11-11"), trainedCalendar(history).map { it.date.toString() }.sorted())
+        assertEquals(listOf("2026-11-02", "2026-11-09", "2026-11-10", "2026-11-11"), trainedCalendar(history).map { it.toString() }.sorted())
     }
 }

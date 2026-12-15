@@ -53,31 +53,25 @@ import org.jetbrains.compose.resources.painterResource
 /** Bundled path of an exercise GIF, relative to `composeResources`. */
 fun gifResourcePath(fileName: String): String = "files/gifs/$fileName"
 
-private val gifPresence = HashMap<String, Boolean>()
-private val gifPresenceLock = SynchronizedObject()
+private val bundledFiles = HashMap<String, Boolean>()
+private val bundledFilesLock = SynchronizedObject()
 
 /**
- * Whether the GIF ships with the app. Checking reads the file once, so the answer is
- * kept per file name for the life of the process.
+ * Whether the app ships the file at [path]. Checking reads the file once, so the answer is
+ * kept per path for the life of the process.
  */
-fun hasGifAsset(fileName: String?): Boolean {
-    if (fileName.isNullOrBlank()) return false
-    synchronized(gifPresenceLock) { gifPresence[fileName] }?.let { return it }
-    val present = WorkoutFiles.hasFile(gifResourcePath(fileName))
-    synchronized(gifPresenceLock) { gifPresence[fileName] = present }
+private fun isBundled(path: String): Boolean {
+    synchronized(bundledFilesLock) { bundledFiles[path] }?.let { return it }
+    val present = WorkoutFiles.hasFile(path)
+    synchronized(bundledFilesLock) { bundledFiles[path] = present }
     return present
 }
 
-private val thumbPresence = HashMap<String, Boolean>()
+/** Whether the GIF ships with the app. */
+fun hasGifAsset(fileName: String?): Boolean = !fileName.isNullOrBlank() && isBundled(gifResourcePath(fileName))
 
-/** Whether the catalogue ships a thumbnail for this GIF (every dataset exercise has one). Kept per name. */
-fun hasThumb(fileName: String?): Boolean {
-    if (fileName.isNullOrBlank()) return false
-    synchronized(gifPresenceLock) { thumbPresence[fileName] }?.let { return it }
-    val present = WorkoutFiles.hasFile(thumbResourcePath(mediaOfGif(fileName)))
-    synchronized(gifPresenceLock) { thumbPresence[fileName] = present }
-    return present
-}
+/** Whether the catalogue ships a thumbnail for this GIF (every dataset exercise has one). */
+fun hasThumb(fileName: String?): Boolean = !fileName.isNullOrBlank() && isBundled(thumbResourcePath(mediaOfGif(fileName)))
 
 /** A Gym visual animation or thumbnail is shown for this GIF name, so the credit goes with it. */
 fun hasExerciseMedia(fileName: String?): Boolean = hasGifAsset(fileName) || hasThumb(fileName)
@@ -234,12 +228,9 @@ private fun GifFallback(name: String, cues: List<String>, modifier: Modifier) {
 }
 
 @Composable
-fun HeroGif(fileName: String, name: String, modifier: Modifier = Modifier.fillMaxSize(), darken: Boolean = false) {
+fun HeroGif(fileName: String, name: String, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier) {
         WorkoutGif(fileName, name, emptyList(), Modifier.fillMaxSize(), quiet = true)
-        if (darken) {
-            Box(Modifier.fillMaxSize().background(Background.copy(alpha = 0.28f)))
-        }
     }
 }
 

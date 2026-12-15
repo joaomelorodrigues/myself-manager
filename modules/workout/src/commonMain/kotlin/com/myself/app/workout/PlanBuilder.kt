@@ -195,10 +195,6 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
     fun prefetch(plan: CustomPlan) {
         ExerciseGifs.cache(app).prefetchInBackground(plan.id, plan.gifs())
     }
-
-    fun clearMessage() {
-        _ui.update { it.copy(message = null) }
-    }
 }
 
 /** The editor's changes to a plan, as plain functions. */

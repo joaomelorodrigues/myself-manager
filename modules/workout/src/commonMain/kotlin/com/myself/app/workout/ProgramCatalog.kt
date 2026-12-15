@@ -116,9 +116,6 @@ fun currentPlanId(savedId: String): String {
     return if (home) HOME_PLAN_ID else GYM_PLAN_ID
 }
 
-/** "12 wks", or "No end" for a plan of yours without an end. */
-fun TrainingProgram.weeksChip(): String = if (weeks >= ENDLESS_WEEKS) "No end" else "$weeks wks"
-
 /** What the card shows about the week. */
 fun TrainingProgram.rhythm(): String = rhythmLabel ?: if (daysPerWeek == 1) "1 day" else "$daysPerWeek days"
 
@@ -185,22 +182,6 @@ fun exercisesFor(program: TrainingProgram, dayId: String, week: Int): List<PlanE
 /** True when later phases swap exercises for harder versions. */
 val TrainingProgram.staged: Boolean get() = days.any { it.stages.isNotEmpty() }
 
-/** Weeks of each exercise stage, in order: stage 0 → 1..3, stage 1 → 4..8. Consecutive bands with the same stage merge. */
-fun stageWeeks(program: TrainingProgram): List<Pair<Int, IntRange>> {
-    val out = mutableListOf<Pair<Int, IntRange>>()
-    var from = 1
-    program.phases.forEach { band ->
-        val last = out.lastOrNull()
-        if (last != null && last.first == band.stage) {
-            out[out.lastIndex] = band.stage to (last.second.first..band.untilWeek)
-        } else {
-            out += band.stage to (from..band.untilWeek)
-        }
-        from = band.untilWeek + 1
-    }
-    return out
-}
-
 /** Each phase with its weeks, in order: the plan page has one chip per phase. */
 fun phaseWeeks(program: TrainingProgram): List<Pair<PhaseBand, IntRange>> {
     var from = 1
@@ -210,9 +191,6 @@ fun phaseWeeks(program: TrainingProgram): List<Pair<PhaseBand, IntRange>> {
         band to weeks
     }
 }
-
-fun programExercise(program: TrainingProgram, dayId: String, exerciseId: String): PlanExercise? =
-    program.days.firstOrNull { it.id == dayId }?.allExercises()?.firstOrNull { it.id == exerciseId }
 
 fun weekOf(start: LocalDate, date: LocalDate, weeks: Int): Int {
     if (date.isBefore(start)) return 1

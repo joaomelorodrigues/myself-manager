@@ -30,7 +30,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -459,7 +458,7 @@ private fun ItemRow(item: CustomItem, handle: Modifier, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull("${dose.sets} × ${compactReps(dose.reps)}", restSeconds(dose.rest)?.let { "rest ${dose.rest}" }).joinToString(" · "),
+                dose.doseLine(compactReps(dose.reps)),
                 style = MaterialTheme.typography.labelMedium,
                 color = Muted,
                 maxLines = 1,
@@ -589,7 +588,7 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    listOfNotNull("${preview.sets} × ${preview.reps}", restSeconds(preview.rest)?.let { "rest ${preview.rest}" }).joinToString(" · "),
+                    preview.doseLine(),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )

@@ -57,7 +57,5 @@ class TimedSetTest {
         assertEquals("8–12/leg", compactReps("8–12 per leg"))
         assertEquals("30 s/side", compactReps("30 s per side"))
         assertEquals("8/side", compactReps("8/side"))
-        assertEquals("Wk 1–3", weeksLabel(1..3))
-        assertEquals("Wk 8", weeksLabel(8..8))
     }
 }

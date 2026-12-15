@@ -15,7 +15,6 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.moduleSwitches
 import com.myself.app.modules.nasProblem
-import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext

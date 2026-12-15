@@ -18,14 +18,6 @@ import com.myself.app.ui.theme.Blue
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-/** Every exercise [program] uses, in any phase, once each. */
-fun distinctExercises(program: TrainingProgram): List<PlanExercise> =
-    program.days.flatMap { it.allExercises() }.distinctBy { it.id }
-
-/** Every exercise the at-home plan uses, in any phase, once each. */
-fun distinctHomeExercises(): List<PlanExercise> =
-    PROGRAMS.filter { it.home }.flatMap { distinctExercises(it) }.distinctBy { it.id }
-
 /** A fact about an exercise. Not a button: nothing happens on tap, so it is not announced as one. */
 @Composable
 internal fun MetaChip(
@@ -45,10 +37,10 @@ internal fun MetaChip(
     }
 }
 
+/** "3 × 8–12 · rest 90 s", without the rest when there is none. [reps] is how the place shows them. */
+internal fun Prescription.doseLine(reps: String = this.reps): String =
+    listOfNotNull("$sets × $reps", restSeconds(rest)?.let { "rest $rest" }).joinToString(" · ")
+
 /** "8–12 per leg" fits a row as "8–12/leg"; "30 s per side" as "30 s/side". Other doses stay as they are. */
 internal fun compactReps(reps: String): String =
     reps.replace(" per leg", "/leg").replace(" per side", "/side")
-
-/** "Wk 1–3", or "Wk 8" for a single week. */
-internal fun weeksLabel(weeks: IntRange): String =
-    if (weeks.first == weeks.last) "Wk ${weeks.first}" else "Wk ${weeks.first}–${weeks.last}"

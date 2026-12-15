@@ -167,16 +167,3 @@ fun lastLoads(history: List<WorkoutSession>, exerciseId: String): List<LoggedSet
     }
     return emptyList()
 }
-
-fun topWeight(history: List<WorkoutSession>, exerciseId: String): List<Pair<String, Double>> {
-    return history
-        .mapNotNull { session ->
-            val kg = session.exercises
-                .filter { it.id == exerciseId }
-                .flatMap { it.sets }
-                .mapNotNull { it.kg }
-                .maxOrNull()
-            kg?.let { session.date to it }
-        }
-        .sortedBy { it.first }
-}

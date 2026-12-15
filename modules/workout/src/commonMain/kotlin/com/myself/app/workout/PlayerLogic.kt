@@ -68,14 +68,16 @@ fun cueOf(exercise: PlanExercise): ExerciseCue = ExerciseCue(
     note = exercise.note?.takeIf { it.isNotBlank() },
 )
 
+/** The cue for [logged] done as [plan]. Done as its old swap: the substitute's animation and equipment. */
+fun cueOf(plan: PlanExercise, logged: LoggedExercise): ExerciseCue {
+    val legacySwap = logged.substitute || (logged.id != plan.id && logged.id == plan.substitute.id)
+    val cue = cueOf(plan)
+    return if (legacySwap) cue.copy(gif = plan.substitute.gif.takeUnless { it.isBlank() }, equip = plan.substitute.equip) else cue
+}
+
 fun cueFor(program: TrainingProgram, dayId: String, logged: LoggedExercise): ExerciseCue {
     val plan = planFor(program, dayId, logged) ?: return ExerciseCue(null, "", emptyList())
-    val legacySwap = logged.substitute || (logged.id != plan.id && logged.id == plan.substitute.id)
-    return if (legacySwap) {
-        cueOf(plan).copy(gif = plan.substitute.gif.takeUnless { it.isBlank() }, equip = plan.substitute.equip)
-    } else {
-        cueOf(plan)
-    }
+    return cueOf(plan, logged)
 }
 
 private fun musclesOf(exercise: PlanExercise): String = listOfNotNull(

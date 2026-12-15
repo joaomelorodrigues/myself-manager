@@ -188,8 +188,7 @@ class NoPlanTest {
 
     @Test
     fun withoutAPlanTheCalendarShowsOnlyWhatWasDone() {
-        val cells = trainedCalendar(listOf(workout("2026-11-10", GYM_PLAN_ID), workout("2026-11-10", GYM_PLAN_ID, day = "GB")))
-        assertEquals(listOf(LocalDate(2026, 11, 10)), cells.map { it.date })
-        assertTrue(cells.all { it.mark == DayMark.DONE })
+        val days = trainedCalendar(listOf(workout("2026-11-10", GYM_PLAN_ID), workout("2026-11-10", GYM_PLAN_ID, day = "GB")))
+        assertEquals(listOf(LocalDate(2026, 11, 10)), days)
     }
 }

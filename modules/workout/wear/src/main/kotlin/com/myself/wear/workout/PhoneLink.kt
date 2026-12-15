@@ -42,12 +42,7 @@ class PhoneLink(context: Context) {
      */
     suspend fun cachedPlan(): WearPlan? = runCatching {
         listOf(WearPaths.PLAN, WearPaths.Legacy.PLAN).flatMap { path ->
-            val buffer = data.getDataItems(wearUri(path)).await()
-            try {
-                buffer.mapNotNull { item -> item.data?.let { decodePlan(it) } }
-            } finally {
-                buffer.release()
-            }
+            items(wearUri(path)) { item -> item.data?.let { decodePlan(it) } }
         }.maxByOrNull { it.generatedAt }
     }.getOrNull()
 
@@ -97,12 +92,7 @@ class PhoneLink(context: Context) {
         val local = Wearable.getNodeClient(app).localNode.await().id
         listOf(WearPaths.SESSION_PREFIX, WearPaths.Legacy.SESSION_PREFIX).flatMap { prefix ->
             val uri = Uri.Builder().scheme(PutDataRequest.WEAR_URI_SCHEME).authority(local).path(prefix).build()
-            val buffer = data.getDataItems(uri, DataClient.FILTER_PREFIX).await()
-            try {
-                buffer.mapNotNull { WearPaths.sessionKey(it.uri.path.orEmpty()) }
-            } finally {
-                buffer.release()
-            }
+            items(uri, prefix = true) { WearPaths.sessionKey(it.uri.path.orEmpty()) }
         }.toSet()
     }.getOrNull()
 
@@ -112,14 +102,7 @@ class PhoneLink(context: Context) {
      */
     suspend fun syncGifs(item: DataItem? = null) {
         val items = item?.let { listOf(it) } ?: runCatching {
-            GIF_PATHS.flatMap { path ->
-                val buffer = data.getDataItems(wearUri(path)).await()
-                try {
-                    buffer.map { it.freeze() }
-                } finally {
-                    buffer.release()
-                }
-            }
+            GIF_PATHS.flatMap { path -> items(wearUri(path)) { it.freeze() } }
         }.getOrDefault(emptyList())
         items.forEach { dataItem ->
             val map = runCatching { DataMapItem.fromDataItem(dataItem).dataMap }.getOrNull() ?: return@forEach
@@ -135,6 +118,16 @@ class PhoneLink(context: Context) {
                     WatchGifs.save(name, bytes)
                 }
             }
+        }
+    }
+
+    /** What [read] takes from each item at [uri] (every path under it when [prefix]), before the buffer is let go. */
+    private suspend fun <T : Any> items(uri: Uri, prefix: Boolean = false, read: (DataItem) -> T?): List<T> {
+        val buffer = if (prefix) data.getDataItems(uri, DataClient.FILTER_PREFIX).await() else data.getDataItems(uri).await()
+        return try {
+            buffer.mapNotNull(read)
+        } finally {
+            buffer.release()
         }
     }
 

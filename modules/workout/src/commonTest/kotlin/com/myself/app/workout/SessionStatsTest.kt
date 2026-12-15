@@ -18,9 +18,7 @@ class SessionStatsTest {
             session("2026-11-23", "A", "0043", "Barbell squat", 45.0, 8),
             listOf(second),
         ).isEmpty())
-        val cells = trainedCalendar(listOf(first.copy(finishedAt = "x")))
-        assertEquals(listOf(LocalDate.parse("2026-11-09")), cells.map { it.date })
-        assertEquals(DayMark.DONE, cells.single().mark)
+        assertEquals(listOf(LocalDate.parse("2026-11-09")), trainedCalendar(listOf(first.copy(finishedAt = "x"))))
         assertEquals(12, weeklyVolume(listOf(first.copy(finishedAt = "x"))).size)
         assertEquals(320.0, weeklyVolume(listOf(first.copy(finishedAt = "x")))[0].second, 0.01)
         assertEquals(2, currentStreak(listOf(first, second), LocalDate.parse("2026-11-16")))

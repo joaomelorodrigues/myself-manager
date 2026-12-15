@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,28 +25,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -68,17 +61,13 @@ import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_pause
 import com.myself.app.resources.ic_play
 import com.myself.app.resources.ic_skip
-import com.myself.app.resources.ic_tune
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Blue
 import com.myself.app.ui.theme.GlowButton
-import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lilac
 import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
-import com.myself.app.ui.theme.Navy
-import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.workout.resources.Res as WorkoutRes
 import com.myself.app.workout.resources.ic_nav_chart
@@ -521,7 +510,7 @@ private fun SessionPage(
                     // Without loads to read, the target is the dose itself. A plan of yours shows the dose you wrote.
                     if ((program.home || program.custom) && dose != null) {
                         Text(
-                            listOfNotNull("${dose.sets} × ${dose.reps}", restSeconds(dose.rest)?.let { "rest ${dose.rest}" }).joinToString(" · "),
+                            dose.doseLine(),
                             color = Lilac,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
@@ -617,7 +606,7 @@ private fun SessionPage(
 }
 
 @Composable
-private fun ActionRow(label: String, danger: Boolean = false, onClick: () -> Unit) {
+private fun ActionRow(label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -625,7 +614,7 @@ private fun ActionRow(label: String, danger: Boolean = false, onClick: () -> Uni
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-            Text(label, color = if (danger) com.myself.app.ui.theme.HeartStart else MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+            Text(label, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
         }
     }
 }

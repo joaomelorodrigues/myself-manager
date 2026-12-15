@@ -98,7 +98,5 @@ class CustomPlanHistoryTest {
         assertNotNull(squat)
         assertEquals("Glutes", squat.target)
         assertEquals("Barbell", squat.equip)
-        // Progress and records still read the loads by exercise id.
-        assertEquals(listOf("2026-11-16" to 40.0), topWeight(listOf(session), "0043"))
     }
 }

@@ -13,8 +13,6 @@ import com.myself.app.notify.ReminderScheduler
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.elapsedRealtimeMillis
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.plusDays
-import com.myself.app.platform.plusWeeks
 import com.myself.app.platform.vibrate
 import com.myself.app.watch.WATCH_SAVED
 import com.myself.app.watch.WatchLink
@@ -46,8 +44,6 @@ data class WorkoutUi(
     val light: Boolean = false,
     val session: WorkoutSession = placeholderSession(),
     val readiness: Readiness = Readiness(null, null, null),
-    val hrvText: String = "",
-    val hrText: String = "",
     val hints: Map<String, String> = emptyMap(),
     val restLabel: String? = null,
     val restLeft: Int? = null,
@@ -103,7 +99,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         // Brought back from the server (a phone that had none): the history shows them.
         viewModelScope.launch {
             ModuleData.changes.collect { id ->
-                if (id == WorkoutModule.id) _ui.update { it.copy(history = store.list().filter { item -> item.finishedAt != null }) }
+                if (id == WorkoutModule.id) _ui.update { it.copy(history = finishedSessions()) }
             }
         }
     }
@@ -142,7 +138,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                 hints = emptyMap(),
                 exerciseIndex = 0,
                 showSummary = false,
-                history = store.list().filter { item -> item.finishedAt != null },
+                history = finishedSessions(),
                 page = page ?: if (it.page in TODAY_PAGES) "list" else it.page,
             )
         }
@@ -178,7 +174,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val sameOne = state.session.date == date && state.session.day == day
         val openHere = state.session.startedAt != null && state.session.finishedAt == null && !sameOne
         if (program == null || openHere) {
-            _ui.update { it.copy(history = store.list().filter { item -> item.finishedAt != null }, banner = WATCH_SAVED) }
+            _ui.update { it.copy(history = finishedSessions(), banner = WATCH_SAVED) }
             return
         }
         if (sameOne) {
@@ -245,8 +241,10 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val start = active.startDate()
         val date = LisbonTime.today()
         val week = weekOf(start, date, program.weeks)
-        val existing = store.find(date.toString(), day)?.takeIf { it.planId == program.id }
-        val session = existing ?: prefilled(date, week, day, light = false, program)
+        // One read of the saved workouts serves the session, its hints and the history.
+        val sessions = store.list()
+        val existing = sessions.firstOrNull { it.date == date.toString() && it.day == day }?.takeIf { it.planId == program.id }
+        val session = existing ?: prefilledSession(date, week, day, light = false, program, sessions)
         _ui.update {
             it.copy(
                 week = week,
@@ -258,19 +256,17 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                 phaseName = phaseFor(program, week).name,
                 light = session.light,
                 session = session,
-                hints = hintsFor(session),
-                history = store.list().filter { item -> item.finishedAt != null },
+                hints = progressionHints(session, sessions),
+                history = sessions.filter { item -> item.finishedAt != null },
                 page = page,
                 banner = if (announce) null else it.banner,
-                hrvText = session.hrvMs?.let { value -> formatKg(value) }.orEmpty(),
-                hrText = session.restingHr?.toString().orEmpty(),
             )
         }
         viewModelScope.launch { refreshSleep() }
     }
 
     fun show(page: String) {
-        _ui.update { it.copy(page = page, history = store.list().filter { item -> item.finishedAt != null }) }
+        _ui.update { it.copy(page = page, history = finishedSessions()) }
     }
 
     fun setLight(light: Boolean) {
@@ -278,7 +274,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         if (state.session.finishedAt != null) return
         val session = resize(state.session, state.week, state.day, light)
         store.save(session)
-        _ui.update { it.copy(light = light, session = session, hints = hintsFor(session)) }
+        _ui.update { it.copy(light = light, session = session, hints = progressionHints(session, it.history)) }
     }
 
     fun backToList() {
@@ -503,18 +499,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         edit(exerciseIndex) { changed }
     }
 
-    fun setHrv(text: String) {
-        val value = text.replace(',', '.').toDoubleOrNull()
-        val session = _ui.value.session.copy(hrvMs = value)
-        _ui.update { it.copy(hrvText = text, session = session, readiness = readiness(it.readiness.sleepHours, value, session.restingHr)) }
-    }
-
-    fun setHr(text: String) {
-        val value = text.toIntOrNull()
-        val session = _ui.value.session.copy(restingHr = value)
-        _ui.update { it.copy(hrText = text, session = session, readiness = readiness(it.readiness.sleepHours, session.hrvMs, value)) }
-    }
-
     fun setNotes(text: String) {
         val session = _ui.value.session.copy(notes = text)
         if (session.startedAt != null) store.save(session)
@@ -627,7 +611,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                     busy = false,
                     banner = banner,
                     session = store.find(session.date, session.day) ?: session,
-                    history = store.list().filter { item -> item.finishedAt != null },
+                    history = finishedSessions(),
                 )
             }
         }
@@ -642,7 +626,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val started = state.session.startedAt ?: LisbonTime.format(Clock.System.now())
         val session = state.session.copy(exercises = exercises, startedAt = started, light = state.light)
         store.save(session)
-        _ui.update { it.copy(session = session, hints = hintsFor(session)) }
+        // The hints read the history already loaded (kept fresh on every change), not every saved file at each tap.
+        _ui.update { it.copy(session = session, hints = progressionHints(session, it.history)) }
     }
 
     private suspend fun refreshSleep() {
@@ -651,7 +636,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
             runCatching { gateway.readNightSleepHours(morning) }.getOrNull()
         }
         _ui.update { state ->
-            val ready = readiness(hours, state.session.hrvMs, state.session.restingHr)
+            val ready = Readiness(hours, state.session.hrvMs, state.session.restingHr)
             val suggest = ready.suggestLight && !state.session.light && state.session.finishedAt == null
             state.copy(
                 readiness = ready,
@@ -668,9 +653,8 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         }
     }
 
-    private fun readiness(sleep: Double?, hrv: Double?, hr: Int?) = Readiness(sleep, hrv, hr)
-
-    private fun hintsFor(session: WorkoutSession): Map<String, String> = progressionHints(session, store.list())
+    /** The workouts finished, newest first: the history. */
+    private fun finishedSessions(): List<WorkoutSession> = store.list().filter { it.finishedAt != null }
 
     private fun prefilled(date: LocalDate, week: Int, day: String, light: Boolean, program: TrainingProgram): WorkoutSession =
         prefilledSession(date, week, day, light, program, store.list())
@@ -700,18 +684,5 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val started = runCatching { Instant.parse(startedIso) }.getOrNull() ?: return 0
         val minutes = (Clock.System.now() - started).inWholeMinutes.toInt()
         return minutes.coerceAtLeast(1)
-    }
-
-    companion object {
-        fun dateFor(week: Int, day: DayKey): LocalDate {
-            val monday = PLAN_START.plusWeeks((week - 1).toLong())
-            val offset = when (day) {
-                DayKey.A -> 0L
-                DayKey.B -> 2L
-                DayKey.C -> 4L
-                DayKey.Z -> 5L
-            }
-            return monday.plusDays(offset)
-        }
     }
 }

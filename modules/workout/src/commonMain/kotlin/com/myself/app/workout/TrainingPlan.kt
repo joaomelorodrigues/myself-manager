@@ -1,13 +1,6 @@
 package com.myself.app.workout
 
-import com.myself.app.platform.isAfter
-import com.myself.app.platform.isBefore
-import com.myself.app.platform.minusDays
-import com.myself.app.platform.plusDays
-import com.myself.app.platform.plusWeeks
-import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.daysUntil
 
 /** Monday 9 Nov 2026, week 1 of the first 12-week plan. Also the start of an active plan saved without one. */
 val PLAN_START: LocalDate = LocalDate(2026, 11, 9)
@@ -69,55 +62,35 @@ data class Phase(
     val name: String,
 )
 
-private data class Rx(val sets: Int, val reps: String, val rpe: String, val rest: String)
-
-private val RX: Map<String, Map<Role, Rx>> = mapOf(
+private val RX: Map<String, Map<Role, Prescription>> = mapOf(
     "F1" to mapOf(
-        Role.P to Rx(3, "8–10", "6–7", "2 min"),
-        Role.S to Rx(3, "10–12", "7", "90 s"),
-        Role.A to Rx(2, "12–15", "7", "60 s"),
+        Role.P to rx(3, "8–10", "6–7", "2 min"),
+        Role.S to rx(3, "10–12", "7", "90 s"),
+        Role.A to rx(2, "12–15", "7", "60 s"),
     ),
     "F2" to mapOf(
-        Role.P to Rx(4, "6–8", "7–8", "2–3 min"),
-        Role.S to Rx(3, "8–10", "8", "90 s"),
-        Role.A to Rx(3, "10–15", "8", "60 s"),
+        Role.P to rx(4, "6–8", "7–8", "2–3 min"),
+        Role.S to rx(3, "8–10", "8", "90 s"),
+        Role.A to rx(3, "10–15", "8", "60 s"),
     ),
     "DL" to mapOf(
-        Role.P to Rx(2, "6–8", "6", "2 min"),
-        Role.S to Rx(2, "8–10", "6", "90 s"),
-        Role.A to Rx(2, "10–12", "6", "60 s"),
+        Role.P to rx(2, "6–8", "6", "2 min"),
+        Role.S to rx(2, "8–10", "6", "90 s"),
+        Role.A to rx(2, "10–12", "6", "60 s"),
     ),
     "F3" to mapOf(
-        Role.P to Rx(4, "5–6", "8", "3 min"),
-        Role.S to Rx(3, "6–8", "8", "2 min"),
-        Role.A to Rx(3, "8–12", "8–9", "60–90 s"),
+        Role.P to rx(4, "5–6", "8", "3 min"),
+        Role.S to rx(3, "6–8", "8", "2 min"),
+        Role.A to rx(3, "8–12", "8–9", "60–90 s"),
     ),
     "W12" to mapOf(
-        Role.P to Rx(3, "5", "7–8", "3 min"),
-        Role.S to Rx(3, "8", "7", "2 min"),
-        Role.A to Rx(2, "10", "7", "60 s"),
+        Role.P to rx(3, "5", "7–8", "3 min"),
+        Role.S to rx(3, "8", "7", "2 min"),
+        Role.A to rx(2, "10", "7", "60 s"),
     ),
 )
 
 private val Z2_MINUTES = mapOf("F1" to 30, "F2" to 35, "DL" to 30, "F3" to 40, "W12" to 40)
-
-private val WEEK_LABELS = listOf(
-    "9 Nov", "16 Nov", "23 Nov", "30 Nov", "7 Dec", "14 Dec",
-    "21 Dec", "28 Dec", "4 Jan", "11 Jan", "18 Jan", "25 Jan",
-)
-
-fun phaseOf(week: Int): Phase = when {
-    week <= 4 -> Phase("F1", "Phase 1 · Base and technique")
-    week <= 7 -> Phase("F2", "Phase 2 · Hypertrophy")
-    week == 8 -> Phase("DL", "Deload")
-    week <= 11 -> Phase("F3", "Phase 3 · Strength-hypertrophy")
-    else -> Phase("W12", "Week 12 · Consolidate and measure")
-}
-
-fun weekLabel(week: Int): String = WEEK_LABELS.getOrElse(week - 1) { "" }
-
-fun prescription(week: Int, exercise: PlanExercise, day: DayKey, light: Boolean): Prescription =
-    phasePrescription(phaseOf(week).key, exercise, light, zone2 = day == DayKey.Z)
 
 internal fun phasePrescription(
     phaseKey: String,
@@ -129,8 +102,7 @@ internal fun phasePrescription(
         val minutes = if (light) 30 else Z2_MINUTES.getValue(phaseKey)
         return Prescription(sets = 1, reps = "$minutes min", rpe = "3–4", rest = "—")
     }
-    val base = RX.getValue(phaseKey).getValue(exercise.role)
-    return shapeDose(Prescription(base.sets, base.reps, base.rpe, base.rest), exercise, light)
+    return shapeDose(RX.getValue(phaseKey).getValue(exercise.role), exercise, light)
 }
 
 /**
@@ -164,9 +136,20 @@ fun restSeconds(rest: String): Int? {
 
 data class PlanDay(val key: DayKey, val label: String, val weekday: String, val exercises: List<PlanExercise>)
 
+/** The same exercise with another role in the session, so another dose. */
+internal fun PlanExercise.role(role: Role) = copy(role = role)
+
+/** A library day: its first-phase session, then the harder versions for later phases. */
+internal fun day(id: String, label: String, weekday: String, vararg stages: List<PlanExercise>, zone2: Boolean = false) =
+    ProgramDay(id, label, weekday, stages.first(), stages.drop(1), zone2 = zone2)
+
 internal fun sub(id: String, title: String, name: String, equip: String, gif: String) =
     Substitute(id, title, name, equip, gif)
 
+/** A dose in a plan's table: sets, reps or time, effort (RPE) and rest. */
+internal fun rx(sets: Int, reps: String, rpe: String, rest: String) = Prescription(sets, reps, rpe, rest)
+
+/** A library exercise. Without a [substitute] it is its own: the old swap does not exist for it. */
 internal fun ex(
     id: String,
     title: String,
@@ -177,7 +160,7 @@ internal fun ex(
     role: Role,
     steps: List<String>,
     gif: String,
-    substitute: Substitute,
+    substitute: Substitute = sub(id, title, name, equip, gif),
     repNote: String? = null,
     legs: Boolean = false,
     timed: Boolean = false,
@@ -256,14 +239,6 @@ val PLAN_DAYS: Map<DayKey, PlanDay> = mapOf(
     )),
 )
 
-val MAIN_LIFTS: List<Pair<String, DayKey>> = listOf(
-    "0043" to DayKey.A,
-    "0025" to DayKey.A,
-    "0085" to DayKey.B,
-    "0198" to DayKey.B,
-    "0739" to DayKey.C,
-)
-
 /**
  * Any exercise the app has ever planned, by dataset id: the library plans first, then the retired
  * ones, then your own plans and the catalogue. An exercise's own id wins over a plan that only
@@ -280,40 +255,6 @@ fun exerciseById(id: String): PlanExercise? {
 
 fun planExercise(day: DayKey, id: String): PlanExercise? =
     PLAN_DAYS.getValue(day).exercises.firstOrNull { it.id == id }
-
-/** Week 1–12 containing [date]. Dates before the plan stay on week 1. */
-fun weekNumber(date: LocalDate): Int {
-    if (date.isBefore(PLAN_START)) return 1
-    val weeks = PLAN_START.daysUntil(date) / 7 + 1
-    return weeks.coerceAtMost(PLAN_WEEKS)
-}
-
-fun scheduledDay(date: LocalDate): DayKey? = when (date.dayOfWeek) {
-    DayOfWeek.MONDAY -> DayKey.A
-    DayOfWeek.WEDNESDAY -> DayKey.B
-    DayOfWeek.FRIDAY -> DayKey.C
-    DayOfWeek.SATURDAY -> DayKey.Z
-    else -> null
-}
-
-/**
- * Session to open for [today]: that day's A/B/C/Z when it is a training day,
- * otherwise the next one. Before 9 Nov 2026 this is week 1, workout A.
- */
-fun planEnd(): LocalDate = PLAN_START.plusWeeks(PLAN_WEEKS.toLong()).minusDays(1)
-
-fun selectionFor(today: LocalDate): Pair<Int, DayKey> {
-    if (today.isBefore(PLAN_START)) return 1 to DayKey.A
-    if (today.isAfter(planEnd())) return PLAN_WEEKS to DayKey.Z
-    var date = today
-    repeat(8) {
-        val day = scheduledDay(date)
-        if (day != null && !date.isAfter(planEnd())) return weekNumber(date) to day
-        date = date.plusDays(1)
-    }
-    return PLAN_WEEKS to DayKey.Z
-}
-
 
 data class WeightHint(val keepKg: Double, val addKg: Double?, val message: String)
 

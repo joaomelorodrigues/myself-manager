@@ -78,7 +78,6 @@ class CustomPlansTest {
     fun withoutAnEndItRunsForYears() {
         val program = samplePlan().copy(weeks = null).toProgram()
         assertEquals(ENDLESS_WEEKS, program.weeks)
-        assertEquals("No end", program.weeksChip())
         assertEquals(ENDLESS_WEEKS, samplePlan().toProgram().weeks)
         // Week 61 is still a week of the plan.
         val start = LocalDate(2026, 11, 16)

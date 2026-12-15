@@ -60,9 +60,6 @@ private val legExtension = ex(
     legs = true,
 )
 
-private fun day(id: String, label: String, weekday: String, exercises: List<PlanExercise>) =
-    ProgramDay(id, label, weekday, exercises)
-
 private val hypertrophyPhases = listOf(
     PhaseBand(3, "F1", "Base"),
     PhaseBand(6, "F2", "Hypertrophy"),

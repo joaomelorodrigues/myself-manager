@@ -1,20 +1,9 @@
 package com.myself.app.workout
 
-import com.myself.app.platform.isAfter
 import com.myself.app.platform.isBefore
 import com.myself.app.platform.minusDays
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.isoDayNumber
-
-enum class DayMark { DONE, MISSED, TODAY, AHEAD }
-
-data class CalendarCell(
-    val week: Int,
-    val dayId: String,
-    val date: LocalDate,
-    val mark: DayMark,
-)
 
 data class SessionRecap(
     val volumeKg: Double,
@@ -106,10 +95,9 @@ fun currentStreak(finished: List<WorkoutSession>, today: LocalDate): Int {
     return count
 }
 
-/** Nothing is planned or missed: the calendar marks the days trained, and nothing else. */
-fun trainedCalendar(finished: List<WorkoutSession>): List<CalendarCell> =
-    finished.filter { it.finishedAt != null }.mapNotNull { session ->
-        val date = runCatching { LocalDate.parse(session.date) }.getOrNull() ?: return@mapNotNull null
-        CalendarCell(session.week, session.day, date, DayMark.DONE)
-    }.distinctBy { it.date }
+/** The days with a finished workout, once each: the month on Progress marks them, and reminders skip them. */
+fun trainedCalendar(finished: List<WorkoutSession>): List<LocalDate> =
+    finished.filter { it.finishedAt != null }
+        .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+        .distinct()
 
