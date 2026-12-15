@@ -57,6 +57,7 @@ The server that keeps every module's data and lets people share it. Phones reach
   - The sign-in pages (sign in, create an account, the authenticator, errors, sign out) are Keycloak's own (`keycloak.v2`) in the app's look: the theme `myself`, in `keycloak/themes/myself/login`. It changes only the CSS and some words, so every page Keycloak has keeps working.
   - The account page (`/realms/myself/account`) and the admin console (`/admin`) take the same look from `keycloak/themes/myself/account` and `admin`: only colours, type and shapes over Keycloak's own pages, in `common/resources/css/console.css`. The font and the icon are in `common` too.
   - The image carries the theme, and the realm `myself` names it (`loginTheme`, `accountTheme`). A realm imported before that takes it in the console: **Realm settings → Themes**. The `master` realm, which is the admin console's own sign-in, is made by Keycloak and not imported: set its **Login**, **Account** and **Admin** themes to `myself` there once, and they stay.
+  - `KEYCLOAK_ADMIN` is only Keycloak's first, temporary admin, made when `master` has no one yet; the console warns about it in a yellow bar. Once it is up, make a permanent admin in `master` (**Users → Add user**, a password, and the realm role `admin`), sign in as them, and delete the temporary one. Keycloak doesn't make it again while `master` has a user. On the NAS that admin is `joao`.
 
 ## The MCP
 
