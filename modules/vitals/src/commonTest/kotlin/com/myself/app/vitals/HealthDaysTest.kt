@@ -20,7 +20,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-/** Health's days on their way to the server: read from Health Connect, queued once, and the NAS's taken along. */
+/** Health's days on their way to the server: read from Health Connect, queued once, and what an older version left taken along. */
 class HealthDaysTest {
     private val now = Instant.parse("2026-11-12T10:00:00Z")
     private val today = LocalDate.parse("2026-11-12")
@@ -55,7 +55,7 @@ class HealthDaysTest {
     @Test
     fun pastDaysLeaveAloneTheDaysHandedOverAlready() = runTest {
         val missing = today.minusDays(4)
-        store.markOnNas((2..6).map { today.minusDays(it) }.filter { it != missing }, "2026-11-01T10:00:00+00:00")
+        (2..6).map { today.minusDays(it) }.filter { it != missing }.forEach { store.markUploaded(it, "2026-11-01T10:00:00+00:00", 1) }
         val health = FakeHealth()
         val run = HealthDays(health, store, queue).read(7, now)
         assertEquals(listOf(missing, yesterday, today), health.reads)
@@ -64,10 +64,10 @@ class HealthDaysTest {
     }
 
     @Test
-    fun theDaysTheNasNeverTookGoToTheServerInstead() = runTest {
+    fun theDaysAnOlderVersionLeftOnThePhoneGoToTheServer() = runTest {
         val left = today.minusDays(3)
         store.writeDay(left, stepDay(left).encode())
-        store.markPending(left, "2026-11-09T10:00:00+00:00", "NAS unreachable")
+        store.markPending(left, "2026-11-09T10:00:00+00:00", "Unreachable")
         queueLeftovers(store, queue, "2026-11-12T10:00:00+00:00")
         assertEquals(1, queue.size())
         assertNull(store.existingFile(left))

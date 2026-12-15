@@ -56,7 +56,7 @@ class NoPlanTest {
         val root = useFakeFileSystem()
         val store = WorkoutStore(root)
         assertNull(store.readActive(today))
-        // Workouts saved later (or pulled from the NAS) with the gym plan do not bring it back.
+        // Workouts saved later (or pulled from the server) with the gym plan do not bring it back.
         store.save(workout("2026-11-12", GYM_PLAN_ID))
         assertNull(store.readActive(today))
     }

@@ -1,19 +1,17 @@
 package com.myself.app.vitals
 
-import com.myself.app.backfill.NasSplit
 import com.myself.app.backfill.alreadySentNote
-import com.myself.app.backfill.splitByNas
+import com.myself.app.backfill.splitSent
 import com.myself.app.export.LisbonTime
 import com.myself.app.export.datesForRun
 import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.hasRecords
-import com.myself.app.export.healthFileName
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.healthGateway
 import com.myself.app.modules.ModuleData
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
@@ -97,7 +95,7 @@ object HealthServer : ModuleServer {
         }
         val sent = records.syncNow(context)
         // After the send: a send that works clears Health's card, and these are Health's own.
-        val problems = context.nasProblems()
+        val problems = context.moduleProblems()
         run?.blocked?.let { problems.set(VitalsModule.id, simpleMessage(it)) }
         if (run != null && run.blocked == null && run.notes.isNotEmpty()) {
             problems.set(VitalsModule.id, "Some ${gateway.storeName} types couldn't be read. The rest is on the server.")
@@ -144,7 +142,7 @@ internal class HealthDays(
         val today = LisbonTime.today(now)
         val pending = store.pendingDates()
         val dates = datesForRun(today, pending, backfillDays)
-        val split = if (backfillDays != null) splitByNas(dates, sentNames(store), today, pending) else NasSplit(dates, emptyList())
+        val split = splitSent(dates, if (backfillDays != null) sentDays(store) else emptySet(), today, pending)
         val queued = mutableListOf<LocalDate>()
         val notes = mutableListOf<String>()
         var skipped = 0
@@ -173,17 +171,16 @@ internal class HealthDays(
                 notes += "$date: $message"
             }
         }
-        return HealthRun(queued, notes, skipped, split.onNas.size)
+        return HealthRun(queued, notes, skipped, split.alreadySent.size)
     }
 }
 
-/** The days handed over already, by their files' names (`health_<date>.json`). */
-internal fun sentNames(store: LocalHealthStore): Set<String> =
+/** The days handed over already. */
+internal fun sentDays(store: LocalHealthStore): Set<LocalDate> =
     store.readLedger().days
         .filterValues { it.status == LocalHealthStore.STATUS_UPLOADED }
         .keys
         .mapNotNull { isoDateOrNull(it) }
-        .map(::healthFileName)
         .toSet()
 
 /** A day as it goes to the server. */

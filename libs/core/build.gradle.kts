@@ -1,5 +1,5 @@
 /*
- * The skeleton every module is installed in: the platform, the NAS, the Myself Server and their syncs, settings,
+ * The skeleton every module is installed in: the platform, the Myself Server and its syncs, settings,
  * the backup, reminders, the app shell and its theme and resources. It imports no module.
  */
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget

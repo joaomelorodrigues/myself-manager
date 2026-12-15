@@ -80,7 +80,7 @@
 -keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
 -dontwarn okio.**
 
-# --- Ktor (NAS client, OkHttp engine) ---
+# --- Ktor (the server's client, OkHttp engine) ---
 # ktor-utils looks for an attached debugger through java.lang.management, and
 # ktor-client-core logs through slf4j. Neither exists on Android; both paths are
 # guarded at runtime, so only the missing-class warnings need silencing.

@@ -102,7 +102,7 @@ private class UserDefaultsPrefs(name: String) : Prefs {
 
 /**
  * The whole preferences file as one JSON object in a Keychain generic-password item,
- * readable after the first unlock so background syncs can sign in to the NAS.
+ * readable after the first unlock so background syncs can sign in to the server.
  */
 private class KeychainPrefs(private val name: String) : Prefs {
     private val lock = SynchronizedObject()

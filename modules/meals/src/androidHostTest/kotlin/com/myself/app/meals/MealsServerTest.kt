@@ -3,7 +3,7 @@ package com.myself.app.meals
 import android.os.Looper
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -95,7 +95,7 @@ class MealsServerTest {
         models.clear()
         ServerWiring.reset()
         app.serverSettings().save(MealsModule.id, ServerSettings())
-        app.nasProblems().clear(MealsModule.id)
+        app.moduleProblems().clear(MealsModule.id)
         MealsHouseholds.joined.value = null
         MealsHouseholds.notice.value = null
     }

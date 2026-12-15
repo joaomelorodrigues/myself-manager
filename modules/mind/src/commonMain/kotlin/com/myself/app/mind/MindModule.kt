@@ -6,7 +6,7 @@ import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
-import com.myself.app.modules.nasProblem
+import com.myself.app.modules.moduleProblem
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
@@ -45,7 +45,7 @@ object MindModule : AppModule {
     override fun Settings() = MindSettings()
 
     @Composable
-    override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open, problem = nasProblem(this))
+    override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open, problem = moduleProblem(this))
 }
 
 /** The Mind model: one for the whole app, so an import reaches the page Mind shows. */
@@ -66,7 +66,7 @@ val MindBackup = BackupSection(
     describe = { file -> if (file.attempts.size == 1) "1 Mind entry" else "${file.attempts.size} Mind entries" },
 )
 
-/** Mind on Home; [problem] is its last problem with the NAS (a day that didn't go up). */
+/** Mind on Home; [problem] is its last problem with the server (a day that didn't go up). */
 @Composable
 fun MindHomeCard(problem: String? = null, onClick: () -> Unit) {
     HomeItem(

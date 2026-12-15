@@ -14,7 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.core.app.ApplicationProvider
 import com.myself.app.modules.Modules
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
@@ -97,7 +97,7 @@ class ServerUiTest {
     fun tearDown() {
         ServerWiring.reset()
         app.serverSettings().save(module.id, ServerSettings())
-        app.nasProblems().clear(module.id)
+        app.moduleProblems().clear(module.id)
         AppEvents.join.value = null
         AppEvents.openModule.value = null
     }
@@ -171,7 +171,7 @@ class ServerUiTest {
         store.appendLog(com.myself.app.store.SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Uploaded 2 days.", uploaded = listOf("a", "b"), module = "Health"))
         store.appendLog(com.myself.app.store.SyncLogEntry("${today}T09:00:00Z", "periodic", true, "Workout: 2 sent.", module = "Workout"))
         store.appendLog(com.myself.app.store.SyncLogEntry("${today}T10:00:00Z", "manual", false, "Could not reach the NAS. DSM response: {\"error\":{\"code\":119}}", module = "Workout"))
-        rule.setContent { HealthSyncTheme { com.myself.app.modules.NasHistory(FakeModule("workout")) } }
+        rule.setContent { HealthSyncTheme { com.myself.app.modules.SyncHistory(FakeModule("workout")) } }
         rule.onNodeWithContentDescription("History, closed").performClick()
         // The lines are read off the main thread.
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Failed · Manual").fetchSemanticsNodes().isNotEmpty() }

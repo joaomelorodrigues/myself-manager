@@ -15,8 +15,11 @@ object ReminderPrefs {
     fun morningEnabled(context: PlatformContext) = prefs(context).getBoolean("morning", true)
     fun morningHour(context: PlatformContext) = prefs(context).getInt("morningHour", 8)
     fun morningMinute(context: PlatformContext) = prefs(context).getInt("morningMinute", 0)
-    /** [moduleId]'s NAS alerts; until it is set, the one switch all modules had before (on). */
-    fun nasEnabled(context: PlatformContext, moduleId: String) =
+    /**
+     * [moduleId]'s server alerts; until it is set, the one switch all modules had before (on). The
+     * keys keep their names from the NAS's time.
+     */
+    fun serverAlertsOn(context: PlatformContext, moduleId: String) =
         prefs(context).getBoolean("nas_$moduleId", prefs(context).getBoolean("nas", true))
     fun mindEnabled(context: PlatformContext) = prefs(context).getBoolean("mind", false)
     fun mindHour(context: PlatformContext) = prefs(context).getInt("mindHour", 8)
@@ -35,7 +38,7 @@ object ReminderPrefs {
     fun setMorningTime(context: PlatformContext, hour: Int, minute: Int) {
         prefs(context).edit().putInt("morningHour", hour).putInt("morningMinute", minute).apply()
     }
-    fun setNas(context: PlatformContext, moduleId: String, enabled: Boolean) =
+    fun setServerAlerts(context: PlatformContext, moduleId: String, enabled: Boolean) =
         prefs(context).edit().putBoolean("nas_$moduleId", enabled).apply()
     fun setMind(context: PlatformContext, enabled: Boolean) = prefs(context).edit().putBoolean("mind", enabled).apply()
     fun setMindTime(context: PlatformContext, hour: Int, minute: Int) {

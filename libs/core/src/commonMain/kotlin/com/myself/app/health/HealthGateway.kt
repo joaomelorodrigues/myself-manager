@@ -45,7 +45,7 @@ data class HealthAccess(
  * The phone's health store: Health Connect on Android, HealthKit on iOS.
  *
  * Both map their records to the same [com.myself.app.export.HealthDayInputs] so the
- * `health_YYYY-MM-DD.json` files on the NAS keep one format.
+ * days on the server keep one format.
  */
 interface HealthGateway {
     /** Product name shown in the UI ("Health Connect", "Apple Health"). */

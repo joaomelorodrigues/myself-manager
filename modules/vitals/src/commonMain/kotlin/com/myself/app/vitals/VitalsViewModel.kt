@@ -33,7 +33,7 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
         refresh()
     }
 
-    /** Reads the days again: the phone's health store, then the NAS for what is not on the phone. */
+    /** Reads the days again: the phone's health store, then the server for what is not on the phone. */
     fun refresh() {
         viewModelScope.launch {
             val today = LisbonTime.today()

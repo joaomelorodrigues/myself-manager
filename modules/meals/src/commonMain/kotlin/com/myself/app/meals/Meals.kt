@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 /*
  * What Meal Planner keeps: the recipes, the meals planned on each day, the groceries to buy and
  * what is already in the pantry. All of it is one file on the phone (`meals/meals.json`), in the
- * backup, and, when its copy is on, on the NAS.
+ * backup, and on the Myself Server.
  */
 
 @Serializable

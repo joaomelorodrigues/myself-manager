@@ -6,7 +6,8 @@ enum class NoticeChannel(val id: String, val label: String, val description: Str
     WORKOUT("myself_workout", "Workout", "Session, rest and sending to the server."),
     SLEEP("myself_sleep", "Sleep", "Bedtime."),
     MIND("myself_mind", "Mind", "Focus session reminder."),
-    NAS("myself_nas", "Server", "When sending to the server needs you."),
+    /** Its id from the NAS's time. */
+    SERVER("myself_nas", "Server", "When sending to the server needs you."),
 }
 
 /** Shows a notification now. Tapping it opens the app (and the workout when [openWorkout]). */

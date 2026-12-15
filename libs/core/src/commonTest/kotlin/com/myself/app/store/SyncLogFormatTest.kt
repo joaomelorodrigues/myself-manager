@@ -55,7 +55,17 @@ class SyncLogFormatTest {
     }
 
     @Test
-    fun backfillRowCountsTheDaysAlreadyOnTheNas() {
+    fun backfillRowCountsTheDaysAlreadySent() {
+        val sent = SyncLogEntry(
+            at = "2026-12-14T16:00:00+00:00",
+            kind = "backfill",
+            success = true,
+            message = "Uploaded 1: 2026-12-13. 3 days were already sent.",
+            uploaded = listOf("2026-12-13"),
+        )
+        assertEquals("1 day uploaded, 3 already sent", presentSyncLog(listOf(sent), today).single().summary)
+
+        // An older version's lines, from the NAS's time.
         val entry = SyncLogEntry(
             at = "2026-10-21T16:00:00+01:00",
             kind = "backfill",

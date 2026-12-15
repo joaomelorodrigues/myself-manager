@@ -97,7 +97,7 @@ class TasksShots {
     @Test
     fun search() = shot("tasks-search", sampleUi().copy(stack = listOf(TasksPage.Search), query = "a"))
 
-    /** Its settings page: the NAS group of a file kept in sync both ways, with a NAS set up. */
+    /** Its settings page, with its Server group. */
     @Test
     fun settings() {
         rule.setContent {

@@ -107,11 +107,11 @@ actual object SyncScheduler {
     }
 
     /**
-     * One sync, then each module's new NAS problem in its own notice, as Android's `SyncWorker`
-     * does. A run that failed because the iPhone got locked is not a NAS problem, so it stays quiet.
+     * One sync, then each module's new server problem in its own notice, as Android's `SyncWorker`
+     * does. A run that failed because the iPhone got locked is not a server problem, so it stays quiet.
      */
     private suspend fun runSync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome =
-        withNasAlerts(context, canNotify = { UIApplication.sharedApplication.isProtectedDataAvailable() }) {
+        withServerAlerts(context, canNotify = { UIApplication.sharedApplication.isProtectedDataAvailable() }) {
             SyncRunner(context).run(kind, backfillDays)
         }
 

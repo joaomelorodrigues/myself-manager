@@ -11,7 +11,7 @@ data class HistoryProgress(
     val uploaded: Int,
     val emptyDays: Int,
     /** Days left alone because they were already sent. */
-    val alreadyOnNas: Int = 0,
+    val alreadySent: Int = 0,
 )
 
 /**

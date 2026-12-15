@@ -315,8 +315,8 @@ class HealthKitGateway private constructor() : HealthGateway {
         }
 
         /**
-         * A locked iPhone fails every read: uploading that day would replace a good
-         * file on the NAS with an empty one, so the day is not exported at all.
+         * A locked iPhone fails every read: sending that day would replace a good
+         * day on the server with an empty one, so the day is not sent at all.
          */
         fun throwIfNothingReadable() {
             if (locked > 0) throw HealthPermissionException(LOCKED, blocksSync = true)
@@ -329,7 +329,7 @@ class HealthKitGateway private constructor() : HealthGateway {
 
         private val AGGREGATE_GROUPS = setOf("steps", "distance", "activeCalories", "totalCalories")
 
-        // Plain words on purpose: these reach the sync log and the NAS alert as they are.
+        // Plain words on purpose: these reach the sync log and the server alert as they are.
         private const val UNAVAILABLE = "Apple Health is not available on this device."
         private const val LOCKED =
             "Apple Health can only be read while the iPhone is unlocked. Nothing was sent; try again after unlocking."

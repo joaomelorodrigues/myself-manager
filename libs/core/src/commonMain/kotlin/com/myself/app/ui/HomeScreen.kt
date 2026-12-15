@@ -44,7 +44,7 @@ import com.myself.app.ui.theme.TextPrimary
  * Today: the greeting, then "Your day" ([dayRows], the lines the modules that are on put in it;
  * null leaves it out), then [cards]: each module that is on draws its own (the week's workouts,
  * the next meal, Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules],
- * with what is wrong with its copy on the NAS (the connection's too, when it met it).
+ * with what is wrong with its copy on the server (the connection's too, when it met it).
  */
 @Composable
 fun HomeScreen(

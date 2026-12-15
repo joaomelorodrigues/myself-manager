@@ -14,7 +14,7 @@ import com.myself.app.meals.resources.Res
 import com.myself.app.meals.resources.ic_meals
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
-import com.myself.app.modules.nasProblem
+import com.myself.app.modules.moduleProblem
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
@@ -78,7 +78,7 @@ object MealsModule : AppModule {
             title = next?.let { file.mealTitle(it) } ?: if (today.isNotEmpty()) "Today's meals are done" else "Nothing planned today",
             detail = detail,
             image = recipe?.image,
-            problem = nasProblem(this),
+            problem = moduleProblem(this),
         ) {
             when {
                 recipe != null -> {
@@ -155,7 +155,7 @@ val MealsBackup = BackupSection(
 
 /**
  * Meal Planner on Home: [label] says which meal ("Dinner today"), [title] what it is, [image] its
- * recipe's photo (the module's icon without one), [problem] its last problem with the NAS.
+ * recipe's photo (the module's icon without one), [problem] its last problem with the server.
  */
 @Composable
 fun MealsHomeCard(label: String, title: String, detail: String, image: String? = null, problem: String? = null, onClick: () -> Unit) {

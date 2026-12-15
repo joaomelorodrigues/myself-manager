@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class NasProblemsTest {
+class ModuleProblemsTest {
     // The app installs its modules as it starts; here, three that have only their ids.
     init {
         Modules.install(listOf(FakeModule("workout"), FakeModule("vitals"), FakeModule("mind")))
@@ -20,19 +20,19 @@ class NasProblemsTest {
     @Test
     fun eachModuleKeepsItsOwnProblemUntilItIsCleared() {
         val prefs = MemoryPrefs()
-        val problems = NasProblems(prefs)
-        val before = NasProblems.changes.value
+        val problems = ModuleProblems(prefs)
+        val before = ModuleProblems.changes.value
         problems.set("workout", "The server refused 1 workout.")
-        assertEquals("The server refused 1 workout.", NasProblems(prefs).of("workout"))
+        assertEquals("The server refused 1 workout.", ModuleProblems(prefs).of("workout"))
         assertNull(problems.of("vitals"))
-        assertTrue(NasProblems.changes.value > before)
+        assertTrue(ModuleProblems.changes.value > before)
         problems.set("workout", null)
-        assertNull(NasProblems(prefs).of("workout"))
+        assertNull(ModuleProblems(prefs).of("workout"))
     }
 
     @Test
     fun theConnectionsProblemShowsWhereTheModuleHasNoneOfItsOwn() {
-        val problems = NasProblems(MemoryPrefs())
+        val problems = ModuleProblems(MemoryPrefs())
         problems.setConnection("workout", OUT_OF_REACH)
         problems.setConnection("vitals", OUT_OF_REACH)
         assertEquals(OUT_OF_REACH, problems.of("workout"))

@@ -5,7 +5,7 @@ import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleData
 import com.myself.app.modules.ModuleSync
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.Prefs
 import com.myself.app.platform.filesPath
@@ -124,14 +124,14 @@ internal fun clientFor(settings: ServerSettings, accounts: ServerAccounts) =
  * Runs [block] in a session with [module]'s server. Null, without touching it, when the module is
  * off or has no server, or no one is signed in there (then its card says to sign in).
  *
- * It keeps each failure where the module shows it (as for the NAS): out of reach or signed out
+ * It keeps each failure where the module shows it: out of reach or signed out
  * as the connection's, anything the server refused as the module's own; then throws it. A [block]
  * that returns clears both and marks when the module last synced.
  */
 suspend fun <T> withModuleServer(context: PlatformContext, module: AppModule, block: suspend (ServerSession) -> T): T? {
     if (!context.moduleSwitches().isOn(module.id)) return null
     val settings = context.serverSettings().get(module.id)
-    val problems = context.nasProblems()
+    val problems = context.moduleProblems()
     if (!settings.isSet) {
         problems.clear(module.id)
         return null

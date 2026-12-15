@@ -32,7 +32,7 @@ data class LoggedExercise(
     val sets: List<LoggedSet> = emptyList(),
 )
 
-/** Workout files, on the phone and on the NAS: `workout_<date>_<day>.json`. */
+/** Workout files on the phone: `workout_<date>_<day>.json`. */
 const val WORKOUT_FILE_PREFIX = "workout_"
 
 @Serializable

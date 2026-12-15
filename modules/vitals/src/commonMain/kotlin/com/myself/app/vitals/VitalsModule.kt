@@ -6,7 +6,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
-import com.myself.app.modules.nasProblem
+import com.myself.app.modules.moduleProblem
 import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_health
@@ -59,7 +59,7 @@ object VitalsModule : AppModule {
                 protein = formatGrams(now?.food?.proteinG),
             ),
             onClick = open,
-            problem = nasProblem(this),
+            problem = moduleProblem(this),
         )
     }
 }

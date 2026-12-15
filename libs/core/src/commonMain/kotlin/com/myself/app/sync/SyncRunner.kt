@@ -31,7 +31,7 @@ class SyncPart(val module: String, val sync: ModuleSync, val id: String = module
  * and nothing else.
  * Each part has its line in the log, named after its module: Health writes its own (with the days
  * it sent), the runner writes the others'. What failed, for the module's own reasons or the
- * connection's, is on its card on Home and in its settings ([com.myself.app.modules.NasProblems]).
+ * connection's, is on its card on Home and in its settings ([com.myself.app.modules.ModuleProblems]).
  */
 class SyncRunner(
     context: PlatformContext,

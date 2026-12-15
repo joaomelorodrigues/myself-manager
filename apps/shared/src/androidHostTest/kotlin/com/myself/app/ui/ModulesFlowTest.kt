@@ -35,7 +35,7 @@ import com.myself.app.mind.MindModule
 import com.myself.app.workout.WorkoutModule
 import com.myself.app.modules.moduleOrder
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.modules.remindersOff
 import com.myself.app.platform.filesPath
 import com.myself.app.tasks.Task
@@ -76,7 +76,7 @@ class ModulesFlowTest {
     fun tearDown() {
         AppEvents.shared.value = null
         AppEvents.openModule.value = null
-        app.nasProblems().set(WorkoutModule.id, null)
+        app.moduleProblems().set(WorkoutModule.id, null)
     }
 
     @Composable
@@ -113,26 +113,26 @@ class ModulesFlowTest {
 
     @Test
     fun aModulesProblemShowsOnItsOwnCardUntilItIsCleared() {
-        app.nasProblems().set(WorkoutModule.id, "The server refused 1 workout.")
+        app.moduleProblems().set(WorkoutModule.id, "The server refused 1 workout.")
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithText("The server refused 1 workout.").assertExists()
         shot("home_module_problem")
         // A later sync that works clears it, even in the background.
-        app.nasProblems().set(WorkoutModule.id, null)
+        app.moduleProblems().set(WorkoutModule.id, null)
         settle()
         rule.onNodeWithText("The server refused 1 workout.").assertDoesNotExist()
     }
 
     @Test
     fun aConnectionProblemAModuleMetShowsOnItsCardAndNotInSettings() {
-        app.nasProblems().setConnection(com.myself.app.vitals.VitalsModule.id, com.myself.app.server.OUT_OF_REACH)
+        app.moduleProblems().setConnection(com.myself.app.vitals.VitalsModule.id, com.myself.app.server.OUT_OF_REACH)
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithText(com.myself.app.server.OUT_OF_REACH).assertExists()
         rule.onNodeWithContentDescription("Settings").tap()
         rule.onNodeWithText(com.myself.app.server.OUT_OF_REACH).assertDoesNotExist()
-        app.nasProblems().clear(com.myself.app.vitals.VitalsModule.id)
+        app.moduleProblems().clear(com.myself.app.vitals.VitalsModule.id)
     }
 
     @Test

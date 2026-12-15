@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /*
- * Workout on the Galaxy Watch (Wear OS). The phone keeps the plan, the history and the NAS; the
+ * Workout on the Galaxy Watch (Wear OS). The phone keeps the plan, the history and the server; the
  * watch trains from a copy of the active plan and sends each finished workout back. This file is
  * the pure part of that exchange; WatchLink and the Android listener service carry it.
  */

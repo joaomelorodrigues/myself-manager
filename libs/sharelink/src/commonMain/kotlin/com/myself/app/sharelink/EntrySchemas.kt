@@ -165,7 +165,7 @@ object EntrySchemas {
 
     private val totals = obj(required = emptyList(), *MACROS.map { it to nullable("number", minimum = 0) }.toTypedArray(), open = true)
 
-    /** A day's food, as the Food Log wrote it on the NAS: its meals, each with what it had, and the day's totals. */
+    /** A day's food, as an assistant logs it: its meals, each with what it had, and the day's totals. */
     private val food = obj(
         required = listOf("meals"),
         "date" to day,

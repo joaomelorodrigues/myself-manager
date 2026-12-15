@@ -7,10 +7,10 @@ import kotlinx.serialization.json.Json
  * Workout's part of the phone ↔ watch link, over the Wearable Data Layer (the skeleton's part,
  * which modules are on, is [WearShellPaths]).
  *
- * The phone stays the source of truth: it holds the plan, the history, the NAS login and Health
+ * The phone stays the source of truth: it holds the plan, the history, the server's sign-in and Health
  * Connect. It publishes [WearPlan] (the active plan, ready to train) as one data item. The watch
  * answers with one data item per finished workout ([WearSession]); the phone saves it like a
- * workout done on the phone, sends it to the NAS and deletes the item, which tells the watch it
+ * workout done on the phone, sends it to the server and deletes the item, which tells the watch it
  * arrived. Data items wait while the two are apart and are delivered when they meet again.
  */
 object WearPaths {

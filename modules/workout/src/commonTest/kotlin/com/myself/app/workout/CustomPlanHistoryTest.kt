@@ -90,7 +90,7 @@ class CustomPlanHistoryTest {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())
         val session = finishedSession()
-        // Another phone, restored from the NAS without the plan (or a plan deleted for good).
+        // Another phone, restored from the server without the plan (or a plan deleted for good).
         CustomPlanStore(root).delete("my-test01", keepForHistory = false)
         CustomPlanRegistry.clear()
         assertResolves(session)

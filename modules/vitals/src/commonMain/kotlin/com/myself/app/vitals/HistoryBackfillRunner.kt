@@ -5,11 +5,10 @@ import com.myself.app.backfill.BackfillCursorStore
 import com.myself.app.backfill.DayUpload
 import com.myself.app.backfill.HistoryBackfill
 import com.myself.app.export.LisbonTime
-import com.myself.app.export.healthFileName
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.sync.simpleMessage
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
@@ -29,13 +28,12 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
-import com.myself.app.platform.isoDateOrNull
 
 /**
  * The full history: from the earliest health record through yesterday, one Lisbon day at a time,
  * resuming from the cursor in `backfill-cursor.json`. Each day goes to Health's queue for the
  * server, and the queue goes up every [SEND_EVERY] days, so a long history never waits whole on
- * the phone. Days handed over already (by a sync, an earlier run, or from the NAS) are not read
+ * the phone. Days handed over already (by a sync or an earlier run) are not read
  * again; yesterday and the days still pending always are.
  *
  * Android runs it inside `HistoryBackfillWorker` (a foreground WorkManager job, since
@@ -44,7 +42,7 @@ import com.myself.app.platform.isoDateOrNull
  */
 class HistoryBackfillRunner(private val context: PlatformContext) {
     private val switches = context.moduleSwitches()
-    private val problems = context.nasProblems()
+    private val problems = context.moduleProblems()
     private val gateway: HealthGateway = HealthServer.gateway(context)
     private val store = LocalHealthStore(context.filesPath)
 
@@ -105,12 +103,9 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
                 override fun save(cursor: BackfillCursor) = store.writeBackfill(cursor)
             },
             readDay = { date, types -> gateway.readDay(date, Clock.System.now(), types) },
-            upload = upload@{ name, bytes ->
-                // The run's summary is for its own line, not the server's.
-                val date = isoDateOrNull(name.removePrefix("health_").removeSuffix(".json"))
-                if (date == null || name != healthFileName(date)) return@upload DayUpload(success = true)
-                queue.add(listOf(dayEntry(date, bytes.decodeToString())))
-                sizes[date] = bytes.size.toLong()
+            upload = upload@{ date, body ->
+                queue.add(listOf(dayEntry(date, body)))
+                sizes[date] = body.length.toLong()
                 waiting += 1
                 if (waiting >= SEND_EVERY) {
                     send()?.let { return@upload it }
@@ -119,7 +114,7 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
                 DayUpload(success = true)
             },
             onUploaded = { date -> store.markUploaded(date, at, sizes.remove(date) ?: 0L) },
-            nasNames = sentNames(store),
+            sentDays = sentDays(store),
             pendingDays = store.pendingDates(),
             onProgress = { progress ->
                 onProgress(
@@ -129,7 +124,7 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
                         totalDays = progress.totalDays,
                         uploaded = progress.uploaded,
                         emptyDays = progress.emptyDays,
-                        alreadyOnNas = progress.alreadyOnNas,
+                        alreadySent = progress.alreadySent,
                     ),
                 )
             },

@@ -168,7 +168,7 @@ class ListsSharingTest {
     }
 
     @Test
-    fun aBackupOrTheNasCopyReplacesOnlyThePersonsOwnLists() {
+    fun aRestoredBackupReplacesOnlyThePersonsOwnLists() {
         val shared = films.copy(spaceId = "s1", role = Role.EDITOR)
         val phone = ListsFile(listOf(shopping, shared), listOf(item("milk", pos = 1.0), item("dune", "films", pos = 1.0)))
         val backup = ListsFile(listOf(UserList("books", "Books")), listOf(item("emma", "books")))

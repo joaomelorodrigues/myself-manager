@@ -11,7 +11,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocalHealthStoreTest {
@@ -55,25 +54,6 @@ class LocalHealthStoreTest {
 
         store.clearLog("Health")
         assertEquals(listOf("Workout"), store.log().map { it.module }, "only Health's lines go")
-    }
-
-    @Test
-    fun daysFoundOnTheNasAreMarkedUploadedInOneGo() {
-        val store = LocalHealthStore(useFakeFileSystem())
-        val old = LocalDate.parse("2020-01-01")
-        val failed = LocalDate.parse("2020-01-02")
-        store.markUploaded(old, "2020-01-02T06:00:00+00:00", 1234)
-        store.markReadFailed(failed, "2020-01-03T06:00:00+00:00", "denied")
-
-        store.markOnNas(listOf(old, failed, LocalDate.parse("2020-01-03")), "2026-11-12T10:00:00+00:00")
-        store.markOnNas(emptyList(), "2026-11-12T10:00:00+00:00")
-
-        val days = store.readLedger().days
-        assertEquals(3, days.size)
-        assertTrue(days.values.all { it.status == LocalHealthStore.STATUS_UPLOADED && it.error == null })
-        assertEquals(1234L, days.getValue(old.toString()).bytes)
-        assertNull(days.getValue(failed.toString()).bytes)
-        assertTrue(store.pendingDates().isEmpty())
     }
 
     @Test

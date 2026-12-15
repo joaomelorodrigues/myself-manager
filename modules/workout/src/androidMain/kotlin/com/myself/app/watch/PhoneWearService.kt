@@ -25,8 +25,8 @@ import kotlinx.datetime.LocalDate
  *
  * - a finished workout (`/myself/workout/session/…`): saved like one done on the phone, the item
  *   deleted (the watch reads that as "arrived"), the plan sent back (the suggestion moves on, the
- *   loads are the new ones), then the NAS upload. If the NAS is not reachable the 6-hour sync
- *   sends it later, as for a workout done on the phone.
+ *   loads are the new ones), then the upload to the server. If the server is out of reach the
+ *   6-hour sync sends it later, as for a workout done on the phone.
  * - "send me the plan" ([WearPaths.REQUEST]): the plan, fresh.
  *
  * Workouts and requests at the paths of an older watch app ([WearPaths.Legacy]) are taken the same way.

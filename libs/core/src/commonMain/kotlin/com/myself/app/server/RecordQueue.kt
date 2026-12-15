@@ -17,7 +17,7 @@ import okio.Path
  * again replaces the one waiting. [restoreRecords] brings them all back to a phone that has none.
  *
  * Kept in [dir] (`server/<module>/queue/` in the app's files), a file per record, so a long
- * history taken from the NAS never sits whole in one file or in memory.
+ * history (Health's) never sits whole in one file or in memory.
  */
 class RecordQueue(private val fs: FileSystem, private val dir: Path) {
     private val lock = Mutex()

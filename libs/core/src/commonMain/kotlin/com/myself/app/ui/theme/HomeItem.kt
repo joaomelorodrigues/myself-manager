@@ -47,7 +47,7 @@ fun HomeIcon(icon: DrawableResource, tint: Color) {
 /**
  * The one kind of row the home list uses: a picture or icon on the left, a small label,
  * a title and one line of detail, and a chip, button or chevron on the right. A module's
- * [problem] with the NAS (from [com.myself.app.modules.nasProblem]) shows under it, in red.
+ * [problem] with the server (from [com.myself.app.modules.moduleProblem]) shows under it, in red.
  */
 @Composable
 fun HomeItem(
@@ -84,7 +84,7 @@ fun HomeItem(
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("home-nas-problem"),
+                        modifier = Modifier.testTag("home-module-problem"),
                     )
                 }
             }

@@ -27,7 +27,7 @@ import okio.Path
  * weekdays, you pick the workout each time. There is one plan, always the current one, with no
  * name or length to set. It lives in one JSON file on the phone (and in the backup), and becomes
  * an ordinary TrainingProgram at runtime, so the home card, the player, durations, reminders,
- * history and the NAS upload read it as before. The file can hold older plans (from when there
+ * history and the upload to the server read it as before. The file can hold older plans (from when there
  * were several, or deleted ones kept for their workouts); only the current one is shown.
  *
  * Each exercise keeps a copy of what it shows (name, muscles, steps, GIF) next to its catalogue

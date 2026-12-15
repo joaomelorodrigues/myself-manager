@@ -2,15 +2,12 @@ package com.myself.app.backfill
 
 import com.myself.app.export.HealthDayDocument
 import com.myself.app.export.encode
-import com.myself.app.export.healthFileName
 import com.myself.app.health.HealthPermissionException
 import com.myself.app.health.HealthQuota
 import com.myself.app.platform.isAfter
 import com.myself.app.platform.plusDays
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDate
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 interface BackfillCursorStore {
     fun load(): BackfillCursor?
@@ -25,31 +22,22 @@ interface BackfillCursorStore {
  * uploaded. A failed upload keeps that day's file and, when the failure is
  * transient, leaves the cursor on the same day.
  *
- * [nasNames] is the NAS folder as listed once at the start of the run. A day whose
- * file is already there is neither read nor uploaded (see [alreadyOnNas]): it is
- * handed to [onAlreadyOnNas] and counted in [BackfillCursor.alreadyOnNas]. Yesterday
- * and the days in [pendingDays] are always sent. A null [nasNames] (the listing
- * failed) sends every day.
+ * [sentDays] are the days the server has already, as the ledger had them at the start
+ * of the run. Such a day is neither read nor sent again (see [alreadySent]): it is
+ * counted in [BackfillCursor.alreadySent]. Yesterday and the days in [pendingDays]
+ * are always sent.
  */
 class HistoryBackfill(
     private val cursors: BackfillCursorStore,
     private val readDay: suspend (LocalDate, Set<String>) -> HealthDayDocument,
-    private val upload: suspend (fileName: String, bytes: ByteArray) -> DayUpload,
-    private val onFileWritten: (LocalDate, String) -> Unit = { _, _ -> },
+    private val upload: suspend (LocalDate, body: String) -> DayUpload,
     private val onUploaded: (LocalDate) -> Unit = {},
     private val onDiscard: (LocalDate) -> Unit = {},
     private val onProgress: suspend (BackfillProgress) -> Unit = {},
     private val allTypes: Set<String>,
-    private val nasNames: Set<String>? = null,
+    private val sentDays: Set<LocalDate> = emptySet(),
     private val pendingDays: Set<LocalDate> = emptySet(),
-    private val onAlreadyOnNas: (List<LocalDate>) -> Unit = {},
 ) {
-    private val summaryJson = Json {
-        prettyPrint = true
-        encodeDefaults = true
-        explicitNulls = true
-    }
-
     suspend fun run(
         scan: EarliestScan,
         yesterday: LocalDate,
@@ -81,20 +69,14 @@ class HistoryBackfill(
         cursors.save(cursor)
         val end = LocalDate.parse(cursor.lastInclusive)
         val today = yesterday.plusDays(1)
-        fun onNas(date: LocalDate): Boolean =
-            nasNames != null && alreadyOnNas(date, nasNames, today, pendingDays)
+        fun sent(date: LocalDate): Boolean = alreadySent(date, sentDays, today, pendingDays)
         while (!LocalDate.parse(cursor.nextDate).isAfter(end)) {
             val date = LocalDate.parse(cursor.nextDate)
-            if (onNas(date)) {
-                // A run of days already on the NAS: one ledger write and one cursor save.
-                val run = mutableListOf(date)
-                var next = date.plusDays(1)
-                while (!next.isAfter(end) && onNas(next)) {
-                    run += next
-                    next = next.plusDays(1)
-                }
-                onAlreadyOnNas(run)
-                cursor = skipOnNas(cursor, run.size, at)
+            if (sent(date)) {
+                // A run of days the server has already: one cursor save.
+                var days = 1
+                while (!date.plusDays(days).isAfter(end) && sent(date.plusDays(days))) days += 1
+                cursor = skipSent(cursor, days, at)
                 cursors.save(cursor)
                 progress(cursor, "reading")
                 continue
@@ -142,11 +124,9 @@ class HistoryBackfill(
                 progress(cursor, "reading")
                 continue
             }
-            val body = document.encode()
-            onFileWritten(date, body)
             progress(cursor, "uploading")
             val stored = try {
-                upload(healthFileName(date), body.encodeToByteArray())
+                upload(date, document.encode())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -188,35 +168,13 @@ class HistoryBackfill(
         at: String,
         emptyNote: String?,
     ): BackfillRunResult {
-        var current = cursor.copy(currentDate = null, updatedAt = at)
+        var current = cursor.copy(currentDate = null, finished = true, updatedAt = at)
         if (!emptyNote.isNullOrBlank() && emptyNote !in current.errors) {
             current = current.copy(errors = (current.errors + emptyNote).takeLast(BACKFILL_ERROR_LIMIT))
         }
-        progress(current, "summary")
-        val payload = summaryJson.encodeToString(summaryFrom(current, at))
-        val stored = try {
-            upload(BACKFILL_SUMMARY_NAME, payload.encodeToByteArray())
-        } catch (e: CancellationException) {
-            cursors.save(current)
-            throw e
-        } catch (e: Exception) {
-            cursors.save(current.copy(summaryUploaded = false))
-            return BackfillRunResult(false, true, e.message ?: "Could not upload the history summary.", current)
-        }
-        if (!stored.success) {
-            cursors.save(current.copy(summaryUploaded = false, updatedAt = at))
-            return BackfillRunResult(
-                success = false,
-                retry = stored.transient,
-                message = stored.error ?: "Could not upload backfill_summary.json.",
-                cursor = current,
-            )
-        }
-        current = current.copy(finished = true, summaryUploaded = true, updatedAt = at)
         cursors.save(current)
         progress(current, "done")
-        val message = emptyNote ?: summaryMessage(current)
-        return BackfillRunResult(success = true, retry = false, message = message, cursor = current)
+        return BackfillRunResult(success = true, retry = false, message = emptyNote ?: summaryMessage(current), cursor = current)
     }
 
     private suspend fun progress(cursor: BackfillCursor, phase: String) {
@@ -228,7 +186,7 @@ class HistoryBackfill(
                 uploaded = cursor.uploaded,
                 emptyDays = cursor.emptyDays,
                 phase = phase,
-                alreadyOnNas = cursor.alreadyOnNas,
+                alreadySent = cursor.alreadySent,
             ),
         )
     }

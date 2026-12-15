@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- The NAS may be reached over plain HTTP on the home LAN. HTTPS is the default. -->
+    <!-- The Myself Server may be reached over plain HTTP on the home LAN. HTTPS is the default. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />

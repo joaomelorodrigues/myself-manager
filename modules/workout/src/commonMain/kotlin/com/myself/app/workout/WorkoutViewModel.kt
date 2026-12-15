@@ -595,7 +595,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                 sent = if (sent.isFailure) null else if (sent.getOrNull() != null) 1 else 0,
                 error = sent.exceptionOrNull()?.message,
             )
-            if (serverReady && ReminderPrefs.nasEnabled(app, WorkoutModule.id)) {
+            if (serverReady && ReminderPrefs.serverAlertsOn(app, WorkoutModule.id)) {
                 Notifier.show(
                     app,
                     14,

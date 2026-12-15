@@ -14,7 +14,7 @@ import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.moduleSwitches
-import com.myself.app.modules.nasProblem
+import com.myself.app.modules.moduleProblem
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
@@ -70,7 +70,7 @@ object WorkoutModule : AppModule {
     @Composable
     override fun Settings() = WorkoutSettings()
 
-    /** The next workout, the one under way or the one done today, and what kept sessions off the NAS. */
+    /** The next workout, the one under way or the one done today, and what kept sessions off the server. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
@@ -82,7 +82,7 @@ object WorkoutModule : AppModule {
             onClick = open,
             modifier = Modifier.testTag("home-workout"),
             leading = { HomeIcon(icon, tint) },
-            problem = nasProblem(this),
+            problem = moduleProblem(this),
         )
     }
 
@@ -93,7 +93,7 @@ object WorkoutModule : AppModule {
         return workoutToday(state, LisbonTime.today().toString())
     }
 
-    /** The workout's notes (lighter session, plan changed, NAS restore), not over a session or its summary. */
+    /** The workout's notes (lighter session, plan changed, a restore), not over a session or its summary. */
     @Composable
     override fun note(): String? {
         val state by workoutModel().ui.collectAsStateWithLifecycle()

@@ -45,13 +45,13 @@ private fun RationaleScreen() {
         Text("Why Myself reads health data", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
         Text(
-            "It is a personal copy, on this phone only. It reads what Samsung Health has already put in Health Connect " +
-                "and saves one JSON file per Lisbon day in a folder on the Synology NAS.",
+            "It is a personal copy. It reads what Samsung Health has already put in Health Connect " +
+                "and sends each Lisbon day to your own Myself Server.",
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "The file includes steps, distance, calories, workouts without GPS routes, heart rate, " +
+            "Each day includes steps, distance, calories, workouts without GPS routes, heart rate, " +
                 "heart rate variability, sleep, weight, body fat, lean mass, height, oxygen, blood pressure, breathing, " +
                 "nutrition and hydration. Each record keeps its time, unit and source app.",
             style = MaterialTheme.typography.bodyLarge,
@@ -60,7 +60,7 @@ private fun RationaleScreen() {
         Text(
             "Background read lets the sync run with the app closed. " +
                 "History lets it recover days older than 30 days. Without it, Health Connect hides that data. " +
-                "Nothing leaves the phone except to the NAS you set up. The password stays in the Android keystore.",
+                "Nothing leaves the phone except to the Myself Server you sign in to. The sign-in stays in the Android keystore.",
             style = MaterialTheme.typography.bodyLarge,
         )
     }

@@ -65,11 +65,11 @@ class HistoryBackfillWorker(
         val total = progress?.totalDays ?: cursor?.totalDays ?: 0
         val uploaded = progress?.uploaded ?: cursor?.uploaded ?: 0
         val current = progress?.currentDate ?: cursor?.currentDate
-        val onNas = progress?.alreadyOnNas ?: cursor?.alreadyOnNas ?: 0
-        val onNasText = if (onNas > 0) " · $onNas already sent" else ""
+        val alreadySent = progress?.alreadySent ?: cursor?.alreadySent ?: 0
+        val alreadyText = if (alreadySent > 0) " · $alreadySent already sent" else ""
         val text = when {
-            current != null && total > 0 -> "$current · $doneDays of $total days · $uploaded sent$onNasText"
-            total > 0 -> "$doneDays of $total days · $uploaded sent$onNasText"
+            current != null && total > 0 -> "$current · $doneDays of $total days · $uploaded sent$alreadyText"
+            total > 0 -> "$doneDays of $total days · $uploaded sent$alreadyText"
             else -> "Looking for the oldest record"
         }
         val notification = notification(text, doneDays, total)

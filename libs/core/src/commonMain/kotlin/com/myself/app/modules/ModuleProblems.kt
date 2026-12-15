@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.update
  * sign-in that works clears the connection problem of every module on that account
  * ([connectionWorks]).
  */
-class NasProblems(private val prefs: Prefs) {
+class ModuleProblems(private val prefs: Prefs) {
     /** What the module shows: its own problem, else the connection's. Null when there is none. */
     fun of(id: String): String? = own(id) ?: connection(id)
 
@@ -70,6 +70,7 @@ class NasProblems(private val prefs: Prefs) {
     }
 
     companion object {
+        /** Its name from the NAS's time. */
         const val FILE = "nas_problems"
         private const val KEY = "problem_"
         private const val LINK = "connection_"
@@ -81,12 +82,12 @@ class NasProblems(private val prefs: Prefs) {
     }
 }
 
-fun PlatformContext.nasProblems(): NasProblems = NasProblems(preferences(NasProblems.FILE))
+fun PlatformContext.moduleProblems(): ModuleProblems = ModuleProblems(preferences(ModuleProblems.FILE))
 
 /** [module]'s problem (its own, else the connection's), for its card on Home; null when there is none. */
 @Composable
-fun nasProblem(module: AppModule): String? {
+fun moduleProblem(module: AppModule): String? {
     val context = LocalPlatformContext.current
-    val tick by NasProblems.changes.collectAsState()
-    return remember(tick, module.id) { context.nasProblems().of(module.id) }
+    val tick by ModuleProblems.changes.collectAsState()
+    return remember(tick, module.id) { context.moduleProblems().of(module.id) }
 }

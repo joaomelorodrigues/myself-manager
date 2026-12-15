@@ -1,7 +1,7 @@
 package com.myself.app.mind
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -66,7 +66,7 @@ class MindServerTest {
     fun tearDown() {
         ServerWiring.reset()
         app.serverSettings().save(MindModule.id, ServerSettings())
-        app.nasProblems().clear(MindModule.id)
+        app.moduleProblems().clear(MindModule.id)
     }
 
     @Test

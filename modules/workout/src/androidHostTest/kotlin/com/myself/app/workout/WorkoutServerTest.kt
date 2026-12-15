@@ -1,7 +1,7 @@
 package com.myself.app.workout
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -73,12 +73,12 @@ class WorkoutServerTest {
     fun tearDown() {
         ServerWiring.reset()
         app.serverSettings().save(WorkoutModule.id, ServerSettings())
-        app.nasProblems().clear(WorkoutModule.id)
+        app.moduleProblems().clear(WorkoutModule.id)
     }
 
     @Test
     fun theFinishedSessionsGoUpOnceAndAWorkoutUnderWayStaysOnThePhone() {
-        // One already on the NAS before, one never sent, one under way.
+        // One sent before, one never sent, one under way.
         store().save(session("2026-12-10", "A", uploaded = true))
         store().save(session("2026-12-12", "B"))
         store().save(session("2026-12-14", "A", finished = false))

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -30,13 +31,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.Modules
-import com.myself.app.modules.NasHistory
-import com.myself.app.modules.NasProblems
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.SyncHistory
+import com.myself.app.modules.ModuleProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.notify.ReminderPrefs
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformContext
@@ -46,7 +50,6 @@ import com.myself.app.platform.hasBatteryOptimization
 import com.myself.app.platform.openBatteryOptimizationSettings
 import com.myself.app.sync.NOTHING_NEW
 import com.myself.app.sync.SyncRunner
-import com.myself.app.ui.NasKeyboards
 import com.myself.app.ui.NoticeGroup
 import com.myself.app.ui.NoticeRow
 import com.myself.app.ui.formatWhen
@@ -64,6 +67,17 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
+ * The address field's keyboard: no capital letters and no autocorrect, as a phone that turns
+ * "http://" into "Http://" breaks the address.
+ */
+internal val AddressKeyboard = KeyboardOptions(
+    capitalization = KeyboardCapitalization.None,
+    autoCorrectEnabled = false,
+    keyboardType = KeyboardType.Uri,
+    imeAction = ImeAction.Next,
+)
+
+/**
  * A module's Server group on its settings page: its Myself Server (the address, "Same as …", the
  * certificate), who is signed in there (Sign in in the browser, Sign out), when it last synced or
  * what is wrong, "Sync now", its alerts and its history. [more] goes above the alerts, while it
@@ -76,14 +90,14 @@ fun ModuleServerSettings(module: AppModule, more: @Composable ColumnScope.() -> 
     val settings = rememberServerSettings(module)
     val accountsTick by ServerAccounts.changes.collectAsState()
     val account = remember(settings.address, accountsTick) { settings.address.takeIf { settings.isSet }?.let { context.serverAccounts().account(it) } }
-    val tick by NasProblems.changes.collectAsState()
-    val problems = remember(context) { context.nasProblems() }
+    val tick by ModuleProblems.changes.collectAsState()
+    val problems = remember(context) { context.moduleProblems() }
     val problem = remember(tick, module.id) { problems.of(module.id) }
     val synced = remember(tick, module.id) { problems.syncedAt(module.id) }
     val sends by ModuleSends.notes.collectAsState()
     val sending = sends[module.id] == ModuleSends.SENDING
     val access = rememberReminderAccess()
-    var alerts by remember(module.id) { mutableStateOf(ReminderPrefs.nasEnabled(context, module.id)) }
+    var alerts by remember(module.id) { mutableStateOf(ReminderPrefs.serverAlertsOn(context, module.id)) }
     var background by remember(context) { mutableStateOf(context.batteryUnrestricted()) }
     LifecycleResumeEffect(context) {
         // Back from the system's battery screen.
@@ -126,9 +140,9 @@ fun ModuleServerSettings(module: AppModule, more: @Composable ColumnScope.() -> 
         }
         NoticeRow("Server alerts", server.alerts, alerts, { on ->
             alerts = on
-            access.arm(on) { ReminderPrefs.setNas(context, module.id, it) }
+            access.arm(on) { ReminderPrefs.setServerAlerts(context, module.id, it) }
         })
-        Column(Modifier.padding(vertical = 12.dp)) { NasHistory(module) }
+        Column(Modifier.padding(vertical = 12.dp)) { SyncHistory(module) }
     }
 }
 
@@ -205,7 +219,7 @@ private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () 
             supportingText = { Text("The Myself Server, through the VPN when away from home.") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = NasKeyboards.address(),
+            keyboardOptions = AddressKeyboard,
         )
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Trust this server's certificate", color = TextPrimary, modifier = Modifier.weight(1f))
@@ -273,7 +287,7 @@ fun saveModuleServer(context: PlatformContext, moduleId: String, address: String
         return e.message
     }
     context.serverSettings().save(moduleId, ServerSettings(normalized, trustSelfSigned))
-    context.nasProblems().clear(moduleId)
+    context.moduleProblems().clear(moduleId)
     ServerSyncs.listenAgain(context)
     return null
 }
@@ -301,7 +315,7 @@ internal object ServerSignIns {
             val note = try {
                 val account = context.serverAccounts().signIn(address, settings.trustSelfSigned)
                 val modules = onServer(context, address)
-                context.nasProblems().connectionWorks(modules.map { it.id })
+                context.moduleProblems().connectionWorks(modules.map { it.id })
                 modules.forEach { ServerSyncs.sync(context, it) }
                 ServerSyncs.listenAgain(context)
                 Note("Signed in as ${account.label}.")

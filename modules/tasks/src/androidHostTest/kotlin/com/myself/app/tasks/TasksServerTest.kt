@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
@@ -88,7 +88,7 @@ class TasksServerTest {
         models.clear()
         ServerWiring.reset()
         app.serverSettings().save(TasksModule.id, ServerSettings())
-        app.nasProblems().clear(TasksModule.id)
+        app.moduleProblems().clear(TasksModule.id)
     }
 
     @Test

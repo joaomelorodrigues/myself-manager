@@ -28,7 +28,7 @@ class SyncOutcomesTest {
 
     @Test
     fun aFailedPartFailsTheRunAndOneThatAsksRetriesIt() {
-        val unreachable = SyncOutcome(success = false, retry = true, message = "NAS unreachable", logged = true)
+        val unreachable = SyncOutcome(success = false, retry = true, message = "Server unreachable", logged = true)
         val outcome = mergeSyncOutcomes(listOf(workouts, unreachable))
         assertFalse(outcome.success)
         assertTrue(outcome.retry)

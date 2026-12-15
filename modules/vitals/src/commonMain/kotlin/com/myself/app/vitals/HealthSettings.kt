@@ -126,8 +126,8 @@ internal fun historyProgress(history: HistoryUi): String? {
     return buildString {
         if (history.running) append("History in progress. ")
         append("${history.done} of ${history.total}. ${history.uploaded} sent.")
-        if (history.alreadyOnNas > 0) {
-            append(" ${history.alreadyOnNas} ${if (history.alreadyOnNas == 1) "was" else "were"} already sent.")
+        if (history.alreadySent > 0) {
+            append(" ${history.alreadySent} ${if (history.alreadySent == 1) "was" else "were"} already sent.")
         }
     }
 }

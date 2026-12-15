@@ -1,7 +1,7 @@
 package com.myself.app.server
 
 import androidx.test.core.app.ApplicationProvider
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.PlatformContext
 import com.myself.app.sharelink.AuthConfig
@@ -85,7 +85,7 @@ class DocumentServerTest {
     fun tearDown() {
         ServerWiring.reset()
         app.serverSettings().save(module.id, ServerSettings())
-        app.nasProblems().clear(module.id)
+        app.moduleProblems().clear(module.id)
     }
 
     @Test
@@ -93,7 +93,7 @@ class DocumentServerTest {
         own.data[EntryKey("item", "1")] = JsonPrimitive("milk")
         assertNull(documents.syncNow(app))
         assertTrue(server.requests.isEmpty())
-        assertEquals("Sign in to the server in Lists's settings to keep it there.", app.nasProblems().of(module.id))
+        assertEquals("Sign in to the server in Lists's settings to keep it there.", app.moduleProblems().of(module.id))
     }
 
     @Test
@@ -108,8 +108,8 @@ class DocumentServerTest {
         assertEquals("Lists: 1 change sent, 1 taken from the server.", outcome.message)
         assertEquals(setOf("item/1"), server.content(server.personal("alex", "lists")).keys)
         assertEquals(mapOf(EntryKey("item", "a") to JsonPrimitive("bread")), shares.kept.getValue(shopping.id).data)
-        assertNull(app.nasProblems().of(module.id))
-        assertTrue(app.nasProblems().syncedAt(module.id) != null)
+        assertNull(app.moduleProblems().of(module.id))
+        assertTrue(app.moduleProblems().syncedAt(module.id) != null)
         // What it follows live: its own space and the shared one.
         assertEquals(setOf(server.personal("alex", "lists").id, shopping.id), documents.follows(app))
         // Nothing new: nothing to say.
@@ -133,10 +133,10 @@ class DocumentServerTest {
         accounts.signIn(FAKE_SERVER_URL, false)
         server.offline = true
         assertFailsWith<ServerUnreachable> { documents.syncNow(app) }
-        assertEquals(OUT_OF_REACH, app.nasProblems().of(module.id))
+        assertEquals(OUT_OF_REACH, app.moduleProblems().of(module.id))
         server.offline = false
         documents.syncNow(app)
-        assertNull(app.nasProblems().of(module.id))
+        assertNull(app.moduleProblems().of(module.id))
     }
 
     @Test
@@ -144,6 +144,6 @@ class DocumentServerTest {
         accounts.signIn(FAKE_SERVER_URL, false)
         server.expired += "alex"
         assertFailsWith<SignInNeeded> { documents.syncNow(app) }
-        assertEquals("Signed out of the server. Sign in again in Lists's settings.", app.nasProblems().of(module.id))
+        assertEquals("Signed out of the server. Sign in again in Lists's settings.", app.moduleProblems().of(module.id))
     }
 }

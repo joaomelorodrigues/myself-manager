@@ -47,12 +47,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A module's history with the NAS, in its NAS group: its lines of the sync log, newest first (what
+ * A module's history with the server, in its Server group: its lines of the sync log, newest first (what
  * it sent, what failed and why, a tap for the technical detail), closed until tapped. **Clear**
  * drops only its lines.
  */
 @Composable
-internal fun NasHistory(module: AppModule) {
+internal fun SyncHistory(module: AppModule) {
     val context = LocalPlatformContext.current
     val store = remember(context) { LocalHealthStore(context.filesPath) }
     val tick by LocalHealthStore.logChanges.collectAsState()
@@ -69,7 +69,7 @@ internal fun NasHistory(module: AppModule) {
                 .heightIn(min = 48.dp)
                 .clickable { open = !open }
                 .semantics { contentDescription = "History" + if (open) ", open" else ", closed" }
-                .testTag("nas-history"),
+                .testTag("sync-history"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {

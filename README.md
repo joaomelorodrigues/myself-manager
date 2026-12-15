@@ -159,7 +159,7 @@ The notification channels have new ids, so a custom sound goes back to the defau
 
 Nutrition (a fixed meal plan, its recipes and fasting) was removed in December 2026: Meal Planner took its place. The first time the app opens without it, it clears what Nutrition left on the phone: its files, preferences, NAS settings, reminders, alarms and notification channels (`libs/core/.../migration/RemovedModules.kt`). Its folders on the NAS (`Nutrition`, `Nutricao`) are left as they are, and an old backup's `nutri` field is ignored.
 
-Until December 2026 too, the modules kept their files on a Synology NAS, through File Station, and took them to the Myself Server once. The app no longer reads the NAS: the first time it opens without it, it clears what it kept for it (each module's address, account and password, the certificates trusted). The folders on the NAS stay there as an archive, and an old backup's NAS fields are ignored.
+Until December 2026 too, the modules kept their files on a Synology NAS, through File Station, and took them to the Myself Server once. The app no longer reads the NAS: the first time it opens without it, it clears what it kept for it (each module's address, account and password, the certificates trusted, the last sync's error). The folders on the NAS stay there as an archive, and an old backup's NAS fields are ignored.
 
 ## Licence and credits
 

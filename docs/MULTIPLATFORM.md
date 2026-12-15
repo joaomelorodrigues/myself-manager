@@ -72,7 +72,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 
 **What an assistant may write** through the server's MCP is in `EntrySchemas` (`:sharelink`): a JSON Schema per module and collection. Each module's `*SchemaTest` checks that its own entries fit it with every field, so a field added to a module goes into its schema too.
 
-**Problems show on the module.** Its card shows the problem with `HomeItem(problem = nasProblem(this))`, and so does its Server group (`ModuleServerSettings`). The problems are kept in `NasProblems`, by module.
+**Problems show on the module.** Its card shows the problem with `HomeItem(problem = moduleProblem(this))`, and so does its Server group (`ModuleServerSettings`). The problems are kept in `ModuleProblems`, by module.
 
 ## The watch
 

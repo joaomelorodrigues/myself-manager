@@ -27,7 +27,7 @@ class SyncWorker(
         val kind = inputData.getString(SyncScheduler.KEY_KIND) ?: "scheduled"
         val backfill = inputData.getInt(SyncScheduler.KEY_BACKFILL_DAYS, 0).takeIf { it > 0 }
         // Each module's new problem with the server in its own notification.
-        val outcome = withNasAlerts(applicationContext) { SyncRunner(applicationContext).run(kind, backfill) }
+        val outcome = withServerAlerts(applicationContext) { SyncRunner(applicationContext).run(kind, backfill) }
         return when {
             outcome.success -> Result.success()
             outcome.retry -> Result.retry()

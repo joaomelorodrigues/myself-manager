@@ -74,7 +74,7 @@ class VitalsShots {
                     historyGranted = false,
                     historyFeatureAvailable = true,
                     serverReady = true,
-                    history = HistoryUi(running = true, done = 120, total = 400, uploaded = 96, alreadyOnNas = 24),
+                    history = HistoryUi(running = true, done = 120, total = 400, uploaded = 96, alreadySent = 24),
                 ),
                 onRequestAccess = {},
                 onPastDays = {},

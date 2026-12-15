@@ -6,7 +6,7 @@ import com.myself.app.export.encode
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthStoreStatus
 import com.myself.app.health.healthGateway
-import com.myself.app.modules.nasProblems
+import com.myself.app.modules.moduleProblems
 import com.myself.app.platform.MemoryPrefs
 import com.myself.app.platform.delete
 import com.myself.app.platform.deleteRecursively
@@ -77,7 +77,7 @@ class HealthServerTest {
         HealthServer.gateway = ::healthGateway
         ServerWiring.reset()
         app.serverSettings().save(VitalsModule.id, ServerSettings())
-        app.nasProblems().clear(VitalsModule.id)
+        app.moduleProblems().clear(VitalsModule.id)
     }
 
     @Test

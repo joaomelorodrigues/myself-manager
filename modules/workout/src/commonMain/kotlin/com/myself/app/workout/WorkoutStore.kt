@@ -79,7 +79,7 @@ class WorkoutStore(root: Path) {
         listLocked().filter { it.finishedAt != null && !it.uploaded }
     }
 
-    /** Drops an unfinished session on this phone. Finished sessions and the NAS are left alone. */
+    /** Drops an unfinished session on this phone. Finished sessions and the server are left alone. */
     fun discard(session: WorkoutSession) {
         if (session.finishedAt != null || session.uploaded) return
         synchronized(lock) {
