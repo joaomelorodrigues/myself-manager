@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds the exercise catalogue the app ships for "Criar o meu plano".
+Builds the exercise catalogue the app ships for "Create my plan".
 
 Source: the public exercises-dataset (https://github.com/hasaneyldrm/exercises-dataset).
 The data (names, body parts, equipment, muscles, steps) is MIT; the media (thumbnails and GIFs)

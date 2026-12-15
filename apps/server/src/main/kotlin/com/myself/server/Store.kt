@@ -108,16 +108,14 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     }
 
     fun renameSpace(userId: String, spaceId: String, title: String): Pair<Space, List<String>> = db.tx {
-        val (space, role) = access(userId, spaceId)
-        if (!role.canManage) forbidden("Only an owner can rename it.")
+        val space = owned(userId, spaceId, "Only an owner can rename it.")
         update("update spaces set title = ? where id = ?", checkTitle(title), space.id)
         spaceFor(userId, space.id) to memberIds(space.id)
     }
 
     /** Deletes a shared space and everything in it ("Stop sharing"): who was in it, to tell them. */
     fun deleteSpace(userId: String, spaceId: String): DeletedSpace = db.tx {
-        val (space, role) = access(userId, spaceId)
-        if (!role.canManage) forbidden("Only an owner can stop sharing it.")
+        val space = owned(userId, spaceId, "Only an owner can stop sharing it.")
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be deleted.")
         val members = memberIds(space.id)
         update("delete from spaces where id = ?", space.id)
@@ -128,25 +126,17 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     // ------------------------------------------------------------------ Members
 
-    fun members(userId: String, spaceId: String): List<Member> = db.tx {
-        val (space, _) = access(userId, spaceId)
-        query(
-            """select u.id, u.username, u.name, m.role from members m join users u on u.id = m.user_id
-               where m.space_id = ? order by m.joined_at, u.name""",
-            space.id,
-        ) { Member(it.getString("id"), it.getString("username"), it.getString("name"), role(it.getString("role")), you = it.getString("id") == userId) }
-    }
+    fun members(userId: String, spaceId: String): List<Member> = db.tx { memberList(access(userId, spaceId).first.id, userId) }
 
-    /** A member's new role: who to tell. A space always keeps an owner. */
-    fun setRole(userId: String, spaceId: String, targetId: String, role: Role): List<String> = db.tx {
-        val (space, mine) = access(userId, spaceId)
-        if (!mine.canManage) forbidden("Only an owner can change roles.")
+    /** A member's new role: everyone in it now, to tell and to show. A space always keeps an owner. */
+    fun setRole(userId: String, spaceId: String, targetId: String, role: Role): List<Member> = db.tx {
+        val space = owned(userId, spaceId, "Only an owner can change roles.")
         val current = roleOf(space.id, targetId) ?: notFound("They aren't in it.")
         if (current == Role.OWNER && role != Role.OWNER && owners(space.id) == 1) {
             conflict("last_owner", "Make someone else an owner first.")
         }
         update("update members set role = ? where space_id = ? and user_id = ?", role.key, space.id, targetId)
-        memberIds(space.id)
+        memberList(space.id, userId)
     }
 
     /**
@@ -166,10 +156,9 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         told
     }
 
-    /** Adds someone the owner already shares a space with, without an invite. */
-    fun addMember(userId: String, spaceId: String, targetId: String, role: Role): List<String> = db.tx {
-        val (space, mine) = access(userId, spaceId)
-        if (!mine.canManage) forbidden("Only an owner can add people.")
+    /** Adds someone the owner already shares a space with, without an invite: everyone in it now. */
+    fun addMember(userId: String, spaceId: String, targetId: String, role: Role): List<Member> = db.tx {
+        val space = owned(userId, spaceId, "Only an owner can add people.")
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be shared.")
         if (role == Role.OWNER) badRequest("Add them as an editor or a viewer, then make them an owner.")
         one(
@@ -179,14 +168,13 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         ) { true } ?: notFound("You don't share anything with them yet: send an invite.")
         if (roleOf(space.id, targetId) != null) conflict("member", "They are in it already.")
         update("insert into members (space_id, user_id, role) values (?, ?, ?)", space.id, targetId, role.key)
-        memberIds(space.id)
+        memberList(space.id, userId)
     }
 
     // ------------------------------------------------------------------ Invites
 
     fun createInvite(userId: String, spaceId: String, role: Role, publicUrl: String, lasts: Duration = INVITE_LASTS): Invite = db.tx {
-        val (space, mine) = access(userId, spaceId)
-        if (!mine.canManage) forbidden("Only an owner can invite people.")
+        val space = owned(userId, spaceId, "Only an owner can invite people.")
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be shared.")
         if (role == Role.OWNER) badRequest("Invite them as an editor or a viewer, then make them an owner.")
         val id = newId()
@@ -200,8 +188,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     }
 
     fun invites(userId: String, spaceId: String): List<PendingInvite> = db.tx {
-        val (space, mine) = access(userId, spaceId)
-        if (!mine.canManage) forbidden("Only an owner can see the invites.")
+        val space = owned(userId, spaceId, "Only an owner can see the invites.")
         query(
             """select i.id, i.role, u.name, i.created_at, i.expires_at from invites i join users u on u.id = i.created_by
                where i.space_id = ? and i.used_at is null and i.revoked_at is null and i.expires_at > ?
@@ -212,8 +199,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     fun revokeInvite(userId: String, spaceId: String, inviteId: String) {
         db.tx {
-            val (space, mine) = access(userId, spaceId)
-            if (!mine.canManage) forbidden("Only an owner can withdraw an invite.")
+            val space = owned(userId, spaceId, "Only an owner can withdraw an invite.")
             val done = update(
                 "update invites set revoked_at = ? where id = ? and space_id = ? and used_at is null and revoked_at is null",
                 clock(), inviteId, space.id,
@@ -288,30 +274,18 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         budget: Int = PULL_BUDGET,
         collections: Set<String>? = null,
     ): PullResult = db.tx {
+        // The space's seq, read first with the role: every entry up to it was committed with it.
         val (space, _) = access(userId, spaceId)
         val most = limit.coerceIn(1, MAX_BATCH)
-        // The space's seq first: every entry up to it was committed with it.
-        val top = one("select seq from spaces where id = ?", space.id) { it.getLong("seq") } ?: 0L
+        val top = space.seq
         // Ahead of the server (it was restored from a backup): everything again.
         val from = if (since > top) 0L else since
-        // As an array literal ({"food","day"}), read by Postgres as text[].
-        val only = collections?.joinToString(",", "{", "}") { "\"" + it.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
         val rows = query(
-            """select collection, entry_id, data::text as data, deleted, seq, updated_by, updated_at from entries
+            """$ENTRY_SELECT
                where space_id = ? and seq > ? and seq <= ? and (?::text[] is null or collection = any(?::text[]))
                order by seq limit ?""",
-            space.id, from, top, only, only, most + 1,
-        ) { rs ->
-            Entry(
-                collection = rs.getString("collection"),
-                id = rs.getString("entry_id"),
-                data = rs.getString("data")?.let(json::parseToJsonElement),
-                deleted = rs.getBoolean("deleted"),
-                seq = rs.getLong("seq"),
-                by = rs.getString("updated_by"),
-                at = rs.instant("updated_at").toString(),
-            ) to (rs.getString("data")?.length ?: 0)
-        }
+            space.id, from, top, collections, collections, most + 1,
+        ) { rs -> rs.toEntry() to (rs.getString("data")?.length ?: 0) }
         val entries = ArrayList<Entry>()
         var size = 0
         var more = false
@@ -329,21 +303,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     /** One entry of the space as it is now (a deleted one says so); null when it never was. */
     fun entry(userId: String, spaceId: String, collection: String, id: String): Entry? = db.tx {
         val (space, _) = access(userId, spaceId)
-        one(
-            """select collection, entry_id, data::text as data, deleted, seq, updated_by, updated_at from entries
-               where space_id = ? and collection = ? and entry_id = ?""",
-            space.id, collection, id,
-        ) { rs ->
-            Entry(
-                collection = rs.getString("collection"),
-                id = rs.getString("entry_id"),
-                data = rs.getString("data")?.let(json::parseToJsonElement),
-                deleted = rs.getBoolean("deleted"),
-                seq = rs.getLong("seq"),
-                by = rs.getString("updated_by"),
-                at = rs.instant("updated_at").toString(),
-            )
-        }
+        one("$ENTRY_SELECT where space_id = ? and collection = ? and entry_id = ?", space.id, collection, id) { it.toEntry() }
     }
 
     /**
@@ -353,7 +313,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     fun search(userId: String, text: String, module: String?, limit: Int = SEARCH_LIMIT): List<Pair<Space, Entry>> = db.tx {
         val pattern = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         val found = query(
-            """select e.space_id, e.collection, e.entry_id, e.data::text as data, e.seq, e.updated_by, e.updated_at
+            """select e.space_id, e.collection, e.entry_id, e.data::text as data, e.deleted, e.seq, e.updated_by, e.updated_at
                from entries e
                join members m on m.space_id = e.space_id and m.user_id = ?
                join spaces s on s.id = e.space_id
@@ -361,24 +321,16 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
                order by e.updated_at desc, e.seq desc
                limit ?""",
             userId, module, module, pattern, limit.coerceIn(1, MAX_BATCH),
-        ) { rs ->
-            rs.getString("space_id") to Entry(
-                collection = rs.getString("collection"),
-                id = rs.getString("entry_id"),
-                data = rs.getString("data")?.let(json::parseToJsonElement),
-                seq = rs.getLong("seq"),
-                by = rs.getString("updated_by"),
-                at = rs.instant("updated_at").toString(),
-            )
-        }
-        val spaces = found.map { it.first }.distinct().associateWith { spaceFor(userId, it) }
+        ) { rs -> rs.getString("space_id") to rs.toEntry() }
+        // Their spaces in one go.
+        val ids = found.map { it.first }.distinct()
+        val spaces = query("$SPACE_SELECT where s.id = any(?::text[])", userId, ids) { it.toSpace() }.associateBy { it.id }
         found.map { (spaceId, entry) -> spaces.getValue(spaceId) to entry }
     }
 
     /** Writes [changes] in order, each one later than the last: where they landed, and who to tell. */
     fun push(userId: String, spaceId: String, changes: List<EntryChange>): Pair<PushResult, List<String>> = db.tx {
-        val (space, role) = access(userId, spaceId)
-        if (!role.canEdit) forbidden("You can only view this.")
+        val space = editable(userId, spaceId)
         if (changes.size > MAX_BATCH) badRequest("At most $MAX_BATCH changes at a time.")
         val texts = changes.map { change ->
             checkName(change.collection, "collection")
@@ -388,37 +340,27 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
                 if (it.length > MAX_ENTRY) tooLarge("${change.collection}/${change.id} is too large.")
             }
         }
-        if (changes.isEmpty()) {
-            val seq = one("select seq from spaces where id = ?", space.id) { it.getLong("seq") } ?: 0L
-            return@tx PushResult(seq, emptyList()) to emptyList()
-        }
+        if (changes.isEmpty()) return@tx PushResult(space.seq, emptyList()) to emptyList()
         val top = one("update spaces set seq = seq + ? where id = ? returning seq", changes.size, space.id) { it.getLong("seq") }
             ?: notFound("No such space.")
         val first = top - changes.size + 1
         val now = clock()
-        val applied = changes.mapIndexed { index, change ->
-            val seq = first + index
-            update(
-                """insert into entries (space_id, collection, entry_id, data, deleted, seq, updated_by, updated_at)
-                   values (?, ?, ?, ?::jsonb, ?, ?, ?, ?)
-                   on conflict (space_id, collection, entry_id) do update set
-                     data = excluded.data, deleted = excluded.deleted, seq = excluded.seq,
-                     updated_by = excluded.updated_by, updated_at = excluded.updated_at""",
-                space.id, change.collection, change.id, texts[index], change.deleted, seq, userId, now,
-            )
-            Applied(change.collection, change.id, seq)
-        }
+        batch(
+            """insert into entries (space_id, collection, entry_id, data, deleted, seq, updated_by, updated_at)
+               values (?, ?, ?, ?::jsonb, ?, ?, ?, ?)
+               on conflict (space_id, collection, entry_id) do update set
+                 data = excluded.data, deleted = excluded.deleted, seq = excluded.seq,
+                 updated_by = excluded.updated_by, updated_at = excluded.updated_at""",
+            changes.mapIndexed { index, change -> listOf(space.id, change.collection, change.id, texts[index], change.deleted, first + index, userId, now) },
+        )
+        val applied = changes.mapIndexed { index, change -> Applied(change.collection, change.id, first + index) }
         PushResult(top, applied) to memberIds(space.id)
     }
 
     // ------------------------------------------------------------------ Media
 
     /** The space a file may go into: the person must be able to edit it. */
-    fun spaceToEdit(userId: String, spaceId: String): SpaceRow = db.tx {
-        val (space, role) = access(userId, spaceId)
-        if (!role.canEdit) forbidden("You can only view this.")
-        space
-    }
+    fun spaceToEdit(userId: String, spaceId: String): SpaceRow = db.tx { editable(userId, spaceId) }
 
     fun recordMedia(userId: String, spaceId: String, contentType: String, size: Long, sha256: String): MediaRow = db.tx {
         update(
@@ -465,15 +407,12 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
             val exported = db.tx {
                 val space = one("select id, module, kind, title, seq, created_by, created_at from spaces where id = ?", id) { it.toRow() }
                     ?: return@tx null
-                val members = query(
-                    "select u.id, u.username, u.name, m.role from members m join users u on u.id = m.user_id where m.space_id = ? order by m.joined_at",
-                    id,
-                ) { Member(it.getString("id"), it.getString("username"), it.getString("name"), role(it.getString("role"))) }
+                val members = memberList(id)
                 val entries = query(
                     "select collection, entry_id, data::text as data from entries where space_id = ? and not deleted order by collection, entry_id",
                     id,
-                ) { Triple(it.getString("collection"), it.getString("entry_id"), it.getString("data")) }
-                ExportedSpace(space, members, entries.map { (c, e, d) -> Triple(c, e, json.parseToJsonElement(d)) })
+                ) { Triple(it.getString("collection"), it.getString("entry_id"), json.parseToJsonElement(it.getString("data"))) }
+                ExportedSpace(space, members, entries)
             }
             exported?.let(block)
         }
@@ -496,8 +435,32 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         userId, spaceId,
     ) { it.toRow() to role(it.getString("role")) } ?: notFound("No such space.")
 
+    /** The space, when the person may change what is in it. */
+    private fun Tx.editable(userId: String, spaceId: String): SpaceRow {
+        val (space, role) = access(userId, spaceId)
+        if (!role.canEdit) forbidden("You can only view this.")
+        return space
+    }
+
+    /** The space, when the person is one of its owners; [refusal] for anyone else in it. */
+    private fun Tx.owned(userId: String, spaceId: String, refusal: String): SpaceRow {
+        val (space, role) = access(userId, spaceId)
+        if (!role.canManage) forbidden(refusal)
+        return space
+    }
+
     private fun Tx.spaceFor(userId: String, spaceId: String): Space =
         one("$SPACE_SELECT where s.id = ?", userId, spaceId) { it.toSpace() } ?: notFound("No such space.")
+
+    private fun ResultSet.toEntry() = Entry(
+        collection = getString("collection"),
+        id = getString("entry_id"),
+        data = getString("data")?.let(json::parseToJsonElement),
+        deleted = getBoolean("deleted"),
+        seq = getLong("seq"),
+        by = getString("updated_by"),
+        at = instant("updated_at").toString(),
+    )
 
     private fun ResultSet.toSpace() = Space(
         id = getString("id"),
@@ -516,7 +479,12 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     private fun Tx.owners(spaceId: String): Int =
         one("select count(*) as n from members where space_id = ? and role = 'owner'", spaceId) { it.getInt("n") } ?: 0
 
-    fun memberIds(spaceId: String): List<String> = db.tx { memberIds(spaceId) }
+    /** The people in the space, in the order they joined; [userId] is "you". */
+    private fun Tx.memberList(spaceId: String, userId: String? = null): List<Member> = query(
+        """select u.id, u.username, u.name, m.role from members m join users u on u.id = m.user_id
+           where m.space_id = ? order by m.joined_at, u.name""",
+        spaceId,
+    ) { Member(it.getString("id"), it.getString("username"), it.getString("name"), role(it.getString("role")), you = it.getString("id") == userId) }
 
     private fun Tx.memberIds(spaceId: String): List<String> =
         query("select user_id from members where space_id = ?", spaceId) { it.getString("user_id") }
@@ -541,6 +509,8 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         private const val SPACE_SELECT = """select s.id, s.module, s.kind, s.title, s.seq, s.created_at, m.role,
                (select count(*) from members x where x.space_id = s.id) as members
                from spaces s join members m on m.space_id = s.id and m.user_id = ?"""
+
+        private const val ENTRY_SELECT = "select collection, entry_id, data::text as data, deleted, seq, updated_by, updated_at from entries"
 
         private val json = Json
 

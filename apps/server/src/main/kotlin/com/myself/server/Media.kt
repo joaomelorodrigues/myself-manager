@@ -43,6 +43,9 @@ data class MediaKey(val module: String, val spaceId: String, val sha256: String)
             if (parts.size != 3) return null
             return runCatching { MediaKey(parts[0], parts[1], parts[2]) }.getOrNull()
         }
+
+        /** The key of [file], kept in a folder at [root]; null for any other file. */
+        fun at(root: Path, file: Path): MediaKey? = parse(file.relativeTo(root).toString().replace('\\', '/'))
     }
 }
 
@@ -67,16 +70,12 @@ class FolderMediaStore(private val root: Path) : MediaStore {
         if (folder.isDirectory) folder.deleteRecursively()
     }
 
-    override fun keys(): List<MediaKey> {
-        if (!Files.isDirectory(root)) return emptyList()
-        return Files.walk(root).use { paths ->
-            paths.filter { Files.isRegularFile(it) }
-                .map { MediaKey.parse(it.relativeTo(root).toString().replace('\\', '/')) }
-                .toList()
-                .filterNotNull()
-        }
-    }
+    override fun keys(): List<MediaKey> = filesUnder(root).mapNotNull { MediaKey.at(root, it) }
 }
+
+/** Every file in [root] and the folders in it; none when there is no [root]. */
+internal fun filesUnder(root: Path): List<Path> =
+    if (!Files.isDirectory(root)) emptyList() else Files.walk(root).use { paths -> paths.filter { Files.isRegularFile(it) }.toList() }
 
 /** A module's or a space's part of a file's path: one name, never a way out of its folder. */
 internal fun checkPart(part: String): String {

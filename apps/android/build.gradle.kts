@@ -90,6 +90,4 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
     implementation(libs.health.connect)
-    implementation(libs.work.runtime)
-    implementation(libs.coroutines.android)
 }

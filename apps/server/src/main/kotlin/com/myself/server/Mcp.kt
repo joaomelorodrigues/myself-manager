@@ -3,8 +3,12 @@ package com.myself.server
 import com.myself.app.sharelink.Entry
 import com.myself.app.sharelink.EntryChange
 import com.myself.app.sharelink.EntrySchemas
+import com.myself.app.sharelink.JsonSchema
+import com.myself.app.sharelink.JsonSchema.array
+import com.myself.app.sharelink.JsonSchema.integer
+import com.myself.app.sharelink.JsonSchema.number
+import com.myself.app.sharelink.JsonSchema.string
 import com.myself.app.sharelink.KIND_PERSONAL
-import com.myself.app.sharelink.MAX_BATCH
 import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.Space
 import io.ktor.http.ContentType
@@ -16,26 +20,22 @@ import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingHandler
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -78,16 +78,13 @@ object Mcp {
 
 /** What anyone may ask: where to sign in, and that `/mcp` has no stream to open. */
 fun Route.mcpPublic(config: Config) {
-    get(Mcp.METADATA) { call.respond(Mcp.metadata(config)) }
-    get("${Mcp.METADATA}${Mcp.PATH}") { call.respond(Mcp.metadata(config)) }
-    get(Mcp.PATH) {
+    listOf(Mcp.METADATA, "${Mcp.METADATA}${Mcp.PATH}").forEach { path -> get(path) { call.respond(Mcp.metadata(config)) } }
+    val noStream: RoutingHandler = {
         call.response.header(HttpHeaders.Allow, "POST")
         call.respond(HttpStatusCode.MethodNotAllowed)
     }
-    delete(Mcp.PATH) {
-        call.response.header(HttpHeaders.Allow, "POST")
-        call.respond(HttpStatusCode.MethodNotAllowed)
-    }
+    get(Mcp.PATH, noStream)
+    delete(Mcp.PATH, noStream)
 }
 
 /** `POST /mcp`, signed in. */
@@ -97,17 +94,15 @@ fun Route.mcp(services: Services) {
         call.request.header(HttpHeaders.Origin)?.let { origin ->
             if (!sameOrigin(origin, services.config.publicUrl)) forbidden("Not from this origin.")
         }
-        val message = runCatching { mcpJson.parseToJsonElement(call.receiveText()) }.getOrNull()
+        val message = runCatching { wire.parseToJsonElement(call.receiveText()) }.getOrNull()
         val reply = McpCall(services, call.caller).answer(message)
         if (reply == null) {
             call.respond(HttpStatusCode.Accepted)
         } else {
-            call.respondText(mcpJson.encodeToString(JsonObject.serializer(), reply), ContentType.Application.Json)
+            call.respondText(wire.encodeToString(JsonObject.serializer(), reply), ContentType.Application.Json)
         }
     }
 }
-
-private val mcpJson = Json { encodeDefaults = true; explicitNulls = false; ignoreUnknownKeys = true }
 
 private fun sameOrigin(origin: String, publicUrl: String): Boolean = runCatching {
     val a = URI(origin)
@@ -215,7 +210,7 @@ private class McpCall(private val services: Services, private val caller: Caller
             "The person's spaces in Myself: their own space of each module (kind \"personal\") and those shared with them " +
                 "(a list, a household's Meal Planner), with their role in each. Modules: tasks, lists, meals (Meal Planner), " +
                 "vitals (Health), workout, mind.",
-            input(optional = mapOf("module" to prop("string", "Only this module's spaces."))),
+            input(optional = mapOf("module" to string("Only this module's spaces."))),
         ) { args -> spaces(args.text("module")) },
         Tool(
             "get_entries",
@@ -223,25 +218,25 @@ private class McpCall(private val services: Services, private val caller: Caller
                 "Collections: tasks project/task; lists list/item; meals recipe/meal/grocery/pantry/aisle; vitals day/food; " +
                 "workout session; mind day.",
             input(
-                required = mapOf("space_id" to prop("string", "From list_spaces.")),
+                required = mapOf("space_id" to string("From list_spaces.")),
                 optional = mapOf(
-                    "collection" to prop("string", "Only this collection."),
-                    "since" to prop("integer", "Where the last page ended (its seq); 0 for the start."),
-                    "limit" to prop("integer", "At most this many (1 to 500, 100 if not given)."),
+                    "collection" to string("Only this collection."),
+                    "since" to integer("Where the last page ended (its seq); 0 for the start."),
+                    "limit" to integer("At most this many (1 to 500, 100 if not given)."),
                 ),
             ),
         ) { args -> entries(args.need("space_id"), args.text("collection"), args.long("since") ?: 0L, args.int("limit") ?: 100) },
         Tool(
             "get_entry",
             "One entry of a space, as it is now.",
-            input(required = mapOf("space_id" to prop("string"), "collection" to prop("string"), "id" to prop("string"))),
+            input(required = mapOf("space_id" to string(), "collection" to string(), "id" to string())),
         ) { args -> entry(args.need("space_id"), args.need("collection"), args.need("id")) },
         Tool(
             "search",
             "Entries in any of the person's spaces with this text in them (a task, a list item, a recipe, a day's food), newest change first.",
             input(
-                required = mapOf("query" to prop("string", "Some of the words, as written.")),
-                optional = mapOf("module" to prop("string", "Only this module.")),
+                required = mapOf("query" to string("Some of the words, as written.")),
+                optional = mapOf("module" to string("Only this module.")),
             ),
         ) { args -> search(args.need("query"), args.text("module")) },
         Tool(
@@ -251,28 +246,28 @@ private class McpCall(private val services: Services, private val caller: Caller
                 "Health's days are the phone's and can't be written.",
             input(
                 required = mapOf(
-                    "space_id" to prop("string"),
-                    "collection" to prop("string"),
-                    "id" to prop("string", "The entry's id; for a new one, a new random id. Where the data has an id, the same."),
-                    "data" to prop("object", "The entry's JSON."),
+                    "space_id" to string(),
+                    "collection" to string(),
+                    "id" to string("The entry's id; for a new one, a new random id. Where the data has an id, the same."),
+                    "data" to JsonSchema.value(listOf("object"), "The entry's JSON."),
                 ),
             ),
         ) { args -> putEntry(args.need("space_id"), args.need("collection"), args.need("id"), args["data"] as? JsonObject ?: throw ToolError("data must be a JSON object.")) },
         Tool(
             "delete_entry",
             "Deletes an entry (a task, a list item, a recipe…). The phone's records can't be deleted from here.",
-            input(required = mapOf("space_id" to prop("string"), "collection" to prop("string"), "id" to prop("string"))),
+            input(required = mapOf("space_id" to string(), "collection" to string(), "id" to string())),
         ) { args -> deleteEntry(args.need("space_id"), args.need("collection"), args.need("id")) },
         Tool(
             "add_task",
             "Adds a task to the person's own Tasks.",
             input(
-                required = mapOf("name" to prop("string")),
+                required = mapOf("name" to string()),
                 optional = mapOf(
-                    "notes" to prop("string"),
-                    "due" to prop("string", "The day it is due, as 2026-12-14."),
-                    "priority" to prop("string", "high, medium or low.", enum = listOf("high", "medium", "low")),
-                    "project" to prop("string", "A project's name or id; it goes in its first section."),
+                    "notes" to string(),
+                    "due" to string("The day it is due, as 2026-12-14."),
+                    "priority" to string("high, medium or low.", enum = EntrySchemas.PRIORITIES),
+                    "project" to string("A project's name or id; it goes in its first section."),
                 ),
             ),
         ) { args -> addTask(args) },
@@ -280,8 +275,8 @@ private class McpCall(private val services: Services, private val caller: Caller
             "add_to_list",
             "Adds something to one of the person's lists (their own, or one shared with them they can change), by the list's name.",
             input(
-                required = mapOf("list" to prop("string", "The list's name, or its id."), "title" to prop("string")),
-                optional = mapOf("note" to prop("string")),
+                required = mapOf("list" to string("The list's name, or its id."), "title" to string()),
+                optional = mapOf("note" to string()),
             ),
         ) { args -> addToList(args.need("list"), args.need("title"), args.text("note").orEmpty()) },
         Tool(
@@ -290,18 +285,11 @@ private class McpCall(private val services: Services, private val caller: Caller
                 "added up again. Health's page shows it.",
             input(
                 required = mapOf(
-                    "date" to prop("string", "The day, as 2026-12-14 (${services.config.zone.id})."),
-                    "meal" to prop("string", "breakfast, lunch, dinner, snack, or another name."),
-                    "description" to prop("string", "What was eaten."),
+                    "date" to string("The day, as 2026-12-14 (${services.config.zone.id})."),
+                    "meal" to string("breakfast, lunch, dinner, snack, or another name."),
+                    "description" to string("What was eaten."),
                 ),
-                optional = mapOf(
-                    "time" to prop("string", "As 13:00."),
-                    "kcal" to prop("number"),
-                    "protein_g" to prop("number"),
-                    "carbs_g" to prop("number"),
-                    "fat_g" to prop("number"),
-                    "fiber_g" to prop("number"),
-                ),
+                optional = mapOf("time" to string("As 13:00.")) + EntrySchemas.MACROS.associateWith { number() },
             ),
         ) { args -> logFood(args) },
         Tool(
@@ -309,19 +297,19 @@ private class McpCall(private val services: Services, private val caller: Caller
             "Adds a recipe to the Meal Planner the person uses (their household's when they are in one). Read the recipe " +
                 "page yourself and give its parts: ingredient and direction lines as written (a line ending in \":\" is a heading).",
             input(
-                required = mapOf("name" to prop("string"), "ingredients" to array("string"), "directions" to array("string")),
+                required = mapOf("name" to string(), "ingredients" to array(string()), "directions" to array(string())),
                 optional = mapOf(
-                    "description" to prop("string"),
-                    "servings" to prop("string", "As the page says it: \"4 servings\"."),
-                    "prepMinutes" to prop("integer"),
-                    "cookMinutes" to prop("integer"),
-                    "totalMinutes" to prop("integer"),
-                    "categories" to array("string"),
-                    "nutrition" to prop("string", "Per serving, one \"Calories: 420 kcal\" per line."),
-                    "source" to prop("string", "The site or book."),
-                    "sourceUrl" to prop("string"),
-                    "image" to prop("string", "The address of its photo."),
-                    "notes" to prop("string"),
+                    "description" to string(),
+                    "servings" to string("As the page says it: \"4 servings\"."),
+                    "prepMinutes" to integer(),
+                    "cookMinutes" to integer(),
+                    "totalMinutes" to integer(),
+                    "categories" to array(string()),
+                    "nutrition" to string("Per serving, one \"Calories: 420 kcal\" per line."),
+                    "source" to string("The site or book."),
+                    "sourceUrl" to string(),
+                    "image" to string("The address of its photo."),
+                    "notes" to string(),
                 ),
             ),
         ) { args -> addRecipe(args) },
@@ -342,7 +330,7 @@ private class McpCall(private val services: Services, private val caller: Caller
     }
 
     private suspend fun entries(spaceId: String, collection: String?, since: Long, limit: Int): String {
-        val page = io { store.pull(me, spaceId, since, limit.coerceIn(1, MAX_BATCH), budget = PAGE_BUDGET, collections = collection?.let { setOf(it) }) }
+        val page = io { store.pull(me, spaceId, since, limit, budget = PAGE_BUDGET, collections = collection?.let { setOf(it) }) }
         return pretty(buildJsonObject {
             put("seq", page.seq)
             put("more", page.more)
@@ -436,7 +424,7 @@ private class McpCall(private val services: Services, private val caller: Caller
             put("meal", args.need("meal").trim())
             args.text("time")?.let { put("time", it) }
             put("description", args.need("description").trim())
-            val totals = buildJsonObject { MACROS.forEach { key -> args.number(key)?.let { put(key, plain(it)) } } }
+            val totals = buildJsonObject { EntrySchemas.MACROS.forEach { key -> args.number(key)?.let { put(key, plain(it)) } } }
             if (totals.isNotEmpty()) put("totals", totals)
         }
         val day = JsonObject(
@@ -519,13 +507,9 @@ private class McpCall(private val services: Services, private val caller: Caller
 
     private fun pretty(value: JsonElement) = prettyJson.encodeToString(JsonElement.serializer(), value)
 
-    private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
-
     companion object {
         /** About this much data in one page for the assistant. */
         const val PAGE_BUDGET = 200_000
-
-        val MACROS = listOf("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
 
         private val prettyJson = Json { prettyPrint = true }
 
@@ -542,7 +526,7 @@ private class McpCall(private val services: Services, private val caller: Caller
 
         /** Each macro, added up over the day's meals; a total no meal has is left out. */
         fun totals(meals: List<JsonElement>): JsonObject = buildJsonObject {
-            MACROS.forEach { key ->
+            EntrySchemas.MACROS.forEach { key ->
                 val values = meals.mapNotNull { ((it as? JsonObject)?.get("totals") as? JsonObject)?.number(key) }
                 if (values.isNotEmpty()) put(key, plain(values.sum()))
             }
@@ -562,19 +546,5 @@ private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.i
 
 private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
 
-private fun prop(type: String, description: String? = null, enum: List<String>? = null) = buildJsonObject {
-    put("type", type)
-    description?.let { put("description", it) }
-    enum?.let { values -> putJsonArray("enum") { values.forEach { add(JsonPrimitive(it)) } } }
-}
-
-private fun array(items: String) = buildJsonObject {
-    put("type", "array")
-    putJsonObject("items") { put("type", items) }
-}
-
-private fun input(required: Map<String, JsonObject> = emptyMap(), optional: Map<String, JsonObject> = emptyMap()) = buildJsonObject {
-    put("type", "object")
-    put("properties", JsonObject(required + optional))
-    if (required.isNotEmpty()) putJsonArray("required") { required.keys.forEach { add(JsonPrimitive(it)) } }
-}
+private fun input(required: Map<String, JsonObject> = emptyMap(), optional: Map<String, JsonObject> = emptyMap()) =
+    JsonSchema.obj(required.keys.toList(), *(required + optional).toList().toTypedArray(), open = null)

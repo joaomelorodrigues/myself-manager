@@ -1,7 +1,7 @@
 # The Myself landing page: nginx with the static files of apps/site/public.
 # The same file runs on the Mac (Docker Desktop) and on the NAS (stack "myself" in Portainer).
 #
-#   On the Mac:  docker build -t myself-website:latest site
+#   On the Mac:  docker build -t myself-website:latest apps/site
 #                docker compose -f apps/site/docker-compose.yml up -d --wait     http://127.0.0.1:4002
 #   On the NAS:  apps/site/deploy-portainer.sh   builds the image on the NAS and creates or updates the stack
 #

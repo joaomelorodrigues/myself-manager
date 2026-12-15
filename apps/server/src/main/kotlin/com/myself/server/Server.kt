@@ -153,7 +153,7 @@ fun Application.myselfServer(services: Services) {
                 send(ServerSentEvent(comments = "listening"))
                 val events = hub.deliveries
                     .filter { me in it.to }
-                    .map { ServerSentEvent(data = wire.encodeToString(com.myself.app.sharelink.ServerEvent.serializer(), it.event), event = it.event.type) }
+                    .map { ServerSentEvent(data = it.json, event = it.event.type) }
                 val pings = flow {
                     while (true) {
                         delay(25.seconds)
@@ -188,15 +188,15 @@ private fun Route.spaceRoutes(services: Services) {
         get { call.respond(io { store.members(call.caller.id, call.spaceId) }) }
         post {
             val add = call.receive<AddMember>()
-            val told = io { store.addMember(call.caller.id, call.spaceId, add.userId, add.role) }
-            hub.spacesChanged(told, call.spaceId)
-            call.respond(io { store.members(call.caller.id, call.spaceId) })
+            val members = io { store.addMember(call.caller.id, call.spaceId, add.userId, add.role) }
+            hub.spacesChanged(members.map { it.userId }, call.spaceId)
+            call.respond(members)
         }
         patch("/{user}") {
             val change = call.receive<RoleChange>()
-            val told = io { store.setRole(call.caller.id, call.spaceId, call.parameters["user"].orEmpty(), change.role) }
-            hub.spacesChanged(told, call.spaceId)
-            call.respond(io { store.members(call.caller.id, call.spaceId) })
+            val members = io { store.setRole(call.caller.id, call.spaceId, call.parameters["user"].orEmpty(), change.role) }
+            hub.spacesChanged(members.map { it.userId }, call.spaceId)
+            call.respond(members)
         }
         delete("/{user}") {
             val told = io { store.removeMember(call.caller.id, call.spaceId, call.parameters["user"].orEmpty()) }
@@ -255,4 +255,5 @@ private val ApplicationCall.spaceId: String get() = parameters["id"].orEmpty()
 
 private val ApplicationCall.code: String get() = parameters["code"].orEmpty()
 
-private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+/** [block] on the IO threads: the database and the files block. */
+suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }

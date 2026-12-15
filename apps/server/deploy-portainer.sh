@@ -22,7 +22,6 @@
 set -euo pipefail
 
 STACK="${STACK:-myself-server}"
-IMAGES=(myself-server:latest myself-db:latest myself-keycloak:latest)
 
 SERVER_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SERVER_DIR/../.." && pwd)"

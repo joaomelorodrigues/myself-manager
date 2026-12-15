@@ -1,10 +1,6 @@
 package com.myself.server
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,11 +9,9 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.ZonedDateTime
 import kotlin.io.path.isDirectory
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.readBytes
-import kotlin.io.path.relativeTo
 
 /**
  * The files beside the databases' dumps, in [dir] (`BACKUP_DIR/media/<module>/<space>/<sha256>`):
@@ -54,8 +48,8 @@ class MediaBackup(
         }
         var removed = 0
         val cutoff = now.minus(keep)
-        files().forEach { file ->
-            val key = MediaKey.parse(file.relativeTo(dir).toString().replace('\\', '/'))
+        filesUnder(dir).forEach { file ->
+            val key = MediaKey.at(dir, file)
             if (key !in kept && Files.getLastModifiedTime(file).toInstant().isBefore(cutoff)) {
                 Files.delete(file)
                 removed++
@@ -66,34 +60,25 @@ class MediaBackup(
     }
 
     /** Runs [copy] every day at [at] in [zone], with the daily copy of the spaces. */
-    fun schedule(scope: CoroutineScope, at: LocalTime, zone: ZoneId) = scope.launch(Dispatchers.IO) {
-        while (isActive) {
-            val now = ZonedDateTime.ofInstant(clock(), zone)
-            var next = now.with(at)
-            if (!next.isAfter(now)) next = next.plusDays(1)
-            delay(Duration.between(now, next).toMillis())
-            runCatching { copy() }
-                .onSuccess { log.info("Files to {}: {} copied, {} removed", dir, it.copied, it.removed) }
-                .onFailure { log.error("The copy of the files failed", it) }
-        }
+    fun schedule(scope: CoroutineScope, at: LocalTime, zone: ZoneId) = scope.daily(at, zone, clock) {
+        runCatching { copy() }
+            .onSuccess { log.info("Files to {}: {} copied, {} removed", dir, it.copied, it.removed) }
+            .onFailure { log.error("The copy of the files failed", it) }
     }
 
     /** Each of [known] the store doesn't have, put back from the copy when it has it: how many. */
     fun restore(known: List<MediaKey>): Int {
+        // One listing of the store, not a question per file.
+        val kept = store.keys().toSet()
         var restored = 0
         known.forEach { key ->
-            if (store.open(key) != null) return@forEach
+            if (key in kept) return@forEach
             val file = dir.resolve(key.path).takeIf { Files.isRegularFile(it) } ?: return@forEach
             store.put(key, file.readBytes())
             restored++
         }
         if (restored > 0) log.info("Put {} files back from {}", restored, dir)
         return restored
-    }
-
-    private fun files(): List<Path> {
-        if (!Files.isDirectory(dir)) return emptyList()
-        return Files.walk(dir).use { paths -> paths.filter { Files.isRegularFile(it) }.toList() }
     }
 
     private fun removeEmptyFolders() {

@@ -1,5 +1,5 @@
 # Xcode project for the iOS app. Regenerate iosApp.xcodeproj after editing:
-#   cd iosApp && xcodegen generate
+#   cd apps/ios && xcodegen generate
 name: iosApp
 options:
   bundleIdPrefix: com.myself

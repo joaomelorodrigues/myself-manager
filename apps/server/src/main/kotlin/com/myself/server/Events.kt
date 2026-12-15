@@ -13,7 +13,10 @@ import kotlinx.coroutines.flow.asSharedFlow
  * person's spaces did. One server process holds every connection, so this is all in memory.
  */
 class EventHub {
-    data class Delivery(val to: Set<String>, val event: ServerEvent)
+    data class Delivery(val to: Set<String>, val event: ServerEvent) {
+        /** The event as sent, encoded once for every app listening. */
+        val json: String = wire.encodeToString(ServerEvent.serializer(), event)
+    }
 
     private val flow = MutableSharedFlow<Delivery>(extraBufferCapacity = 1024, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val deliveries: SharedFlow<Delivery> = flow.asSharedFlow()

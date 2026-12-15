@@ -32,9 +32,6 @@ object WearPaths {
     /** Declared by the phone app (`android_wear_capabilities`), so the watch finds it. */
     const val PHONE_CAPABILITY = "myself_phone"
 
-    /** Declared by the watch app. */
-    const val WATCH_CAPABILITY = "myself_watch"
-
     fun session(date: String, day: String): String = "$SESSION_PREFIX${date}_$day"
 
     /**

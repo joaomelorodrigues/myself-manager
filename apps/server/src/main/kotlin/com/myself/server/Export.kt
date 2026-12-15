@@ -15,7 +15,6 @@ import kotlinx.serialization.json.putJsonObject
 import org.slf4j.LoggerFactory
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
@@ -42,9 +41,7 @@ class Exporter(private val store: Store, private val dir: Path, private val cloc
             val folder = dir.resolve(fileSafe(space.module))
             Files.createDirectories(folder)
             val target = folder.resolve(fileName(exported))
-            val tmp = folder.resolve(".${target.name}.tmp")
-            Files.writeString(tmp, pretty.encodeToString(JsonObject.serializer(), document(exported)))
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            writeWhole(target, pretty.encodeToString(JsonObject.serializer(), document(exported)).byteInputStream())
             written.add(target)
         }
         // Spaces that are gone.
@@ -57,16 +54,10 @@ class Exporter(private val store: Store, private val dir: Path, private val cloc
     }
 
     /** Runs [exportNow] every day at [at] in [zone]. */
-    fun schedule(scope: CoroutineScope, at: LocalTime, zone: ZoneId) = scope.launch(Dispatchers.IO) {
-        while (isActive) {
-            val now = ZonedDateTime.ofInstant(clock(), zone)
-            var next = now.with(at)
-            if (!next.isAfter(now)) next = next.plusDays(1)
-            delay(Duration.between(now, next).toMillis())
-            runCatching { exportNow() }
-                .onSuccess { log.info("Exported {} spaces to {}", it, dir) }
-                .onFailure { log.error("The daily export failed", it) }
-        }
+    fun schedule(scope: CoroutineScope, at: LocalTime, zone: ZoneId) = scope.daily(at, zone, clock) {
+        runCatching { exportNow() }
+            .onSuccess { log.info("Exported {} spaces to {}", it, dir) }
+            .onFailure { log.error("The daily export failed", it) }
     }
 
     private fun document(exported: Store.ExportedSpace): JsonObject {
@@ -114,5 +105,16 @@ class Exporter(private val store: Store, private val dir: Path, private val cloc
     private companion object {
         @OptIn(ExperimentalSerializationApi::class)
         val pretty = Json { prettyPrint = true; prettyPrintIndent = "  " }
+    }
+}
+
+/** Runs [block] every day at [at] in [zone], on the IO threads, while [this] is active. */
+internal fun CoroutineScope.daily(at: LocalTime, zone: ZoneId, clock: () -> Instant, block: () -> Unit) = launch(Dispatchers.IO) {
+    while (isActive) {
+        val now = ZonedDateTime.ofInstant(clock(), zone)
+        var next = now.with(at)
+        if (!next.isAfter(now)) next = next.plusDays(1)
+        delay(Duration.between(now, next).toMillis())
+        block()
     }
 }

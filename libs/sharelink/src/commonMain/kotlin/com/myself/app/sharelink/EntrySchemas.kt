@@ -1,5 +1,11 @@
 package com.myself.app.sharelink
 
+import com.myself.app.sharelink.JsonSchema.array
+import com.myself.app.sharelink.JsonSchema.boolean
+import com.myself.app.sharelink.JsonSchema.integer
+import com.myself.app.sharelink.JsonSchema.number
+import com.myself.app.sharelink.JsonSchema.obj
+import com.myself.app.sharelink.JsonSchema.string
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -24,6 +30,12 @@ import kotlinx.serialization.json.put
  * of Mind or of health is the phone's record, and is only read from outside.
  */
 object EntrySchemas {
+    /** A task's priorities. */
+    val PRIORITIES = listOf("high", "medium", "low")
+
+    /** What a meal's and a day's food totals may have, in this order. */
+    val MACROS = listOf("kcal", "protein_g", "carbs_g", "fat_g", "fiber_g")
+
     private val day = string(pattern = DAY)
     private val maybeDay = nullable("string", pattern = DAY)
 
@@ -44,7 +56,7 @@ object EntrySchemas {
         "completedOn" to maybeDay,
         "due" to maybeDay,
         "repeat" to nullable("string", enum = listOf("daily", "weekly", "monthly", "yearly")),
-        "priority" to nullable("string", enum = listOf("high", "medium", "low")),
+        "priority" to nullable("string", enum = PRIORITIES),
         "projectId" to nullable("string"),
         "sectionId" to nullable("string"),
         "subtasks" to array(obj(listOf("id", "name"), "id" to string(minLength = 1), "name" to string(), "done" to boolean())),
@@ -151,15 +163,7 @@ object EntrySchemas {
 
     private val aisle = obj(listOf("aisle"), "aisle" to string(minLength = 1))
 
-    private val totals = obj(
-        required = emptyList(),
-        "kcal" to nullable("number", minimum = 0),
-        "protein_g" to nullable("number", minimum = 0),
-        "carbs_g" to nullable("number", minimum = 0),
-        "fat_g" to nullable("number", minimum = 0),
-        "fiber_g" to nullable("number", minimum = 0),
-        open = true,
-    )
+    private val totals = obj(required = emptyList(), *MACROS.map { it to nullable("number", minimum = 0) }.toTypedArray(), open = true)
 
     /** A day's food, as the Food Log wrote it on the NAS: its meals, each with what it had, and the day's totals. */
     private val food = obj(
@@ -279,41 +283,9 @@ object EntrySchemas {
 /** An ISO day. */
 private const val DAY = """\d{4}-\d{2}-\d{2}"""
 
-private fun obj(required: List<String>, vararg properties: Pair<String, JsonObject>, open: Boolean = false): JsonObject = buildJsonObject {
-    put("type", "object")
-    put("properties", JsonObject(properties.toMap()))
-    if (required.isNotEmpty()) put("required", buildJsonArray { required.forEach { add(JsonPrimitive(it)) } })
-    put("additionalProperties", open)
-}
-
-private fun scalar(
-    types: List<String>,
-    minLength: Int? = null,
-    pattern: String? = null,
-    enum: List<String>? = null,
-    minimum: Number? = null,
-    maximum: Number? = null,
-): JsonObject = buildJsonObject {
-    put("type", if (types.size == 1) JsonPrimitive(types.single()) else buildJsonArray { types.forEach { add(JsonPrimitive(it)) } })
-    minLength?.let { put("minLength", it) }
-    pattern?.let { put("pattern", it) }
-    enum?.let { values -> put("enum", buildJsonArray { values.forEach { add(JsonPrimitive(it)) } }) }
-    minimum?.let { put("minimum", it) }
-    maximum?.let { put("maximum", it) }
-}
-
-private fun string(minLength: Int? = null, pattern: String? = null, enum: List<String>? = null) =
-    scalar(listOf("string"), minLength = minLength, pattern = pattern, enum = enum)
-
-private fun integer(minimum: Number? = null, maximum: Number? = null) = scalar(listOf("integer"), minimum = minimum, maximum = maximum)
-
-private fun number() = scalar(listOf("number"))
-
-private fun boolean() = scalar(listOf("boolean"))
-
 /** [type], or null (which [enum], when given, takes too). */
 private fun nullable(type: String, pattern: String? = null, enum: List<String>? = null, minimum: Number? = null, maximum: Number? = null): JsonObject {
-    val schema = scalar(listOf(type, "null"), pattern = pattern, minimum = minimum, maximum = maximum)
+    val schema = JsonSchema.value(listOf(type, "null"), pattern = pattern, minimum = minimum, maximum = maximum)
     if (enum == null) return schema
     return JsonObject(schema + ("enum" to buildJsonArray { enum.forEach { add(JsonPrimitive(it)) }; add(JsonNull) }))
 }
@@ -321,7 +293,53 @@ private fun nullable(type: String, pattern: String? = null, enum: List<String>? 
 private fun nullableObject(schema: JsonObject): JsonObject =
     JsonObject(schema + ("type" to buildJsonArray { add(JsonPrimitive("object")); add(JsonPrimitive("null")) }))
 
-private fun array(items: JsonObject): JsonObject = buildJsonObject {
-    put("type", "array")
-    put("items", items)
+/**
+ * The parts of JSON Schema that [EntrySchemas] is written with, and the server's MCP tools too. A
+ * `description` says what a value is for, to whoever fills it in.
+ */
+object JsonSchema {
+    /** An object with [properties], [required] among them. Others may be there when [open]; null leaves that unsaid. */
+    fun obj(required: List<String>, vararg properties: Pair<String, JsonObject>, open: Boolean? = false): JsonObject = buildJsonObject {
+        put("type", "object")
+        put("properties", JsonObject(properties.toMap()))
+        if (required.isNotEmpty()) put("required", strings(required))
+        open?.let { put("additionalProperties", it) }
+    }
+
+    /** A value of one of [types] ("string", "integer", "object", "null"…), with what else it must be. */
+    fun value(
+        types: List<String>,
+        description: String? = null,
+        minLength: Int? = null,
+        pattern: String? = null,
+        enum: List<String>? = null,
+        minimum: Number? = null,
+        maximum: Number? = null,
+    ): JsonObject = buildJsonObject {
+        put("type", if (types.size == 1) JsonPrimitive(types.single()) else strings(types))
+        description?.let { put("description", it) }
+        minLength?.let { put("minLength", it) }
+        pattern?.let { put("pattern", it) }
+        enum?.let { put("enum", strings(it)) }
+        minimum?.let { put("minimum", it) }
+        maximum?.let { put("maximum", it) }
+    }
+
+    fun string(description: String? = null, minLength: Int? = null, pattern: String? = null, enum: List<String>? = null) =
+        value(listOf("string"), description, minLength = minLength, pattern = pattern, enum = enum)
+
+    fun integer(description: String? = null, minimum: Number? = null, maximum: Number? = null) =
+        value(listOf("integer"), description, minimum = minimum, maximum = maximum)
+
+    fun number() = value(listOf("number"))
+
+    fun boolean() = value(listOf("boolean"))
+
+    /** A list of [items]. */
+    fun array(items: JsonObject): JsonObject = buildJsonObject {
+        put("type", "array")
+        put("items", items)
+    }
+
+    private fun strings(values: List<String>) = buildJsonArray { values.forEach { add(JsonPrimitive(it)) } }
 }

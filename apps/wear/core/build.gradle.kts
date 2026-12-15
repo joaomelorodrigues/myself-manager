@@ -22,13 +22,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            isReturnDefaultValues = true
-        }
-    }
 }
 
 dependencies {
@@ -45,16 +38,6 @@ dependencies {
     api(libs.coroutines.android)
     api(libs.coroutines.play.services)
     api(libs.play.services.wearable)
-    implementation(libs.serialization.json)
 
     testImplementation(libs.junit)
-    testImplementation(libs.robolectric)
-    testImplementation(libs.roborazzi)
-    testImplementation(libs.roborazzi.compose)
-    testImplementation(libs.androidx.compose.ui.test.junit4)
-}
-
-tasks.withType<Test>().configureEach {
-    systemProperty("roborazzi.test.record", "true")
-    systemProperty("robolectric.graphicsMode", "NATIVE")
 }

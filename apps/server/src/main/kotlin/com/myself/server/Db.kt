@@ -43,11 +43,22 @@ class Db(private val source: DataSource) {
     }
 }
 
-/** Plain SQL with `?` arguments: strings, numbers, booleans, instants and nulls. */
+/** Plain SQL with `?` arguments: strings (one, or a collection for a `text[]`), numbers, booleans, instants and nulls. */
 class Tx(val connection: Connection) {
-    fun update(sql: String, vararg args: Any?): Int = prepare(sql, args).use { it.executeUpdate() }
+    fun update(sql: String, vararg args: Any?): Int = prepare(sql, args.asList()).use { it.executeUpdate() }
 
-    fun <T> query(sql: String, vararg args: Any?, row: (ResultSet) -> T): List<T> = prepare(sql, args).use { statement ->
+    /** [sql] once for each of [rows], sent to the database together. */
+    fun batch(sql: String, rows: List<List<Any?>>) {
+        connection.prepareStatement(sql).use { statement ->
+            rows.forEach { args ->
+                bind(statement, args)
+                statement.addBatch()
+            }
+            statement.executeBatch()
+        }
+    }
+
+    fun <T> query(sql: String, vararg args: Any?, row: (ResultSet) -> T): List<T> = prepare(sql, args.asList()).use { statement ->
         statement.executeQuery().use { rs ->
             buildList { while (rs.next()) add(row(rs)) }
         }
@@ -55,8 +66,9 @@ class Tx(val connection: Connection) {
 
     fun <T> one(sql: String, vararg args: Any?, row: (ResultSet) -> T): T? = query(sql, *args, row = row).firstOrNull()
 
-    private fun prepare(sql: String, args: Array<out Any?>): PreparedStatement {
-        val statement = connection.prepareStatement(sql)
+    private fun prepare(sql: String, args: List<Any?>): PreparedStatement = connection.prepareStatement(sql).also { bind(it, args) }
+
+    private fun bind(statement: PreparedStatement, args: List<Any?>) {
         args.forEachIndexed { index, value ->
             val i = index + 1
             when (value) {
@@ -66,10 +78,10 @@ class Tx(val connection: Connection) {
                 is Long -> statement.setLong(i, value)
                 is Boolean -> statement.setBoolean(i, value)
                 is Instant -> statement.setObject(i, OffsetDateTime.ofInstant(value, ZoneOffset.UTC))
+                is Collection<*> -> statement.setArray(i, connection.createArrayOf("text", value.map { it as String }.toTypedArray()))
                 else -> error("Can't bind ${value::class.simpleName}")
             }
         }
-        return statement
     }
 }
 

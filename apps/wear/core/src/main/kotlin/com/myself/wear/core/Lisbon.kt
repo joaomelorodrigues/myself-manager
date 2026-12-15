@@ -20,12 +20,6 @@ object Lisbon {
     fun clock(isoTime: String): String? =
         runCatching { OffsetDateTime.parse(isoTime).atZoneSameInstant(zone).format(clock) }.getOrNull()
 
-    /** "14:32" (Lisbon) for a wall-clock time. */
-    fun clock(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(clock)
-
-    /** "14:32:05" (Lisbon): the end of a rest, read on a dimmed screen that shows no seconds. */
-    fun clockSeconds(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
-
     /** Whole minutes between two ISO times, at least 1. */
     fun minutes(start: String, end: String): Int? = runCatching {
         val from = OffsetDateTime.parse(start)

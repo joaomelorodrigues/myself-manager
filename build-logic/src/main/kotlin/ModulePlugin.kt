@@ -18,8 +18,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
  * rest are `:core`'s. Its tests are
  * its own: `commonTest` runs on the JVM and in the iOS simulator, `androidHostTest` holds the
  * Robolectric and Roborazzi ones, and both use the fakes of `:testing`. Its own build file adds
- * only what it needs beyond the skeleton: another module, the watch link. `:testing` is built
- * with it too.
+ * only what it needs beyond the skeleton: another module, the watch link. `:testing` and
+ * `:shared` (the modules together, and the iOS framework) are built with it too.
  */
 class ModulePlugin : Plugin<Project> {
     override fun apply(project: Project): Unit = with(project) {

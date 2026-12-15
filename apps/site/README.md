@@ -25,7 +25,7 @@ The crop keeps the top of a screenshot taller than a phone screen.
 Open `public/index.html` in a browser, or run the container:
 
 ```bash
-docker build -t myself-website:latest site
+docker build -t myself-website:latest apps/site
 docker compose -f apps/site/docker-compose.yml up -d --wait    # http://127.0.0.1:4002
 docker compose -f apps/site/docker-compose.yml down
 ```

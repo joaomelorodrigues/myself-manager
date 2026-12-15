@@ -3,7 +3,7 @@
 # the databases, the files, the certificates and the backups (DATA_DIR/backups).
 # The same file runs on the Mac (Docker Desktop) and on the NAS (stack "myself-server" in Portainer).
 #
-#   On the Mac:  see apps/server/README.md (build the four images, copy env.example to .env)
+#   On the Mac:  see apps/server/README.md (build the three images, copy env.example to .env)
 #                docker compose -f apps/server/docker-compose.yml --env-file apps/server/.env up -d --wait
 #   On the NAS:  apps/server/deploy-portainer.sh   builds the images on the NAS and creates or updates the stack
 #

@@ -5,7 +5,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -75,13 +74,6 @@ android {
         }
     }
 
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            isReturnDefaultValues = true
-        }
-    }
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -96,7 +88,6 @@ dependencies {
     implementation(project(":modules:workout:wear"))
 
     implementation(libs.activity.compose)
-    implementation(libs.core.ktx)
     // Play services bring fragment 1.2; the Activity Result API needs 1.3 or later.
     implementation(libs.androidx.fragment)
 }
