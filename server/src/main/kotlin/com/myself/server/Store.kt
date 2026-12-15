@@ -433,6 +433,13 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         ) { it.toMedia() } ?: error("The file was not recorded")
     }
 
+    /** Every file the database knows, where it is kept: what a restore puts back. */
+    fun allMedia(): List<MediaKey> = db.tx {
+        query("select distinct s.module, m.space_id, m.sha256 from media m join spaces s on s.id = m.space_id") {
+            MediaKey(it.getString("module"), it.getString("space_id"), it.getString("sha256"))
+        }
+    }
+
     fun media(userId: String, mediaId: String): MediaRow = db.tx {
         one(
             """select m.id, m.space_id, s.module, m.content_type, m.size, m.sha256 from media m

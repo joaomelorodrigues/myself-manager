@@ -41,6 +41,12 @@ dependencies {
     implementation(libs.flyway.core)
     implementation(libs.flyway.postgresql)
     implementation(libs.logback)
+    // The files, in S3 (MinIO): the plain JDK HTTP client, not the SDK's Netty and Apache ones.
+    implementation(libs.aws.s3) {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+        exclude(group = "software.amazon.awssdk", module = "apache-client")
+    }
+    implementation(libs.aws.url.connection.client)
 
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)

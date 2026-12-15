@@ -24,7 +24,7 @@ data class Config(
     val dbUrl: String,
     val dbUser: String,
     val dbPassword: String,
-    /** Where files (photos, PDFs) are kept. */
+    /** Where files (photos, PDFs) are kept when there is no S3 ([s3]): the tests. */
     val mediaDir: Path,
     /** Where the daily read-only copy of every space goes; null for none. */
     val exportDir: Path?,
@@ -33,6 +33,12 @@ data class Config(
     val zone: ZoneId,
     /** The certificate of the CA that signed Keycloak's (on the VPN, without a domain), served at `/ca.crt`; null for none. */
     val caCert: Path? = null,
+    /** The S3 bucket the files are kept in (MinIO in the stack); null for [mediaDir]. */
+    val s3: S3Config? = null,
+    /** Where the dumps are, and the copy of the files beside them; null for no copy. */
+    val backupDir: Path? = null,
+    /** How long a file the store no longer has stays in the copy: as long as the dumps. */
+    val keepDays: Long = 14,
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): Config {
@@ -56,7 +62,23 @@ data class Config(
                 exportAt = LocalTime.parse(opt("EXPORT_AT", "03:30")),
                 zone = ZoneId.of(opt("TZ", "Europe/Lisbon")),
                 caCert = env["CA_CERT"]?.takeIf { it.isNotBlank() }?.let(Path::of),
+                s3 = env["S3_ENDPOINT"]?.takeIf { it.isNotBlank() }?.let { endpoint ->
+                    S3Config(
+                        endpoint = endpoint,
+                        region = opt("S3_REGION", "us-east-1"),
+                        bucket = opt("S3_BUCKET", "myself-media"),
+                        accessKey = need("S3_ACCESS_KEY"),
+                        secretKey = need("S3_SECRET_KEY"),
+                    )
+                },
+                backupDir = env["BACKUP_DIR"]?.takeIf { it.isNotBlank() }?.let(Path::of),
+                keepDays = opt("KEEP_DAYS", "14").toLong(),
             )
         }
     }
+}
+
+/** An S3 bucket: where, which, and the keys to it. */
+data class S3Config(val endpoint: String, val region: String, val bucket: String, val accessKey: String, val secretKey: String) {
+    override fun toString() = "S3Config(endpoint=$endpoint, region=$region, bucket=$bucket)"
 }

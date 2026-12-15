@@ -1,55 +1,98 @@
 package com.myself.server
 
-import java.io.File
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import kotlin.io.path.relativeTo
 
 /**
- * Where a space's files are kept, by their content. Behind an interface so a store other than a
- * folder (S3) could take its place.
+ * Where a space's files are kept, by their content: `<module>/<space>/<sha256>`. On the server,
+ * an S3 bucket ([S3MediaStore], MinIO in the stack); in the tests, a folder ([FolderMediaStore]).
  */
 interface MediaStore {
-    fun put(module: String, spaceId: String, sha256: String, bytes: ByteArray)
+    /** Kept once: a file already there stays as it is (it has the same content). */
+    fun put(key: MediaKey, bytes: ByteArray)
 
     /** The file, or null when it is gone. */
-    fun file(module: String, spaceId: String, sha256: String): File?
+    fun open(key: MediaKey): StoredFile?
 
     /** Everything a deleted space kept. */
     fun deleteSpace(module: String, spaceId: String)
+
+    /** Every file kept. */
+    fun keys(): List<MediaKey>
 }
+
+/** A file's place: `<module>/<space>/<sha256>`, in the store and in the backup alike. */
+data class MediaKey(val module: String, val spaceId: String, val sha256: String) {
+    init {
+        require(sha256.matches(SHA256)) { "Not a SHA-256" }
+        checkPart(module)
+        checkPart(spaceId)
+    }
+
+    val path: String get() = "$module/$spaceId/$sha256"
+
+    companion object {
+        private val SHA256 = Regex("[0-9a-f]{64}")
+
+        /** "<module>/<space>/<sha256>" back into a key; null for anything else. */
+        fun parse(path: String): MediaKey? {
+            val parts = path.split('/')
+            if (parts.size != 3) return null
+            return runCatching { MediaKey(parts[0], parts[1], parts[2]) }.getOrNull()
+        }
+    }
+}
+
+/** A kept file: its [size], and its bytes when [open]ed (the caller closes the stream). */
+class StoredFile(val size: Long, val open: () -> InputStream)
 
 /** A folder: `<root>/<module>/<space>/<sha256>`, written whole or not at all. */
 class FolderMediaStore(private val root: Path) : MediaStore {
-    override fun put(module: String, spaceId: String, sha256: String, bytes: ByteArray) {
-        val target = path(module, spaceId, sha256)
+    override fun put(key: MediaKey, bytes: ByteArray) {
+        val target = root.resolve(key.path)
         if (Files.exists(target)) return
-        Files.createDirectories(target.parent)
-        val tmp = Files.createTempFile(target.parent, ".upload-", ".tmp")
-        try {
-            Files.write(tmp, bytes)
-            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        } finally {
-            Files.deleteIfExists(tmp)
-        }
+        writeWhole(target, bytes.inputStream())
     }
 
-    override fun file(module: String, spaceId: String, sha256: String): File? =
-        path(module, spaceId, sha256).toFile().takeIf { it.isFile }
+    override fun open(key: MediaKey): StoredFile? {
+        val file = root.resolve(key.path).takeIf { Files.isRegularFile(it) } ?: return null
+        return StoredFile(Files.size(file)) { Files.newInputStream(file) }
+    }
 
     override fun deleteSpace(module: String, spaceId: String) {
-        val folder = root.resolve(safe(module)).resolve(safe(spaceId)).toFile()
+        val folder = root.resolve(checkPart(module)).resolve(checkPart(spaceId)).toFile()
         if (folder.isDirectory) folder.deleteRecursively()
     }
 
-    private fun path(module: String, spaceId: String, sha256: String): Path {
-        require(sha256.matches(Regex("[0-9a-f]{64}"))) { "Not a SHA-256" }
-        return root.resolve(safe(module)).resolve(safe(spaceId)).resolve(sha256)
+    override fun keys(): List<MediaKey> {
+        if (!Files.isDirectory(root)) return emptyList()
+        return Files.walk(root).use { paths ->
+            paths.filter { Files.isRegularFile(it) }
+                .map { MediaKey.parse(it.relativeTo(root).toString().replace('\\', '/')) }
+                .toList()
+                .filterNotNull()
+        }
     }
+}
 
-    private fun safe(part: String): String {
-        require(part.isNotEmpty() && part.none { it == '/' || it == '\\' } && part != "." && part != "..") { "Bad path part" }
-        return part
+/** A module's or a space's part of a file's path: one name, never a way out of its folder. */
+internal fun checkPart(part: String): String {
+    require(part.isNotEmpty() && part.none { it == '/' || it == '\\' } && part != "." && part != "..") { "Bad path part" }
+    return part
+}
+
+/** [content] to [target], through a temporary file beside it: never half a file. */
+internal fun writeWhole(target: Path, content: InputStream) {
+    Files.createDirectories(target.parent)
+    val tmp = Files.createTempFile(target.parent, ".upload-", ".tmp")
+    try {
+        content.use { Files.copy(it, tmp, StandardCopyOption.REPLACE_EXISTING) }
+        Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(tmp)
     }
 }
 

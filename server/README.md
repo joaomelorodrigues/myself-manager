@@ -7,6 +7,7 @@ The server that keeps every module's data and lets people share it. Phones reach
 | `api` | The Myself Server (Kotlin, Ktor): spaces, people and roles, invites, entries, files, the daily JSON copy |
 | `keycloak` | Sign-in (OpenID Connect): accounts, passwords, 2-step verification. The realm `myself` comes from `keycloak/myself-realm.json` |
 | `db` | PostgreSQL 18: the api's database and Keycloak's, each with its own user |
+| `minio` | The files (photos, PDFs), over S3: MinIO, from Pigsty's maintained fork (`pgsty/silo`), because MinIO's own images are gone. Only the api reaches it |
 | `backup` | Once a day, a dump of both databases to `BACKUP_DIR`, kept for `KEEP_DAYS` |
 | `certs` | Keycloak's certificate, from a CA of the stack's own ([Keycloak on HTTPS](#keycloak-on-https)) |
 
@@ -38,8 +39,10 @@ The server that keeps every module's data and lets people share it. Phones reach
   - A deleted entry stays, without data, so every phone hears of it.
 - **Live.** While the app is open it listens to `GET /events` (server-sent events). It hears when a space it is in changed, and when its spaces did.
 - **Files.**
-  - Photos and PDFs (`POST /spaces/<id>/media`, at most 25 MB) are kept in `MEDIA_DIR/<module>/<space>/<sha256>`.
+  - Photos and PDFs (`POST /spaces/<id>/media`, at most 25 MB) are kept in MinIO's bucket `myself-media`, at `<module>/<space>/<sha256>`. The api makes the bucket the first time.
   - The people of the space read them with `GET /media/<id>`.
+  - Every night the api copies the new files to `BACKUP_DIR/media`, beside the dumps ([Backups](#backups)).
+  - Any S3 can take MinIO's place: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_REGION` if it needs one.
 - **The daily copy.**
   - At 03:30 (`EXPORT_AT`, in `TZ`), every space is written to `EXPORT_DIR/<module>/<file>.json`, with its people and its entries.
   - The copy is only for reading. Changes go through the app (or the MCP).
@@ -116,10 +119,11 @@ Portainer runs the stack `myself-server`, and `server/deploy-portainer.sh` build
 | `AUTH_URL` | Keycloak on HTTPS, at the same address, with `AUTH_PORT`. Example: `https://10.8.0.1:4011`. The tokens' issuer is built from it, so changing it later signs every phone out. |
 | `CERT_NAMES` | Optional: more addresses Keycloak's certificate is for, space-separated (for example the NAS on the home LAN). Only private addresses. |
 | `DATA_DIR` | Outside the shared folders. Example: `/volume1/docker/myself-server`. |
-| `MEDIA_DIR`, `EXPORT_DIR`, `BACKUP_DIR` | With the Myself files. Example: `/volume1/joao-personal/Myself/Media`, `…/Export` and `…/Backups`. Never `/homes`. |
-| `APP_UID`, `APP_GID` | A user who may write those three folders. |
+| `EXPORT_DIR`, `BACKUP_DIR` | With the Myself files. Example: `/volume1/joao-personal/Myself/Export` and `…/Backups`. Never `/homes`. |
+| `APP_UID`, `APP_GID` | A user who may write those two folders. |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | MinIO's user, which the api uses too. The password is letters and digits, 16 or more. |
 
-The folders must exist before the first deploy. Then:
+`EXPORT_DIR` and `BACKUP_DIR` must exist before the first deploy. Docker makes `DATA_DIR`. Then:
 
 ```bash
 CHECK_ONLY=1 server/deploy-portainer.sh   # checks the token, Portainer, the ports and the settings; changes nothing
@@ -160,13 +164,20 @@ It should print `https://10.8.0.1:4011/realms/myself`.
 
 ## Backups
 
-`BACKUP_DIR` gets `myself-<day>.sql.gz` once a day, after 04:00. It holds both databases. To restore into an empty database:
+`BACKUP_DIR` has everything needed to start again:
+
+- **`myself-<day>.sql.gz`**, once a day after 04:00: both databases, kept for `KEEP_DAYS`.
+- **`media/<module>/<space>/<sha256>`**: every file in MinIO, copied at 03:30 (`EXPORT_AT`) when it is new. A file MinIO no longer has stays here for `KEEP_DAYS` more, as long as the dumps that know it.
+
+To restore into an empty database:
 
 ```bash
 gunzip -c myself-<day>.sql.gz | docker exec -i <db container> psql -U postgres -d postgres
 ```
 
-The files are in `MEDIA_DIR`, and the daily copy is in `EXPORT_DIR`.
+Then restart the api. At start, it puts back into MinIO every file the database knows that MinIO lacks, from `BACKUP_DIR/media`. That covers a MinIO that lost its data.
+
+The daily copy of the spaces, in JSON, is in `EXPORT_DIR`.
 
 ## Tests
 
@@ -174,7 +185,7 @@ The files are in `MEDIA_DIR`, and the daily copy is in `EXPORT_DIR`.
 ./gradlew :server:test
 ```
 
-The tests need Docker. They run on a real PostgreSQL through Testcontainers, with tokens signed by the test. `KeycloakRealmTest` also starts Keycloak with `keycloak/myself-realm.json`, signs in the way the app does, and checks that the api takes the token.
+The tests need Docker. They run on a real PostgreSQL through Testcontainers, with tokens signed by the test. `S3MediaStoreTest` runs against the stack's MinIO image. `KeycloakRealmTest` also starts Keycloak with `keycloak/myself-realm.json`, signs in the way the app does, and checks that the api takes the token.
 
 ## The code
 
@@ -186,7 +197,8 @@ The tests need Docker. They run on a real PostgreSQL through Testcontainers, wit
 | `Auth.kt` | The tokens (Ktor JWT, the issuer's keys) |
 | `Mcp.kt` | The MCP: its tools, and where an assistant signs in |
 | `Events.kt` | What the apps listening hear |
-| `Media.kt` | The files (`MediaStore`; a folder for now) |
+| `Media.kt`, `S3Media.kt` | The files: `MediaStore`, in S3 (`S3MediaStore`) or, for the tests, a folder |
+| `MediaBackup.kt` | The files' copy beside the dumps, and putting them back |
 | `Export.kt` | The daily JSON copy |
 | `JoinPage.kt` | The invite's page |
 | `db/certs.sh` | The stack's CA and Keycloak's certificate (the `certs` service) |

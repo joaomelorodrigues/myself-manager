@@ -31,6 +31,7 @@ import io.ktor.server.request.receive
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondOutputStream
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -140,9 +141,11 @@ fun Application.myselfServer(services: Services) {
 
             get("/media/{id}") {
                 val media = io { store.media(call.caller.id, call.parameters["id"].orEmpty()) }
-                val file = services.media.file(media.module, media.spaceId, media.sha256) ?: notFound("The file is gone.")
+                val file = io { services.media.open(MediaKey(media.module, media.spaceId, media.sha256)) } ?: notFound("The file is gone.")
                 call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
-                call.respond(LocalFileContent(file, ContentType.parse(media.contentType)))
+                call.respondOutputStream(ContentType.parse(media.contentType), HttpStatusCode.OK, file.size) {
+                    file.open().use { it.copyTo(this) }
+                }
             }
 
             sse("/events") {
@@ -242,7 +245,7 @@ private fun Route.spaceRoutes(services: Services) {
         if (bytes.size > MediaRules.MAX_BYTES) tooLarge("A file can have at most ${MediaRules.MAX_BYTES / 1024 / 1024} MB.")
         if (bytes.isEmpty()) badRequest("The file is empty.")
         val sha = Store.sha256(bytes)
-        io { services.media.put(space.module, space.id, sha, bytes) }
+        io { services.media.put(MediaKey(space.module, space.id, sha), bytes) }
         val row = io { store.recordMedia(call.caller.id, space.id, type, bytes.size.toLong(), sha) }
         call.respond(HttpStatusCode.Created, MediaRef(row.id, row.contentType, row.size, row.sha256))
     }

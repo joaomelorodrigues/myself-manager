@@ -17,7 +17,7 @@
 #
 # The Portainer token comes from $PORTAINER_TOKEN or ~/.portainer-token. server/.env.production
 # (not in git) has PORTAINER_URL and every variable of server/env.example. The VPN must be on, and jq installed.
-# The folders (DATA_DIR, MEDIA_DIR, EXPORT_DIR, BACKUP_DIR) must exist on the NAS, writable by APP_UID.
+# The folders EXPORT_DIR and BACKUP_DIR must exist on the NAS, writable by APP_UID; DATA_DIR is made by Docker.
 
 set -euo pipefail
 
@@ -31,14 +31,15 @@ ENV_FILE="$SERVER_DIR/.env.production"
 set -a; source "$ENV_FILE"; set +a
 
 : "${PORTAINER_URL:?Set PORTAINER_URL in server/.env.production}"
-for name in PUBLIC_URL AUTH_URL API_PORT AUTH_PORT DATA_DIR MEDIA_DIR EXPORT_DIR BACKUP_DIR APP_UID APP_GID \
-            POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD; do
+for name in PUBLIC_URL AUTH_URL API_PORT AUTH_PORT DATA_DIR EXPORT_DIR BACKUP_DIR APP_UID APP_GID \
+            POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD \
+            MINIO_ROOT_USER MINIO_ROOT_PASSWORD; do
   [[ -n "${!name:-}" ]] || { echo "Set ${name} in server/.env.production" >&2; exit 1; }
 done
-for name in POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD; do
+for name in POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN_PASSWORD MINIO_ROOT_PASSWORD; do
   [[ "${!name}" != "change-me" && "${!name}" =~ ^[A-Za-z0-9]{16,}$ ]] || { echo "${name} must be 16 or more letters and digits" >&2; exit 1; }
 done
-for dir in DATA_DIR MEDIA_DIR EXPORT_DIR BACKUP_DIR; do
+for dir in DATA_DIR EXPORT_DIR BACKUP_DIR; do
   [[ "${!dir}" == /* && "${!dir}" != */homes/* ]] || { echo "${dir} must be an absolute path on the NAS, outside /homes" >&2; exit 1; }
 done
 # Keycloak answers only on HTTPS, with the stack's own certificate (the certs service).
@@ -114,10 +115,11 @@ build keycloak myself-keycloak:latest
 # The stack's variables (interpolated into docker-compose.yml by Portainer).
 STACK_ENV="$(jq -n \
   --arg PUBLIC_URL "$PUBLIC_URL" --arg AUTH_URL "$AUTH_URL" --arg API_PORT "$API_PORT" --arg AUTH_PORT "$AUTH_PORT" \
-  --arg DATA_DIR "$DATA_DIR" --arg MEDIA_DIR "$MEDIA_DIR" --arg EXPORT_DIR "$EXPORT_DIR" --arg BACKUP_DIR "$BACKUP_DIR" \
+  --arg DATA_DIR "$DATA_DIR" --arg EXPORT_DIR "$EXPORT_DIR" --arg BACKUP_DIR "$BACKUP_DIR" --arg CERT_NAMES "${CERT_NAMES:-}" \
   --arg APP_UID "$APP_UID" --arg APP_GID "$APP_GID" \
   --arg POSTGRES_PASSWORD "$POSTGRES_PASSWORD" --arg MYSELF_DB_PASSWORD "$MYSELF_DB_PASSWORD" --arg KEYCLOAK_DB_PASSWORD "$KEYCLOAK_DB_PASSWORD" \
   --arg KEYCLOAK_ADMIN "$KEYCLOAK_ADMIN" --arg KEYCLOAK_ADMIN_PASSWORD "$KEYCLOAK_ADMIN_PASSWORD" \
+  --arg MINIO_ROOT_USER "$MINIO_ROOT_USER" --arg MINIO_ROOT_PASSWORD "$MINIO_ROOT_PASSWORD" \
   --arg TZ "${TZ:-Europe/Lisbon}" --arg KEEP_DAYS "${KEEP_DAYS:-14}" \
   '$ARGS.named | to_entries | map({name: .key, value: .value}) + [{name: "BIND", value: "0.0.0.0"}]')"
 

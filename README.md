@@ -46,7 +46,7 @@ What File Station needs, found by trial:
 
 ## Myself Server
 
-The Myself Server is the app's own server: Ktor, PostgreSQL and Keycloak in Docker, reached through the VPN ([server/README.md](server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
+The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker, reached through the VPN ([server/README.md](server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
 
 - **Each module has its server** in its **Server** group, in place of the NAS group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
 - **HTTPS over the VPN:** Keycloak has a certificate from the server's own CA, with no domain. Each phone installs the CA once, from `http://<NAS>:4010/ca.crt`. The invite's page links to it too.
