@@ -1,5 +1,19 @@
 package com.myself.app.meals
 
+import com.myself.app.web.BROWSER_USER_AGENT
+import com.myself.app.web.NoConnection
+import com.myself.app.web.SiteFailed
+import com.myself.app.web.absoluteUrl
+import com.myself.app.web.arr
+import com.myself.app.web.decodeEntities
+import com.myself.app.web.get
+import com.myself.app.web.jsonLdScripts
+import com.myself.app.web.metaTags
+import com.myself.app.web.oneLine
+import com.myself.app.web.parseJson
+import com.myself.app.web.str
+import com.myself.app.web.stripHtml
+import com.myself.app.web.titleTag
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -8,7 +22,6 @@ import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -29,22 +42,12 @@ import kotlin.math.roundToInt
 /** What a page gave: the recipe (without its id), and whether it had ingredients or directions at all. */
 data class RecipeDraft(val recipe: Recipe, val complete: Boolean)
 
-/** The page could not be reached (no connection, or it timed out). */
-class NoConnection(cause: Throwable?) : Exception("No connection.", cause)
-
-/** The site answered with an error (often a site that refuses apps). */
-class SiteRefused(val status: Int) : Exception("The site answered $status.")
-
 /** The address is not a web page (a PDF, a picture). */
 class NotAPage : Exception("Not a web page.")
 
-/** Web pages answer a phone's browser; some refuse anything else. */
-const val BROWSER_USER_AGENT =
-    "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
-
 /** Reads recipe pages with [http]. */
 class RecipeReader(private val http: HttpClient) {
-    /** The recipe at [raw] (an address, with or without `https://`). Throws [NoConnection], [SiteRefused] or [NotAPage]. */
+    /** The recipe at [raw] (an address, with or without `https://`). Throws [NoConnection], [SiteFailed] or [NotAPage]. */
     suspend fun read(raw: String): RecipeDraft {
         val url = asUrl(raw)
         val response = try {
@@ -58,7 +61,7 @@ class RecipeReader(private val http: HttpClient) {
         } catch (e: Throwable) {
             throw NoConnection(e)
         }
-        if (!response.status.isSuccess()) throw SiteRefused(response.status.value)
+        if (!response.status.isSuccess()) throw SiteFailed(response.status.value)
         val type = response.headers[HttpHeaders.ContentType].orEmpty()
         if (type.isNotEmpty() && !type.contains("html", ignoreCase = true)) throw NotAPage()
         val finalUrl = response.request.url.toString().ifBlank { url }
@@ -67,11 +70,6 @@ class RecipeReader(private val http: HttpClient) {
 }
 
 // ---------------------------------------------------------------- The page
-
-private val LD_SCRIPT = Regex("""<script[^>]*type\s*=\s*["']?application/ld\+json["']?[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE)
-private val META_TAG = Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val ATTRIBUTE = Regex("""([a-zA-Z_:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
-private val TITLE_TAG = Regex("""<title[^>]*>([\s\S]*?)</title>""", RegexOption.IGNORE_CASE)
 
 /** The recipe on a page from its HTML. Never fails: a page without one gives what it has, [RecipeDraft.complete] false. */
 fun parseRecipePage(html: String, pageUrl: String): RecipeDraft {
@@ -82,7 +80,7 @@ fun parseRecipePage(html: String, pageUrl: String): RecipeDraft {
     val fromLd = recipeLd(text)?.let { recipeFromLd(it, pageUrl, site) }
     val recipe = fromLd ?: recipeFromMicrodata(text, pageUrl, site)
     val pageTitle = meta("og:title", "twitter:title")
-        ?: TITLE_TAG.find(text)?.groupValues?.get(1)?.let(::decodeEntities)?.let(::oneLine)?.takeIf { it.isNotEmpty() }
+        ?: titleTag(text)?.let(::decodeEntities)?.let(::oneLine)?.takeIf { it.isNotEmpty() }
     val base = recipe ?: Recipe(id = "", name = "")
     val filled = base.copy(
         name = base.name.ifBlank { pageTitle ?: hostOf(pageUrl) },
@@ -94,32 +92,11 @@ fun parseRecipePage(html: String, pageUrl: String): RecipeDraft {
     return RecipeDraft(filled, complete = filled.ingredients.isNotEmpty() || filled.directions.isNotEmpty())
 }
 
-/** Every `<meta>` with a property, name or itemprop: its key in lower case to its first content. */
-internal fun metaTags(html: String): Map<String, String> {
-    val found = linkedMapOf<String, String>()
-    META_TAG.findAll(html).forEach { tag ->
-        val attributes = ATTRIBUTE.findAll(tag.value).associate { m ->
-            m.groupValues[1].lowercase() to (m.groups[2]?.value ?: m.groups[3]?.value ?: m.groups[4]?.value.orEmpty())
-        }
-        val key = (attributes["property"] ?: attributes["name"] ?: attributes["itemprop"])?.lowercase() ?: return@forEach
-        val content = attributes["content"] ?: return@forEach
-        if (key !in found && content.isNotBlank()) found[key] = content
-    }
-    return found
-}
-
 // ---------------------------------------------------------------- JSON-LD
 
 /** The page's schema.org Recipe, looked for in lists, `@graph` and a page's `mainEntity`. */
 internal fun recipeLd(html: String): JsonObject? =
-    LD_SCRIPT.findAll(html).flatMap { script ->
-        val body = script.groupValues[1]
-            .replace("<!--", "").replace("-->", "")
-            .replace("/* <![CDATA[ */", "").replace("/* ]]> */", "")
-            .replace("<![CDATA[", "").replace("]]>", "")
-            .trim()
-        flatten(parseJson(body) ?: parseJson(escapeControls(body)))
-    }.firstOrNull { isRecipe(it) }
+    jsonLdScripts(html).flatMap { body -> flatten(parseJson(body) ?: parseJson(escapeControls(body))) }.firstOrNull { isRecipe(it) }
 
 /**
  * [json] with the raw line breaks and tabs inside its strings escaped: many pages write a recipe's
@@ -237,10 +214,12 @@ internal fun instructionLines(element: JsonElement?): List<String> = when (eleme
     }
 }
 
+private val LIST_ITEM = Regex("""<li[^>]*>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE)
+
 /** One text of directions as steps: its `<li>`s, its paragraphs, else its numbered steps ("1. … 2. …"). */
 private fun textSteps(text: String): List<String> {
     if (text.isBlank()) return emptyList()
-    val items = Regex("""<li[^>]*>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE).findAll(text).map { it.groupValues[1] }.toList()
+    val items = LIST_ITEM.findAll(text).map { it.groupValues[1] }.toList()
     val parts = items.ifEmpty { stripHtml(text)?.split('\n').orEmpty() }
     val lines = parts.mapNotNull { stripHtml(it)?.let(::oneLine) }.filter { it.isNotEmpty() }
     if (lines.size == 1 && NUMBERED_STEP.findAll(lines[0]).count() >= 2) {
@@ -340,81 +319,7 @@ private fun recipeFromMicrodata(html: String, pageUrl: String, site: String): Re
 
 // ---------------------------------------------------------------- Text and addresses
 
-private val lenientJson = Json { ignoreUnknownKeys = true; isLenient = true }
-
-internal fun parseJson(text: String): JsonElement? = runCatching { lenientJson.parseToJsonElement(text) }.getOrNull()
-
-internal operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
-
-internal val JsonElement?.arr: JsonArray? get() = this as? JsonArray
-
-/** A non-blank string (a number is taken as its digits). */
-internal val JsonElement?.str: String?
-    get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.trim()?.takeIf { it.isNotEmpty() }
-
 private fun List<String>.dedupeAdjacent(): List<String> = filterIndexed { index, line -> index == 0 || this[index - 1] != line }
-
-/** Spaces and line breaks as single spaces. */
-internal fun oneLine(text: String): String = text.replace(Regex("""\s+"""), " ").trim()
-
-/** Plain text from a bit of HTML: line breaks kept, tags dropped, entities read, spaces tidied. */
-internal fun stripHtml(text: String?): String? {
-    if (text.isNullOrBlank()) return null
-    val plain = text
-        .replace(Regex("""<br\s*/?>\r?\n?|</p>\s*<p[^>]*>|</li>\s*<li[^>]*>""", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("""<(script|style)[^>]*>[\s\S]*?</\1>""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""<[^>]+>"""), "")
-    // Some pages encode twice ("&amp;#39;").
-    return decodeEntities(decodeEntities(plain))
-        .replace('\u00A0', ' ')
-        .lines()
-        .joinToString("\n") { it.replace(Regex("""[ \t]+"""), " ").trim() }
-        .replace(Regex("""\n{3,}"""), "\n\n")
-        .trim()
-        .takeIf { it.isNotEmpty() }
-}
-
-private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
-private val NAMED = mapOf(
-    "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
-    "hellip" to "…", "mdash" to "—", "ndash" to "–", "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“",
-    "eacute" to "é", "aacute" to "á", "iacute" to "í", "oacute" to "ó", "uacute" to "ú", "ccedil" to "ç",
-    "atilde" to "ã", "otilde" to "õ", "acirc" to "â", "ecirc" to "ê", "ocirc" to "ô", "agrave" to "à",
-    "Eacute" to "É", "Aacute" to "Á", "Ccedil" to "Ç", "Atilde" to "Ã", "Otilde" to "Õ",
-    "deg" to "°", "frac12" to "½", "frac14" to "¼", "frac34" to "¾", "times" to "×", "middot" to "·",
-    "copy" to "©", "reg" to "®", "trade" to "™", "egrave" to "è", "uuml" to "ü", "ouml" to "ö", "auml" to "ä",
-)
-
-/** `&amp;`, `&#39;`, `&#x27;` and the common named entities as the characters they stand for. */
-internal fun decodeEntities(text: String): String = ENTITY.replace(text) { match ->
-    val name = match.groupValues[1]
-    when {
-        name.startsWith("#x") || name.startsWith("#X") -> name.drop(2).toIntOrNull(16)?.let(::codePointString)
-        name.startsWith("#") -> name.drop(1).toIntOrNull()?.let(::codePointString)
-        else -> NAMED[name] ?: NAMED[name.lowercase()]
-    } ?: match.value
-}
-
-private fun codePointString(code: Int): String? = when {
-    code < 0 || code > 0x10FFFF -> null
-    code < 0x10000 -> code.toChar().toString()
-    else -> {
-        val v = code - 0x10000
-        charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
-    }
-}
-
-/** "//cdn/x.jpg" and "/x.jpg" made whole against the page's address. */
-internal fun absoluteUrl(src: String, pageUrl: String): String {
-    val clean = decodeEntities(src.trim())
-    val scheme = pageUrl.substringBefore("://", "https")
-    return when {
-        clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true) -> clean
-        clean.startsWith("//") -> "$scheme:$clean"
-        clean.startsWith("/") -> "$scheme://${pageUrl.substringAfter("://").substringBefore('/')}$clean"
-        else -> pageUrl.substringBeforeLast('/') + "/" + clean
-    }
-}
 
 private val URL_IN_TEXT = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
 private val BARE_DOMAIN = Regex("""^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/\S*)?$""", RegexOption.IGNORE_CASE)

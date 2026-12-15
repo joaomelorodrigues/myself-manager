@@ -95,9 +95,16 @@ private val METRIC = setOf("g", "kg", "mg", "ml", "cl", "dl", "l")
 /** "of" and "de" between the unit and the name ("2 cups of flour", "200 g de farinha"). */
 private val JOINER = Regex("""^(?:of|de|do|da|dos|das)\s+""", RegexOption.IGNORE_CASE)
 
+private val WHITESPACE = Regex("""\s+""")
+private val LEADING_BRACKET = Regex("""^\(([^)]*)\)\s*""")
+private val BRACKETED = Regex("""\([^)]*\)""")
+
+/** What lies between the words of a name, once it is in lower case without accents. */
+internal val NOT_A_WORD = Regex("""[^a-z0-9]+""")
+
 /** Reads one ingredient line. A heading or a blank line has no quantity and its words as the name. */
 fun parseIngredient(line: String): Ingredient {
-    val text = plainFractions(line.trim()).replace(Regex("""\s+"""), " ")
+    val text = plainFractions(line.trim()).replace(WHITESPACE, " ")
     val match = LEADING_QUANTITY.find(text)
     var rest = if (match != null) text.substring(match.range.last + 1) else text
     val quantity = match?.groupValues?.get(1)?.let(::numberOf)
@@ -113,7 +120,7 @@ fun parseIngredient(line: String): Ingredient {
     }
     // "(400 g) can tomatoes": the bracket stays in the note.
     var note = ""
-    val bracket = Regex("""^\(([^)]*)\)\s*""").find(rest)
+    val bracket = LEADING_BRACKET.find(rest)
     if (bracket != null) {
         note = bracket.value.trim()
         rest = rest.substring(bracket.range.last + 1)
@@ -138,7 +145,7 @@ private fun unitAt(text: String): Pair<Int, String>? =
 /** "1 1/2" → 1.5, "1,5" → 1.5, "3/4" → 0.75. */
 internal fun numberOf(text: String): Double? {
     var sum = 0.0
-    for (part in text.trim().replace(',', '.').split(Regex("""\s+"""))) {
+    for (part in text.trim().replace(',', '.').split(WHITESPACE)) {
         sum += if ('/' in part) {
             val top = part.substringBefore('/').toDoubleOrNull() ?: return null
             val bottom = part.substringAfter('/').toDoubleOrNull()?.takeIf { it != 0.0 } ?: return null
@@ -156,7 +163,7 @@ internal fun numberOf(text: String): Double? {
  */
 fun scaleLine(line: String, factor: Double): String {
     if (factor == 1.0 || isHeading(line)) return line
-    val text = plainFractions(line.trim()).replace(Regex("""\s+"""), " ")
+    val text = plainFractions(line.trim()).replace(WHITESPACE, " ")
     val match = LEADING_QUANTITY.find(text) ?: return line
     val from = numberOf(match.groupValues[1]) ?: return line
     val to = match.groupValues[2].takeIf { it.isNotEmpty() }?.let(::numberOf)
@@ -210,8 +217,8 @@ fun amountText(quantity: Double?, unit: String): String {
  */
 fun matchKey(name: String): String =
     stripAccents(name.lowercase())
-        .replace(Regex("""\([^)]*\)"""), " ")
-        .split(Regex("""[^a-z0-9]+"""))
+        .replace(BRACKETED, " ")
+        .split(NOT_A_WORD)
         .map(::singular)
         .filter { it.isNotEmpty() && it !in FILLER }
         .joinToString(" ")

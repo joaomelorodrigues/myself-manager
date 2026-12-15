@@ -14,6 +14,8 @@ import com.myself.app.server.ServerSyncs
 import com.myself.app.server.serverClient
 import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.Role
+import com.myself.app.web.NoConnection
+import com.myself.app.web.SiteFailed
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -625,7 +627,7 @@ class ListsViewModel(
 
     private fun errorMessage(error: Throwable, link: Boolean): String = when (error) {
         is NoConnection -> "No connection: try again when you're online."
-        is SourceFailed -> if (error.status == 401) "The TMDB key was refused. Check it in Search sources." else "The site didn't answer. Try again shortly."
+        is SiteFailed -> if (error.status == 401) "The TMDB key was refused. Check it in Search sources." else "The site didn't answer. Try again shortly."
         else -> if (link) "Couldn't read that link." else "Couldn't search right now."
     }
 

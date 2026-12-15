@@ -16,6 +16,8 @@ import com.myself.app.server.ServerSyncs
 import com.myself.app.server.serverClient
 import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.Role
+import com.myself.app.web.NoConnection
+import com.myself.app.web.SiteFailed
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -471,7 +473,7 @@ class MealsViewModel(
 
     private fun importError(error: Throwable?): String = when (error) {
         is NoConnection -> "No connection: try again when you're online."
-        is SiteRefused -> if (error.status == 403 || error.status == 401) "The site refused the app. Type the recipe in instead." else "The site didn't answer (${error.status}). Try again shortly."
+        is SiteFailed -> if (error.status == 403 || error.status == 401) "The site refused the app. Type the recipe in instead." else "The site didn't answer (${error.status}). Try again shortly."
         is NotAPage -> "That address isn't a web page."
         else -> "Couldn't read that page."
     }

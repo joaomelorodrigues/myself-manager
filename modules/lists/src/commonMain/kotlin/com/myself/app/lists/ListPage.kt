@@ -572,9 +572,9 @@ private fun SimpleList(state: ListsUi, list: UserList, on: ListsActions) {
     val kept = remember { mutableStateListOf<String>() }
     LingerEffects(kept)
     var showDone by remember { mutableStateOf(true) }
-    val (allOpen, done) = simpleList(state.items, list.id)
-    val lingering = done.filter { it.id in kept }
-    val open = (allOpen + lingering).sortedBy { item -> state.items.indexOfFirst { it.id == item.id } }
+    val done = simpleList(state.items, list.id).second
+    // The open ones and those lingering, in the list's order.
+    val open = state.items.filter { it.listId == list.id && (!it.done || it.id in kept) }
     val finished = done.filterNot { it.id in kept }
     if (open.isEmpty() && finished.isEmpty()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {

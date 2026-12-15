@@ -2,6 +2,8 @@ package com.myself.app.meals
 
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.useFakeFileSystem
+import com.myself.app.web.NoConnection
+import com.myself.app.web.SiteFailed
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -148,7 +150,7 @@ class MealsTest {
     @Test
     fun theReaderTellsAFailedSiteFromAnOfflinePhone() = runTest {
         val refused = RecipeReader(HttpClient(MockEngine { respond("no", HttpStatusCode.Forbidden) }) { expectSuccess = false })
-        assertEquals(403, assertFailsWith<SiteRefused> { refused.read("site.test/x") }.status)
+        assertEquals(403, assertFailsWith<SiteFailed> { refused.read("site.test/x") }.status)
         val offline = RecipeReader(HttpClient(MockEngine { throw kotlinx.io.IOException("offline") }) { expectSuccess = false })
         assertFailsWith<NoConnection> { offline.read("https://site.test/x") }
         val pdf = RecipeReader(

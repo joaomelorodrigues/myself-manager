@@ -11,6 +11,7 @@ import com.myself.app.testing.FakeModule
 import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.standInBackup
 import com.myself.app.testing.useFakeFileSystem
+import com.myself.app.web.NoConnection
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -160,7 +161,7 @@ class ListsTest {
         val up = file.reorder("c", "a")
         assertEquals(listOf("c", "a", "b"), open(up))
         // The other list's item and the ticked one are where they were among their own.
-        assertEquals(listOf("x"), up.itemsOf("other").map { it.id })
+        assertEquals(listOf("x"), up.items.filter { it.listId == "other" }.map { it.id })
         assertEquals(listOf("done"), simpleList(up.items, "s").second.map { it.id })
         // Not onto another list, itself, or an item that is not there.
         assertEquals(file, file.reorder("a", "x"))
@@ -369,7 +370,6 @@ class ListsTest {
         assertEquals("Cod recipe – Blog", plain.title)
         assertEquals("blog.pt", plain.record.subtitle)
         assertNull(parsePage("<html><body>nothing</body></html>", "https://x.pt"))
-        assertEquals("https://cdn.x.pt/a.jpg", absoluteUrl("//cdn.x.pt/a.jpg", "https://x.pt/p"))
     }
 
     // ---------------------------------------------------------------- Going to the sites
@@ -486,30 +486,6 @@ class ListsTest {
         assertEquals("Spirited Away", keyed.search(ListKind.FILMS, "spirited").single().title)
         assertTrue(site.asked.single().contains("api_key=abc123"))
         assertTrue(site.asked.single().contains("language=en-GB"))
-    }
-
-    @Test
-    fun aCoverThatFailedWaitsTwoMinutesBeforeTryingAgain() = runTest {
-        val root = useFakeFileSystem()
-        var asked = 0
-        var clock = 1_000_000L
-        val client = HttpClient(
-            MockEngine {
-                asked++
-                respond("<html>Busy</html>", HttpStatusCode.ServiceUnavailable, headersOf(HttpHeaders.ContentType, "text/html"))
-            },
-        ) { expectSuccess = false }
-        val covers = CoverCache(root, client, now = { clock })
-        val url = "https://covers.test/dune.jpg"
-        assertNull(covers.load(url, alt = null))
-        assertNull(covers.load(url, alt = null))
-        assertEquals(1, asked)
-        clock += 119_000
-        assertNull(covers.load(url, alt = null))
-        assertEquals(1, asked)
-        clock += 2_000
-        assertNull(covers.load(url, alt = null))
-        assertEquals(2, asked)
     }
 
     // ---------------------------------------------------------------- Phone and backup

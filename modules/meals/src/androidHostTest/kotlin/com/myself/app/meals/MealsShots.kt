@@ -16,6 +16,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performScrollTo
 import com.myself.app.ui.theme.HealthSyncTheme
+import com.myself.app.web.LocalWebImages
+import com.myself.app.web.WebImages
 import kotlinx.datetime.LocalDate
 import org.junit.BeforeClass
 import org.junit.Rule
@@ -27,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** Photos for screenshots: a warm gradient per address, drawn here instead of downloaded. */
-internal object FakePhotos : PhotoLoader {
+internal object FakePhotos : WebImages {
     private val cache = mutableMapOf<String, ImageBitmap>()
     private val palette = listOf(
         Color(0xFFB5462F) to Color(0xFFF2A65A),
@@ -39,7 +41,7 @@ internal object FakePhotos : PhotoLoader {
 
     override fun peek(url: String): ImageBitmap = cache.getOrPut(url) { draw(url) }
 
-    override suspend fun load(url: String): ImageBitmap = peek(url)
+    override suspend fun load(url: String, alt: String?): ImageBitmap = peek(url)
 
     private fun draw(url: String): ImageBitmap {
         val (a, b) = palette[(url.hashCode() and 0x7fffffff) % palette.size]
@@ -197,7 +199,7 @@ class MealsShots {
     @Composable
     private fun Screen(state: MealsUi) {
         HealthSyncTheme {
-            CompositionLocalProvider(LocalPhotos provides FakePhotos) {
+            CompositionLocalProvider(LocalWebImages provides FakePhotos) {
                 MealsScreen(state = state, on = object : MealsActions {}, onClose = {}, onSettings = {})
             }
         }

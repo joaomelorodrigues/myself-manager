@@ -89,7 +89,7 @@ private val PHRASES: List<Pair<Aisle, String>> =
 
 /** The aisle [name] most likely sits in; [Aisle.OTHER] when no word gives it away. */
 fun guessAisle(name: String): Aisle {
-    val plain = " " + stripAccents(name.lowercase()).replace(Regex("""[^a-z0-9]+"""), " ").trim() + " "
+    val plain = " " + stripAccents(name.lowercase()).replace(NOT_A_WORD, " ").trim() + " "
     val singular = " " + matchKey(name) + " "
     for ((aisle, word) in PHRASES) {
         val padded = " $word "

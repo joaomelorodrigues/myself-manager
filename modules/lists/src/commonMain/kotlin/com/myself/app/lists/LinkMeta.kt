@@ -1,5 +1,17 @@
 package com.myself.app.lists
 
+import com.myself.app.web.COMMON_ENTITIES
+import com.myself.app.web.absoluteUrl
+import com.myself.app.web.arr
+import com.myself.app.web.decodeEntities
+import com.myself.app.web.get
+import com.myself.app.web.jsonLdScripts
+import com.myself.app.web.metaTags
+import com.myself.app.web.oneLine
+import com.myself.app.web.parseJson
+import com.myself.app.web.str
+import com.myself.app.web.stripHtml
+import com.myself.app.web.titleTag
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -11,10 +23,6 @@ import kotlinx.serialization.json.JsonPrimitive
  * the Open Graph and Twitter tags, then the page's <title>.
  */
 
-private val META_TAG = Regex("""<meta\b[^>]*>""", RegexOption.IGNORE_CASE)
-private val ATTRIBUTE = Regex("""([a-zA-Z_:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
-private val LD_SCRIPT = Regex("""<script[^>]*type\s*=\s*["']?application/ld\+json["']?[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE)
-private val TITLE_TAG = Regex("""<title[^>]*>([\s\S]*?)</title>""", RegexOption.IGNORE_CASE)
 private val YEAR_AT_END = Regex("""^(.*\S)\s*\((\d{4})\)$""")
 
 /** The schema.org types worth a card, before any other thing a page describes about itself. */
@@ -46,11 +54,11 @@ internal fun parsePage(html: String, pageUrl: String): Hit? {
     val text = if (html.length > 2_000_000) html.substring(0, 2_000_000) else html
     val metas = metaTags(text)
     val ld = jsonLd(text)
-    fun meta(vararg keys: String): String? = keys.firstNotNullOfOrNull { metas[it] }?.let(::decodeEntities)?.trim()?.takeIf { it.isNotEmpty() }
+    fun meta(vararg keys: String): String? = keys.firstNotNullOfOrNull { metas[it] }?.let(::decode)?.trim()?.takeIf { it.isNotEmpty() }
 
-    var title = ld["name"].str?.let(::decodeEntities)
+    var title = ld["name"].str?.let(::decode)
         ?: meta("og:title", "twitter:title")
-        ?: TITLE_TAG.find(text)?.groupValues?.get(1)?.let(::decodeEntities)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: titleTag(text)?.let(::decode)?.trim()?.takeIf { it.isNotEmpty() }
         ?: return null
     var year = ldYear(ld) ?: yearIn(meta("video:release_date", "music:release_date", "book:release_date", "og:release_date"))
     // Letterboxd and many others: "Dune: Part Two (2024)".
@@ -62,33 +70,19 @@ internal fun parsePage(html: String, pageUrl: String): Hit? {
     val type = ldType(ld)
     val kind = type?.let { MEDIA_TYPES[it] } ?: meta("og:type")?.lowercase()?.let { OG_TYPES[it] }
     return Hit(
-        title.replace(Regex("""\s+"""), " ").trim(),
+        oneLine(title),
         SiteRecord(
             source = SOURCE_LINK,
             url = pageUrl,
-            image = image?.let { absoluteUrl(it, pageUrl) },
+            image = image?.let { absoluteUrl(it, pageUrl, COMMON_ENTITIES) },
             year = year,
             subtitle = ldPeople(ld) ?: meta("og:site_name") ?: hostOf(pageUrl),
-            synopsis = (ld["description"].str?.let(::decodeEntities) ?: meta("og:description", "twitter:description", "description"))
-                ?.let { stripHtml(it) },
+            synopsis = (ld["description"].str?.let(::decode) ?: meta("og:description", "twitter:description", "description"))
+                ?.let { plainText(it) },
             genres = ldStrings(ld["genre"]).take(4),
         ),
         kind,
     )
-}
-
-/** Every `<meta>` with a property, name or itemprop: its key in lower case to its first content. */
-internal fun metaTags(html: String): Map<String, String> {
-    val found = linkedMapOf<String, String>()
-    META_TAG.findAll(html).forEach { tag ->
-        val attributes = ATTRIBUTE.findAll(tag.value).associate { m ->
-            m.groupValues[1].lowercase() to (m.groups[2]?.value ?: m.groups[3]?.value ?: m.groups[4]?.value.orEmpty())
-        }
-        val key = (attributes["property"] ?: attributes["name"] ?: attributes["itemprop"])?.lowercase() ?: return@forEach
-        val content = attributes["content"] ?: return@forEach
-        if (key !in found && content.isNotBlank()) found[key] = content
-    }
-    return found
 }
 
 /**
@@ -96,13 +90,7 @@ internal fun metaTags(html: String): Map<String, String> {
  * first thing with a name that is not the site itself. Looks inside lists and `@graph`.
  */
 internal fun jsonLd(html: String): JsonObject? {
-    val candidates = LD_SCRIPT.findAll(html).flatMap { script ->
-        val body = script.groupValues[1]
-            .replace("/* <![CDATA[ */", "").replace("/* ]]> */", "")
-            .replace("<![CDATA[", "").replace("]]>", "")
-            .trim()
-        flatten(parseJson(body))
-    }.toList()
+    val candidates = jsonLdScripts(html, comments = false).flatMap { flatten(parseJson(it)) }.toList()
     return candidates.firstOrNull { ldType(it)?.let { type -> type in MEDIA_TYPES } == true }
         ?: candidates.firstOrNull { ldType(it)?.let { type -> type in SITE_TYPES } != true && it["name"].str != null }
 }
@@ -140,7 +128,7 @@ private fun ldPeople(ld: JsonElement?): String? {
             is JsonPrimitive -> listOfNotNull(value.str)
             else -> emptyList()
         }
-        if (names.isNotEmpty()) return names.take(2).joinToString(", ") { decodeEntities(it) }
+        if (names.isNotEmpty()) return names.take(2).joinToString(", ") { decode(it) }
     }
     return null
 }
@@ -151,42 +139,11 @@ private fun ldStrings(element: JsonElement?): List<String> = when (element) {
     else -> emptyList()
 }
 
-/** "//cdn/x.jpg" and "/x.jpg" made whole against the page's address. */
-internal fun absoluteUrl(src: String, pageUrl: String): String {
-    val clean = decodeEntities(src.trim())
-    val scheme = pageUrl.substringBefore("://", "https")
-    return when {
-        clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true) -> clean
-        clean.startsWith("//") -> "$scheme:$clean"
-        clean.startsWith("/") -> "$scheme://${pageUrl.substringAfter("://").substringBefore('/')}$clean"
-        else -> pageUrl.substringBeforeLast('/') + "/" + clean
-    }
-}
+/** Entities as Lists has always read them: the common named ones only. */
+private fun decode(text: String): String = decodeEntities(text, COMMON_ENTITIES)
 
-private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
-private val NAMED = mapOf(
-    "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
-    "hellip" to "…", "mdash" to "—", "ndash" to "–", "rsquo" to "’", "lsquo" to "‘", "rdquo" to "”", "ldquo" to "“",
-    "eacute" to "é", "aacute" to "á", "iacute" to "í", "oacute" to "ó", "uacute" to "ú", "ccedil" to "ç",
-    "atilde" to "ã", "otilde" to "õ", "acirc" to "â", "ecirc" to "ê", "ocirc" to "ô", "agrave" to "à",
-    "copy" to "©", "reg" to "®", "middot" to "·",
-)
-
-/** `&amp;`, `&#39;`, `&#x27;` and the common named entities as the characters they stand for. */
-internal fun decodeEntities(text: String): String = ENTITY.replace(text) { match ->
-    val name = match.groupValues[1]
-    when {
-        name.startsWith("#x") || name.startsWith("#X") -> name.drop(2).toIntOrNull(16)?.let(::codePointString)
-        name.startsWith("#") -> name.drop(1).toIntOrNull()?.let(::codePointString)
-        else -> NAMED[name.lowercase()]
-    } ?: match.value
-}
-
-private fun codePointString(code: Int): String? = when {
-    code < 0 || code > 0x10FFFF -> null
-    code < 0x10000 -> code.toChar().toString()
-    else -> {
-        val v = code - 0x10000
-        charArrayOf((0xD800 + (v shr 10)).toChar(), (0xDC00 + (v and 0x3FF)).toChar()).concatToString()
-    }
-}
+/**
+ * Plain text from a site's bit of HTML (a synopsis) as Lists has always read it: the common named
+ * entities only, and without [stripHtml]'s thorough reading of a whole page.
+ */
+internal fun plainText(html: String?): String? = stripHtml(html, COMMON_ENTITIES, thorough = false)

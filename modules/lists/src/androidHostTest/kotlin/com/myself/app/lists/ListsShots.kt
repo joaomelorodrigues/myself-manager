@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.ui.theme.HealthSyncTheme
+import com.myself.app.web.LocalWebImages
+import com.myself.app.web.WebImages
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -23,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** Covers for screenshots: a gradient per address, drawn here instead of downloaded. */
-internal object FakeCovers : CoverLoader {
+internal object FakeCovers : WebImages {
     private val cache = mutableMapOf<String, ImageBitmap>()
     private val palette = listOf(
         Color(0xFF3B5BDB) to Color(0xFFE8590C),
@@ -176,7 +178,7 @@ class ListsShots {
     @Composable
     private fun Screen(state: ListsUi) {
         HealthSyncTheme {
-            CompositionLocalProvider(LocalCovers provides FakeCovers) {
+            CompositionLocalProvider(LocalWebImages provides FakeCovers) {
                 ListsScreen(state = state, on = object : ListsActions {}, onBack = {}, onClose = {})
             }
         }

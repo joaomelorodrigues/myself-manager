@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.ui.theme.HealthSyncTheme
+import com.myself.app.web.LocalWebImages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -77,7 +78,7 @@ class SimpleListReorderTest {
     fun heldItemsAreDraggedIntoPlace() {
         rule.setContent {
             HealthSyncTheme {
-                CompositionLocalProvider(LocalCovers provides FakeCovers) {
+                CompositionLocalProvider(LocalWebImages provides FakeCovers) {
                     ListsScreen(state = ui, on = on, onBack = {}, onClose = {})
                 }
             }

@@ -336,8 +336,6 @@ fun ListsFile.deleteList(id: String): ListsFile =
 
 // ---------------------------------------------------------------- Reading
 
-fun ListsFile.itemsOf(listId: String): List<Item> = items.filter { it.listId == listId }
-
 /**
  * A collection's items as the grid shows them: of one state ([filter], null for all) and in the
  * list's order. The newest first is the default; titles compare without accents or case.

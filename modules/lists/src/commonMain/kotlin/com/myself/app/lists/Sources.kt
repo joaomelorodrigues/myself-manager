@@ -1,6 +1,14 @@
 package com.myself.app.lists
 
 import com.myself.app.migration.LegacyWikipediaWords
+import com.myself.app.web.BROWSER_USER_AGENT
+import com.myself.app.web.NoConnection
+import com.myself.app.web.SiteFailed
+import com.myself.app.web.arr
+import com.myself.app.web.get
+import com.myself.app.web.oneLine
+import com.myself.app.web.parseJson
+import com.myself.app.web.str
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
@@ -18,7 +26,6 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -41,18 +48,8 @@ import kotlinx.serialization.json.putJsonObject
 /** A search result or an opened link: what it is called, what its site says and, for a link, the kind it looks like. */
 data class Hit(val title: String, val record: SiteRecord, val kind: ListKind? = null)
 
-/** No site could be reached (no connection, or it timed out). */
-class NoConnection(cause: Throwable?) : Exception("No connection.", cause)
-
-/** The site answered with an error. */
-class SourceFailed(val status: Int) : Exception("The site answered $status.")
-
 /** What the APIs see. Wikipedia asks for a name that says what the client is; nothing personal. */
 const val API_USER_AGENT = "Myself/1.0 (personal app; lists)"
-
-/** Web pages and image hosts answer a phone's browser; some refuse anything else. */
-const val BROWSER_USER_AGENT =
-    "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36"
 
 private const val MAX_RESULTS = 12
 
@@ -250,7 +247,7 @@ class Sources(
                 setBody(body)
             }
         }
-        if (!response.status.isSuccess()) throw SourceFailed(response.status.value)
+        if (!response.status.isSuccess()) throw SiteFailed(response.status.value)
         return response.bodyAsText()
     }
 
@@ -337,7 +334,7 @@ class Sources(
 
     private suspend fun getText(url: String, block: HttpRequestBuilder.() -> Unit = {}): String {
         val response = getResponse(url, browser = false, block)
-        if (!response.status.isSuccess()) throw SourceFailed(response.status.value)
+        if (!response.status.isSuccess()) throw SiteFailed(response.status.value)
         return response.bodyAsText()
     }
 
@@ -362,18 +359,6 @@ class Sources(
 
 // ---------------------------------------------------------------- JSON helpers
 
-private val lenientJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; isLenient = true }
-
-internal fun parseJson(text: String): JsonElement? = runCatching { lenientJson.parseToJsonElement(text) }.getOrNull()
-
-internal operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
-
-internal val JsonElement?.arr: JsonArray? get() = this as? JsonArray
-
-/** A non-blank string (a number is taken as its digits). */
-internal val JsonElement?.str: String?
-    get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content?.trim()?.takeIf { it.isNotEmpty() }
-
 internal val JsonElement?.int: Int?
     get() = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.let { it.intOrNull ?: it.content.toDoubleOrNull()?.toInt() }
 
@@ -381,21 +366,6 @@ private val YEAR = Regex("""\b(1[89]\d\d|20\d\d)\b""")
 
 /** The first year (1800–2099) in [text]. */
 internal fun yearIn(text: String?): Int? = text?.let { YEAR.find(it)?.value?.toInt() }
-
-/** Plain text from a bit of HTML: line breaks kept, tags dropped, entities read, spaces tidied. */
-internal fun stripHtml(text: String?): String? {
-    if (text.isNullOrBlank()) return null
-    val plain = text
-        // A <br> already followed by a line break is one break, not two.
-        .replace(Regex("""<br\s*/?>\r?\n?|</p>\s*<p[^>]*>""", RegexOption.IGNORE_CASE), "\n")
-        .replace(Regex("""<[^>]+>"""), "")
-    return decodeEntities(plain)
-        .lines()
-        .joinToString("\n") { it.replace(Regex("""[ \t]+"""), " ").trim() }
-        .replace(Regex("""\n{3,}"""), "\n\n")
-        .trim()
-        .takeIf { it.isNotEmpty() }
-}
 
 // ---------------------------------------------------------------- AniList
 
@@ -421,7 +391,7 @@ internal fun parseAniList(text: String): List<Hit> {
         val romaji = m["title"]["romaji"].str
         val title = m["title"]["english"].str ?: romaji ?: return@mapNotNull null
         val studio = m["studios"]["nodes"].arr?.firstOrNull()["name"].str
-        val synopsis = stripHtml(m["description"].str)
+        val synopsis = plainText(m["description"].str)
             ?.lines()?.filterNot { it.startsWith("(Source:", ignoreCase = true) || it.startsWith("Note:", ignoreCase = true) }
             ?.joinToString("\n")?.trim()
         Hit(
@@ -464,7 +434,7 @@ private fun tvmazeShow(show: JsonElement?): Hit? {
             imageAlt = show["image"]["medium"].str,
             year = yearIn(show["premiered"].str),
             subtitle = show["network"]["name"].str ?: show["webChannel"]["name"].str,
-            synopsis = stripHtml(show["summary"].str),
+            synopsis = plainText(show["summary"].str),
             genres = show["genres"].arr?.mapNotNull { it.str }.orEmpty(),
             total = episodes,
         ),
@@ -529,6 +499,7 @@ private val AFTER_YEAR = Regex("""\b$YEAR_PATTERN\s+(?:by|from|${LegacyWikipedia
 private val MADE_BY = Regex("""(?:^|\s)(?:by|${LegacyWikipediaWords.BY}) (.+)$""", RegexOption.IGNORE_CASE)
 /** The year, with the word before it in a Portuguese description. */
 private val YEAR_IN_DESCRIPTION = Regex("""(?:\s+${LegacyWikipediaWords.OF})?\s*\b$YEAR_PATTERN\b""")
+private val DOUBLE_SPACES = Regex("""\s{2,}""")
 private val GENERIC_KINDS = setOf(
     "film", "video game", "television series", "tv series", "album", "studio album", "novel", "book",
 ) + LegacyWikipediaWords.GENERIC_KINDS
@@ -549,8 +520,7 @@ internal fun wikiSubtitle(description: String?): String? {
     val text = description?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     MADE_BY.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
     AFTER_YEAR.find(text)?.let { return it.groupValues[1].trim().trimEnd('.') }
-    val rest = YEAR_IN_DESCRIPTION.replace(text, "")
-        .replace(Regex("""\s+"""), " ").trim().trim(',', '-', '–').trim()
+    val rest = oneLine(YEAR_IN_DESCRIPTION.replace(text, "")).trim(',', '-', '–').trim()
     val of = LegacyWikipediaWords.OF
     val kind = rest.lowercase().removePrefix("$of ").removeSuffix(" $of").trim()
     if (rest.isEmpty() || kind in GENERIC_KINDS) return null
@@ -577,7 +547,7 @@ internal fun parseWikipedia(text: String, lang: String): List<Hit> {
                     year = yearInTitle ?: yearIn(description),
                     subtitle = wikiSubtitle(description),
                     synopsis = page["extract"].str?.let {
-                        LegacyWikipediaWords.RELEASE_TITLES.replace(it, "").replace(Regex("""\s{2,}"""), " ").trim()
+                        LegacyWikipediaWords.RELEASE_TITLES.replace(it, "").replace(DOUBLE_SPACES, " ").trim()
                     },
                 ),
             )
@@ -606,11 +576,13 @@ internal fun parseOpenLibrary(text: String): List<Hit> =
         )
     }.orEmpty()
 
+private val MARKDOWN_MARKS = Regex("""\*{1,3}""")
+
 /** A work's page (`/works/OL…W.json`): its description, plain text or `{ "value": … }`, without Markdown marks. */
 internal fun parseOpenLibraryWork(text: String): SiteRecord? {
     val root = parseJson(text) ?: return null
     val description = (root["description"]["value"].str ?: root["description"].str)
-        ?.replace(Regex("""\*{1,3}"""), "")
+        ?.replace(MARKDOWN_MARKS, "")
         ?.substringBefore("\n----")
         ?.substringBefore("([source]")
         ?.trim()
@@ -685,7 +657,7 @@ internal fun parseSteamDetails(text: String, id: String): Hit? {
         steamRecord(id).copy(
             year = yearIn(data["release_date"]["date"].str),
             subtitle = data["developers"].arr?.firstOrNull().str,
-            synopsis = stripHtml(data["short_description"].str),
+            synopsis = plainText(data["short_description"].str),
             genres = data["genres"].arr?.mapNotNull { it["description"].str }.orEmpty(),
         ),
         ListKind.GAMES,
