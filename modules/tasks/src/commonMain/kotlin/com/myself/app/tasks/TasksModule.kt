@@ -15,11 +15,12 @@ import com.myself.app.platform.localDateNow
 import com.myself.app.settings.BackupSection
 import com.myself.app.tasks.resources.Res
 import com.myself.app.tasks.resources.ic_tasks
-import com.myself.app.ui.theme.HomeAction
+import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
+import com.myself.app.ui.theme.HomeTick
 import com.myself.app.ui.theme.TaskStart
 
-/** Tasks as a module: its row on Home, its page, its field in the backup and its tasks on the Myself Server ([TasksServer]). */
+/** Tasks as a module: its card on Home, its page, its field in the backup and its tasks on the Myself Server ([TasksServer]). */
 object TasksModule : AppModule {
     override val id = "tasks"
     override val title = "Tasks"
@@ -79,28 +80,27 @@ val TasksBackup = BackupSection(
  */
 data class TasksCard(val due: List<TodayTask>, val open: Int)
 
-/**
- * The first task due ("Overdue" when it is late), with a tick to complete it there; a tap opens it,
- * or Tasks when nothing is due.
- */
+/** The first task due, with a tick to complete it there; a tap opens it, or Tasks when nothing is due. */
 @Composable
 fun TasksHomeCard(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> Unit, onDone: (String) -> Unit) {
     val first = card.due.firstOrNull()
     val others = card.due.size - 1
     HomeItem(
-        name = TasksModule.title,
-        icon = Res.drawable.ic_tasks,
+        label = when {
+            first == null -> "Tasks"
+            first.late -> "Tasks · overdue"
+            else -> "Tasks · for today"
+        },
         title = first?.let { it.name.ifBlank { "Untitled" } } ?: if (card.open == 0) "Nothing to do" else "Nothing for today",
-        alert = "Overdue".takeIf { first?.late == true },
         detail = when {
             first != null && others > 0 -> "$others more for today"
-            first != null -> "For today".takeUnless { first.late }
             card.open == 0 -> TasksModule.summary
             card.open == 1 -> "1 task to do"
             else -> "${card.open} tasks to do"
         },
         onClick = { if (first != null) onTask(first.id) else onTasks() },
         modifier = Modifier.testTag("home-tasks"),
-        action = first?.let { task -> HomeAction("Complete ${task.name}") { onDone(task.id) } },
+        leading = { HomeIcon(Res.drawable.ic_tasks, TaskStart) },
+        trailing = first?.let { task -> { HomeTick("Complete ${task.name}", TaskStart) { onDone(task.id) } } },
     )
 }

@@ -1,5 +1,6 @@
 package com.myself.app.meals
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.server.ModuleServerSettings
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.DayRow
+import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import kotlinx.coroutines.delay
 
@@ -55,7 +57,7 @@ object MealsModule : AppModule {
     @Composable
     override fun Settings() = ModuleServerSettings(this)
 
-    /** Today's next meal and which one it is (a tap opens its recipe); else what there is to buy and how many recipes. */
+    /** Today's next meal (a tap opens its recipe); else what there is to buy and how many recipes. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val model = mealsModel()
@@ -67,14 +69,15 @@ object MealsModule : AppModule {
         val recipe = file.recipe(next?.recipeId)
         val toBuy = file.groceries.count { !it.done }
         val detail = listOfNotNull(
-            next?.let { MealSlot.of(it.slot).label },
-            today.filter { !it.done }.drop(1).firstOrNull()?.let { "then ${MealSlot.of(it.slot).label.lowercase()}: ${file.mealTitle(it)}" },
+            today.filter { !it.done }.drop(1).firstOrNull()?.let { "Then ${MealSlot.of(it.slot).label.lowercase()}: ${file.mealTitle(it)}" },
             toBuy.takeIf { it > 0 }?.let { "$it to buy" },
             recipeCount(file.recipes.size).takeIf { next == null },
         ).joinToString(" · ").ifEmpty { summary }
         MealsHomeCard(
+            label = if (next != null) "${MealSlot.of(next.slot).label} today" else title,
             title = next?.let { file.mealTitle(it) } ?: if (today.isNotEmpty()) "Today's meals are done" else "Nothing planned today",
             detail = detail,
+            image = recipe?.image,
             problem = moduleProblem(this),
         ) {
             when {
@@ -151,18 +154,20 @@ val MealsBackup = BackupSection(
 )
 
 /**
- * Meal Planner on Home: [title] is the next meal, [detail] which one it is ("Dinner") and what
- * else there is, [problem] its last problem with the server.
+ * Meal Planner on Home: [label] says which meal ("Dinner today"), [title] what it is, [image] its
+ * recipe's photo (the module's icon without one), [problem] its last problem with the server.
  */
 @Composable
-fun MealsHomeCard(title: String, detail: String, problem: String? = null, onClick: () -> Unit) {
+fun MealsHomeCard(label: String, title: String, detail: String, image: String? = null, problem: String? = null, onClick: () -> Unit) {
     HomeItem(
-        name = MealsModule.title,
-        icon = MealsModule.icon,
+        label = label,
         title = title,
         detail = detail,
         onClick = onClick,
         modifier = Modifier.testTag("home-meals"),
+        leading = {
+            if (image != null) RecipePhoto(image, Modifier.fillMaxSize()) else HomeIcon(MealsModule.icon, MealsModule.tint)
+        },
         problem = problem,
     )
 }

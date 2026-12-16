@@ -22,12 +22,13 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.ui.AppEvents
 import com.myself.app.ui.DayRow
+import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Lime
 
 /**
  * Workout as a module: the plan, the sessions and Progress (opened from Workout's page), with its
- * row on Home, the workout in "Your day", its notes ("plan changed"),
+ * card on Home, the workout in "Your day", its notes ("plan changed"),
  * its reminders (training day, next workout, end of rest) and its sessions on the Myself Server
  * ([WorkoutServer]).
  *
@@ -75,12 +76,12 @@ object WorkoutModule : AppModule {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
         val card = workoutCard(state, LisbonTime.today().toString())
         HomeItem(
-            name = title,
-            icon = icon,
+            label = card.label,
             title = card.title,
             detail = card.detail,
             onClick = open,
             modifier = Modifier.testTag("home-workout"),
+            leading = { HomeIcon(icon, tint) },
             problem = moduleProblem(this),
         )
     }
@@ -118,22 +119,22 @@ object WorkoutModule : AppModule {
     }
 }
 
-/** Workout's row on Home: the workout, and where it stands. */
-internal data class WorkoutCard(val title: String, val detail: String)
+/** Workout's card on Home. */
+internal data class WorkoutCard(val label: String, val title: String, val detail: String)
 
 /** The workout under way or done on [day] (ISO), else the next one; a way to make the plan without one. */
 internal fun workoutCard(state: WorkoutUi, day: String): WorkoutCard {
     val program = state.planId?.let { findProgram(it) }
-        ?: return WorkoutCard("No plan yet", "Create your plan and train it here")
+        ?: return WorkoutCard("Workout", "No plan yet", "Create your plan and train it here")
     fun label(id: String) = program.days.firstOrNull { it.id == id }?.label ?: program.name
     val session = state.session
     val doneToday = state.history.lastOrNull { it.finishedAt != null && it.date == day }
         ?: session.takeIf { it.finishedAt != null && it.date == day }
     return when {
         session.startedAt != null && session.finishedAt == null && session.date == day ->
-            WorkoutCard(label(session.day), "Under way · tap to carry on")
-        doneToday != null -> WorkoutCard(label(doneToday.day), "Done today · ${program.name}")
-        else -> WorkoutCard(label(state.day), "Next · ${program.name}")
+            WorkoutCard("Workout · under way", label(session.day), "Tap to carry on")
+        doneToday != null -> WorkoutCard("Workout · done today", label(doneToday.day), program.name)
+        else -> WorkoutCard("Workout · next", label(state.day), program.name)
     }
 }
 

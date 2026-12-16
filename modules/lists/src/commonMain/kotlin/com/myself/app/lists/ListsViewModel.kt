@@ -261,7 +261,7 @@ class ListsViewModel(
 
     // ------------------------------------------------------------------ Where the person is
 
-    /** Opened from its row on Home: the start page, nothing left open from last time. */
+    /** Opened from its card on Home: the start page, nothing left open from last time. */
     fun openStart() {
         searching?.cancel()
         _ui.update { it.copy(stack = emptyList(), searchUi = SearchUi(), recordFor = null, filter = null) }

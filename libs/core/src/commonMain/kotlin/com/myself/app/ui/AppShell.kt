@@ -59,9 +59,9 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
- * The skeleton the modules are installed in: Home (the greeting, "Your day", a row for each
+ * The skeleton the modules are installed in: Home (the greeting, "Your day", a card for each
  * module that is on, in the order chosen in Settings → Modules, and "Add module" while some are
- * off), the page of the module a row opened, the modules to add, and Settings. There is no bottom
+ * off), the page of the module a card opened, the modules to add, and Settings. There is no bottom
  * bar: a page has its X, and back, to return Home. A module with settings has its own page for
  * them, over its page (its ⚙) or over Settings (Modules).
  */
@@ -210,11 +210,11 @@ fun AppShell(
                         dateLabel = longDate(LisbonTime.today()),
                         onSettings = { settings = true },
                         dayRows = parts.filterNotNull().takeIf { it.isNotEmpty() }?.flatten(),
-                        onAddModule = if (offModules.isNotEmpty()) ({ adding = true }) else null,
                         cards = {
                             modules.forEach { module ->
                                 key(module.id) { module.HomeCard(open = { openPage(module.id) }) }
                             }
+                            if (offModules.isNotEmpty()) AddModuleItem(offModules, onClick = { adding = true })
                         },
                     )
                 }

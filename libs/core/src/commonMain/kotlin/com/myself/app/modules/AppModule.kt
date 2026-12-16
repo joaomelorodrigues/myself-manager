@@ -11,7 +11,7 @@ import org.jetbrains.compose.resources.DrawableResource
 /**
  * A part of the app that can be turned off in Settings → Modules. The app is a skeleton (Home,
  * Settings, the server connection) that knows a module only through this: each one that is on has
- * its row on Home, which opens its page. One that is off (or that a build leaves out) has no row,
+ * its card on Home, which opens its page. One that is off (or that a build leaves out) has no card,
  * no page, no reminders, takes no shares and does not touch the server. What it keeps stays on the
  * phone and in the backup either way, so turning it back on finds everything where it was.
  *
@@ -22,7 +22,7 @@ interface AppModule {
     val id: String
     val title: String
 
-    /** The line under its title in Settings → Modules, and on its row on Home when it has nothing to say. */
+    /** The line under its title in Settings → Modules, and on its card when it has nothing to say. */
     val summary: String
     val icon: DrawableResource
     val tint: Color
@@ -50,7 +50,7 @@ interface AppModule {
     val hasSettings: Boolean get() = false
 
     /**
-     * Its page, opened from its row on Home (or by a share or a reminder). [onClose] goes back
+     * Its page, opened from its card on Home (or by a share or a reminder). [onClose] goes back
      * Home; [onSettings] opens its settings page, from the ⚙ beside its X (when [hasSettings]).
      */
     @Composable
@@ -64,9 +64,8 @@ interface AppModule {
     fun Settings() {}
 
     /**
-     * Its row on Home ([com.myself.app.ui.theme.HomeItem]), always there while it is on: the way
-     * into its page. [open] shows the page; a row that opens somewhere inside it (a task, a person,
-     * a recipe) tells its own model first.
+     * Its card on Home, always there while it is on: the way into its page. [open] shows the page;
+     * a card that opens somewhere inside it (a task, a person, a recipe) tells its own model first.
      */
     @Composable
     fun HomeCard(open: () -> Unit)

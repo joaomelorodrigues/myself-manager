@@ -14,10 +14,11 @@ import com.myself.app.modules.ModuleController
 import com.myself.app.server.ModuleServerSettings
 import com.myself.app.platform.filesPath
 import com.myself.app.settings.BackupSection
+import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 
 /**
- * Lists as a module: its row on Home, its page, the shares it takes, its field in the backup, and
+ * Lists as a module: its card on Home, its page, the shares it takes, its field in the backup, and
  * its lists on the Myself Server ([ListsServer]), where one can be shared with others.
  */
 object ListsModule : AppModule {
@@ -46,8 +47,7 @@ object ListsModule : AppModule {
         val model = listsModel()
         val state by model.ui.collectAsStateWithLifecycle()
         HomeItem(
-            name = title,
-            icon = icon,
+            label = title,
             title = listCount(state.lists.size) ?: "No lists yet",
             detail = summary,
             onClick = {
@@ -55,6 +55,7 @@ object ListsModule : AppModule {
                 open()
             },
             modifier = Modifier.testTag("home-lists"),
+            leading = { HomeIcon(icon, tint) },
         )
     }
 }

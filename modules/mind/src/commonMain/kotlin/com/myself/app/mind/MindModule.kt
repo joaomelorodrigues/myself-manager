@@ -13,13 +13,14 @@ import com.myself.app.platform.filesPath
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_mind
 import com.myself.app.settings.BackupSection
+import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Lilac
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
 /**
- * Mind as a module: its row on Home, its page, its two reminders (the session and the evening
+ * Mind as a module: its card on Home, its page, its two reminders (the session and the evening
  * wellbeing), its field in the backup and its days on the Myself Server ([MindServer]).
  */
 object MindModule : AppModule {
@@ -69,12 +70,12 @@ val MindBackup = BackupSection(
 @Composable
 fun MindHomeCard(problem: String? = null, onClick: () -> Unit) {
     HomeItem(
-        name = MindModule.title,
-        icon = Res.drawable.ic_mind,
+        label = "Mind",
         title = "Today's session",
         detail = "about 10 min",
         onClick = onClick,
         modifier = Modifier.testTag("home-mind"),
+        leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
         problem = problem,
     )
 }
