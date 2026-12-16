@@ -1,6 +1,7 @@
 package com.myself.app.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,14 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,26 +28,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.painterResource
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.myself.app.resources.Res
+import com.myself.app.resources.ic_arrow_down
+import com.myself.app.resources.ic_arrow_up
 import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_settings
-import com.myself.app.ui.theme.HomeItem
-import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * Today: the greeting, then "Your day" ([dayRows], the lines the modules that are on put in it;
- * null leaves it out), then [cards]: each module that is on draws its own (the week's workouts,
+ * Today: the greeting and ⚙, then "Your day" ([dayRows], the lines the modules that are on put in
+ * it; null leaves it out), then [cards]: each module that is on draws its row (the week's workouts,
  * the next meal, Tasks, Network, Mind, Health…), in the order of [com.myself.app.modules.Modules],
- * with what is wrong with its copy on the server (the connection's too, when it met it).
+ * with what is wrong with its copy on the server (the connection's too, when it met it). Under
+ * them, "Add module" while [onAddModule] is there (some modules are off).
  */
 @Composable
 fun HomeScreen(
@@ -52,82 +56,92 @@ fun HomeScreen(
     dateLabel: String,
     onSettings: () -> Unit,
     dayRows: List<DayRow>? = emptyList(),
+    onAddModule: (() -> Unit)? = null,
     cards: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(greeting, style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-                Text(dateLabel, style = MaterialTheme.typography.labelLarge, color = Muted)
+                Text(dateLabel, style = MaterialTheme.typography.bodyMedium, color = Muted)
             }
-            androidx.compose.material3.IconButton(
-                onClick = onSettings,
-                modifier = Modifier.size(48.dp).clip(CircleShape).background(com.myself.app.ui.theme.Surface),
-            ) {
+            // Its glyph lines up with the end of the rows below.
+            IconButton(onClick = onSettings, modifier = Modifier.offset(x = 12.dp)) {
                 Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = TextPrimary)
             }
         }
+        Spacer(Modifier.height(14.dp))
         dayRows?.let { YourDay(it) }
-        cards()
+        // The modules' rows under a heavier rule, drawn over the thin one each row has above it.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .drawWithContent {
+                    drawContent()
+                    if (size.height > 0f) drawRect(TextPrimary, size = Size(size.width, 1.5.dp.toPx()))
+                },
+        ) { cards() }
+        if (onAddModule != null) AddModuleItem(onClick = onAddModule)
         Spacer(Modifier.height(8.dp))
     }
 }
 
+/** "Your day" in a line (how many of its lines are done), which opens to show them. */
 @Composable
 private fun YourDay(items: List<DayRow>) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val done = items.count { it.done }
-    val pct = if (items.isEmpty()) null else done * 100 / items.size
-    HomeItem(
-        label = "Your day",
-        title = if (items.isEmpty()) "Nothing planned" else "$done of ${items.size} done",
-        detail = if (items.isEmpty()) null else if (open) "tap to close" else "tap to see",
-        onClick = { open = !open },
-        leading = {
-            val progress = if (items.isEmpty()) 0f else done.toFloat() / items.size
-            Box(Modifier.fillMaxSize().background(Lime.copy(alpha = 0.10f)))
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(7.dp)) {
-                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, style = stroke)
-                drawArc(Lime, -90f, 360f * progress, false, style = stroke)
-            }
-            Text(if (pct == null) "—" else "$pct%", color = TextPrimary, style = MaterialTheme.typography.labelSmall)
-        },
-        trailing = {
-            Text(
-                "›",
-                color = com.myself.app.ui.theme.TextTertiary,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.graphicsLayer { rotationZ = if (open) -90f else 90f },
-            )
-        },
-        below = if (open) {
-            {
-                Column(Modifier.padding(start = 4.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items.forEach { item ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Lime else Color.White.copy(alpha = 0.08f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Done", tint = Ink, modifier = Modifier.size(14.dp))
-                            }
-                            Text(item.label, color = if (item.done) Muted else TextPrimary, style = MaterialTheme.typography.bodyMedium)
+    if (items.isEmpty()) {
+        Text(
+            "Your day · nothing planned",
+            color = Muted,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(vertical = 14.dp),
+        )
+        return
+    }
+    val summary = "Your day · ${items.count { it.done }} of ${items.size} done"
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable { open = !open }
+            .semantics { contentDescription = summary + if (open) ", open" else ", closed" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(summary, color = Muted, style = MaterialTheme.typography.bodyMedium)
+        Icon(
+            painterResource(if (open) Res.drawable.ic_arrow_up else Res.drawable.ic_arrow_down),
+            contentDescription = null,
+            tint = Muted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+    if (open) {
+        Column(Modifier.padding(top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items.forEach { item ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(16.dp).border(1.dp, Muted, CircleShape), contentAlignment = Alignment.Center) {
+                        if (item.done) {
+                            Icon(painterResource(Res.drawable.ic_check), contentDescription = "Done", tint = TextPrimary, modifier = Modifier.size(12.dp))
                         }
                     }
+                    Text(
+                        item.label,
+                        color = if (item.done) Muted else TextPrimary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                    )
                 }
             }
-        } else {
-            null
-        },
-    )
+        }
+    }
 }
 
 /** A line in "Your day", ticked once [done]. */

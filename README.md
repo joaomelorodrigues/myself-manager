@@ -6,7 +6,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 
 ## Modules
 
-**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
+**Today** has a row for each module that is on, and a row opens its module. Words come first: an icon only names the module, ticks off a task or a person from Home, or opens Settings. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
 
 | Module | What it does | On the [Myself Server](#myself-server) |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself**). A list can be shared with other people | Each list and item |
 | Network | People and contacts | — (only on the phone) |
 
-A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself** asks which one keeps it.
+A module that is off loses its row, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself** asks which one keeps it.
 
 Meal Planner reads a recipe page the way search engines do: its schema.org JSON-LD (what WordPress's recipe plugins, the BBC, NYT Cooking and most Portuguese sites publish), else its microdata. A page with neither opens the editor with its title and photo. Ingredient lines are read in English and Portuguese ("1½ cups flour", "200 g de farinha") so a recipe scales and the same thing from two recipes adds up on the grocery list.
 

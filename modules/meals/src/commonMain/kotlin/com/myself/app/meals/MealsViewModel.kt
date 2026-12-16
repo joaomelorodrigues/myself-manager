@@ -360,7 +360,7 @@ class MealsViewModel(
 
     // ------------------------------------------------------------------ Where the person is
 
-    /** Opened from its card on Home: the section that was last shown, nothing left open above it. */
+    /** Opened from its row on Home: the section that was last shown, nothing left open above it. */
     fun openStart(section: MealsSection? = null) {
         refresh()
         _ui.update { it.copy(stack = emptyList(), section = section ?: it.section, importing = null, picking = null, planning = null) }

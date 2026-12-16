@@ -11,13 +11,12 @@ import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_health
 import com.myself.app.ui.theme.HeartStart
-import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
 /**
- * Health (the days read from the phone and the server) as a module: its card on Home, its page, its
+ * Health (the days read from the phone and the server) as a module: its row on Home, its page, its
  * settings (the health store's access, past days and the bedtime reminder) and its side of the
  * server ([HealthServer]: the days sent with every sync, past days and all history, and the food
  * an assistant logged).
@@ -70,12 +69,12 @@ data class TodayVitals(val sleep: String, val steps: String, val protein: String
 @Composable
 fun VitalsHomeCard(today: TodayVitals, problem: String? = null, onClick: () -> Unit) {
     HomeItem(
-        label = "Health",
+        name = VitalsModule.title,
+        icon = Res.drawable.ic_health,
         title = if (today.sleep == "—" && today.steps == "—") "No data today" else "Sleep ${today.sleep} · ${today.steps} steps",
         detail = if (today.protein == "—") "Sleep, steps, heart and body" else "Protein ${today.protein}",
         onClick = onClick,
         modifier = Modifier.testTag("home-vitals"),
-        leading = { HomeIcon(Res.drawable.ic_health, HeartStart) },
         problem = problem,
     )
 }

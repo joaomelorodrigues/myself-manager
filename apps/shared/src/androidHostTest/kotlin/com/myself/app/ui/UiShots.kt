@@ -15,6 +15,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.mind.MindHomeCard
 import com.myself.app.network.NetworkHomeCard
 import com.myself.app.meals.MealsHomeCard
+import com.myself.app.tasks.TasksCard
+import com.myself.app.tasks.TasksHomeCard
+import com.myself.app.tasks.TodayTask
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.vitals.TodayVitals
 import com.myself.app.vitals.VitalsHomeCard
@@ -37,7 +40,20 @@ class UiShots {
     val rule = createComposeRule()
 
     @Test
-    fun home() = shot("home") {
+    fun home() = shot("home") { Home() }
+
+    /** "Your day" open: its lines, the ones done struck through. */
+    @Test
+    fun homeDayOpen() {
+        rule.setContent { HealthSyncTheme { Home() } }
+        rule.onNodeWithText("Your day", substring = true).performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "home-day-open.png"))
+    }
+
+    /** Today with a task overdue, a person to get back to, and modules off. */
+    @androidx.compose.runtime.Composable
+    private fun Home() {
         HomeScreen(
             greeting = "Good morning",
             dateLabel = "Monday, 9 November",
@@ -47,8 +63,22 @@ class UiShots {
                 DayRow("Lunch", true),
                 DayRow("Dinner", false),
             ),
+            onAddModule = {},
         ) {
-            MealsHomeCard("Lunch today", "Chickpea, feta and herb salad", "Then dinner: Bacalhau à Brás · 6 to buy") {}
+            MealsHomeCard("Chickpea, feta and herb salad", "Lunch · then dinner: Bacalhau à Brás · 6 to buy") {}
+            TasksHomeCard(
+                TasksCard(
+                    listOf(
+                        TodayTask("1", "Send the signed contract", late = true),
+                        TodayTask("2", "Pay the electricity bill", late = false),
+                        TodayTask("3", "Choose the paint for the living room", late = false),
+                    ),
+                    open = 5,
+                ),
+                onTasks = {},
+                onTask = {},
+                onDone = {},
+            )
             NetworkHomeCard(
                 listOf(
                     com.myself.app.network.FollowUp("1", "Marta Silva", 74),
@@ -72,7 +102,7 @@ class UiShots {
             onSettings = {},
             dayRows = listOf(DayRow("Lunch", true), DayRow("Snack", false), DayRow("Dinner", false)),
         ) {
-            MealsHomeCard("Meal Planner", "Nothing planned today", "6 recipes") {}
+            MealsHomeCard("Nothing planned today", "6 recipes") {}
         }
     }
 

@@ -219,9 +219,9 @@ class ModulesFlowTest {
         settle()
         rule.onNodeWithTag("home-lists").assertDoesNotExist()
         rule.onNodeWithTag("home-mind").assertDoesNotExist()
-        // Last on Home, with the modules that are off.
+        // Last on Home; the page it opens says which modules are off.
         assertTrue(top("home-add-module") > top("home-vitals"))
-        rule.onNodeWithText("Lists, Mind").assertExists()
+        rule.onNodeWithText("Add module").assertExists()
         rule.onNodeWithTag("home-add-module").tap()
         rule.onNodeWithTag("add-module").assertExists()
         shot("add-module")
@@ -463,7 +463,7 @@ class ModulesFlowTest {
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithTag("home-workout").assertExists()
-        rule.onNodeWithText("Your day").assertExists()
+        rule.onNodeWithText("Your day", substring = true).assertExists()
 
         switchModule(WorkoutModule.title)
         assertFalse(app.moduleSwitches().isOn(WorkoutModule.id))
@@ -483,7 +483,7 @@ class ModulesFlowTest {
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-workout").assertDoesNotExist()
         // No module that is on has a part in the day.
-        rule.onNodeWithText("Your day").assertDoesNotExist()
+        rule.onNodeWithText("Your day", substring = true).assertDoesNotExist()
         shot("home-workout-off")
     }
 
@@ -497,7 +497,8 @@ class ModulesFlowTest {
         )
         rule.setContent { Shell() }
         settle()
-        rule.onNodeWithText("Dinner today").assertExists()
+        rule.onNodeWithText("Caldo verde").assertExists()
+        rule.onNodeWithText("Dinner").assertExists()
         rule.onNodeWithTag("home-meals").tap()
         // The recipe, on Meal Planner's page; its X goes back to Meal Planner, Meal Planner's back Home.
         rule.onNodeWithContentDescription("Recipe options").assertExists()

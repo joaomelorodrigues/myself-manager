@@ -1,6 +1,7 @@
 package com.myself.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,30 +31,31 @@ import com.myself.app.modules.AppModule
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_add
 import com.myself.app.ui.theme.CloseButton
-import com.myself.app.ui.theme.HomeIcon
-import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.IconPill
-import com.myself.app.ui.theme.Lime
 import com.myself.app.ui.theme.Surface
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
+import org.jetbrains.compose.resources.painterResource
 
-/** The last row on Home while some modules are off ([off]): it opens [AddModulePage]. */
+/** Under the rows on Home while some modules are off: it opens [AddModulePage]. */
 @Composable
-internal fun AddModuleItem(off: List<AppModule>, onClick: () -> Unit) {
-    HomeItem(
-        label = "Modules",
-        title = "Add module",
-        detail = off.joinToString(", ") { it.title },
-        onClick = onClick,
-        modifier = Modifier.testTag("home-add-module"),
-        leading = { HomeIcon(Res.drawable.ic_add, Lime) },
-    )
+internal fun AddModuleItem(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .testTag("home-add-module"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = TextPrimary, modifier = Modifier.size(18.dp))
+        Text("Add module", color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+    }
 }
 
 /**
  * The modules that are off ([off]), each with what it does and "Add", which turns it on and puts
- * its card on Home. Its X and back go Home; it closes by itself once there is nothing left to add.
+ * its row on Home. Its X and back go Home; it closes by itself once there is nothing left to add.
  */
 @Composable
 internal fun AddModulePage(off: List<AppModule>, onAdd: (AppModule) -> Unit, onClose: () -> Unit) {

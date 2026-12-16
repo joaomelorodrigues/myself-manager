@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Each module's state with the Myself Server, which the module shows on its card on Home and in
+ * Each module's state with the Myself Server, which the module shows on its row on Home and in
  * its settings: when it last synced, and its last problem. A problem is either its own (Health
  * Connect, what the server refused) or the connection's when the module tried to send and could
  * not (sign-in, the server out of reach). The module's next sync that works clears both; a
@@ -77,14 +77,14 @@ class ModuleProblems(private val prefs: Prefs) {
         private const val SYNCED = "synced_"
         private val _changes = MutableStateFlow(0)
 
-        /** Ticks on every change, so a card on Home shows what a sync in the background found. */
+        /** Ticks on every change, so a row on Home shows what a sync in the background found. */
         val changes: StateFlow<Int> = _changes.asStateFlow()
     }
 }
 
 fun PlatformContext.moduleProblems(): ModuleProblems = ModuleProblems(preferences(ModuleProblems.FILE))
 
-/** [module]'s problem (its own, else the connection's), for its card on Home; null when there is none. */
+/** [module]'s problem (its own, else the connection's), for its row on Home; null when there is none. */
 @Composable
 fun moduleProblem(module: AppModule): String? {
     val context = LocalPlatformContext.current

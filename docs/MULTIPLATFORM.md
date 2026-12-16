@@ -48,7 +48,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 | Member | Used for |
 | --- | --- |
 | `id`, `title`, `summary`, `icon`, `tint` | Its switch in Settings → Modules. Never change `id`: it keys the switch, the order and the module's prefs. |
-| `HomeCard(open)` | Its card on Today, the way into it. |
+| `HomeCard(open)` | Its row on Today, the way into it. |
 | `Screen(onClose, onSettings)` | Its page: an X back to Today, and a ⚙ if `hasSettings`. |
 | `hasSettings`, `Settings()` | Its settings page: reminders, and the Server group (`ModuleServerSettings`) if it has `server`. |
 | `todayRows()` | Its lines in **Your day**, or null. |
@@ -72,7 +72,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 
 **What an assistant may write** through the server's MCP is in `EntrySchemas` (`:sharelink`): a JSON Schema per module and collection. Each module's `*SchemaTest` checks that its own entries fit it with every field, so a field added to a module goes into its schema too.
 
-**Problems show on the module.** Its card shows the problem with `HomeItem(problem = moduleProblem(this))`, and so does its Server group (`ModuleServerSettings`). The problems are kept in `ModuleProblems`, by module.
+**Problems show on the module.** Its row on Today shows the problem with `HomeItem(problem = moduleProblem(this))`, and so does its Server group (`ModuleServerSettings`). The problems are kept in `ModuleProblems`, by module.
 
 ## The watch
 

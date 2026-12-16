@@ -18,13 +18,11 @@ import com.myself.app.platform.appContext
 import com.myself.app.platform.filesPath
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.BodyStart
-import com.myself.app.ui.theme.HomeIcon
+import com.myself.app.ui.theme.HomeAction
 import com.myself.app.ui.theme.HomeItem
-import com.myself.app.ui.theme.HomeTick
-import com.myself.app.ui.theme.Violet
 import kotlinx.serialization.builtins.ListSerializer
 
-/** Network as a module: its card on Home, its page and its field in the backup. */
+/** Network as a module: its row on Home, its page and its field in the backup. */
 object NetworkModule : AppModule {
     override val id = "network"
     override val title = "Network"
@@ -54,12 +52,12 @@ object NetworkModule : AppModule {
         }
         if (state.people.isEmpty()) {
             HomeItem(
-                label = title,
+                name = title,
+                icon = icon,
                 title = "No one yet",
                 detail = summary,
                 onClick = toList,
                 modifier = Modifier.testTag("home-network"),
-                leading = { HomeIcon(icon, Violet) },
             )
             return
         }
@@ -98,14 +96,14 @@ fun NetworkHomeCard(due: List<FollowUp>, onNetwork: () -> Unit, onPerson: (Strin
     val first = due.firstOrNull()
     val others = due.size - 1
     HomeItem(
-        label = if (first != null) "Network · get back in touch" else "Network",
+        name = NetworkModule.title,
+        icon = Res.drawable.ic_network,
         title = first?.name ?: "Up to date with everyone",
         detail = first?.let {
             "Last contact ${sinceLabel(it.daysSince)}" + if (others > 0) " · +$others" else ""
         } ?: "No one left without news for over a month",
         onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
         modifier = Modifier.testTag("home-network"),
-        leading = { HomeIcon(Res.drawable.ic_network, Violet) },
-        trailing = first?.let { person -> { HomeTick("Talked to ${person.name} today", Violet) { onContacted(person.personId) } } },
+        action = first?.let { person -> HomeAction("Talked to ${person.name} today") { onContacted(person.personId) } },
     )
 }
