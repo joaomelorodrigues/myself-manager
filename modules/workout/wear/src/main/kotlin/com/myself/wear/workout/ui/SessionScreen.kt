@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,7 @@ import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.requestFocusOnHierarchyActive
 import androidx.wear.compose.material3.AlertDialog
 import androidx.wear.compose.material3.AlertDialogDefaults
+import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
@@ -252,7 +254,8 @@ private fun setLabel(exercise: WorkoutExercise): String {
 /**
  * A workout screen: [label] (lilac) and [name] on top, then the exercise's animation, large, with
  * [side] beside it. [hint] (lime) goes under the name. The name and the animation open how the
- * exercise is done; the ✕ on the animation's corner cancels the exercise.
+ * exercise is done. [onCancel], when set, is the ✕ on the animation's corner; a set puts that
+ * control under its Done button instead. [bottom] keeps the frame clear of whatever sits below.
  */
 @Composable
 private fun ExerciseFrame(
@@ -263,10 +266,11 @@ private fun ExerciseFrame(
     hint: String? = null,
     gap: Dp = 6.dp,
     onCancel: (() -> Unit)? = null,
+    bottom: Dp = 52.dp,
     side: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        Modifier.fillMaxSize().padding(top = 16.dp, bottom = 52.dp),
+        Modifier.fillMaxSize().padding(top = 16.dp, bottom = bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -342,7 +346,8 @@ private fun SetView(
         gif = exercise.info.gif,
         onOpen = actions.onOpenExercise,
         hint = exercise.info.hint?.takeIf { exercise.nextSet == 0 },
-        onCancel = onCancel,
+        // Done, then "Cancel" under it. The frame stays above both.
+        bottom = 108.dp,
     ) {
         if (exercise.info.load) {
             ValueBox(
@@ -361,11 +366,27 @@ private fun SetView(
             onStep = { onSelect(Field.REPS); actions.onReps(it) },
         )
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        EdgeButton(onClick = actions.onDone, buttonSize = EdgeButtonSize.ExtraSmall) {
-            Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp))
-            Text("Done", modifier = Modifier.padding(start = 4.dp))
-        }
+    Column(
+        Modifier.fillMaxSize().padding(bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        Button(
+            onClick = actions.onDone,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp).height(48.dp),
+            icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(20.dp)) },
+            label = { Text("Done") },
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "Cancel",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .clickable(onClick = onCancel)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+        )
     }
 }
 

@@ -214,21 +214,7 @@ internal fun NamePage(name: String, onName: (String) -> Unit, onDone: () -> Unit
         runCatching { focus.requestFocus() }
     }
     QuestionPage("What's your *name*?", "We use your first name to greet you on the home screen.", top = true) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            NameField(name, onName, onDone, focus, focused) { focused = it }
-            Spacer(Modifier.height(32.dp))
-            // A preview of the greeting on the home screen, as it will read.
-            Text("On the home screen", style = MaterialTheme.typography.labelMedium, color = TextTertiary)
-            Spacer(Modifier.height(6.dp))
-            val first = name.trim().substringBefore(' ').replace("*", "")
-            Text(
-                accentTitle(if (first.isEmpty()) greetingNow() else "${greetingNow()}, *$first*"),
-                style = MaterialTheme.typography.headlineSmall,
-                color = TextSecondary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
-        }
+        NameField(name, onName, onDone, focus, focused) { focused = it }
     }
 }
 
@@ -281,10 +267,17 @@ internal fun SexPage(sex: String, greetName: String, onPick: (String) -> Unit, o
     val hello = if (first.isEmpty()) "" else "Nice to meet you, $first! "
     QuestionPage("Tell us about *you*", "${hello}It helps get calories, protein and training loads right.") {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            val circle = minOf(164.dp, (maxHeight - 72.dp) / 2)
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SexCircle("Male", male = true, tint = BodyStart, selected = sex == "M", dimmed = sex == "F", size = circle) { onPick("M") }
-                SexCircle("Female", male = false, tint = Lilac, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
+            val gap = 20.dp
+            // Side by side: width sets the size, with room for the selected circle to grow.
+            val circle = minOf(156.dp, (maxWidth - gap - 12.dp) / 2, (maxHeight - 80.dp).coerceAtLeast(96.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SexCircle("Male", male = true, tint = BodyStart, selected = sex == "M", dimmed = sex == "F", size = circle) { onPick("M") }
+                    SexCircle("Female", male = false, tint = Lilac, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
+                }
                 TextButton(onClick = onPreferNot, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Prefer not to say", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
