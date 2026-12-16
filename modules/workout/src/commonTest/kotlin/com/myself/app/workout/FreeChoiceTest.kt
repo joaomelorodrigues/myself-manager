@@ -22,7 +22,7 @@ class FreeChoiceTest {
         days = listOf(
             CustomDay("UA", "Workout A", listOf(CustomItem("0001", "Squat"))),
             CustomDay("UB", "Workout B", listOf(CustomItem("0002", "Row"))),
-            CustomDay("UC", "Cardio", listOf(CustomItem("0003", "Exercise bike", reps = "20 min")), easy = true),
+            CustomDay("UC", "Cardio", listOf(CustomItem("0003", "Exercise bike", reps = "20 min"))),
         ),
     )
     private val program = plan.toProgram()

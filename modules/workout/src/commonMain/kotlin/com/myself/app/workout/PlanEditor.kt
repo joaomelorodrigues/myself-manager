@@ -277,8 +277,7 @@ private fun EditorBody(
                         onAdd = { model.openPicker(day.id) },
                         onEditItem = { index -> editItem = day.id to index },
                         onMove = { index, delta -> model.moveItem(day.id, index, delta) },
-                        onRename = { label -> model.updateDay(day.id, label, day.easy) },
-                        onEasy = { model.updateDay(day.id, day.label, !day.easy) },
+                        onRename = { label -> model.renameDay(day.id, label) },
                         onMoveDay = { delta -> model.moveDay(day.id, delta) },
                         onDuplicate = { model.duplicateDay(day.id) },
                         onRemove = { if (day.items.isNotEmpty()) dropDay = day.id else model.removeDay(day.id) },
@@ -340,7 +339,6 @@ private fun DayCard(
     onMove: (Int, Int) -> Unit,
     /** The name as it is typed, in place on the card. */
     onRename: (String) -> Unit,
-    onEasy: () -> Unit,
     onMoveDay: (Int) -> Unit,
     onDuplicate: () -> Unit,
     onRemove: () -> Unit,
@@ -380,12 +378,6 @@ private fun DayCard(
                         if (!last) {
                             AppMenuItem("Move down", icon = Res.drawable.ic_arrow_down, onClick = { menu = false; onMoveDay(1) })
                         }
-                        // Easy cardio is not part of the average session length.
-                        AppMenuItem(
-                            if (day.easy) "No longer easy cardio" else "Mark as easy cardio",
-                            icon = Res.drawable.ic_check,
-                            onClick = { menu = false; onEasy() },
-                        )
                         AppMenuDivider()
                         // A workout with exercises only leaves after "Remove Workout A?"; an empty one goes at once.
                         AppMenuItem(
@@ -397,12 +389,11 @@ private fun DayCard(
                     }
                 }
             }
-            val facts = listOfNotNull(durationLabel(seconds).takeIf { day.items.isNotEmpty() }, "Easy cardio".takeIf { day.easy })
-            if (facts.isNotEmpty()) {
+            if (day.items.isNotEmpty()) {
                 Text(
-                    facts.joinToString(" · "),
+                    durationLabel(seconds),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (day.easy) Lilac else Muted,
+                    color = Muted,
                     modifier = Modifier.testTag("day-duration-${day.label}"),
                 )
             }

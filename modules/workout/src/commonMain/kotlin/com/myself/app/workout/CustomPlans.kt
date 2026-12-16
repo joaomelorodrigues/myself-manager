@@ -75,8 +75,6 @@ data class CustomDay(
     val id: String,
     val label: String,
     val items: List<CustomItem> = emptyList(),
-    /** Easy cardio: left out of the card's session length (like zone 2). */
-    val easy: Boolean = false,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -179,7 +177,6 @@ fun CustomPlan.toProgram(): TrainingProgram {
             label = day.label.ifBlank { "Workout" },
             // One entry per exercise: the player and the history find a logged exercise by its id.
             exercises = day.items.distinctBy { it.exerciseId }.map { it.toPlanExercise() },
-            zone2 = day.easy,
         )
     }
     // The plan never ends: it is always the current one. [CustomPlan.weeks] of older files is ignored.

@@ -95,7 +95,7 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         return added
     }
 
-    fun updateDay(dayId: String, label: String, easy: Boolean) = change { PlanEdits.updateDay(it, dayId, label, easy) }
+    fun renameDay(dayId: String, label: String) = change { PlanEdits.renameDay(it, dayId, label) }
 
     fun moveDay(dayId: String, delta: Int) = change { PlanEdits.moveDay(it, dayId, delta) }
 
@@ -203,9 +203,9 @@ object PlanEdits {
     fun addDay(plan: CustomPlan): CustomPlan =
         plan.copy(days = plan.days + CustomDay(id = newCustomDayId(), label = nextDayLabel(plan.days)))
 
-    /** New name for a workout, and whether it is easy cardio. Its place in the plan stays. */
-    fun updateDay(plan: CustomPlan, dayId: String, label: String, easy: Boolean): CustomPlan =
-        plan.copy(days = plan.days.map { if (it.id == dayId) it.copy(label = label, easy = easy) else it })
+    /** New name for a workout. Its place in the plan stays. */
+    fun renameDay(plan: CustomPlan, dayId: String, label: String): CustomPlan =
+        plan.copy(days = plan.days.map { if (it.id == dayId) it.copy(label = label) else it })
 
     /** Moves a workout up ([delta] −1) or down (+1) in the plan's order. */
     fun moveDay(plan: CustomPlan, dayId: String, delta: Int): CustomPlan {

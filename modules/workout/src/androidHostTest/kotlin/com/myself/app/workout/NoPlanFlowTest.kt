@@ -171,7 +171,7 @@ class NoPlanFlowTest {
 
         // A changed name for a workout: "Save" saves it and Workout's page shows it at once.
         rule.onNodeWithTag("workout-edit").tap()
-        builder!!.updateDay(plan.days[0].id, "Push day", easy = false)
+        builder!!.renameDay(plan.days[0].id, "Push day")
         settle()
         rule.onNodeWithTag("plan-save").tap()
         assertEquals("list", model.ui.value.page)

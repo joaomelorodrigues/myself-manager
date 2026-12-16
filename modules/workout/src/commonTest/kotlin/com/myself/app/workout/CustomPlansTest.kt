@@ -9,7 +9,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** A plan of yours: two strength workouts and one of easy cardio, in that order. */
+/** A plan of yours: two strength workouts and one of cardio, in that order. */
 internal fun samplePlan(id: String = "my-test01"): CustomPlan {
     val catalog = parseCatalog(SAMPLE_CATALOG)
     fun item(exerciseId: String, sets: Int, reps: String, rest: String, note: String = "") =
@@ -21,7 +21,7 @@ internal fun samplePlan(id: String = "my-test01"): CustomPlan {
         days = listOf(
             CustomDay("Uaaaaa0", label = "Workout A", items = listOf(item("0043", 4, "6–8", "2 min", note = "Feet shoulder-width apart"), item("0025", 3, "8–10", "2 min"), item("0464", 3, "30 s", "45 s"))),
             CustomDay("Uaaaaa1", label = "Workout B", items = listOf(item("0289", 3, "10–12", "90 s"), item("1368", 2, "12", "60 s"))),
-            CustomDay("Uaaaaa2", label = "Cardio", easy = true, items = listOf(item("3666", 1, "30 min", "—"))),
+            CustomDay("Uaaaaa2", label = "Cardio", items = listOf(item("3666", 1, "30 min", "—"))),
         ),
     )
 }
@@ -69,7 +69,7 @@ class CustomPlansTest {
         assertEquals(3, program.daysPerWeek)
         assertEquals("3 workouts", program.rhythm())
         assertEquals(1, program.phases.size)
-        assertTrue(program.days[2].zone2)
+        assertTrue(program.days.none { it.zone2 })
         assertEquals("3 workouts · 6 exercises.", program.summary)
         assertEquals("1 workout", workoutCount(1))
     }
@@ -126,9 +126,8 @@ class CustomPlansTest {
         val day = program.days[0]
         val expected = samplePlan().days.first { it.id == day.id }.items.sumOf { exerciseSeconds(it.dose()) }
         assertEquals(expected, sessionSeconds(program, 1, day.exercises, light = false))
-        // The card leaves the easy cardio day out of the average.
-        val strength = program.days.filter { !it.zone2 }
-        assertEquals(strength.sumOf { sessionSeconds(program, 1, it.exercises, false) } / strength.size, programSessionSeconds(program))
+        // The card's average counts every workout, cardio too.
+        assertEquals(program.days.sumOf { sessionSeconds(program, 1, it.exercises, false) } / program.days.size, programSessionSeconds(program))
         assertEquals(programSessionSeconds(program) / 60, program.sessionMinutes)
         // 3 × 30 s plank: 30 s + 5 s set-up + 45 s rest per set.
         assertEquals(3 * (30 + 5 + 45), exerciseSeconds(day.exercises[2].dose!!))
@@ -240,7 +239,7 @@ class CustomPlansTest {
         plan = PlanEdits.removeItem(plan, b.id, 0)
         assertEquals(listOf("0464", "0043"), plan.days.first { it.id == b.id }.items.map { it.exerciseId })
         // A new name changes nothing else: no other workout moves or appears.
-        plan = PlanEdits.updateDay(plan, b.id, "Legs", easy = false)
+        plan = PlanEdits.renameDay(plan, b.id, "Legs")
         assertEquals(listOf("Workout A", "Legs"), plan.days.map { it.label })
         // Moving changes the order, which the suggestion follows.
         plan = PlanEdits.moveDay(plan, b.id, -1)
