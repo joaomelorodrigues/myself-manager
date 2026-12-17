@@ -11,7 +11,9 @@ ENV KC_DB=postgres \
 RUN /opt/keycloak/bin/kc.sh build
 
 FROM quay.io/keycloak/keycloak:26.8.2
-ENV KC_CACHE=local
+# Myself's look wherever a realm names no theme: the realm master too, whose sign-in is the console's.
+ENV KC_CACHE=local \
+    KC_SPI_THEME__DEFAULT=myself
 COPY --from=builder /opt/keycloak/ /opt/keycloak/
 COPY myself-realm.json /opt/keycloak/data/import/myself-realm.json
 COPY themes/ /opt/keycloak/themes/

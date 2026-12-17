@@ -112,8 +112,6 @@ If the issuer starts with `http://`, the proxy isn't sending `X-Forwarded-Proto:
 2. In the realm **master**, go to **Users → Add user**. Give the user a password in **Credentials**, then the realm role `admin` in **Role mapping**.
 3. Sign out, sign in as the new user, and delete the temporary one.
 
-**The console's look.** The realm `myself` comes in Myself's look. The realm `master` is Keycloak's own, and its sign-in is the console's. To give it the same look, go to **Realm settings → Themes** in `master` and choose `myself` for Login, Account and Admin.
-
 **Who can sign up.** Anyone who reaches `AUTH_URL` can create an account. An account sees nothing until someone invites it. To close sign-ups, turn off **User registration** in the realm `myself` (**Realm settings → Login**). People can still be added in **Users** and accept invites as before.
 
 ## The app
