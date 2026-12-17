@@ -1,6 +1,6 @@
 # The Myself landing page: static files served by nginx.
 # The build context is this folder:  docker build -t myself-website:latest apps/site
-# Works with the classic builder of the NAS's Docker 24 (no COPY --link, no heredocs).
+# The platform builds it as the service "website" (platform/docker-compose.yml).
 
 FROM nginx:stable-alpine
 COPY nginx.conf /etc/nginx/nginx.conf

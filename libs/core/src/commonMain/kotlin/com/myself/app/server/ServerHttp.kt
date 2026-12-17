@@ -15,31 +15,30 @@ import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 
 /**
- * The HTTP clients for the Myself Server and its sign-in (Keycloak), one per host and certificate
- * setting, kept and reused. Each talks only to its host: a request anywhere else is refused before
- * it is sent, and redirects are not followed. "Trust this server's certificate" relaxes the check
- * for that host alone ([serverEngine]).
+ * The HTTP clients for the Myself Server and its sign-in (Keycloak), one per host, kept and reused.
+ * Each talks only to its host: a request anywhere else is refused before it is sent, and redirects
+ * are not followed.
  */
 object ServerHttp {
     private val lock = SynchronizedObject()
     private val clients = mutableMapOf<String, HttpClient>()
 
     /** The client for the server at [address]: what [ServerClient] sends, and its live events. */
-    fun client(address: String, trustSelfSigned: Boolean): HttpClient = cached("api", address, trustSelfSigned) { host ->
-        HttpClient(serverEngine(host, trustSelfSigned)) { configureServer(host) }
+    fun client(address: String): HttpClient = cached("api", address) { host ->
+        HttpClient(serverEngine()) { configureServer(host) }
     }
 
     /** The client for the sign-in's calls to [issuer] (the tokens), which reads their JSON itself. */
-    fun signInClient(issuer: String, trustSelfSigned: Boolean): HttpClient = cached("oidc", issuer, trustSelfSigned) { host ->
-        HttpClient(serverEngine(host, trustSelfSigned)) {
+    fun signInClient(issuer: String): HttpClient = cached("oidc", issuer) { host ->
+        HttpClient(serverEngine()) {
             configureServer(host)
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; explicitNulls = false }) }
         }
     }
 
-    private fun cached(kind: String, address: String, trustSelfSigned: Boolean, make: (String) -> HttpClient): HttpClient {
+    private fun cached(kind: String, address: String, make: (String) -> HttpClient): HttpClient {
         val host = Url(address).host
-        val key = "$kind|${host.lowercase()}|$trustSelfSigned"
+        val key = "$kind|${host.lowercase()}"
         return synchronized(lock) { clients.getOrPut(key) { make(host) } }
     }
 
@@ -68,21 +67,32 @@ object ServerHttp {
 }
 
 /**
- * The server's address as typed, made whole: `192.168.1.10:4010` is `http://192.168.1.10:4010`,
- * and a trailing `/` goes. Throws [IllegalArgumentException] with a plain line when it isn't one.
+ * The server's address as typed, made whole: `api.example.com` is `https://api.example.com`, and a
+ * trailing `/` goes. A server is on HTTPS, since the account's tokens go to it; plain HTTP only for
+ * one on this device ([LOCAL_HOSTS]), as when the platform runs on the computer for development.
+ * Throws [IllegalArgumentException] with a plain line when it isn't one.
  */
 fun normalizeServerUrl(text: String): String {
     val trimmed = text.trim().trimEnd('/')
     require(trimmed.isNotEmpty()) { "Type the server's address." }
-    val whole = if ("://" in trimmed) trimmed else "http://$trimmed"
+    val whole = if ("://" in trimmed) trimmed else "https://$trimmed"
     val scheme = whole.substringBefore("://").lowercase()
-    require(scheme == "http" || scheme == "https") { "The address starts with http:// or https://." }
+    require(scheme == "http" || scheme == "https") { "The address starts with https://." }
     val rest = whole.substringAfter("://")
     require('?' !in rest && '#' !in rest && rest.none { it.isWhitespace() }) { "That isn't a server address." }
     val host = runCatching { Url("$scheme://$rest").host }.getOrDefault("")
     require(host.isNotEmpty() && rest.substringBefore('/').substringBefore(':').isNotEmpty()) { "That isn't a server address." }
+    require(scheme == "https" || host.lowercase().removePrefix("[").removeSuffix("]") in LOCAL_HOSTS) {
+        "The server must be on HTTPS: its address starts with https://."
+    }
     return "$scheme://$rest"
 }
 
-/** "192.168.1.10:4010" from the server's address, for the line that says what a module is on. */
+/**
+ * Where plain HTTP is still taken: this device, and the computer as Android's emulator sees it
+ * (10.0.2.2), for the platform run there while developing.
+ */
+private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "::1", "10.0.2.2")
+
+/** "api.example.com" from the server's address, for the line that says what a module is on. */
 fun serverLabel(address: String): String = address.substringAfter("://").trimEnd('/')

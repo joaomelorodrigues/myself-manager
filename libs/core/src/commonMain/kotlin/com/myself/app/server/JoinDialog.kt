@@ -39,7 +39,9 @@ import kotlin.coroutines.cancellation.CancellationException
 fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
     val context = LocalPlatformContext.current
     val scope = rememberCoroutineScope()
-    val settings = remember(link.server) { ServerSettings(link.server, trustFor(context, link.server)) }
+    val settings = remember(link.server) { ServerSettings(link.server) }
+    // A link can name any server: one without HTTPS (a mistake, or a trap) gets no account sent to it.
+    val unsafe = remember(link.server) { runCatching { normalizeServerUrl(link.server) }.isFailure }
     val tick by ServerAccounts.changes.collectAsState()
     val signedIn = remember(tick, link.server) { context.serverAccounts().account(link.server)?.signedIn == true }
     val signIns by ServerSignIns.notes.collectAsState()
@@ -70,6 +72,7 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
         onDismiss = onClose,
         title = "An invite",
         confirm = when {
+            unsafe -> null
             !signedIn -> ({
                 Button(
                     onClick = { ServerSignIns.signIn(context, settings) },
@@ -110,10 +113,14 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
+                unsafe -> Text(
+                    "This invite is for ${serverLabel(link.server)}, which isn't on HTTPS. Myself only signs in on a server that is.",
+                    modifier = Modifier.testTag("join-unsafe"),
+                )
                 !signedIn -> {
                     Text("Someone invites you to something they share on ${serverLabel(link.server)}.")
                     Text(
-                        "Sign in there to see what it is, or make an account if you have none. The server is reached through the VPN.",
+                        "Sign in there to see what it is, or make an account if you have none.",
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -146,10 +153,6 @@ fun JoinDialog(link: JoinLink, onClose: () -> Unit) {
         }
     }
 }
-
-/** The certificate setting of a module already on [address]; off for a server no module is on. */
-private fun trustFor(context: PlatformContext, address: String): Boolean =
-    context.serverSettings().of(Modules.all.map { it.id }).values.firstOrNull { it.address == address }?.trustSelfSigned ?: false
 
 /** Joins: the module takes the server when it had none and is turned on, syncs, and opens on what was joined. */
 private suspend fun join(context: PlatformContext, module: AppModule, settings: ServerSettings, client: ServerClient, link: JoinLink) {

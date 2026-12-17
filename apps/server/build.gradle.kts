@@ -2,6 +2,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // The Myself Server: the modules' data in spaces, with people and roles, behind OpenID Connect
 // (Keycloak). A plain JVM app (Ktor, PostgreSQL), packed by `installDist` into apps/server/Dockerfile.
+//
+// It builds on its own too, with no Android SDK: apps/server/Dockerfile does, with
+// docker.settings.gradle.kts. So it takes what it says to the app (libs/sharelink, plain Kotlin)
+// as sources, not as the :sharelink project, whose Android and iOS targets that build can't make.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -19,13 +23,19 @@ kotlin {
     }
 }
 
+sourceSets {
+    main {
+        kotlin.srcDir("../../libs/sharelink/src/commonMain/kotlin")
+    }
+}
+
 application {
     mainClass.set("com.myself.server.MainKt")
     applicationName = "myself-server"
 }
 
 dependencies {
-    implementation(project(":sharelink"))
+    implementation(libs.serialization.json)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.auth)

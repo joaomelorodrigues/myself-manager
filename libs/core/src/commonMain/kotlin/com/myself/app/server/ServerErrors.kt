@@ -7,7 +7,7 @@ package com.myself.app.server
  */
 sealed class ServerException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-/** The server (or its sign-in) did not answer: off the VPN, or down. What changed waits on the phone. */
+/** The server (or its sign-in) did not answer: offline, or down. What changed waits on the phone. */
 class ServerUnreachable(message: String = OUT_OF_REACH, cause: Throwable? = null) : ServerException(message, cause)
 
 /** No one is signed in on this server, or the sign-in ran out: the person signs in again. */

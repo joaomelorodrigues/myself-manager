@@ -35,7 +35,7 @@ class ServerClientTest {
     }
 
     @Test
-    fun offTheVpnItIsOutOfReach() = runTest {
+    fun offlineItIsOutOfReach() = runTest {
         server.offline = true
         val e = assertFailsWith<ServerUnreachable> { server.client("alex").spaces() }
         assertEquals(OUT_OF_REACH, e.message)
@@ -91,12 +91,17 @@ class ServerClientTest {
 
     @Test
     fun theAddressIsMadeWhole() {
-        assertEquals("http://192.168.1.10:4010", normalizeServerUrl(" 192.168.1.10:4010/ "))
+        assertEquals("https://api.example.com", normalizeServerUrl(" api.example.com/ "))
         assertEquals("https://myself.example.com/api", normalizeServerUrl("https://myself.example.com/api/"))
+        // Plain HTTP only on the device itself, or the computer as the emulator sees it.
+        assertEquals("http://localhost:4010", normalizeServerUrl("http://localhost:4010"))
+        assertEquals("http://10.0.2.2:4010", normalizeServerUrl("http://10.0.2.2:4010"))
+        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("http://192.168.1.10:4010") }
+        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("http://api.example.com") }
         assertFailsWith<IllegalArgumentException> { normalizeServerUrl("") }
-        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("ftp://nas") }
-        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("http://nas/?x=1") }
-        assertEquals("192.168.1.10:4010", serverLabel("http://192.168.1.10:4010"))
+        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("ftp://example.com") }
+        assertFailsWith<IllegalArgumentException> { normalizeServerUrl("https://example.com/?x=1") }
+        assertEquals("api.example.com", serverLabel("https://api.example.com"))
     }
 
     @Test

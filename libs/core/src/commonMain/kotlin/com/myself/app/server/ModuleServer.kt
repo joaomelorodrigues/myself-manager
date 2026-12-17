@@ -116,8 +116,8 @@ fun PlatformContext.serverClient(moduleId: String): ServerClient? {
 }
 
 internal fun clientFor(settings: ServerSettings, accounts: ServerAccounts) =
-    ServerClient(settings.address, ServerWiring.http(settings.address, settings.trustSelfSigned)) { renew ->
-        accounts.token(settings.address, settings.trustSelfSigned, renew)
+    ServerClient(settings.address, ServerWiring.http(settings.address)) { renew ->
+        accounts.token(settings.address, renew)
     }
 
 /**

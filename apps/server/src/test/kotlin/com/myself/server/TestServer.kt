@@ -61,7 +61,7 @@ object TestServer {
         )
     }
 
-    fun config(media: Path = Files.createTempDirectory("media"), export: Path? = null, caCert: Path? = null) = Config(
+    fun config(media: Path = Files.createTempDirectory("media"), export: Path? = null) = Config(
         port = 0,
         publicUrl = PUBLIC_URL,
         oidcIssuer = ISSUER,
@@ -76,7 +76,6 @@ object TestServer {
         exportDir = export,
         exportAt = LocalTime.of(3, 30),
         zone = ZoneId.of("Europe/Lisbon"),
-        caCert = caCert,
     )
 
     /** Empties every table. */
@@ -109,13 +108,12 @@ object TestServer {
 fun serverTest(
     clock: () -> Instant = Instant::now,
     media: Path = Files.createTempDirectory("media"),
-    caCert: Path? = null,
     block: suspend ServerTestScope.() -> Unit,
 ) {
     TestServer.reset()
     val store = Store(TestServer.db, clock)
     val hub = EventHub()
-    val services = Services(TestServer.config(media, caCert = caCert), store, FolderMediaStore(media), hub, TestServer.issuerKeys)
+    val services = Services(TestServer.config(media), store, FolderMediaStore(media), hub, TestServer.issuerKeys)
     testApplication {
         application { myselfServer(services) }
         val client = createClient { install(ContentNegotiation) { json(wire) } }

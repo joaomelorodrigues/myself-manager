@@ -136,7 +136,7 @@ object ServerSyncs {
             } catch (_: SignInNeeded) {
                 return
             } catch (_: Exception) {
-                // Out of reach (off the VPN) or dropped: try again later.
+                // Out of reach (offline) or dropped: try again later.
             }
             delay(wait)
             wait = (wait * 2).coerceAtMost(RETRY_MAX_MS)

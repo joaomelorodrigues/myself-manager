@@ -31,6 +31,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -79,17 +80,17 @@ class ServerUiTest {
 
     private lateinit var module: FakeModule
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {}
-    }, http = { _, _ -> server.http() })
+        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
+    }, http = { _ -> server.http() })
 
     @Before
     fun setUp() {
         server.user("alex", "Alex")
         module = FakeModule("lists", server = DocumentServer({ module }, { nothing }, sharing))
         Modules.install(listOf(module))
-        ServerWiring.http = { _, _ -> server.http() }
+        ServerWiring.http = { _ -> server.http() }
         ServerWiring.accounts = { accounts }
     }
 
@@ -111,18 +112,35 @@ class ServerUiTest {
     fun aModuleWithNoServerTakesOneThenAsksToSignIn() {
         rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
         rule.onNodeWithText("No server for Lists", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Address").performTextInput("server.test:4010")
+        rule.onNodeWithText("Address").performTextInput("server.test")
         rule.onNodeWithText("Save").performClick()
         settle()
-        assertEquals("http://server.test:4010", app.serverSettings().get(module.id).address)
+        assertEquals("https://server.test", app.serverSettings().get(module.id).address)
         rule.onNodeWithTag("server-address").assertIsDisplayed()
         rule.onNodeWithTag("server-sign-in").assertIsDisplayed()
     }
 
     @Test
+    fun aServerWithoutHttpsIsNotTaken() {
+        rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
+        rule.onNodeWithText("Address").performTextInput("http://192.168.1.10:4010")
+        rule.onNodeWithText("Save").performClick()
+        settle()
+        rule.onNodeWithText("The server must be on HTTPS: its address starts with https://.").assertIsDisplayed()
+        assertFalse(app.serverSettings().get(module.id).isSet)
+    }
+
+    @Test
+    fun anInviteToAServerWithoutHttpsOffersNoSignIn() {
+        rule.setContent { HealthSyncTheme { JoinDialog(JoinLink("http://192.168.1.10:4010", "abc"), onClose = {}) } }
+        rule.onNodeWithTag("join-unsafe").assertIsDisplayed()
+        rule.onNodeWithText("Sign in").assertDoesNotExist()
+    }
+
+    @Test
     fun signedInItSaysWhoAndOffersSyncNow() {
         app.serverSettings().save(module.id, ServerSettings(FAKE_SERVER_URL))
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
         rule.onNodeWithText("Signed in as Alex").assertIsDisplayed()
         rule.onNodeWithText("Sync now").assertIsDisplayed()
@@ -130,7 +148,7 @@ class ServerUiTest {
 
     @Test
     fun anInviteSaysWhoInvitesToWhatAndJoinTakesTheServer() {
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         val shopping = server.space("sam", title = "Shopping")
         server.user("sam", "Sam")
         val invite = runBlocking { server.client("sam").createInvite(shopping.id, Role.EDITOR) }
@@ -147,7 +165,7 @@ class ServerUiTest {
 
     @Test
     fun aModuleThatCantTakeAnotherSaysWhyInPlaceOfJoin() {
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         val shopping = server.space("sam", title = "Shopping")
         server.user("sam", "Sam")
         val invite = runBlocking { server.client("sam").createInvite(shopping.id, Role.EDITOR) }

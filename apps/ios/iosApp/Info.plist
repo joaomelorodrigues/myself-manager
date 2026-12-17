@@ -40,8 +40,6 @@
 	<string>Myself reads your contacts only when you choose to import people into Network. Your contacts never leave the phone.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Myself reads your Apple Health data (steps, sleep, workouts, heart rate, weight, nutrition and more) to keep a copy, one day at a time, on your own Myself Server. Your data goes nowhere else.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Myself connects to your Myself Server on the local network to send your daily health data and workouts.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

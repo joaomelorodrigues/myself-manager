@@ -32,17 +32,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Mind's days on the Myself Server: each goes up once (off the VPN, it waits), and a new phone gets them back. */
+/** Mind's days on the Myself Server: each goes up once (offline, it waits), and a new phone gets them back. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], application = com.myself.app.TestApp::class)
 class MindServerTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val server = FakeServer()
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {}
-    }, http = { _, _ -> server.http() })
+        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
+    }, http = { _ -> server.http() })
 
     private fun sync() = runBlocking { MindServer.syncNow(app) }
 
@@ -55,11 +55,11 @@ class MindServerTest {
         (app.filesPath / "mind").deleteRecursively()
         (app.filesPath / "server").deleteRecursively()
         server.user("alex", "Alex")
-        ServerWiring.http = { _, _ -> server.http() }
+        ServerWiring.http = { _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
         app.serverSettings().save(MindModule.id, ServerSettings(FAKE_SERVER_URL))
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
     }
 
     @After
@@ -89,7 +89,7 @@ class MindServerTest {
     }
 
     @Test
-    fun offTheVpnADayWaitsOnThePhone() {
+    fun offlineADayWaitsOnThePhone() {
         sync()
         val day = MindFile(attempts = listOf(attempt("2026-12-14T09:00:00Z", 3.0)))
         store().write(day)

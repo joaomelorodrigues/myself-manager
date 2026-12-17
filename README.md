@@ -26,13 +26,13 @@ Each Health day has every record of that Lisbon day, with its unit and source ap
 
 ## Myself Server
 
-The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker, reached through the VPN ([apps/server/README.md](apps/server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health.
+The Myself Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker ([apps/server/README.md](apps/server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health. It runs in the Myself platform, one Docker Compose stack with the website, which anyone can run on their own server ([platform/README.md](platform/README.md)).
 
 - **Each module has its server** in its **Server** group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
-- **HTTPS over the VPN:** Keycloak has a certificate from the server's own CA, with no domain. Each phone installs the CA once, from `http://<NAS>:4010/ca.crt`. The invite's page links to it too.
+- **HTTPS only:** the app signs in and syncs only on HTTPS, with the certificates the phone already trusts. Plain HTTP is allowed only for `localhost` and an emulator's `10.0.2.2`, for development.
 - **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
-- **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Without the VPN, what changed waits on the phone, without an alert.
-- **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; off the VPN it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
+- **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Offline, what changed waits on the phone, without an alert.
+- **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; offline it waits on the phone. The first time, everything the phone has goes up. A phone with none (new, or reset) gets them back.
 - **Health:** every sync sends today and yesterday from Health Connect or Apple Health, and brings the food an assistant logged since the last time. Its Server group can also send past days (7, 30, 90, 365 or all of them), leaving out the days sent already. On Android, **All** runs as a foreground job that picks up again after it is killed, and sends as it goes. Health's page asks the server for the days the phone no longer has.
 - **An assistant:** Claude Code (or another MCP client) reaches Myself through the server's MCP, `/mcp`. It reads and searches every module, and adds tasks, list items and recipes. It logs the day's food in Health and changes entries in the shape each module writes them. It signs in as you in the browser and has your roles. To add it, see [apps/server/README.md](apps/server/README.md#the-mcp).
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
@@ -60,10 +60,9 @@ The phone and the watch talk through the Wearable Data Layer:
    adb install -r apps/android/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. With the VPN on, install the server's certificate: open `http://<NAS>:4010/ca.crt` in Chrome, then install it in Android's settings as a CA certificate ([how](apps/server/README.md#keycloak-on-https)). Signing in needs it.
-4. Open Myself. The first run asks for your profile and your modules. Then, in a module's settings, set its server and **Sign in**.
-5. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
-6. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
+3. Open Myself. The first run asks for your profile and your modules. Then, in a module's settings, set its server (the platform's `API_URL`, such as `https://api.example.com`) and **Sign in**.
+4. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
+5. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
 
 Keep the same signing key for every update. A new key means uninstalling, which deletes whatever is still waiting on the phone.
 
@@ -125,8 +124,9 @@ Screenshots go to each module's `build/outputs/roborazzi`.
 | `apps/ios/` | The Xcode project. |
 | `apps/shared/` | The list of modules (`AppModules.kt`), the iOS entry point and the tests of the whole app (`:shared`). It builds the iOS framework. |
 | `apps/wear/` | The watch app (`:wear`). `apps/wear/core/` is its skeleton: the main list and `WatchModule`. |
-| `apps/server/` | The Myself Server (`:server`) and its Docker stack: [apps/server/README.md](apps/server/README.md). |
-| `apps/site/` | The landing page (`apps/site/public/`) and how it is published: [apps/site/README.md](apps/site/README.md). |
+| `apps/server/` | The Myself Server (`:server`) and its images: [apps/server/README.md](apps/server/README.md). |
+| `apps/site/` | The landing page (`apps/site/public/`): [apps/site/README.md](apps/site/README.md). |
+| `platform/` | The Docker Compose stack that runs the website and the Myself Server, and how to host it: [platform/README.md](platform/README.md). |
 | `libs/core/` | The skeleton: Today, Settings, the server, the backup, reminders and the module interface, with their Android and iOS parts (`:core`). It imports no module. |
 | `libs/sharelink/` | What the app and the server exchange (`:sharelink`). |
 | `libs/wearlink/` | What the phone and the watch exchange (`:wearlink`). |

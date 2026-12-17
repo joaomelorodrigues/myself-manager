@@ -46,7 +46,7 @@ class RecordQueueTest {
     }
 
     @Test
-    fun offTheVpnTheyWaitAndGoUpLater() = runTest {
+    fun offlineTheyWaitAndGoUpLater() = runTest {
         queue().add(listOf(session("2026-12-14_A", 40)))
         server.offline = true
         assertFailsWith<ServerUnreachable> { queue().send(alex, own.id) }

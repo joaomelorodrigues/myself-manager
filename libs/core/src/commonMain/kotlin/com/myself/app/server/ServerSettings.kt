@@ -9,25 +9,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * The Myself Server a module keeps its data on: its [address] (`http://192.168.1.10:4010`) and
- * whether to trust its certificate when it has one of its own. Each module has its own; the account
- * is the server's ([ServerAccounts]), so one sign-in serves every module on the same server.
+ * The Myself Server a module keeps its data on: its [address] (`https://api.example.com`). Each
+ * module has its own; the account is the server's ([ServerAccounts]), so one sign-in serves every
+ * module on the same server.
  */
-data class ServerSettings(val address: String = "", val trustSelfSigned: Boolean = false) {
+data class ServerSettings(val address: String = "") {
     val isSet: Boolean get() = address.isNotBlank()
 }
 
 /** Each module's server, by module id. Nothing secret: the tokens are in [ServerAccounts]. */
 class ServerSettingsStore(private val prefs: Prefs) {
-    fun get(moduleId: String): ServerSettings = ServerSettings(
-        address = prefs.getString(ADDRESS + moduleId, null).orEmpty(),
-        trustSelfSigned = prefs.getBoolean(TRUST + moduleId, false),
-    )
+    fun get(moduleId: String): ServerSettings = ServerSettings(address = prefs.getString(ADDRESS + moduleId, null).orEmpty())
 
     fun save(moduleId: String, settings: ServerSettings) {
         val editor = prefs.edit()
         if (settings.isSet) editor.putString(ADDRESS + moduleId, settings.address) else editor.remove(ADDRESS + moduleId)
-        editor.putBoolean(TRUST + moduleId, settings.trustSelfSigned).commit()
+        // What an older version kept: whether to trust a server's own certificate. It is gone.
+        editor.remove(OLD_TRUST + moduleId).commit()
         _changes.update { it + 1 }
     }
 
@@ -37,7 +35,7 @@ class ServerSettingsStore(private val prefs: Prefs) {
     companion object {
         const val FILE = "module_server"
         private const val ADDRESS = "address_"
-        private const val TRUST = "trust_"
+        private const val OLD_TRUST = "trust_"
         private val _changes = MutableStateFlow(0)
 
         /** Ticks whenever a module's server changes, for the settings that show it. */

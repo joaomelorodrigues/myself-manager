@@ -65,10 +65,10 @@ class DocumentServerTest {
     private val shares = Shares()
     private lateinit var module: FakeModule
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {}
-    }, http = { _, _ -> server.http() })
+        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
+    }, http = { _ -> server.http() })
 
     private val documents get() = module.server as DocumentServer
 
@@ -76,7 +76,7 @@ class DocumentServerTest {
     fun setUp() {
         server.user("alex", "Alex")
         module = FakeModule("lists", server = DocumentServer({ module }, { own }, shares))
-        ServerWiring.http = { _, _ -> server.http() }
+        ServerWiring.http = { _ -> server.http() }
         ServerWiring.accounts = { accounts }
         app.serverSettings().save(module.id, ServerSettings(FAKE_SERVER_URL))
     }
@@ -98,7 +98,7 @@ class DocumentServerTest {
 
     @Test
     fun itsOwnSpaceAndTheSharedOnesSyncAndTheCardSaysWhen() = runBlocking {
-        accounts.signIn(FAKE_SERVER_URL, false)
+        accounts.signIn(FAKE_SERVER_URL)
         own.data[EntryKey("item", "1")] = JsonPrimitive("milk")
         val shopping = server.space("sam", title = "Shopping", members = listOf("alex" to Role.EDITOR))
         server.put(shopping, "sam", EntryChange("item", "a", JsonPrimitive("bread")))
@@ -118,7 +118,7 @@ class DocumentServerTest {
 
     @Test
     fun aSharedListTheServerNoLongerHasForThePersonGoes() = runBlocking {
-        accounts.signIn(FAKE_SERVER_URL, false)
+        accounts.signIn(FAKE_SERVER_URL)
         val shopping = server.space("sam", title = "Shopping", members = listOf("alex" to Role.EDITOR))
         documents.syncNow(app)
         assertTrue(shopping.id in shares.kept)
@@ -130,7 +130,7 @@ class DocumentServerTest {
 
     @Test
     fun outOfReachItWaitsAndTheCardSaysSo() = runBlocking {
-        accounts.signIn(FAKE_SERVER_URL, false)
+        accounts.signIn(FAKE_SERVER_URL)
         server.offline = true
         assertFailsWith<ServerUnreachable> { documents.syncNow(app) }
         assertEquals(OUT_OF_REACH, app.moduleProblems().of(module.id))
@@ -141,7 +141,7 @@ class DocumentServerTest {
 
     @Test
     fun aSignInThatRanOutAsksToSignInAgain() = runBlocking {
-        accounts.signIn(FAKE_SERVER_URL, false)
+        accounts.signIn(FAKE_SERVER_URL)
         server.expired += "alex"
         assertFailsWith<SignInNeeded> { documents.syncNow(app) }
         assertEquals("Signed out of the server. Sign in again in Lists's settings.", app.moduleProblems().of(module.id))

@@ -10,14 +10,13 @@ import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.PushRequest
 import com.myself.app.sharelink.RoleChange
 import com.myself.app.sharelink.SpaceUpdate
-import io.ktor.http.ContentDisposition
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.http.content.LocalFileContent
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.authenticate
@@ -41,6 +40,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
+import io.ktor.server.sse.ServerSSESession
 import io.ktor.server.sse.sse
 import io.ktor.sse.ServerSentEvent
 import io.ktor.utils.io.readRemaining
@@ -102,17 +102,7 @@ fun Application.myselfServer(services: Services) {
             call.respond(AuthConfig(config.oidcIssuer, config.oidcClientId, config.oidcScopes))
         }
         get("/join/{code}") {
-            val certificate = config.caCert?.let { java.nio.file.Files.isRegularFile(it) } == true
-            call.respondText(joinPage(config.publicUrl, call.parameters["code"].orEmpty(), certificate), ContentType.Text.Html)
-        }
-        // The stack's own CA, for a phone or a computer to trust Keycloak on the VPN: public, like any CA's certificate.
-        get("/ca.crt") {
-            val file = config.caCert?.toFile()?.takeIf { it.isFile } ?: notFound("This server has no certificate of its own.")
-            call.response.header(
-                HttpHeaders.ContentDisposition,
-                ContentDisposition.Attachment.withParameter(ContentDisposition.Parameters.FileName, "myself-ca.crt").toString(),
-            )
-            call.respond(LocalFileContent(file, ContentType("application", "x-x509-ca-cert")))
+            call.respondText(joinPage(config.publicUrl, call.parameters["code"].orEmpty()), ContentType.Text.Html)
         }
         mcpPublic(config)
 
@@ -148,22 +138,31 @@ fun Application.myselfServer(services: Services) {
                 }
             }
 
-            sse("/events") {
-                val me = call.caller.id
-                send(ServerSentEvent(comments = "listening"))
-                val events = hub.deliveries
-                    .filter { me in it.to }
-                    .map { ServerSentEvent(data = it.json, event = it.event.type) }
-                val pings = flow {
-                    while (true) {
-                        delay(25.seconds)
-                        emit(ServerSentEvent(comments = "ping"))
-                    }
+            route("/events") {
+                // An nginx in front (Nginx Proxy Manager) holds back what it passes on unless told not to.
+                intercept(ApplicationCallPipeline.Plugins) {
+                    if (context.response.headers["X-Accel-Buffering"] == null) context.response.header("X-Accel-Buffering", "no")
                 }
-                merge(events, pings).collect { send(it) }
+                sse { events(hub) }
             }
         }
     }
+}
+
+/** What happened in the caller's spaces, as it happens, with a ping now and then so the line stays open. */
+private suspend fun ServerSSESession.events(hub: EventHub) {
+    val me = call.caller.id
+    send(ServerSentEvent(comments = "listening"))
+    val events = hub.deliveries
+        .filter { me in it.to }
+        .map { ServerSentEvent(data = it.json, event = it.event.type) }
+    val pings = flow {
+        while (true) {
+            delay(25.seconds)
+            emit(ServerSentEvent(comments = "ping"))
+        }
+    }
+    merge(events, pings).collect { send(it) }
 }
 
 private fun Route.spaceRoutes(services: Services) {

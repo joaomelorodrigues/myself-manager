@@ -13,7 +13,7 @@ import okio.Path
 /**
  * What a module that keeps records (a workout, a day of Mind or of health) has for its own space
  * on the server and hasn't sent yet. The phone is where they are made: each goes up once, and
- * waits here, across restarts, until a send works (off the VPN, it waits). The same record queued
+ * waits here, across restarts, until a send works (offline, it waits). The same record queued
  * again replaces the one waiting. [restoreRecords] brings them all back to a phone that has none.
  *
  * Kept in [dir] (`server/<module>/queue/` in the app's files), a file per record, so a long

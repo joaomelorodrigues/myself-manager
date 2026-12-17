@@ -1,0 +1,9 @@
+# The api's build (Dockerfile beside this file) has the repository's root as its context: only
+# these go in, not the apps, the modules or anything built.
+*
+!gradlew
+!gradle/
+!libs/sharelink/src/commonMain/
+!apps/server/docker.settings.gradle.kts
+!apps/server/build.gradle.kts
+!apps/server/src/main/

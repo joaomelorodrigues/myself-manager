@@ -9,16 +9,16 @@ import kotlin.test.assertTrue
 class LinksTest {
     @Test
     fun appLinkGoesBothWays() {
-        val link = joinAppLink("http://192.168.1.20:4010/", "Ab_9-x")
-        assertEquals("myself://join?server=http%3A%2F%2F192.168.1.20%3A4010&code=Ab_9-x", link)
-        assertEquals(JoinLink("http://192.168.1.20:4010", "Ab_9-x"), parseJoinLink(link))
+        val link = joinAppLink("https://api.example.com/", "Ab_9-x")
+        assertEquals("myself://join?server=https%3A%2F%2Fapi.example.com&code=Ab_9-x", link)
+        assertEquals(JoinLink("https://api.example.com", "Ab_9-x"), parseJoinLink(link))
     }
 
     @Test
     fun thePageLinkIsAnInviteToo() {
         assertEquals(
-            JoinLink("http://nas.local:4010", "k3Y_z"),
-            parseJoinLink("Join «Groceries» in Myself: http://nas.local:4010/join/k3Y_z"),
+            JoinLink("https://api.example.com", "k3Y_z"),
+            parseJoinLink("Join «Groceries» in Myself: https://api.example.com/join/k3Y_z"),
         )
         assertEquals(
             JoinLink("https://myself.example.com/api", "abc"),

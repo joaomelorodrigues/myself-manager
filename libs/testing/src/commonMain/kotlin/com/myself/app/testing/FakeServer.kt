@@ -46,7 +46,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-const val FAKE_SERVER_URL = "http://server.test:4010"
+const val FAKE_SERVER_URL = "https://server.test"
 
 /**
  * The Myself Server in memory, behind Ktor's MockEngine: spaces, members and roles, invites,
@@ -73,7 +73,7 @@ class FakeServer(
     private val invites = linkedMapOf<String, FakeInvite>()
     private var ids = 0
 
-    /** Off: every request fails as off the VPN does. */
+    /** Off: every request fails as it does offline. */
     var offline = false
 
     /** Tokens the server no longer takes (ran out): a 401 for them. */

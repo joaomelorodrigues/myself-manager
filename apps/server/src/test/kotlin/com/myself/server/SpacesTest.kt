@@ -17,16 +17,20 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
+import io.ktor.client.request.prepareGet
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.utils.io.readUTF8Line
+import kotlinx.coroutines.withTimeout
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 class SpacesTest {
     @Test
@@ -59,20 +63,15 @@ class SpacesTest {
     }
 
     @Test
-    fun theServersCertificateIsThereForPhonesToInstall() {
-        val ca = java.nio.file.Files.createTempFile("ca", ".crt").also { it.toFile().writeText("-----BEGIN CERTIFICATE-----\nMII\n-----END CERTIFICATE-----\n") }
-        serverTest(caCert = ca) {
-            val served = client.get("/ca.crt")
-            assertEquals(HttpStatusCode.OK, served.status)
-            assertEquals("application/x-x509-ca-cert", served.headers[HttpHeaders.ContentType])
-            assertTrue(served.headers[HttpHeaders.ContentDisposition].orEmpty().contains("myself-ca.crt"))
-            assertEquals(ca.toFile().readText(), served.body<String>())
-            assertTrue(client.get("/join/abc_123").body<String>().contains("<a href=\"/ca.crt\">"))
-        }
-        // A server without one (its Keycloak has a certificate from elsewhere) says nothing of it.
-        serverTest {
-            assertEquals(HttpStatusCode.NotFound, client.get("/ca.crt").status)
-            assertFalse(client.get("/join/abc_123").body<String>().contains("/ca.crt"))
+    fun liveEventsGoOutAsTheyComeThroughAProxy() = serverTest {
+        withTimeout(10.seconds) {
+            client.prepareGet("/events") { signedInAs("ana") }.execute { response ->
+                assertEquals(HttpStatusCode.OK, response.status)
+                assertTrue(response.headers[HttpHeaders.ContentType].orEmpty().startsWith("text/event-stream"))
+                // Nginx Proxy Manager would hold them back otherwise.
+                assertEquals("no", response.headers["X-Accel-Buffering"])
+                assertEquals(": listening", response.bodyAsChannel().readUTF8Line())
+            }
         }
     }
 

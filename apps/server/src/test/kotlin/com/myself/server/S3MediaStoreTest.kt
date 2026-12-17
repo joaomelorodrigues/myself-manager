@@ -11,7 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** [S3MediaStore] against the same MinIO the stack runs (Pigsty's fork, `apps/server/docker-compose.yml`). */
+/** [S3MediaStore] against the same MinIO the stack runs (Pigsty's fork, `platform/docker-compose.yml`). */
 class S3MediaStoreTest {
     private val minio = GenericContainer(IMAGE)
         .withCommand("server", "/data")
@@ -67,7 +67,7 @@ class S3MediaStoreTest {
     }
 
     companion object {
-        /** As in apps/server/docker-compose.yml. */
+        /** As in platform/docker-compose.yml. */
         const val IMAGE = "pgsty/silo:RELEASE.2026-12-07T07-00-00Z"
     }
 }

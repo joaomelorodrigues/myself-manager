@@ -13,7 +13,7 @@ Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI for A
 | `libs/wearlink/` | What the phone and the watch exchange, used by both. |
 | `libs/sharelink/` | What the app and the server exchange, used by both. |
 | `apps/android/`, `apps/ios/` | The Android app and the Xcode project. |
-| `apps/server/`, `apps/site/` | The Myself Server and the landing page. |
+| `apps/server/`, `apps/site/` | The Myself Server and the landing page. `platform/` runs both in Docker. |
 | `build-logic/` | The `myself.module` plugin: how each module, `:shared` and `:testing` are built and tested. |
 | `libs/testing/` | Test helpers: a fake Myself Server, an in-memory file system, a health store, `FakeModule`. |
 
@@ -133,7 +133,7 @@ The helpers are in `com.myself.app.platform`.
 | `Normalizer`, `"%.1f"`, `"%02d"` | `stripAccents`, `formatFixed(x, 1)`, `pad2(n)` |
 | `HealthConnectGateway` | `healthGateway(context)` |
 | a GIF through Coil | `AnimatedGif("files/gifs/x.gif")`, `AnimatedGifFile(path)` |
-| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The Myself Server uses `ServerHttp`, which trusts a self-signed certificate only for the server's host; never use `plainHttpClient` for it. |
+| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The Myself Server uses `ServerHttp`, one client per server, and `normalizeServerUrl`, which takes only HTTPS (plain HTTP only for `localhost`); never use `plainHttpClient` for it. |
 
 `java.time` becomes `kotlinx-datetime` and `kotlin.time`:
 

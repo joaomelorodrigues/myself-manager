@@ -5,14 +5,14 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /**
- * The server's settings, from its environment (the stack's `.env`). Nothing here names a
- * Synology: the folders are whatever the stack mounts, the sign-in is any OpenID Connect issuer.
+ * The server's settings, from its environment (the stack's `.env`). Nothing here names a host:
+ * the folders are whatever the stack mounts, the sign-in is any OpenID Connect issuer.
  */
 data class Config(
     val port: Int,
     /** Where the app reaches the server: in the invites' links. */
     val publicUrl: String,
-    /** The tokens' issuer, as the app sees it (`http://<host>:<port>/realms/myself`). */
+    /** The tokens' issuer, as the app sees it (`https://auth.example.com/realms/myself`). */
     val oidcIssuer: String,
     /** Where the server reads the issuer's keys; inside the stack, the identity provider's own address. */
     val oidcJwksUrl: String,
@@ -31,8 +31,6 @@ data class Config(
     /** When the copy is made, in [zone]. */
     val exportAt: LocalTime,
     val zone: ZoneId,
-    /** The certificate of the CA that signed Keycloak's (on the VPN, without a domain), served at `/ca.crt`; null for none. */
-    val caCert: Path? = null,
     /** The S3 bucket the files are kept in (MinIO in the stack); null for [mediaDir]. */
     val s3: S3Config? = null,
     /** Where the dumps are, and the copy of the files beside them; null for no copy. */
@@ -61,7 +59,6 @@ data class Config(
                 exportDir = env["EXPORT_DIR"]?.takeIf { it.isNotBlank() }?.let(Path::of),
                 exportAt = LocalTime.parse(opt("EXPORT_AT", "03:30")),
                 zone = ZoneId.of(opt("TZ", "Europe/Lisbon")),
-                caCert = env["CA_CERT"]?.takeIf { it.isNotBlank() }?.let(Path::of),
                 s3 = env["S3_ENDPOINT"]?.takeIf { it.isNotBlank() }?.let { endpoint ->
                     S3Config(
                         endpoint = endpoint,

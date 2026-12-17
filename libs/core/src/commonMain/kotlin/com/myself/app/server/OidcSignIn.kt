@@ -26,8 +26,8 @@ object OidcSignIn : SignInProvider {
     private val lock = Mutex()
     private val clients = mutableMapOf<String, OpenIdConnectClient>()
 
-    override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean): Tokens = oidc {
-        val client = client(config, trustSelfSigned)
+    override suspend fun signIn(config: AuthConfig): Tokens = oidc {
+        val client = client(config)
         // The browser is opened from the app's screen, on its thread.
         withContext(Dispatchers.Main) {
             val flow = authFlowFactory().createAuthFlow(client)
@@ -35,14 +35,14 @@ object OidcSignIn : SignInProvider {
         }
     }
 
-    override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean): Tokens = oidc {
-        client(config, trustSelfSigned).refreshToken(refreshToken).toTokens()
+    override suspend fun refresh(config: AuthConfig, refreshToken: String): Tokens = oidc {
+        client(config).refreshToken(refreshToken).toTokens()
     }
 
-    override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {
+    override suspend fun signOut(config: AuthConfig, refreshToken: String) {
         try {
             // Revoking the offline token ends its session at the provider.
-            client(config, trustSelfSigned).revokeToken(refreshToken)
+            client(config).revokeToken(refreshToken)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -51,8 +51,8 @@ object OidcSignIn : SignInProvider {
     }
 
     /** One client for each provider, which reads where its endpoints are once. */
-    private suspend fun client(config: AuthConfig, trustSelfSigned: Boolean): OpenIdConnectClient = lock.withLock {
-        val key = "${config.issuer}|${config.clientId}|$trustSelfSigned"
+    private suspend fun client(config: AuthConfig): OpenIdConnectClient = lock.withLock {
+        val key = "${config.issuer}|${config.clientId}"
         clients[key]?.let { return@withLock it }
         val settings = OpenIdConnectClientConfig(discoveryUri = config.issuer.trimEnd('/') + "/.well-known/openid-configuration").apply {
             clientId = config.clientId
@@ -60,7 +60,7 @@ object OidcSignIn : SignInProvider {
             redirectUri = AUTH_REDIRECT
             codeChallengeMethod = CodeChallengeMethod.S256
         }
-        val client = DefaultOpenIdConnectClient(ServerHttp.signInClient(config.issuer, trustSelfSigned), settings)
+        val client = DefaultOpenIdConnectClient(ServerHttp.signInClient(config.issuer), settings)
         client.discover()
         clients[key] = client
         client
@@ -80,11 +80,11 @@ object OidcSignIn : SignInProvider {
     } catch (e: OpenIdConnectException.AuthenticationFailure) {
         throw SignInNeeded("The sign-in didn't finish: ${e.message}")
     } catch (e: OpenIdConnectException) {
-        throw ServerUnreachable("The sign-in can't be reached. Check the VPN, then try again.", e)
+        throw ServerUnreachable("The sign-in can't be reached. Check the connection, then try again.", e)
     } catch (e: ServerException) {
         throw e
     } catch (e: Exception) {
-        throw ServerUnreachable("The sign-in can't be reached. Check the VPN, then try again.", e)
+        throw ServerUnreachable("The sign-in can't be reached. Check the connection, then try again.", e)
     }
 
     private fun AccessTokenResponse.toTokens() = Tokens(access_token, refresh_token, id_token, expires_in)

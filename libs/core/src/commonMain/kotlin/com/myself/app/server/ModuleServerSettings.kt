@@ -16,7 +16,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,8 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -125,7 +122,7 @@ fun ModuleServerSettings(module: AppModule, more: @Composable ColumnScope.() -> 
             }
             Text(
                 "What changes here goes up a moment later, and what others change shows while the app is open. " +
-                    "Off the VPN, it waits on the phone.",
+                    "Offline, it waits on the phone.",
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -186,7 +183,6 @@ private fun ServerConnection(module: AppModule, settings: ServerSettings) {
 private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () -> Unit) {
     val context = LocalPlatformContext.current
     var address by rememberSaveable(module.id) { mutableStateOf(settings.address) }
-    var trust by rememberSaveable(module.id) { mutableStateOf(settings.trustSelfSigned) }
     var error by rememberSaveable(module.id) { mutableStateOf<String?>(null) }
     val tick by ServerSettingsStore.changes.collectAsState()
     // Another module's server to start from: the ones set up, other than what is typed here.
@@ -202,10 +198,7 @@ private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () 
                 copies.forEach { (other, server) ->
                     FilterChip(
                         selected = false,
-                        onClick = {
-                            address = server.address
-                            trust = server.trustSelfSigned
-                        },
+                        onClick = { address = server.address },
                         label = { Text("Same as ${other.title}") },
                     )
                 }
@@ -215,20 +208,16 @@ private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () 
             address,
             { address = it },
             label = { Text("Address") },
-            placeholder = { Text("http://192.168.1.10:4010") },
-            supportingText = { Text("The Myself Server, through the VPN when away from home.") },
+            placeholder = { Text("https://api.example.com") },
+            supportingText = { Text("A Myself Server: your own, or the one you were invited to.") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = AddressKeyboard,
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Trust this server's certificate", color = TextPrimary, modifier = Modifier.weight(1f))
-            Switch(trust, { trust = it }, modifier = Modifier.semantics { contentDescription = "Trust this server's certificate" })
-        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
             onClick = {
-                error = saveModuleServer(context, module.id, address, trust)
+                error = saveModuleServer(context, module.id, address)
                 if (error == null) onSaved()
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -280,13 +269,13 @@ private fun ServerAccountRow(module: AppModule, settings: ServerSettings, accoun
  * Saves [moduleId]'s server as typed. Null when it was saved; otherwise what is wrong, in plain
  * words. A server that changed takes the module's old problems with it.
  */
-fun saveModuleServer(context: PlatformContext, moduleId: String, address: String, trustSelfSigned: Boolean): String? {
+fun saveModuleServer(context: PlatformContext, moduleId: String, address: String): String? {
     val normalized = try {
         normalizeServerUrl(address)
     } catch (e: IllegalArgumentException) {
         return e.message
     }
-    context.serverSettings().save(moduleId, ServerSettings(normalized, trustSelfSigned))
+    context.serverSettings().save(moduleId, ServerSettings(normalized))
     context.moduleProblems().clear(moduleId)
     ServerSyncs.listenAgain(context)
     return null
@@ -313,7 +302,7 @@ internal object ServerSignIns {
         _notes.update { it + (address to Note(SIGNING_IN)) }
         scope.launch {
             val note = try {
-                val account = context.serverAccounts().signIn(address, settings.trustSelfSigned)
+                val account = context.serverAccounts().signIn(address)
                 val modules = onServer(context, address)
                 context.moduleProblems().connectionWorks(modules.map { it.id })
                 modules.forEach { ServerSyncs.sync(context, it) }
@@ -334,7 +323,7 @@ internal object ServerSignIns {
         val address = settings.address
         _notes.update { it + (address to Note(SIGNING_OUT)) }
         scope.launch {
-            runCatching { context.serverAccounts().signOut(address, settings.trustSelfSigned) }
+            runCatching { context.serverAccounts().signOut(address) }
             ServerSyncs.listenAgain(context)
             _notes.update { it - address }
         }

@@ -3,15 +3,14 @@
 build/
 local.properties
 keystore.properties
-nas.properties
 keystore/
 *.jks
 *.keystore
 google-services.json
 *.pem
-*.ovpn
 .env
 .env.*
+!.env.example
 .idea/
 *.iml
 .DS_Store
@@ -20,8 +19,9 @@ captures/
 *.aab
 agent-tools/
 
-# The server run on the Mac
-apps/server/data/
+# What the platform keeps when it runs here, and the deploy's own settings
+platform/data/
+platform/deploy.env
 
 # Local logs
 logs/

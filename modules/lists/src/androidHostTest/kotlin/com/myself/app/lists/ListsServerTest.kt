@@ -46,10 +46,10 @@ class ListsServerTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val server = FakeServer()
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {}
-    }, http = { _, _ -> server.http() })
+        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
+    }, http = { _ -> server.http() })
     private var ids = 0
 
     private fun sync() = runBlocking { ListsServer.syncNow(app) }
@@ -73,11 +73,11 @@ class ListsServerTest {
         (app.filesPath / "server").deleteRecursively()
         server.user("alex", "Alex")
         server.user("sam", "Sam")
-        ServerWiring.http = { _, _ -> server.http() }
+        ServerWiring.http = { _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
         app.serverSettings().save(ListsModule.id, ServerSettings(FAKE_SERVER_URL))
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         store().write(ListsFile(lists = listOf(UserList("shopping", "Shopping")), items = listOf(Item("milk", "shopping", "Milk"))))
     }
 

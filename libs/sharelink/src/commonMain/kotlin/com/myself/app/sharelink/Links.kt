@@ -9,12 +9,12 @@ const val AUTH_REDIRECT = "$APP_SCHEME://auth/callback"
 /** An invite as the app opens it: the server it is on and its code. */
 data class JoinLink(val server: String, val code: String)
 
-/** `myself://join?server=http%3A%2F%2Fnas%3A4010&code=…` */
+/** `myself://join?server=https%3A%2F%2Fapi.example.com&code=…` */
 fun joinAppLink(server: String, code: String): String =
     "$APP_SCHEME://join?server=${percentEncode(server.trimEnd('/'))}&code=${percentEncode(code)}"
 
 /**
- * An invite from what the person has: the app link, the page's link (`http://…/join/<code>`), or
+ * An invite from what the person has: the app link, the page's link (`https://…/join/<code>`), or
  * text that holds either (a message pasted whole). Null when there is none.
  */
 fun parseJoinLink(text: String): JoinLink? {

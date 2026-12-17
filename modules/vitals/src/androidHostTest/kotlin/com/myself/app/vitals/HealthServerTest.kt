@@ -44,10 +44,10 @@ class HealthServerTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val server = FakeServer()
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) = Tokens("alex", "refresh", null, 300)
-        override suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean) {}
-    }, http = { _, _ -> server.http() })
+        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
+    }, http = { _ -> server.http() })
     private val health = FakeHealth()
     private val today = LisbonTime.today()
 
@@ -65,11 +65,11 @@ class HealthServerTest {
         (app.filesPath / "upload-ledger.json").delete()
         server.user("alex", "Alex")
         HealthServer.gateway = { health }
-        ServerWiring.http = { _, _ -> server.http() }
+        ServerWiring.http = { _ -> server.http() }
         ServerWiring.accounts = { accounts }
         ServerWiring.syncAfterSaves = false
         app.serverSettings().save(VitalsModule.id, ServerSettings(FAKE_SERVER_URL))
-        runBlocking { accounts.signIn(FAKE_SERVER_URL, false) }
+        runBlocking { accounts.signIn(FAKE_SERVER_URL) }
     }
 
     @After

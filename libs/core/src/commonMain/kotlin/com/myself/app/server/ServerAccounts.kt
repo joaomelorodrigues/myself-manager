@@ -53,13 +53,13 @@ interface SignInProvider {
      * The sign-in (or sign-up) in the system browser, at [config]'s issuer. Throws
      * [SignInCancelled] when the person closes it, [ServerUnreachable] when the issuer doesn't answer.
      */
-    suspend fun signIn(config: AuthConfig, trustSelfSigned: Boolean): Tokens
+    suspend fun signIn(config: AuthConfig): Tokens
 
     /** New tokens for [refreshToken]; [SignInNeeded] when the issuer no longer takes it. */
-    suspend fun refresh(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean): Tokens
+    suspend fun refresh(config: AuthConfig, refreshToken: String): Tokens
 
     /** Ends the session at the issuer as far as it can; never throws. */
-    suspend fun signOut(config: AuthConfig, refreshToken: String, trustSelfSigned: Boolean)
+    suspend fun signOut(config: AuthConfig, refreshToken: String)
 }
 
 /**
@@ -70,7 +70,7 @@ interface SignInProvider {
 class ServerAccounts(
     private val prefs: Prefs,
     private val provider: SignInProvider,
-    private val http: (address: String, trustSelfSigned: Boolean) -> HttpClient = ServerHttp::client,
+    private val http: (address: String) -> HttpClient = ServerHttp::client,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     /** Who is (or was) signed in on [server]; null when no one ever was. */
@@ -81,11 +81,11 @@ class ServerAccounts(
      * Signs in on [server] in the system browser and keeps the account: the server tells where
      * its sign-in is ([ServerClient.authConfig]) and who that is ([ServerClient.me]).
      */
-    suspend fun signIn(server: String, trustSelfSigned: Boolean): ServerAccount {
-        val open = ServerClient(server, http(server, trustSelfSigned)) { throw SignInNeeded() }
+    suspend fun signIn(server: String): ServerAccount {
+        val open = ServerClient(server, http(server)) { throw SignInNeeded() }
         val config = open.authConfig()
-        val tokens = provider.signIn(config, trustSelfSigned)
-        val me = ServerClient(server, http(server, trustSelfSigned)) { tokens.access }.me()
+        val tokens = provider.signIn(config)
+        val me = ServerClient(server, http(server)) { tokens.access }.me()
         val account = ServerAccount(
             server = server,
             userId = me.id,
@@ -105,13 +105,13 @@ class ServerAccounts(
      * [SignInNeeded] when no one is signed in or the issuer no longer takes the refresh token (the
      * account then says so), [ServerUnreachable] when the issuer doesn't answer.
      */
-    suspend fun token(server: String, trustSelfSigned: Boolean, renew: Boolean = false): String = lock.withLock {
+    suspend fun token(server: String, renew: Boolean = false): String = lock.withLock {
         val account = account(server) ?: throw SignInNeeded("Sign in to the server first.")
         val access = account.accessToken
         if (!renew && access != null && account.accessUntil - now() > MARGIN_MS) return@withLock access
         val refresh = account.refreshToken ?: throw SignInNeeded()
         val tokens = try {
-            provider.refresh(account.authConfig, refresh, trustSelfSigned)
+            provider.refresh(account.authConfig, refresh)
         } catch (e: SignInNeeded) {
             save(account.copy(refreshToken = null, accessToken = null, accessUntil = 0))
             throw e
@@ -122,9 +122,9 @@ class ServerAccounts(
     }
 
     /** Signs out of [server]: the session ends at the issuer (when it answers) and the account goes. */
-    suspend fun signOut(server: String, trustSelfSigned: Boolean) {
+    suspend fun signOut(server: String) {
         val account = account(server) ?: return
-        account.refreshToken?.let { provider.signOut(account.authConfig, it, trustSelfSigned) }
+        account.refreshToken?.let { provider.signOut(account.authConfig, it) }
         prefs.edit().remove(KEY + server).commit()
         _changes.update { it + 1 }
     }
@@ -168,12 +168,12 @@ fun PlatformContext.serverAccounts(): ServerAccounts = ServerWiring.accounts(thi
  * a test puts in a fake server and accounts in memory (the phone's keystore isn't there).
  */
 object ServerWiring {
-    private val appHttp: (String, Boolean) -> HttpClient = ServerHttp::client
+    private val appHttp: (String) -> HttpClient = ServerHttp::client
     private val appAccounts: (PlatformContext) -> ServerAccounts = { context ->
-        ServerAccounts(context.securePreferences(ServerAccounts.FILE), OidcSignIn, http = { address, trust -> http(address, trust) })
+        ServerAccounts(context.securePreferences(ServerAccounts.FILE), OidcSignIn, http = { address -> http(address) })
     }
 
-    var http: (address: String, trustSelfSigned: Boolean) -> HttpClient = appHttp
+    var http: (address: String) -> HttpClient = appHttp
     var accounts: (PlatformContext) -> ServerAccounts = appAccounts
 
     /** A save syncs a moment later by itself ([ServerSyncs.saved]); a test that syncs when it says turns it off. */

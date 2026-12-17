@@ -1,0 +1,200 @@
+# The Myself platform: the website, the Myself Server (its api), Keycloak (sign-in), PostgreSQL and
+# MinIO (the files), with a daily dump. Anyone can run it on a machine with Docker: see README.md.
+#
+#   cp .env.example .env                      then set the addresses and the secrets
+#   docker compose up -d --build --wait       builds the images from this repository and starts it all
+#
+# HTTPS is in front of it: Caddy, in this stack (COMPOSE_PROFILES=caddy), or a proxy you already run,
+# reaching the services on 127.0.0.1 (the *_PORT variables) or on its Docker network
+# (docker-compose.proxy-network.yml). The variables are in .env.example.
+name: myself
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  website:
+    build: ../apps/site
+    image: myself-website
+    container_name: myself-website
+    restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
+    # The healthcheck comes from the Dockerfile.
+    ports:
+      - '127.0.0.1:${SITE_PORT:-4012}:80'
+
+  db:
+    build: ../apps/server/db
+    image: myself-db
+    container_name: myself-db
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MYSELF_DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # The files (photos, PDFs), over S3. MinIO as Pigsty maintains it: MinIO's own images are gone.
+  # Only the api reaches it; the api copies its files to DATA_DIR/backups every night.
+  minio:
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z
+    container_name: myself-minio
+    restart: unless-stopped
+    logging: *logging
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes:
+      - ${DATA_DIR:-./data}/minio:/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "silo", "healthcheck", "live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # DATA_DIR/backups belongs to APP_UID, who the api and the dumps run as: Docker makes it as root.
+  folders:
+    build: ../apps/server/db
+    image: myself-db
+    container_name: myself-folders
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c", "chown ${APP_UID:-1000}:${APP_GID:-1000} /backups && chmod 750 /backups"]
+    volumes:
+      - ${DATA_DIR:-./data}/backups:/backups
+
+  keycloak:
+    build: ../apps/server/keycloak
+    image: myself-keycloak
+    container_name: myself-keycloak
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      KC_DB_URL: jdbc:postgresql://myself-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      # Where phones and browsers reach Keycloak: the tokens' issuer is built from it.
+      KC_HOSTNAME: ${AUTH_URL:?}
+      # The api reads the keys inside the stack, at http://myself-keycloak:8080.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # Plain HTTP behind the proxy, which ends HTTPS and says so in X-Forwarded-*.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25"
+    mem_limit: 1g
+    ports:
+      - '127.0.0.1:${AUTH_PORT:-4011}:8080'
+    healthcheck:
+      # Ready once the realm answers: /health/ready says UP before the start-up is done. The image has
+      # no curl or wget, so bash's /dev/tcp asks.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/myself HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  api:
+    # Built from the repository's root, with nothing but Docker (apps/server/Dockerfile).
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    image: myself-server
+    container_name: myself-api
+    restart: unless-stopped
+    logging: *logging
+    user: '${APP_UID:-1000}:${APP_GID:-1000}'
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      folders:
+        condition: service_completed_successfully
+    environment:
+      PUBLIC_URL: ${API_URL:?}
+      OIDC_ISSUER: ${AUTH_URL:?}/realms/myself
+      OIDC_JWKS_URL: http://myself-keycloak:8080/realms/myself/protocol/openid-connect/certs
+      DB_URL: jdbc:postgresql://myself-db:5432/myself
+      DB_USER: myself
+      DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
+      S3_ENDPOINT: http://myself-minio:9000
+      S3_BUCKET: myself-media
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:?}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
+      # The files' copy beside the dumps (DATA_DIR/backups/media), kept as long as they are.
+      BACKUP_DIR: /backups
+      KEEP_DAYS: ${KEEP_DAYS:-14}
+      TZ: ${TZ:-Europe/Lisbon}
+    volumes:
+      - ${DATA_DIR:-./data}/backups:/backups
+    mem_limit: 512m
+    ports:
+      - '127.0.0.1:${API_PORT:-4010}:8080'
+
+  backup:
+    build: ../apps/server/db
+    image: myself-db
+    container_name: myself-backup
+    restart: unless-stopped
+    logging: *logging
+    user: '${APP_UID:-1000}:${APP_GID:-1000}'
+    depends_on:
+      db:
+        condition: service_healthy
+      folders:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/usr/local/bin/myself-backup.sh"]
+    environment:
+      PGHOST: myself-db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      TZ: ${TZ:-Europe/Lisbon}
+      KEEP_DAYS: ${KEEP_DAYS:-14}
+    volumes:
+      - ${DATA_DIR:-./data}/backups:/backups
+
+  # HTTPS in front, for a machine with no proxy of its own (COMPOSE_PROFILES=caddy): Caddy gets each
+  # address's certificate from Let's Encrypt, once its DNS record points here and ports 80 and 443
+  # are open to the internet.
+  caddy:
+    image: caddy:2.11.9-alpine
+    container_name: myself-caddy
+    profiles: [caddy]
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - website
+      - api
+      - keycloak
+    environment:
+      SITE_URL: ${SITE_URL:?}
+      API_URL: ${API_URL:?}
+      AUTH_URL: ${AUTH_URL:?}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/caddy/data:/data
+      - ${DATA_DIR:-./data}/caddy/config:/config
+    mem_limit: 128m
