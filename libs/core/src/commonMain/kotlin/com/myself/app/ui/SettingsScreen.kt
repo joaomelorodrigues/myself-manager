@@ -24,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -119,15 +120,20 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * One card of Settings, opened and closed by its title row. It stays open as it was left, back from
+ * another screen or the system's settings, unless [closesOnLeave]: then it is closed each time Settings opens.
+ */
 @Composable
 private fun SettingsCard(
     title: String,
     detail: String? = null,
     icon: DrawableResource? = null,
     startOpen: Boolean = false,
+    closesOnLeave: Boolean = false,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(startOpen) }
+    var open by if (closesOnLeave) remember { mutableStateOf(startOpen) } else rememberSaveable(title) { mutableStateOf(startOpen) }
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(
@@ -309,7 +315,7 @@ private fun ModuleOrderRow(module: AppModule, on: Boolean, lifted: Boolean, hand
 private fun ColourCard() {
     val context = LocalPlatformContext.current
     val picked = AppAccent.palette
-    SettingsCard("Colour", detail = picked.label, icon = Res.drawable.ic_palette) {
+    SettingsCard("Colour", detail = picked.label, icon = Res.drawable.ic_palette, closesOnLeave = true) {
         Text("Buttons, tabs, ticks and progress are in it. The watch follows.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
             AccentPalette.entries.forEach { palette ->
