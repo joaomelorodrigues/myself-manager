@@ -72,14 +72,13 @@ import com.myself.app.resources.ic_more
 import com.myself.app.ui.theme.AppMenu
 import com.myself.app.ui.theme.AppMenuDivider
 import com.myself.app.ui.theme.AppMenuItem
-import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Apricot
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.SurfaceHigh
@@ -260,7 +259,7 @@ private fun EditorBody(
                         Text(
                             if (ui.dirty && ui.stored) "Unsaved changes" else "Your workouts. Pick which one to do when it's time.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (ui.dirty && ui.stored) Apricot else Muted,
+                            color = if (ui.dirty && ui.stored) AccentSoft else Muted,
                         )
                     }
                     CloseButton(onClick = onLeave)
@@ -321,7 +320,7 @@ internal fun StepButton(symbol: String, description: String, enabled: Boolean = 
 
 @Composable
 internal fun chipColors() = FilterChipDefaults.filterChipColors(
-    selectedContainerColor = Blue,
+    selectedContainerColor = Accent,
     selectedLabelColor = Ink,
     containerColor = MaterialTheme.colorScheme.surfaceContainer,
     labelColor = Color.White,
@@ -456,7 +455,7 @@ private fun ItemRow(item: CustomItem, handle: Modifier, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.note.isNotBlank()) {
-                Text(item.note, style = MaterialTheme.typography.bodySmall, color = Apricot, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.note, style = MaterialTheme.typography.bodySmall, color = AccentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         // The handle: pressed, it lifts the exercise at once, without waiting for a hold.
@@ -583,7 +582,7 @@ private fun ItemSheet(item: CustomItem, dayLabel: String, onDismiss: () -> Unit,
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f),
                 )
-                Text(durationLabel(exerciseSeconds(preview)), style = MaterialTheme.typography.titleSmall, color = Orange, modifier = Modifier.testTag("item-preview"))
+                Text(durationLabel(exerciseSeconds(preview)), style = MaterialTheme.typography.titleSmall, color = Accent, modifier = Modifier.testTag("item-preview"))
             }
         }
     }

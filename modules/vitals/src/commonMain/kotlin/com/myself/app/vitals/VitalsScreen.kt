@@ -276,7 +276,7 @@ private fun DayPills(dates: List<LocalDate>, selected: LocalDate, onSelect: (Loc
             Surface(
                 onClick = { onSelect(date) },
                 shape = RoundedCornerShape(24.dp),
-                color = if (on) com.myself.app.ui.theme.Primary else MaterialTheme.colorScheme.surfaceContainer,
+                color = if (on) com.myself.app.ui.theme.Accent else MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier.size(width = 48.dp, height = 60.dp),
             ) {
                 Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

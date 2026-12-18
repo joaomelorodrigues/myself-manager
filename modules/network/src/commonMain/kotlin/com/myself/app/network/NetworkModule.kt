@@ -21,7 +21,7 @@ import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.HomeTick
-import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.AccentSoft
 import kotlinx.serialization.builtins.ListSerializer
 
 /** Network as a module: its card on Home, its page and its field in the backup. */
@@ -59,7 +59,7 @@ object NetworkModule : AppModule {
                 detail = summary,
                 onClick = toList,
                 modifier = Modifier.testTag("home-network"),
-                leading = { HomeIcon(icon, Apricot) },
+                leading = { HomeIcon(icon, AccentSoft) },
             )
             return
         }
@@ -105,7 +105,7 @@ fun NetworkHomeCard(due: List<FollowUp>, onNetwork: () -> Unit, onPerson: (Strin
         } ?: "No one left without news for over a month",
         onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
         modifier = Modifier.testTag("home-network"),
-        leading = { HomeIcon(Res.drawable.ic_network, Apricot) },
-        trailing = first?.let { person -> { HomeTick("Talked to ${person.name} today", Apricot) { onContacted(person.personId) } } },
+        leading = { HomeIcon(Res.drawable.ic_network, AccentSoft) },
+        trailing = first?.let { person -> { HomeTick("Talked to ${person.name} today", AccentSoft) { onContacted(person.personId) } } },
     )
 }

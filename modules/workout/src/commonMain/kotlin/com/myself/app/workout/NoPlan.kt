@@ -30,7 +30,7 @@ import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_fitness
 import com.myself.app.ui.theme.AccentCard
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.Accent
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -39,7 +39,7 @@ import org.jetbrains.compose.resources.painterResource
  */
 @Composable
 fun NoPlanCard(onCreate: () -> Unit, modifier: Modifier = Modifier) {
-    AccentCard(color = Orange, modifier = modifier.fillMaxWidth().testTag("no-plan")) {
+    AccentCard(color = Accent, modifier = modifier.fillMaxWidth().testTag("no-plan")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("No plan yet", style = MaterialTheme.typography.labelLarge, color = Ink.copy(alpha = 0.72f))
@@ -68,9 +68,9 @@ fun NoPlanCard(onCreate: () -> Unit, modifier: Modifier = Modifier) {
                 .semantics { contentDescription = "Create plan"; role = Role.Button },
         ) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = Orange, modifier = Modifier.size(18.dp))
+                Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Create plan", color = Orange, style = MaterialTheme.typography.titleMedium)
+                Text("Create plan", color = Accent, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

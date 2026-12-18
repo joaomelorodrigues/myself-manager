@@ -71,7 +71,7 @@ import kotlin.math.roundToInt
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    accent: Color = Primary,
+    accent: Color = Accent,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = CardShape
@@ -121,7 +121,7 @@ fun GlowButton(
         modifier
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(if (enabled) Orange else SurfaceHigh)
+            .background(if (enabled) Accent else SurfaceHigh)
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
@@ -198,7 +198,7 @@ fun DismissDialog(
 
 @Composable
 fun AccentChip(text: String, color: Color, modifier: Modifier = Modifier) {
-    val onAccent = if (color == Orange || color == Apricot || color == Lavender || color == FoodEnd) Ink else TextPrimary
+    val onAccent = if (color == Accent || color == AccentSoft || color == Lavender || color == FoodEnd) Ink else TextPrimary
     Text(
         text,
         modifier = modifier
@@ -460,7 +460,7 @@ fun Toast(
             .androidx_semantics_live(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (error) HeartStart else Orange))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (error) HeartStart else Accent))
         Text(
             message,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp),
@@ -481,7 +481,7 @@ fun SegmentedTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = Orange,
+    accent: Color = Accent,
     track: Color = SurfaceLow,
     selectedText: Color = Ink,
     text: Color = TextSecondary,
@@ -540,7 +540,7 @@ fun EmptyState(
     ) {
         if (icon != null) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(SurfaceHigh), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = null, tint = Apricot, modifier = Modifier.size(26.dp))
+                Icon(painterResource(icon), contentDescription = null, tint = AccentSoft, modifier = Modifier.size(26.dp))
             }
         }
         Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -591,7 +591,7 @@ fun ListRow(
     modifier: Modifier = Modifier,
     detail: String? = null,
     icon: DrawableResource? = null,
-    tint: Color = Orange,
+    tint: Color = Accent,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {

@@ -71,9 +71,11 @@ class WearProtocolTest {
 
     @Test
     fun modulesRoundTripAndSkipWhatTheWatchDoesNotKnow() {
-        val modules = WearModules(on = listOf("workout", "lists"))
+        val modules = WearModules(on = listOf("workout", "lists"), accent = "teal")
         assertEquals(modules, WearJson.decodeModules(WearJson.encodeModules(modules)))
         // Fields a newer phone adds are skipped.
         assertEquals(listOf("mind"), WearJson.decodeModules("""{"on":["mind"],"titles":{}}""").on)
+        // A phone from before the accent says none.
+        assertEquals("", WearJson.decodeModules("""{"on":["mind"]}""").accent)
     }
 }

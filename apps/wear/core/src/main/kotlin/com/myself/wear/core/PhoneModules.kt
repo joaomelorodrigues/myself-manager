@@ -14,6 +14,7 @@ import com.myself.app.wearlink.WearJson
 import com.myself.app.wearlink.WearModules
 import com.myself.app.wearlink.WearPaths
 import com.myself.app.wearlink.WearShellPaths
+import com.myself.wear.core.ui.WatchAccent
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,7 +70,7 @@ class PhoneModules(context: Context) {
     private fun decode(bytes: ByteArray): WearModules? = runCatching { WearJson.decodeModules(bytes.decodeToString()) }.getOrNull()
 }
 
-/** The skeleton's state: which modules are on on the phone (null until it says). */
+/** The skeleton's state: which modules are on on the phone (null until it says), and its accent. */
 class ShellViewModel(app: Application) : AndroidViewModel(app) {
     private val phone = PhoneModules(app)
     private val _on = MutableStateFlow<List<String>?>(null)
@@ -78,9 +79,19 @@ class ShellViewModel(app: Application) : AndroidViewModel(app) {
     val on: StateFlow<List<String>?> = _on.asStateFlow()
 
     init {
-        viewModelScope.launch { phone.changes().collect { _on.value = it.on } }
         viewModelScope.launch {
-            phone.cached()?.let { cached -> if (_on.value == null) _on.value = cached.on }
+            phone.changes().collect {
+                _on.value = it.on
+                WatchAccent.follow(app, it.accent)
+            }
+        }
+        viewModelScope.launch {
+            phone.cached()?.let { cached ->
+                if (_on.value == null) {
+                    _on.value = cached.on
+                    WatchAccent.follow(app, cached.accent)
+                }
+            }
             phone.request()
         }
     }

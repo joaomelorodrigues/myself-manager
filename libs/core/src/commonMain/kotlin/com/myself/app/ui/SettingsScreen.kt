@@ -36,8 +36,11 @@ import com.myself.app.platform.rememberDocumentOpener
 import com.myself.app.platform.rememberDocumentSaver
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_bell
+import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_palette
 import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_person
+import com.myself.app.settings.AccentChoice
 import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.settings.exportBackup
@@ -51,6 +54,17 @@ import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.SettingsButton
 import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.AccentPalette
+import com.myself.app.ui.theme.AppAccent
+import com.myself.app.ui.theme.Ink
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,6 +109,7 @@ fun SettingsScreen(
         }
         ProfileCard()
         ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
+        ColourCard()
         // Each module's reminders, server and server alerts are on its own settings page; here, what the system does.
         SettingsCard("Notifications", detail = "Allowed by the system", icon = Res.drawable.ic_bell) {
             NotificationSettings()
@@ -125,7 +140,7 @@ private fun SettingsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (icon != null) com.myself.app.ui.theme.IconPill(icon, com.myself.app.ui.theme.Orange)
+                if (icon != null) com.myself.app.ui.theme.IconPill(icon, com.myself.app.ui.theme.Accent)
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -283,6 +298,57 @@ private fun ModuleOrderRow(module: AppModule, on: Boolean, lifted: Boolean, hand
             }
         }
         if (!lifted) androidx.compose.material3.HorizontalDivider(color = com.myself.app.ui.theme.Hairline)
+    }
+}
+
+/**
+ * The accent: five that suit the app's dark ground. A tap recolours the app at once and keeps the
+ * pick on this phone; the watch follows.
+ */
+@Composable
+private fun ColourCard() {
+    val context = LocalPlatformContext.current
+    val picked = AppAccent.palette
+    SettingsCard("Colour", detail = picked.label, icon = Res.drawable.ic_palette) {
+        Text("Buttons, tabs, ticks and progress are in it. The watch follows.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+            AccentPalette.entries.forEach { palette ->
+                AccentSwatch(palette, selected = palette == picked) { AccentChoice.pick(context, palette) }
+            }
+        }
+    }
+}
+
+/** One accent to pick: its colour in a circle, ringed and ticked when it is the one in use, and its name. */
+@Composable
+private fun AccentSwatch(palette: AccentPalette, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .testTag("accent-${palette.id}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .border(2.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                .padding(5.dp)
+                .clip(CircleShape)
+                .background(palette.main),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(org.jetbrains.compose.resources.painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
+            }
+        }
+        Text(
+            palette.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

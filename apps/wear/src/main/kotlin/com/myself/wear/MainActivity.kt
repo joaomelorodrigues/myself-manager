@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.myself.wear.core.WatchModules
 import com.myself.wear.core.WatchShell
+import com.myself.wear.core.ui.WatchAccent
 import com.myself.wear.core.ui.WatchTheme
 import com.myself.wear.workout.WorkoutWatch
 
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WatchModules.install(this, MODULES)
+        WatchAccent.load(this)
         setContent {
             WatchTheme { WatchShell() }
         }

@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.Accent
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
@@ -31,7 +31,7 @@ internal fun MetaChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(icon), contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp))
+            Icon(painterResource(icon), contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White)
         }
     }

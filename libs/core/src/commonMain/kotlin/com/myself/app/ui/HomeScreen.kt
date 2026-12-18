@@ -36,7 +36,7 @@ import com.myself.app.resources.ic_check
 import com.myself.app.resources.ic_settings
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 
@@ -92,11 +92,11 @@ private fun YourDay(items: List<DayRow>) {
         onClick = { open = !open },
         leading = {
             val progress = if (items.isEmpty()) 0f else done.toFloat() / items.size
-            Box(Modifier.fillMaxSize().background(Orange.copy(alpha = 0.10f)))
+            Box(Modifier.fillMaxSize().background(Accent.copy(alpha = 0.10f)))
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(7.dp)) {
                 val stroke = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, style = stroke)
-                drawArc(Orange, -90f, 360f * progress, false, style = stroke)
+                drawArc(Accent, -90f, 360f * progress, false, style = stroke)
             }
             Text(if (pct == null) "—" else "$pct%", color = TextPrimary, style = MaterialTheme.typography.labelSmall)
         },
@@ -114,7 +114,7 @@ private fun YourDay(items: List<DayRow>) {
                     items.forEach { item ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(
-                                Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Orange else Color.White.copy(alpha = 0.08f)),
+                                Modifier.size(22.dp).clip(CircleShape).background(if (item.done) Accent else Color.White.copy(alpha = 0.08f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (item.done) Icon(painterResource(Res.drawable.ic_check), contentDescription = "Done", tint = Ink, modifier = Modifier.size(14.dp))

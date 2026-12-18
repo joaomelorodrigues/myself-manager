@@ -76,7 +76,7 @@ import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.PickChip
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.SurfaceHigh
@@ -399,7 +399,7 @@ private fun StepButton(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        color = if (primary && enabled) Orange else SurfaceHigh,
+        color = if (primary && enabled) Accent else SurfaceHigh,
         modifier = Modifier.size(48.dp).semantics { contentDescription = label },
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -423,7 +423,7 @@ private fun DoneButton(done: Boolean, onToggle: () -> Unit) {
     Surface(
         onClick = onToggle,
         shape = ChipShape,
-        color = if (done) Orange else Color.Transparent,
+        color = if (done) Accent else Color.Transparent,
         border = if (done) null else BorderStroke(1.dp, TextTertiary),
         modifier = Modifier.heightIn(min = 44.dp).testTag("item-done"),
     ) {
@@ -517,7 +517,7 @@ private fun PlainField(
         value = value,
         onValueChange = onValueChange,
         textStyle = style.copy(color = color),
-        cursorBrush = SolidColor(Orange),
+        cursorBrush = SolidColor(Accent),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.semantics { contentDescription = placeholder },
         decorationBox = { inner ->

@@ -95,7 +95,7 @@ fun RulerPicker(
     mediumEvery: Float = 1f,
     tickSpacing: Dp = 12.dp,
     height: Dp = 112.dp,
-    accent: Color = Orange,
+    accent: Color = Accent,
     labelText: (Float) -> String = { it.roundToInt().toString() },
 ) {
     val count = rulerCount(min, max, step)

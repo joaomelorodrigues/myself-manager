@@ -8,6 +8,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.test.core.app.ApplicationProvider
+import com.myself.app.settings.AccentChoice
+import com.myself.app.ui.theme.AccentPalette
 import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.HealthSyncTheme
 import org.junit.Rule
@@ -38,4 +41,16 @@ class BreathShots {
 
     @Test
     fun empty() = shot("mind-breathe-empty", 21f, 0.08f)
+
+    /** The scene is in the accent: violet here. */
+    @Test
+    fun violet() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        AccentChoice.pick(context, AccentPalette.VIOLET)
+        try {
+            shot("mind-breathe-violet", 13f, 0.92f)
+        } finally {
+            AccentChoice.pick(context, AccentPalette.ORANGE)
+        }
+    }
 }

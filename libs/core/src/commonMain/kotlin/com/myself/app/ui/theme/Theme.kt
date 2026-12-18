@@ -11,7 +11,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -20,28 +23,65 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.resources.Res
 import com.myself.app.resources.plus_jakarta_sans
+import com.myself.app.settings.AccentChoice
 import org.jetbrains.compose.resources.Font
 
 /*
- * Black and orange: a near-black ground with a touch of warmth, flat cards with a fine edge,
- * orange for what you act on and apricot, its lighter side, for what goes with it. The other
- * colours are for data (sleep, heart, food, body, tasks) and each module's own tint.
+ * A near-black ground with a touch of warmth, flat cards with a fine edge, the accent for what you
+ * act on and its lighter side for what goes with it. The accent is the person's pick
+ * ([AccentPalette], Settings → Colour), orange until they pick another. The other colours are
+ * for data (sleep, heart, food, body, tasks, a list's colour) and stay whatever the accent.
  */
 val Background = Color(0xFF0D0D0C)
 val SurfaceLow = Color(0xFF151514)
 val Surface = Color(0xFF1C1B1A)
 val SurfaceHigh = Color(0xFF262524)
 val SurfaceTop = Color(0xFF302F2D)
-val Orange = Color(0xFFFF7A1A)
-val Apricot = Color(0xFFFFB178)
 val Ink = Color(0xFF14110F)
-val Primary = Orange
 val TextPrimary = Color(0xFFF7F6F4)
 val TextSecondary = Color(0xFFBDBAB6)
 val TextTertiary = Color(0xFF8C8984)
 val Hairline = Color.White.copy(alpha = 0.07f)
+
+/**
+ * The accents to pick from: each one's [main] colour, a lighter [soft] one beside it and a [deep]
+ * one for glows. All are light enough for [Ink] on them and bright enough on [Background], and
+ * none is the red of an error. [id] is what is saved.
+ */
+enum class AccentPalette(val id: String, val label: String, val main: Color, val soft: Color, val deep: Color) {
+    ORANGE("orange", "Orange", Color(0xFFFF7A1A), Color(0xFFFFB178), Color(0xFFC2410C)),
+    LIME("lime", "Lime", Color(0xFFD7F25A), Color(0xFFEAF7AE), Color(0xFF5E7A0B)),
+    TEAL("teal", "Teal", Color(0xFF2DD4BF), Color(0xFF99EDE0), Color(0xFF0F766E)),
+    BLUE("blue", "Blue", Color(0xFF5B9BFF), Color(0xFFADCBFF), Color(0xFF1D4ED8)),
+    VIOLET("violet", "Violet", Color(0xFFA78BFA), Color(0xFFD4C7FF), Color(0xFF6D28D9)),
+    ;
+
+    companion object {
+        /** The palette saved as [id]; orange for none, or for one this version doesn't know. */
+        fun of(id: String?): AccentPalette = entries.firstOrNull { it.id == id } ?: ORANGE
+    }
+}
+
+/**
+ * The accent on screen. Compose reads it as state, so a new pick recolours the app at once.
+ * [com.myself.app.settings.AccentChoice] loads what was saved as the theme starts, and saves a pick.
+ */
+object AppAccent {
+    var palette: AccentPalette by mutableStateOf(AccentPalette.ORANGE)
+}
+
+/** What you act on: buttons, tabs, ticks, links, progress. */
+val Accent: Color get() = AppAccent.palette.main
+
+/** The accent's lighter side, for what goes with it. */
+val AccentSoft: Color get() = AppAccent.palette.soft
+
+/** Orange and apricot as data colours (steps, a list's colour, a game's): they stay with another accent. */
+val Orange = AccentPalette.ORANGE.main
+val Apricot = AccentPalette.ORANGE.soft
 
 /** A cool colour beside the warm ones, for data: sleep, a list's colour, a game's. */
 val Lavender = Color(0xFFB9A7F5)
@@ -58,7 +98,6 @@ val BodyStart = Color(0xFF7EE0C6)
 val BodyEnd = Color(0xFFB8F3E4)
 val TaskStart = Color(0xFF8CC8FF)
 
-val Blue = Primary
 val Muted = TextSecondary
 
 /** The red of an error's box, under [HeartStart]'s text. */
@@ -69,14 +108,14 @@ val CardShape = RoundedCornerShape(28.dp)
 val ChipShape = RoundedCornerShape(50)
 val ButtonShape = RoundedCornerShape(28.dp)
 
-private val Night = darkColorScheme(
-    primary = Orange,
+private fun night(accent: AccentPalette) = darkColorScheme(
+    primary = accent.main,
     onPrimary = Ink,
-    primaryContainer = Orange,
+    primaryContainer = accent.main,
     onPrimaryContainer = Ink,
-    secondary = Apricot,
+    secondary = accent.soft,
     onSecondary = Ink,
-    secondaryContainer = Orange,
+    secondaryContainer = accent.main,
     onSecondaryContainer = Ink,
     tertiary = BodyStart,
     onTertiary = Ink,
@@ -148,7 +187,12 @@ private val Corners = Shapes(
 
 @Composable
 fun HealthSyncTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Night, typography = appTypography(), shapes = Corners) {
+    // The saved accent, before anything reads it: the first frame is already in it.
+    val context = LocalPlatformContext.current
+    remember(context) { AccentChoice.load(context) }
+    val accent = AppAccent.palette
+    val colours = remember(accent) { night(accent) }
+    MaterialTheme(colorScheme = colours, typography = appTypography(), shapes = Corners) {
         Box(Modifier.fillMaxSize().background(Background)) {
             CompositionLocalProvider(LocalContentColor provides TextPrimary, content = content)
         }

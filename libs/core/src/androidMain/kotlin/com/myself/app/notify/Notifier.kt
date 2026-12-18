@@ -6,10 +6,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.myself.app.migration.LEGACY_CHANNEL_IDS
 import com.myself.app.migration.REMOVED_CHANNEL_IDS
 import com.myself.app.platform.PlatformContext
+import com.myself.app.settings.AccentChoice
 import com.myself.app.core.R
 
 actual object Notifier {
@@ -53,7 +55,7 @@ actual object Notifier {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)
-            .setColor(0xFFFF7A1A.toInt())
+            .setColor(AccentChoice.read(context).main.toArgb())
             .setAutoCancel(true)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)

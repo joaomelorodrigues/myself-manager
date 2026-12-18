@@ -21,6 +21,7 @@ import com.myself.wear.workout.ui.SessionScreen
 import com.myself.wear.workout.ui.SummaryScreen
 import com.myself.wear.core.MainScreen
 import com.myself.wear.core.WatchModule
+import com.myself.wear.core.ui.WatchAccent
 import com.myself.wear.core.ui.WatchTheme
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -136,6 +137,18 @@ class WatchShots {
 
     @Test
     fun set() = shot("set") { SessionScreen(workout, t0, SessionActions(), startOnList = false) }
+
+    /** A set with the phone's accent at teal: the watch follows it. */
+    @Test
+    fun setInTeal() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        WatchAccent.follow(app, "teal")
+        try {
+            shot("set_teal") { SessionScreen(workout, t0, SessionActions(), startOnList = false) }
+        } finally {
+            WatchAccent.follow(app, "orange")
+        }
+    }
 
     @Test
     fun rest() = shot("rest") { SessionScreen(workout.completeSet(t0), t0 + 36_000, SessionActions()) }

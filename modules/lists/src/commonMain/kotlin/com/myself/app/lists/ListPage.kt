@@ -85,7 +85,7 @@ import com.myself.app.ui.theme.groupShape
 import com.myself.app.ui.theme.ReorderableColumn
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.LingerEffects
 import com.myself.app.ui.theme.LoadingCard
 import com.myself.app.ui.theme.NameColorDialog
@@ -266,7 +266,7 @@ internal fun AddField(
             )
         },
         trailingIcon = when {
-            loading -> ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Orange) })
+            loading -> ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Accent) })
             text.isNotEmpty() -> ({
                 IconButton(onClick = {
                     text = ""
@@ -360,7 +360,7 @@ private fun Poster(item: Item, kind: ListKind, tint: Color, showState: Boolean, 
             if (badge != null) {
                 Text(
                     badge.first,
-                    color = if (badge.second == Orange) Ink else TextPrimary,
+                    color = if (badge.second == Accent) Ink else TextPrimary,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     modifier = Modifier
@@ -401,7 +401,7 @@ private fun stateBadge(item: Item, kind: ListKind, showState: Boolean): Pair<Str
                 progress != null -> "${itemState.label} · $progress"
                 else -> itemState.label
             }
-            text to Orange
+            text to Accent
         }
         STATE_DROPPED -> if (showState) itemState.label to HeartStart.copy(alpha = 0.85f) else null
         STATE_WANTED -> if (showState) itemState.label to Color.Black.copy(alpha = 0.6f) else null
@@ -533,7 +533,7 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
                     val where = kept.list.listKind?.itemState(kept.item.status)?.label ?: if (kept.item.done) "done" else null
                     Text(
                         listOfNotNull("Already in ${kept.list.name}", where).joinToString(" · "),
-                        color = Orange,
+                        color = Accent,
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -545,13 +545,13 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
                 }
             }
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(if (kept != null) Orange.copy(alpha = 0.16f) else Orange),
+                Modifier.size(36.dp).clip(CircleShape).background(if (kept != null) Accent.copy(alpha = 0.16f) else Accent),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painterResource(if (kept != null) Res.drawable.ic_check else Res.drawable.ic_add),
                     contentDescription = if (kept != null) "Open" else "Add",
-                    tint = if (kept != null) Orange else Ink,
+                    tint = if (kept != null) Accent else Ink,
                     modifier = Modifier.size(20.dp),
                 )
             }

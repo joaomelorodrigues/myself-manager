@@ -62,11 +62,10 @@ import com.myself.app.resources.ic_pause
 import com.myself.app.resources.ic_play
 import com.myself.app.resources.ic_skip
 import com.myself.app.ui.theme.AppCard
-import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Apricot
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.workout.resources.Res as WorkoutRes
@@ -260,7 +259,7 @@ private fun UserList(
             )
             // An icon like the others beside it, so the title keeps one line on a narrow phone.
             androidx.compose.material3.IconButton(onClick = onEditPlan, modifier = Modifier.size(48.dp).testTag("workout-edit")) {
-                Icon(painterResource(Res.drawable.ic_edit), contentDescription = "Edit plan", tint = Apricot)
+                Icon(painterResource(Res.drawable.ic_edit), contentDescription = "Edit plan", tint = AccentSoft)
             }
             WorkoutExits(onProgress, onSettings, onClose)
         }
@@ -268,7 +267,7 @@ private fun UserList(
         if (program.days.size > 1) {
             WorkoutChips(program.days, selected = state.day, onPick = onPickWorkout)
         }
-        com.myself.app.ui.theme.AccentCard(color = Orange, modifier = Modifier.fillMaxWidth()) {
+        com.myself.app.ui.theme.AccentCard(color = Accent, modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
@@ -307,9 +306,9 @@ private fun UserList(
                     .semantics { contentDescription = if (resume) "Resume workout" else "Start workout" },
             ) {
                 Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Orange, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(label, color = Orange, style = MaterialTheme.typography.titleMedium)
+                    Text(label, color = Accent, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -332,7 +331,7 @@ private fun UserList(
             }
         }
         if (state.readiness.suggestWalk) {
-            com.myself.app.ui.theme.AccentCard(color = Apricot, modifier = Modifier.fillMaxWidth()) {
+            com.myself.app.ui.theme.AccentCard(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
                 Text("Two signs of tiredness", style = MaterialTheme.typography.titleSmall)
                 Text("A walk does more for you today. If you train, choose Light effort.", style = MaterialTheme.typography.bodySmall)
             }
@@ -470,7 +469,7 @@ private fun SessionPage(
                 LinearProgressIndicator(
                     progress = { finishedExercises / exercises.size.toFloat() },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = Orange,
+                    color = Accent,
                     trackColor = com.myself.app.ui.theme.SurfaceHigh,
                     drawStopIndicator = {},
                 )
@@ -506,12 +505,12 @@ private fun SessionPage(
                         overflow = TextOverflow.Ellipsis,
                     )
                     val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "done" else null).joinToString(" · ")
-                    if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Orange else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Accent else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Without loads to read, the target is the dose itself. A plan of yours shows the dose you wrote.
                     if ((program.home || program.custom) && dose != null) {
                         Text(
                             dose.doseLine(),
-                            color = Apricot,
+                            color = AccentSoft,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -625,7 +624,7 @@ internal fun RestBar(left: Int, paused: Boolean, onPause: () -> Unit, onAdd: () 
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Apricot)
+            .background(AccentSoft)
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
             .semantics(mergeDescendants = false) { contentDescription = "Rest ${formatClock(left)}" + if (paused) ", paused" else "" },
         verticalAlignment = Alignment.CenterVertically,
@@ -673,7 +672,7 @@ internal fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(Orange)
+            .background(Accent)
             .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)
             .testTag("work-bar")
             .semantics(mergeDescendants = false) { contentDescription = "$label, ${formatClock(work.sideLeft)} left" },
@@ -718,7 +717,7 @@ private fun TimedSetRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (done) Orange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
+            .background(if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag("timed-set-$index"),
         verticalAlignment = Alignment.CenterVertically,
@@ -726,7 +725,7 @@ private fun TimedSetRow(
         Text(
             "${index + 1}",
             modifier = Modifier.width(24.dp),
-            color = if (done) Blue else MaterialTheme.colorScheme.onBackground,
+            color = if (done) Accent else MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
         )
@@ -739,9 +738,9 @@ private fun TimedSetRow(
             enabled = !done && !running,
             shape = RoundedCornerShape(50),
             color = when {
-                running -> Orange.copy(alpha = 0.24f)
+                running -> Accent.copy(alpha = 0.24f)
                 done -> Color.Transparent
-                else -> Apricot
+                else -> AccentSoft
             },
             modifier = Modifier
                 .heightIn(min = 48.dp)
@@ -753,7 +752,7 @@ private fun TimedSetRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (!done) {
-                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = if (running) Orange else Ink, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = if (running) Accent else Ink, modifier = Modifier.size(16.dp))
                 }
                 Text(
                     when {
@@ -761,7 +760,7 @@ private fun TimedSetRow(
                         done -> "Done"
                         else -> "Start"
                     },
-                    color = if (running || done) Orange else Ink,
+                    color = if (running || done) Accent else Ink,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -797,14 +796,14 @@ private fun SetRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (done) Orange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
+            .background(if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             "${index + 1}",
             modifier = Modifier.width(24.dp),
-            color = if (done) Blue else MaterialTheme.colorScheme.onBackground,
+            color = if (done) Accent else MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
         )
@@ -817,13 +816,13 @@ private fun SetRow(
 /** The round tick at the end of a set row. */
 @Composable
 private fun SetCheck(index: Int, done: Boolean, onToggle: () -> Unit) {
-    val mark = if (done) Blue else Color.Transparent
+    val mark = if (done) Accent else Color.Transparent
     Box(
         Modifier
             .size(48.dp)
             .clip(CircleShape)
             .background(mark)
-            .border(2.dp, if (done) Blue else Muted, CircleShape)
+            .border(2.dp, if (done) Accent else Muted, CircleShape)
             .clickable(onClick = onToggle)
             .semantics {
                 contentDescription = if (done) "Set ${index + 1} done" else "Tick set ${index + 1}"
@@ -878,9 +877,9 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
             Text("Summary", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             com.myself.app.ui.theme.CloseButton(onClick = onBack)
         }
-        com.myself.app.ui.theme.AccentCard(color = Orange, modifier = Modifier.fillMaxWidth()) {
+        com.myself.app.ui.theme.AccentCard(color = Accent, modifier = Modifier.fillMaxWidth()) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(Ink), contentAlignment = Alignment.Center) {
-                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Orange, modifier = Modifier.size(24.dp))
+                Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
             }
             Text("Workout done", style = MaterialTheme.typography.headlineSmall, color = Ink)
             Text(
@@ -908,7 +907,7 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
             } else {
                 records.forEach { pr ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(Apricot))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(AccentSoft))
                         Text(pr, style = MaterialTheme.typography.bodyMedium)
                     }
                 }

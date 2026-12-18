@@ -118,6 +118,7 @@ import com.myself.app.ui.theme.HeartEnd
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Lavender
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.SurfaceLow
@@ -676,7 +677,7 @@ internal fun Modifier.wiggle(trigger: Int): Modifier {
 
 /** A bar that drains over [millis]; it stops while Mind is paused and turns red near the end. */
 @Composable
-internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifier = Modifier, accent: Color = Orange) {
+internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifier = Modifier, accent: Color = Accent) {
     val left = remember { Animatable(1f) }
     val shownKey = remember { arrayOfNulls<Any>(1) }
     LaunchedEffect(key, running) {
@@ -893,9 +894,9 @@ private fun RecordBadge(label: String, modifier: Modifier = Modifier) {
                 this.alpha = alpha.value
                 rotationZ = 6f
             }
-            .shadow(12.dp, shape, ambientColor = Orange, spotColor = Orange)
+            .shadow(12.dp, shape, ambientColor = Accent, spotColor = Accent)
             .clip(shape)
-            .background(Orange)
+            .background(Accent)
             .border(2.dp, Ink.copy(alpha = 0.2f), shape)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
@@ -921,7 +922,7 @@ private fun RecapRow(number: Int, recap: Recap, accent: Color) {
             is Recap.Angle -> {
                 Canvas(Modifier.size(44.dp)) {
                     drawCircle(SurfaceHigh)
-                    drawTilt(recap.target, Orange, 3.dp.toPx(), size.minDimension * 0.42f)
+                    drawTilt(recap.target, Accent, 3.dp.toPx(), size.minDimension * 0.42f)
                     drawTilt(recap.guess, HeartStart, 3.dp.toPx(), size.minDimension * 0.42f)
                 }
                 Column(Modifier.weight(1f)) {

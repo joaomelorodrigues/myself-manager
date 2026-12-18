@@ -6,6 +6,7 @@ import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import com.myself.app.platform.PlatformContext
+import com.myself.app.settings.AccentChoice
 import com.myself.app.wearlink.WearJson
 import com.myself.app.wearlink.WearModules
 import com.myself.app.wearlink.WearShellPaths
@@ -18,20 +19,20 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * One data item at [WearShellPaths.MODULES]: the Data Layer keeps it while the watch is away and
- * hands it over when they meet. The same list again changes nothing on the watch. A phone without
+ * hands it over when they meet. The same list and accent again change nothing on the watch. A phone without
  * the Wearable API (no Google Play services) throws, and that is ignored.
  */
 actual object WatchModulesLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    actual fun publish(context: PlatformContext, on: List<String>) {
+    actual fun publish(context: PlatformContext, on: List<String>, accent: String) {
         val app = context.applicationContext
-        scope.launch { runCatching { put(app, on) } }
+        scope.launch { runCatching { put(app, on, accent) } }
     }
 
-    internal suspend fun put(context: Context, on: List<String>) {
+    internal suspend fun put(context: Context, on: List<String>, accent: String) {
         val request = PutDataRequest.create(WearShellPaths.MODULES)
-            .setData(WearJson.encodeModules(WearModules(on)).encodeToByteArray())
+            .setData(WearJson.encodeModules(WearModules(on, accent)).encodeToByteArray())
             .setUrgent()
         Wearable.getDataClient(context).putDataItem(request).await()
     }
@@ -44,6 +45,7 @@ actual object WatchModulesLink {
 class WatchModulesService : WearableListenerService() {
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != WearShellPaths.MODULES_REQUEST) return
-        runBlocking { runCatching { WatchModulesLink.put(applicationContext, applicationContext.modulesOn().map { it.id }) } }
+        val accent = AccentChoice.read(applicationContext).id
+        runBlocking { runCatching { WatchModulesLink.put(applicationContext, applicationContext.modulesOn().map { it.id }, accent) } }
     }
 }

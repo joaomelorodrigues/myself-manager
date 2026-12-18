@@ -234,7 +234,7 @@ fun WheelText(text: String, focus: () -> Float, style: TextStyle, suffix: String
             Text(
                 " $suffix",
                 style = MaterialTheme.typography.titleMedium,
-                color = Orange,
+                color = Accent,
                 maxLines = 1,
                 modifier = Modifier
                     .alignByBaseline()
@@ -251,8 +251,8 @@ fun WheelIndicator(itemHeight: Dp, modifier: Modifier = Modifier) {
         val half = itemHeight.toPx() / 2f
         val brush = Brush.horizontalGradient(
             0f to Color.Transparent,
-            0.18f to Orange.copy(alpha = 0.85f),
-            0.82f to Orange.copy(alpha = 0.85f),
+            0.18f to Accent.copy(alpha = 0.85f),
+            0.82f to Accent.copy(alpha = 0.85f),
             1f to Color.Transparent,
         )
         val stroke = 1.5.dp.toPx()

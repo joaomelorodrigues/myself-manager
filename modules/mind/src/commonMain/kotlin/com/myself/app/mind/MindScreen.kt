@@ -59,7 +59,7 @@ import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.AccentSoft
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -363,7 +363,7 @@ fun MindHub(
             CloseButton(onClick = onClose)
         }
         var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
-        com.myself.app.ui.theme.AccentCard(color = Apricot, modifier = Modifier.fillMaxWidth()) {
+        com.myself.app.ui.theme.AccentCard(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
             androidx.compose.material3.Icon(
                 painterResource(Res.drawable.ic_mind),
                 contentDescription = null,
@@ -378,7 +378,7 @@ fun MindHub(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("Start", color = Apricot, style = MaterialTheme.typography.titleMedium)
+                    Text("Start", color = AccentSoft, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -465,9 +465,9 @@ internal fun MindListCard(
 @Composable
 private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () -> Unit, onInfo: () -> Unit) {
     MindListCard(
-        accent = Apricot,
+        accent = AccentSoft,
         onClick = onPlay,
-        icon = { androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = Apricot, modifier = Modifier.size(30.dp)) },
+        icon = { androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = AccentSoft, modifier = Modifier.size(30.dp)) },
         action = {
             androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
                 androidx.compose.material3.Icon(painterResource(MindRes.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
@@ -478,7 +478,7 @@ private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () 
         // How strong the evidence is lives behind the "i".
         Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         if (last != null) {
-            Text("Last: ${englishMindDetail(last.detail)}", color = Apricot, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Last: ${englishMindDetail(last.detail)}", color = AccentSoft, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -494,7 +494,7 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
             Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
-        Text(evidenceLabel(exercise.evidence), color = Apricot, style = MaterialTheme.typography.titleMedium)
+        Text(evidenceLabel(exercise.evidence), color = AccentSoft, style = MaterialTheme.typography.titleMedium)
         Text(exercise.trains, color = TextPrimary)
         Text(exercise.honest, color = TextSecondary)
         if (mine.isEmpty()) {
@@ -505,8 +505,8 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
             GradientBars(
                 values = chartScores(scores),
                 labels = mine.map { "" },
-                start = com.myself.app.ui.theme.Orange,
-                end = Apricot,
+                start = com.myself.app.ui.theme.Accent,
+                end = AccentSoft,
                 modifier = Modifier.fillMaxWidth(),
                 valueText = { chartScoreLabel(it, scores) },
             )

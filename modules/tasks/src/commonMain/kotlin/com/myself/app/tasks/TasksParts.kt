@@ -62,7 +62,7 @@ import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TaskStart
 import com.myself.app.ui.theme.TextPrimary
@@ -370,6 +370,6 @@ internal fun DeleteTaskDialog(task: Task, onDismiss: () -> Unit, onConfirm: () -
 @Composable
 internal fun ShowDoneButton(showDone: Boolean, count: Int, on: TasksActions) {
     TextButton(onClick = { on.showDone(!showDone) }, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)) {
-        Text(if (showDone) "Hide completed" else "Show completed ($count)", color = Apricot)
+        Text(if (showDone) "Hide completed" else "Show completed ($count)", color = AccentSoft)
     }
 }

@@ -6,7 +6,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 
 ## Modules
 
-**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, notifications and the backup.
+**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, the colour (five accents; the watch follows), notifications and the backup.
 
 | Module | What it does | On the [Myself Server](#myself-server) |
 | --- | --- | --- |

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -15,11 +16,14 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.mind.MindHomeCard
 import com.myself.app.network.NetworkHomeCard
 import com.myself.app.meals.MealsHomeCard
+import com.myself.app.ui.theme.AccentPalette
+import com.myself.app.ui.theme.AppAccent
 import com.myself.app.ui.theme.HealthSyncTheme
 import com.myself.app.vitals.TodayVitals
 import com.myself.app.vitals.VitalsHomeCard
 import java.io.File
 import kotlinx.datetime.LocalDate
+import org.junit.After
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +39,12 @@ import org.robolectric.annotation.GraphicsMode
 class UiShots {
     @get:Rule
     val rule = createComposeRule()
+
+    /** The accent is the whole app's: a test that picks one puts orange back. */
+    @After
+    fun orangeAgain() {
+        AppAccent.palette = AccentPalette.ORANGE
+    }
 
     @Test
     fun home() = shot("home") {
@@ -87,6 +97,38 @@ class UiShots {
     @Test
     fun settings() = shot("settings") {
         SettingsScreen()
+    }
+
+    /** Settings → Colour, teal picked: the card, the switches and the icons follow at once. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = com.myself.app.TestApp::class)
+    fun settingsColour() {
+        rule.setContent { HealthSyncTheme { SettingsScreen() } }
+        rule.onNodeWithContentDescription("Colour, closed").performClick()
+        rule.onNodeWithTag("accent-teal").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "settings-colour.png"))
+    }
+
+    /** Today in blue, to see the cards with another accent. */
+    @Test
+    fun homeBlue() {
+        rule.setContent {
+            HealthSyncTheme {
+                HomeScreen(
+                    greeting = "Good morning",
+                    dateLabel = "Monday, 9 November",
+                    onSettings = {},
+                    dayRows = listOf(DayRow("Workout", true), DayRow("Lunch", false)),
+                ) {
+                    MindHomeCard {}
+                    VitalsHomeCard(TodayVitals(sleep = "7h12", steps = "8,420", protein = "142 g")) {}
+                }
+            }
+        }
+        rule.runOnIdle { AppAccent.palette = AccentPalette.BLUE }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "home-blue.png"))
     }
 
     @Test

@@ -37,13 +37,12 @@ import com.myself.app.resources.ic_layers
 import com.myself.app.resources.ic_play
 import com.myself.app.ui.monthTitle
 import com.myself.app.ui.theme.AppCard
-import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Muted
-import com.myself.app.ui.theme.Primary
-import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.AccentSoft
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.painterResource
@@ -151,7 +150,7 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
                 Icon(
                     painterResource(Res.drawable.ic_fitness),
                     contentDescription = null,
-                    tint = Blue,
+                    tint = Accent,
                     modifier = Modifier.size(40.dp),
                 )
             }
@@ -183,12 +182,12 @@ private fun EmptyProgress(hasPlan: Boolean, onStart: () -> Unit) {
 @Composable
 private fun Metric(value: String, label: String, modifier: Modifier, highlight: Boolean = false) {
     if (highlight) {
-        com.myself.app.ui.theme.AccentCard(color = Primary, modifier = modifier) {
+        com.myself.app.ui.theme.AccentCard(color = Accent, modifier = modifier) {
             Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1)
             Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
     } else {
-        AppCard(modifier = modifier, accent = Primary) {
+        AppCard(modifier = modifier, accent = Accent) {
             Text(value, style = MaterialTheme.typography.headlineSmall, maxLines = 1, color = MaterialTheme.colorScheme.onBackground)
             Text(label, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1)
         }
@@ -217,10 +216,10 @@ private fun BestLifts(history: List<WorkoutSession>) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("${formatKg(kg)} kg", style = MaterialTheme.typography.labelLarge, color = Apricot)
+                    Text("${formatKg(kg)} kg", style = MaterialTheme.typography.labelLarge, color = AccentSoft)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth((kg / top).toFloat()).height(6.dp).background(Apricot, RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth((kg / top).toFloat()).height(6.dp).background(AccentSoft, RoundedCornerShape(3.dp)))
                 }
             }
         }
@@ -234,13 +233,13 @@ private fun VolumeChart(
     description: String = "Chart of weekly volume",
     unit: (Float) -> String = { "${formatKg(it.toDouble())} kg" },
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth(), accent = Primary) {
+    AppCard(modifier = Modifier.fillMaxWidth(), accent = Accent) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         GradientBars(
             values = points.map { it.second.toFloat() },
             labels = points.map { "W${it.first}" },
-            start = Primary,
-            end = Apricot,
+            start = Accent,
+            end = AccentSoft,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = description },
@@ -261,10 +260,10 @@ private fun BestReps(history: List<WorkoutSession>) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(if (reps == 1) "1 rep" else "$reps reps", style = MaterialTheme.typography.labelLarge, color = Apricot)
+                    Text(if (reps == 1) "1 rep" else "$reps reps", style = MaterialTheme.typography.labelLarge, color = AccentSoft)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(Apricot, RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(AccentSoft, RoundedCornerShape(3.dp)))
                 }
             }
         }
@@ -307,7 +306,7 @@ private fun MonthCard(trained: Set<LocalDate>, today: LocalDate) {
                                 Box(
                                     Modifier
                                         .size(34.dp)
-                                        .background(if (done) Primary else Color.Transparent, CircleShape)
+                                        .background(if (done) Accent else Color.Transparent, CircleShape)
                                         .semantics { contentDescription = "$dayNum ${if (done) "done" else "no workout"}" },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -323,7 +322,7 @@ private fun MonthCard(trained: Set<LocalDate>, today: LocalDate) {
                 }
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(10.dp).background(Primary, CircleShape))
+                Box(Modifier.size(10.dp).background(Accent, CircleShape))
                 Text("done", style = MaterialTheme.typography.labelMedium, color = Muted)
             }
         }

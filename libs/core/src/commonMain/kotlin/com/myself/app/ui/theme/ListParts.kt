@@ -106,7 +106,7 @@ fun CheckCircle(
     modifier: Modifier = Modifier,
     size: Dp = 26.dp,
 ) {
-    val fill by animateColorAsState(if (done) Orange else Color.Transparent, tween(160), label = "tick")
+    val fill by animateColorAsState(if (done) Accent else Color.Transparent, tween(160), label = "tick")
     Box(
         modifier
             .size(48.dp)
@@ -202,7 +202,7 @@ fun AddFab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
-        color = Orange,
+        color = Accent,
         shadowElevation = 8.dp,
         modifier = modifier.height(56.dp),
     ) {
@@ -230,8 +230,8 @@ fun PickChip(
     Surface(
         onClick = onClick,
         shape = ChipShape,
-        color = if (active) Orange.copy(alpha = 0.16f) else Color.Transparent,
-        border = BorderStroke(1.dp, if (active) Orange.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
+        color = if (active) Accent.copy(alpha = 0.16f) else Color.Transparent,
+        border = BorderStroke(1.dp, if (active) Accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
         modifier = modifier.heightIn(min = 44.dp),
     ) {
         Row(
@@ -241,9 +241,9 @@ fun PickChip(
         ) {
             if (dot != null) Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
             if (icon != null) {
-                Icon(painterResource(icon), contentDescription = null, tint = if (active) Orange else TextSecondary, modifier = Modifier.size(18.dp))
+                Icon(painterResource(icon), contentDescription = null, tint = if (active) Accent else TextSecondary, modifier = Modifier.size(18.dp))
             }
-            Text(text, color = if (active) Orange else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(text, color = if (active) Accent else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

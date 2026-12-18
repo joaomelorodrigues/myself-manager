@@ -15,8 +15,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import com.myself.app.ui.theme.Apricot
-import com.myself.app.ui.theme.Orange
+import androidx.compose.ui.graphics.lerp
+import com.myself.app.ui.theme.Accent
+import com.myself.app.ui.theme.AccentPalette
+import com.myself.app.ui.theme.AccentSoft
+import com.myself.app.ui.theme.AppAccent
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -118,18 +121,36 @@ fun BreathScene(seconds: Float, level: Float, phaseProgress: Float?, inhale: Boo
     }
 }
 
-private val DeepTop = Color(0xFF1A0E08)
-private val DeepBottom = Color(0xFF0A0605)
-private val Ember = Color(0xFFC2410C)
-private val Amber = Color(0xFFE8A13A)
-private val Plum = Color(0xFFB8406A)
+/**
+ * The scene in the accent's shades: a night of its deep colour, its glow behind the orb and the
+ * orb in its soft one. Made once per accent, so a frame makes no new colours.
+ */
+private class SceneColours(palette: AccentPalette) {
+    val top = lerp(Color.Black, palette.deep, 0.16f)
+    val bottom = lerp(Color.Black, palette.deep, 0.06f)
+    val glow = palette.deep
+    val nebulaA = palette.main
+    val nebulaB = palette.soft
+    val soft = palette.soft
+    val particle = palette.main
+    val orbLight = lerp(Color.White, palette.soft, 0.35f)
+    val orbShade = lerp(Color.Black, palette.deep, 0.75f)
+    val orbEdge = lerp(Color.Black, palette.deep, 0.22f)
+
+    /** A particle's glow, fading out, at unit size: scaled into place. */
+    val particleGlow = Brush.radialGradient(listOf(palette.main, Color.Transparent), center = Offset.Zero, radius = 1f)
+}
+
+private val scenes = AccentPalette.entries.associateWith { SceneColours(it) }
+private val scene: SceneColours get() = scenes.getValue(AppAccent.palette)
 
 private fun DrawScope.drawAtmosphere(center: Offset, unit: Float, seconds: Float, level: Float) {
-    drawRect(Brush.verticalGradient(listOf(DeepTop, DeepBottom)))
+    val colours = scene
+    drawRect(Brush.verticalGradient(listOf(colours.top, colours.bottom)))
     // Deep glow behind the orb, brighter on a full breath.
     drawCircle(
         Brush.radialGradient(
-            listOf(Ember.copy(alpha = 0.30f + 0.20f * level), Ember.copy(alpha = 0.06f), Color.Transparent),
+            listOf(colours.glow.copy(alpha = 0.30f + 0.20f * level), colours.glow.copy(alpha = 0.06f), Color.Transparent),
             center = center,
             radius = unit * 0.8f,
         ),
@@ -145,8 +166,8 @@ private fun DrawScope.drawAtmosphere(center: Offset, unit: Float, seconds: Float
         center.x + sin(seconds * 0.045f + 1.7f) * unit * 0.38f,
         center.y + cos(seconds * 0.06f + 0.4f) * unit * 0.32f,
     )
-    drawCircle(Brush.radialGradient(listOf(Amber.copy(alpha = 0.16f), Color.Transparent), center = a, radius = unit * 0.48f), radius = unit * 0.48f, center = a)
-    drawCircle(Brush.radialGradient(listOf(Plum.copy(alpha = 0.16f), Color.Transparent), center = b, radius = unit * 0.52f), radius = unit * 0.52f, center = b)
+    drawCircle(Brush.radialGradient(listOf(colours.nebulaA.copy(alpha = 0.14f), Color.Transparent), center = a, radius = unit * 0.48f), radius = unit * 0.48f, center = a)
+    drawCircle(Brush.radialGradient(listOf(colours.nebulaB.copy(alpha = 0.10f), Color.Transparent), center = b, radius = unit * 0.52f), radius = unit * 0.52f, center = b)
     // Vignette.
     drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), center = center, radius = unit * 0.95f))
 }
@@ -157,16 +178,16 @@ private fun DrawScope.drawHalos(center: Offset, orb: Float, seconds: Float, leve
         val wave = ((seconds * 0.18f + k / 3f) % 1f)
         val radius = orb * (1.15f + wave * 1.6f)
         val alpha = (1f - wave) * (1f - wave) * (0.07f + 0.08f * level)
-        drawCircle(Apricot.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = orb * 0.02f))
+        drawCircle(scene.soft.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = orb * 0.02f))
     }
 }
 
-/** A particle's glow, white or orange fading out, at unit size: scaled into place, so a frame makes no new gradients. */
+/** A white particle's glow, fading out, at unit size: scaled into place, so a frame makes no new gradients. */
 private val GlowWhite = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = Offset.Zero, radius = 1f)
-private val GlowOrange = Brush.radialGradient(listOf(Orange, Color.Transparent), center = Offset.Zero, radius = 1f)
 
 private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, seconds: Float, level: Float, front: Boolean) {
     val focal = unit * 1.6f
+    val colours = scene
     for (p in particles) {
         // Breathing in gathers the cloud towards the orb; breathing out lets it drift away.
         val distance = orb * (p.distance + 0.9f - 0.75f * level) + unit * 0.02f
@@ -188,16 +209,17 @@ private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, sec
             translate(screen.x, screen.y)
             scale(glow, glow, pivot = Offset.Zero)
         }) {
-            drawCircle(if (p.warm) GlowOrange else GlowWhite, radius = 1f, center = Offset.Zero, alpha = alpha * 0.55f)
+            drawCircle(if (p.warm) colours.particleGlow else GlowWhite, radius = 1f, center = Offset.Zero, alpha = alpha * 0.55f)
         }
-        drawCircle((if (p.warm) Orange else Color.White).copy(alpha = alpha), radius = radius, center = screen)
+        drawCircle((if (p.warm) colours.particle else Color.White).copy(alpha = alpha), radius = radius, center = screen)
     }
 }
 
 private fun DrawScope.drawOrb(center: Offset, orb: Float, seconds: Float, level: Float) {
+    val colours = scene
     // Outer glow.
     drawCircle(
-        Brush.radialGradient(listOf(Apricot.copy(alpha = 0.40f + 0.25f * level), Ember.copy(alpha = 0.12f), Color.Transparent), center = center, radius = orb * 2.2f),
+        Brush.radialGradient(listOf(colours.soft.copy(alpha = 0.40f + 0.25f * level), colours.glow.copy(alpha = 0.12f), Color.Transparent), center = center, radius = orb * 2.2f),
         radius = orb * 2.2f,
         center = center,
     )
@@ -206,10 +228,10 @@ private fun DrawScope.drawOrb(center: Offset, orb: Float, seconds: Float, level:
     drawCircle(
         Brush.radialGradient(
             0f to Color.White.copy(alpha = 0.95f),
-            0.18f to Color(0xFFFFE8D6),
-            0.55f to Apricot,
-            0.85f to Color(0xFF9A3A0C),
-            1f to Color(0xFF2A1206),
+            0.18f to colours.orbLight,
+            0.55f to colours.soft,
+            0.85f to colours.orbShade,
+            1f to colours.orbEdge,
             center = light,
             radius = orb * 1.55f,
         ),
@@ -238,7 +260,7 @@ private fun DrawScope.drawPhaseRing(center: Offset, orb: Float, progress: Float,
     val stroke = max(3f, orb * 0.045f)
     drawCircle(Color.White.copy(alpha = 0.08f), radius = radius, center = center, style = Stroke(width = stroke))
     drawArc(
-        color = if (inhale) Orange else Apricot,
+        color = if (inhale) Accent else AccentSoft,
         startAngle = -90f,
         sweepAngle = 360f * progress.coerceIn(0f, 1f),
         useCenter = false,

@@ -62,8 +62,8 @@ import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Apricot
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.AccentSoft
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextTertiary
 import org.jetbrains.compose.resources.painterResource
@@ -123,12 +123,12 @@ fun ExercisePicker(
         }
         if (picker.filter.active) {
             TextButton(onClick = model::clearFilters, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) {
-                Text("Clear search and filters", color = Apricot)
+                Text("Clear search and filters", color = AccentSoft)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                catalog == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Orange)
+                catalog == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Accent)
                 results.isEmpty() -> Column(
                     Modifier.align(Alignment.Center).padding(32.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -203,7 +203,7 @@ private fun PickerRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) Orange.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (selected) Accent.copy(alpha = 0.10f) else Color.Transparent)
             .clickable(onClickLabel = "View exercise", onClick = onOpen)
             .padding(6.dp)
             .testTag("catalog-${exercise.id}"),
@@ -213,7 +213,7 @@ private fun PickerRow(
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(exercise.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(exercise.subtitle(), style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (already) Text("Already in $dayLabel", style = MaterialTheme.typography.labelSmall, color = Apricot)
+            if (already) Text("Already in $dayLabel", style = MaterialTheme.typography.labelSmall, color = AccentSoft)
         }
         Box(
             Modifier
@@ -228,8 +228,8 @@ private fun PickerRow(
                     .clip(CircleShape)
                     .background(
                         when {
-                            selected -> Orange
-                            already -> Apricot.copy(alpha = 0.28f)
+                            selected -> Accent
+                            already -> AccentSoft.copy(alpha = 0.28f)
                             else -> Color.Transparent
                         },
                     )
@@ -237,7 +237,7 @@ private fun PickerRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (selected || already) {
-                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = if (selected) Ink else Apricot, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = if (selected) Ink else AccentSoft, modifier = Modifier.size(18.dp))
                 }
             }
         }

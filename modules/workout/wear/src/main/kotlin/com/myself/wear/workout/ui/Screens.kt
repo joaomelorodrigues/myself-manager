@@ -317,7 +317,7 @@ fun ExercisesScreen(
                     Button(
                         onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
                         modifier = Modifier.fillMaxWidth(),
-                        // Orange once everything is done; until then it stays out of the way.
+                        // In the accent once everything is done; until then it stays out of the way.
                         colors = if (workout.allDone) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
                         label = { Text("Finish workout") },

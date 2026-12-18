@@ -31,8 +31,8 @@ import com.myself.app.resources.ic_nutri
 import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.FoodStart
 import com.myself.app.ui.theme.HeartStart
-import com.myself.app.ui.theme.Apricot
-import com.myself.app.ui.theme.Orange
+import com.myself.app.ui.theme.AccentSoft
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.SurfaceLow
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.PI
@@ -48,9 +48,9 @@ import kotlin.math.sin
 @Composable
 fun WelcomeArt(modifier: Modifier = Modifier) {
     val pillars = listOf(
-        painterResource(Res.drawable.ic_fitness) to Orange,
+        painterResource(Res.drawable.ic_fitness) to Accent,
         painterResource(Res.drawable.ic_nutri) to FoodStart,
-        painterResource(Res.drawable.ic_mind) to Apricot,
+        painterResource(Res.drawable.ic_mind) to AccentSoft,
         painterResource(Res.drawable.ic_health) to HeartStart,
     )
     val motion = rememberInfiniteTransition(label = "welcome")
@@ -64,9 +64,9 @@ fun WelcomeArt(modifier: Modifier = Modifier) {
         val c = Offset(size.width / 2f, size.height / 2f)
 
         // Glow behind everything.
-        drawCircle(Brush.radialGradient(listOf(Orange.copy(alpha = 0.16f), Color.Transparent), center = c, radius = s * 0.5f), s * 0.5f, c)
+        drawCircle(Brush.radialGradient(listOf(Accent.copy(alpha = 0.16f), Color.Transparent), center = c, radius = s * 0.5f), s * 0.5f, c)
         drawCircle(
-            Brush.radialGradient(listOf(Apricot.copy(alpha = 0.12f), Color.Transparent), center = c + Offset(s * 0.12f, s * 0.1f), radius = s * 0.42f),
+            Brush.radialGradient(listOf(AccentSoft.copy(alpha = 0.12f), Color.Transparent), center = c + Offset(s * 0.12f, s * 0.1f), radius = s * 0.42f),
             s * 0.42f,
             c + Offset(s * 0.12f, s * 0.1f),
         )
@@ -83,13 +83,13 @@ fun WelcomeArt(modifier: Modifier = Modifier) {
         )
 
         // Small moons on the inner orbit.
-        drawCircle(Orange, 3.5.dp.toPx(), c + polar(inner, -spin * 1.6f + 200f))
-        drawCircle(Apricot, 2.5.dp.toPx(), c + polar(inner, -spin * 1.6f + 20f))
+        drawCircle(Accent, 3.5.dp.toPx(), c + polar(inner, -spin * 1.6f + 200f))
+        drawCircle(AccentSoft, 2.5.dp.toPx(), c + polar(inner, -spin * 1.6f + 20f))
 
         // Three discs of light; where they overlap the colours add up towards white.
         val r = s * (0.145f + 0.008f * breath)
         val spread = s * (0.07f + 0.012f * breath)
-        listOf(Orange, Apricot, BodyStart).forEachIndexed { k, colour ->
+        listOf(Accent, AccentSoft, BodyStart).forEachIndexed { k, colour ->
             val centre = c + polar(spread, spin + k * 120f - 90f)
             drawCircle(
                 Brush.radialGradient(
@@ -116,8 +116,8 @@ fun WelcomeArt(modifier: Modifier = Modifier) {
 
         // A few sparkles.
         sparkle(c + Offset(-s * 0.36f, -s * 0.06f), 5.dp.toPx(), Color.White.copy(alpha = 0.25f + 0.45f * twinkle))
-        sparkle(c + Offset(s * 0.28f, -s * 0.33f), 4.dp.toPx(), Orange.copy(alpha = 0.7f - 0.45f * twinkle))
-        sparkle(c + Offset(s * 0.2f, s * 0.37f), 3.5.dp.toPx(), Apricot.copy(alpha = 0.3f + 0.5f * twinkle))
+        sparkle(c + Offset(s * 0.28f, -s * 0.33f), 4.dp.toPx(), Accent.copy(alpha = 0.7f - 0.45f * twinkle))
+        sparkle(c + Offset(s * 0.2f, s * 0.37f), 3.5.dp.toPx(), AccentSoft.copy(alpha = 0.3f + 0.5f * twinkle))
     }
 }
 

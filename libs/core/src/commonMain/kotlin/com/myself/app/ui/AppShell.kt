@@ -49,6 +49,7 @@ import com.myself.app.platform.filesPath
 import com.myself.app.server.JoinDialog
 import com.myself.app.server.ServerSyncs
 import com.myself.app.settings.ProfileStore
+import com.myself.app.ui.theme.AppAccent
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.ListRow
@@ -104,9 +105,10 @@ fun AppShell(
     val controllers = Modules.all.associate { it.id to it.controller() }
     val ordered = inOrder(Modules.all, placed)
     val modules = ordered.filter { it.id !in modulesOff }
-    // The watch's main list: the modules that are on, in this order.
+    // The watch's main list: the modules that are on, in this order, in the accent picked here.
     val onIds = modules.map { it.id }
-    LaunchedEffect(onIds) { WatchModulesLink.publish(ctx, onIds) }
+    val accent = AppAccent.palette.id
+    LaunchedEffect(onIds, accent) { WatchModulesLink.publish(ctx, onIds, accent) }
     val offModules = ordered.filter { it.id in modulesOff }
     // Nothing left to add: back Home.
     val addingOpen = adding && offModules.isNotEmpty()

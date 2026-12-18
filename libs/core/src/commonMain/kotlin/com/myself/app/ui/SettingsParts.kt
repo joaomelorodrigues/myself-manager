@@ -47,7 +47,7 @@ import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.ErrorSurface
 import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.OnErrorSurface
-import com.myself.app.ui.theme.Primary
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.Surface as CardSurface
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
@@ -123,7 +123,7 @@ fun ReminderNotices(access: ReminderAccess, late: String = "reminders") {
 @Composable
 fun NoticeGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = Primary, style = MaterialTheme.typography.titleMedium)
+        Text(title, color = Accent, style = MaterialTheme.typography.titleMedium)
         Surface(shape = RoundedCornerShape(24.dp), color = CardSurface, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), content = content)
         }
@@ -157,7 +157,7 @@ fun NoticeRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
                 Text(title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-                Text(subtitle, color = if (onAdjust != null) Primary else TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, color = if (onAdjust != null) Accent else TextSecondary, style = MaterialTheme.typography.bodySmall)
             }
             trailing?.invoke()
             Switch(checked, onChecked, modifier = Modifier.semantics { contentDescription = title })
@@ -184,7 +184,7 @@ fun TimeDialog(
             TextButton(onClick = {
                 onPick(state.hour, state.minute)
                 onDismiss()
-            }) { Text("OK", color = Primary) }
+            }) { Text("OK", color = Accent) }
         },
         dismiss = { TextButton(onClick = onDismiss) { Text("Cancel", color = TextPrimary) } },
     ) {
@@ -207,7 +207,7 @@ fun SystemNotice(text: String, action: String, onAction: () -> Unit) {
         ) {
             Text(text, color = OnErrorSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(action, color = Primary, style = MaterialTheme.typography.labelLarge)
+                Text(action, color = Accent, style = MaterialTheme.typography.labelLarge)
             }
         }
     }

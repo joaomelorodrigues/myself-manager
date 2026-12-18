@@ -44,13 +44,12 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
-import com.myself.app.ui.theme.Blue
+import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextSecondary
@@ -108,7 +107,7 @@ internal fun ExercisesPage(
                 LinearProgressIndicator(
                     progress = { finished / exercises.size.toFloat() },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = Orange,
+                    color = Accent,
                     trackColor = SurfaceHigh,
                     drawStopIndicator = {},
                 )
@@ -215,8 +214,8 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean
     Surface(
         onClick = onOpen,
         shape = RoundedCornerShape(20.dp),
-        color = if (done) Orange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = if (underWay) BorderStroke(2.dp, Orange) else null,
+        color = if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+        border = if (underWay) BorderStroke(2.dp, Accent) else null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("exercise-$index"),
     ) {
         Row(
@@ -237,7 +236,7 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean
                 )
                 Text(
                     if (done) "Done · ${setsLabel(setsDone)}" else "$setsDone of ${setsLabel(exercise.sets.size)}",
-                    color = if (underWay) Orange else Muted,
+                    color = if (underWay) Accent else Muted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                 )
@@ -268,8 +267,8 @@ private fun ExerciseCheck(name: String, done: Boolean, onToggle: () -> Unit) {
             Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(if (done) Blue else Color.Transparent)
-                .border(2.dp, if (done) Blue else Muted, CircleShape),
+                .background(if (done) Accent else Color.Transparent)
+                .border(2.dp, if (done) Accent else Muted, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (done) Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))

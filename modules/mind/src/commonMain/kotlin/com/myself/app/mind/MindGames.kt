@@ -1160,4 +1160,4 @@ internal fun BigButton(
 /** Dark ink on bright game colours keeps AA contrast; light text on the dark surface. */
 internal fun onTint(tint: Color): Color = if (tint.luminance() > 0.18f) com.myself.app.ui.theme.Ink else TextPrimary
 
-internal val MindAccent = com.myself.app.ui.theme.Apricot
+internal val MindAccent get() = com.myself.app.ui.theme.AccentSoft

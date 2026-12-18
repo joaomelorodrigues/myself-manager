@@ -25,9 +25,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myself.app.ui.theme.FoodEnd
-import com.myself.app.ui.theme.Primary
+import com.myself.app.ui.theme.Accent
+import com.myself.app.ui.theme.AppAccent
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.TextPrimary
-import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.Lavender
 import kotlin.math.PI
 import kotlin.math.cos
@@ -52,7 +54,7 @@ data class MapLink(val from: Int, val to: Int, val strong: Boolean)
 
 data class NetworkLayout(val nodes: List<MapNode>, val links: List<MapLink>)
 
-private val clusterColors = listOf(Lavender, FoodEnd, Color(0xFF22C55E), Color(0xFF06B6D4), Primary)
+private val clusterColors = listOf(Lavender, FoodEnd, Color(0xFF22C55E), Color(0xFF06B6D4), Orange)
 
 fun groupKey(person: Person): String = when {
     person.met.isNotBlank() -> person.met.trim()
@@ -62,7 +64,7 @@ fun groupKey(person: Person): String = when {
 }
 
 fun layoutNetwork(people: List<Person>): NetworkLayout {
-    val nodes = mutableListOf(MapNode(null, "Me", "", NODE_ME, 0f, 0f, Primary))
+    val nodes = mutableListOf(MapNode(null, "Me", "", NODE_ME, 0f, 0f, Accent))
     val links = mutableListOf<MapLink>()
     // Each person's node, with the person and their group, for the links across groups.
     val placed = mutableListOf<Triple<Int, Person, String>>()
@@ -107,7 +109,8 @@ fun layoutNetwork(people: List<Person>): NetworkLayout {
 
 @Composable
 fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
-    val layout = remember(people) { layoutNetwork(people) }
+    // The accent too: "Me" is drawn in it.
+    val layout = remember(people, AppAccent.palette) { layoutNetwork(people) }
     var scale by remember(people) { mutableFloatStateOf(1f) }
     var pan by remember(people) { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
@@ -165,7 +168,7 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
             fun at(node: MapNode) = origin + Offset(node.x * unit, node.y * unit)
             layout.links.forEach { link ->
                 drawLine(
-                    color = if (link.strong) Color.White.copy(alpha = 0.28f) else Apricot.copy(alpha = 0.45f),
+                    color = if (link.strong) Color.White.copy(alpha = 0.28f) else AccentSoft.copy(alpha = 0.45f),
                     start = at(layout.nodes[link.from]),
                     end = at(layout.nodes[link.to]),
                     strokeWidth = if (link.strong) 2.dp.toPx() else 1.dp.toPx(),
