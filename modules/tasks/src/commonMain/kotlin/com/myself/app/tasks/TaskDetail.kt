@@ -63,7 +63,7 @@ import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DateDialog
 import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Surface as CardColor
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
@@ -218,13 +218,13 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
     }
 }
 
-/** An outline that asks, a lime pill once done. A tap on the pill reopens the task. */
+/** An outline that asks, a orange pill once done. A tap on the pill reopens the task. */
 @Composable
 private fun CompleteButton(done: Boolean, onToggle: () -> Unit) {
     Surface(
         onClick = onToggle,
         shape = ChipShape,
-        color = if (done) Lime else Color.Transparent,
+        color = if (done) Orange else Color.Transparent,
         border = if (done) null else BorderStroke(1.dp, TextTertiary),
         modifier = Modifier.heightIn(min = 44.dp).testTag("task-complete"),
     ) {
@@ -332,7 +332,7 @@ private fun PlainField(
         value = value,
         onValueChange = onValueChange,
         textStyle = style.copy(color = color),
-        cursorBrush = SolidColor(Lime),
+        cursorBrush = SolidColor(Orange),
         singleLine = singleLine,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,

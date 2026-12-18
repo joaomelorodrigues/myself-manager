@@ -15,9 +15,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.LilacDeep
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.Orange
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -119,17 +118,18 @@ fun BreathScene(seconds: Float, level: Float, phaseProgress: Float?, inhale: Boo
     }
 }
 
-private val DeepTop = Color(0xFF0B0A1A)
-private val DeepBottom = Color(0xFF07070F)
-private val Indigo = Color(0xFF5B4BD6)
-private val Teal = Color(0xFF2FB9A3)
+private val DeepTop = Color(0xFF1A0E08)
+private val DeepBottom = Color(0xFF0A0605)
+private val Ember = Color(0xFFC2410C)
+private val Amber = Color(0xFFE8A13A)
+private val Plum = Color(0xFFB8406A)
 
 private fun DrawScope.drawAtmosphere(center: Offset, unit: Float, seconds: Float, level: Float) {
     drawRect(Brush.verticalGradient(listOf(DeepTop, DeepBottom)))
     // Deep glow behind the orb, brighter on a full breath.
     drawCircle(
         Brush.radialGradient(
-            listOf(Indigo.copy(alpha = 0.30f + 0.20f * level), Indigo.copy(alpha = 0.06f), Color.Transparent),
+            listOf(Ember.copy(alpha = 0.30f + 0.20f * level), Ember.copy(alpha = 0.06f), Color.Transparent),
             center = center,
             radius = unit * 0.8f,
         ),
@@ -145,8 +145,8 @@ private fun DrawScope.drawAtmosphere(center: Offset, unit: Float, seconds: Float
         center.x + sin(seconds * 0.045f + 1.7f) * unit * 0.38f,
         center.y + cos(seconds * 0.06f + 0.4f) * unit * 0.32f,
     )
-    drawCircle(Brush.radialGradient(listOf(Teal.copy(alpha = 0.16f), Color.Transparent), center = a, radius = unit * 0.48f), radius = unit * 0.48f, center = a)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF8E5BD6).copy(alpha = 0.18f), Color.Transparent), center = b, radius = unit * 0.52f), radius = unit * 0.52f, center = b)
+    drawCircle(Brush.radialGradient(listOf(Amber.copy(alpha = 0.16f), Color.Transparent), center = a, radius = unit * 0.48f), radius = unit * 0.48f, center = a)
+    drawCircle(Brush.radialGradient(listOf(Plum.copy(alpha = 0.16f), Color.Transparent), center = b, radius = unit * 0.52f), radius = unit * 0.52f, center = b)
     // Vignette.
     drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), center = center, radius = unit * 0.95f))
 }
@@ -157,13 +157,13 @@ private fun DrawScope.drawHalos(center: Offset, orb: Float, seconds: Float, leve
         val wave = ((seconds * 0.18f + k / 3f) % 1f)
         val radius = orb * (1.15f + wave * 1.6f)
         val alpha = (1f - wave) * (1f - wave) * (0.07f + 0.08f * level)
-        drawCircle(Lilac.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = orb * 0.02f))
+        drawCircle(Apricot.copy(alpha = alpha), radius = radius, center = center, style = Stroke(width = orb * 0.02f))
     }
 }
 
-/** A particle's glow, white or lime fading out, at unit size: scaled into place, so a frame makes no new gradients. */
+/** A particle's glow, white or orange fading out, at unit size: scaled into place, so a frame makes no new gradients. */
 private val GlowWhite = Brush.radialGradient(listOf(Color.White, Color.Transparent), center = Offset.Zero, radius = 1f)
-private val GlowLime = Brush.radialGradient(listOf(Lime, Color.Transparent), center = Offset.Zero, radius = 1f)
+private val GlowOrange = Brush.radialGradient(listOf(Orange, Color.Transparent), center = Offset.Zero, radius = 1f)
 
 private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, seconds: Float, level: Float, front: Boolean) {
     val focal = unit * 1.6f
@@ -188,16 +188,16 @@ private fun DrawScope.drawParticles(center: Offset, unit: Float, orb: Float, sec
             translate(screen.x, screen.y)
             scale(glow, glow, pivot = Offset.Zero)
         }) {
-            drawCircle(if (p.warm) GlowLime else GlowWhite, radius = 1f, center = Offset.Zero, alpha = alpha * 0.55f)
+            drawCircle(if (p.warm) GlowOrange else GlowWhite, radius = 1f, center = Offset.Zero, alpha = alpha * 0.55f)
         }
-        drawCircle((if (p.warm) Lime else Color.White).copy(alpha = alpha), radius = radius, center = screen)
+        drawCircle((if (p.warm) Orange else Color.White).copy(alpha = alpha), radius = radius, center = screen)
     }
 }
 
 private fun DrawScope.drawOrb(center: Offset, orb: Float, seconds: Float, level: Float) {
     // Outer glow.
     drawCircle(
-        Brush.radialGradient(listOf(Lilac.copy(alpha = 0.40f + 0.25f * level), Indigo.copy(alpha = 0.12f), Color.Transparent), center = center, radius = orb * 2.2f),
+        Brush.radialGradient(listOf(Apricot.copy(alpha = 0.40f + 0.25f * level), Ember.copy(alpha = 0.12f), Color.Transparent), center = center, radius = orb * 2.2f),
         radius = orb * 2.2f,
         center = center,
     )
@@ -206,10 +206,10 @@ private fun DrawScope.drawOrb(center: Offset, orb: Float, seconds: Float, level:
     drawCircle(
         Brush.radialGradient(
             0f to Color.White.copy(alpha = 0.95f),
-            0.18f to Color(0xFFE6DEFF),
-            0.55f to Lilac,
-            0.85f to LilacDeep.copy(red = LilacDeep.red * 0.55f, green = LilacDeep.green * 0.5f, blue = LilacDeep.blue * 0.85f),
-            1f to Color(0xFF2A2350),
+            0.18f to Color(0xFFFFE8D6),
+            0.55f to Apricot,
+            0.85f to Color(0xFF9A3A0C),
+            1f to Color(0xFF2A1206),
             center = light,
             radius = orb * 1.55f,
         ),
@@ -238,7 +238,7 @@ private fun DrawScope.drawPhaseRing(center: Offset, orb: Float, progress: Float,
     val stroke = max(3f, orb * 0.045f)
     drawCircle(Color.White.copy(alpha = 0.08f), radius = radius, center = center, style = Stroke(width = stroke))
     drawArc(
-        color = if (inhale) Lime else Lilac,
+        color = if (inhale) Orange else Apricot,
         startAngle = -90f,
         sweepAngle = 360f * progress.coerceIn(0f, 1f),
         useCenter = false,

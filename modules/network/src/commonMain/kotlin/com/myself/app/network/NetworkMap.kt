@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.ui.theme.FoodEnd
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.TextPrimary
-import com.myself.app.ui.theme.Violet
+import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.Lavender
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -51,7 +52,7 @@ data class MapLink(val from: Int, val to: Int, val strong: Boolean)
 
 data class NetworkLayout(val nodes: List<MapNode>, val links: List<MapLink>)
 
-private val clusterColors = listOf(Violet, FoodEnd, Color(0xFF22C55E), Color(0xFF06B6D4), Primary)
+private val clusterColors = listOf(Lavender, FoodEnd, Color(0xFF22C55E), Color(0xFF06B6D4), Primary)
 
 fun groupKey(person: Person): String = when {
     person.met.isNotBlank() -> person.met.trim()
@@ -164,7 +165,7 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
             fun at(node: MapNode) = origin + Offset(node.x * unit, node.y * unit)
             layout.links.forEach { link ->
                 drawLine(
-                    color = if (link.strong) Color.White.copy(alpha = 0.28f) else Violet.copy(alpha = 0.45f),
+                    color = if (link.strong) Color.White.copy(alpha = 0.28f) else Apricot.copy(alpha = 0.45f),
                     start = at(layout.nodes[link.from]),
                     end = at(layout.nodes[link.to]),
                     strokeWidth = if (link.strong) 2.dp.toPx() else 1.dp.toPx(),

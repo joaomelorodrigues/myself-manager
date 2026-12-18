@@ -42,7 +42,7 @@ import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import com.myself.app.ui.theme.Violet
+import com.myself.app.ui.theme.Apricot
 
 /** Contacts shown for [state]: the search, and on Android the WhatsApp filter. */
 fun shownContacts(state: ImportUi): List<PhoneContact> {
@@ -93,7 +93,7 @@ fun ContactImportScreen(
                 )
             }
             state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = Violet)
+                CircularProgressIndicator(color = Apricot)
             }
             state.contacts.isEmpty() -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                 EmptyState("No contacts", "There are no contacts with a phone number or email on this phone.", icon = Res.drawable.ic_network)
@@ -118,7 +118,7 @@ fun ContactImportScreen(
                         Switch(
                             checked = state.whatsOnly,
                             onCheckedChange = null,
-                            colors = SwitchDefaults.colors(checkedTrackColor = Violet, checkedThumbColor = Ink),
+                            colors = SwitchDefaults.colors(checkedTrackColor = Apricot, checkedThumbColor = Ink),
                         )
                     }
                 }
@@ -126,7 +126,7 @@ fun ContactImportScreen(
                     Text(if (shown.size == 1) "1 contact" else "${shown.size} contacts", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     TextButton(onClick = { onToggleAll(shown) }) {
                         val open = shown.filterNot { it.id in known }
-                        Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "None" else "All", color = Violet)
+                        Text(if (open.isNotEmpty() && state.selected.containsAll(open.map { it.id })) "None" else "All", color = Apricot)
                     }
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -146,7 +146,7 @@ fun ContactImportScreen(
                                 checked = checked || inNetwork,
                                 onCheckedChange = null,
                                 enabled = !inNetwork,
-                                colors = CheckboxDefaults.colors(checkedColor = Violet, checkmarkColor = Ink),
+                                colors = CheckboxDefaults.colors(checkedColor = Apricot, checkmarkColor = Ink),
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(contact.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -157,7 +157,7 @@ fun ContactImportScreen(
                             }
                             when {
                                 inNetwork -> Text("Already in network", color = Muted, style = MaterialTheme.typography.labelSmall)
-                                contact.hasWhatsApp -> AccentChip("WhatsApp", Violet)
+                                contact.hasWhatsApp -> AccentChip("WhatsApp", Apricot)
                             }
                         }
                     }

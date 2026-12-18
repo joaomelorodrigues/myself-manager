@@ -103,8 +103,8 @@ import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.IconPill
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.RulerPicker
 import com.myself.app.ui.theme.Surface
 import com.myself.app.ui.theme.SurfaceHigh
@@ -118,8 +118,8 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
-/** "What's your *name*?": the word between asterisks is drawn in lime. */
-internal fun accentTitle(text: String, accent: Color = Lime): AnnotatedString = buildAnnotatedString {
+/** "What's your *name*?": the word between asterisks is drawn in orange. */
+internal fun accentTitle(text: String, accent: Color = Orange): AnnotatedString = buildAnnotatedString {
     text.split('*').forEachIndexed { i, part ->
         if (i % 2 == 1) withStyle(SpanStyle(color = accent)) { append(part) } else append(part)
     }
@@ -178,7 +178,7 @@ internal fun WelcomePage() {
         Text(
             "Hello!",
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 50.sp),
-            color = Lime,
+            color = Orange,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() },
         )
@@ -227,13 +227,13 @@ private fun NameField(
     focused: Boolean,
     onFocused: (Boolean) -> Unit,
 ) {
-    val border by animateColorAsState(if (focused) Lime else Hairline, tween(180), label = "nameBorder")
+    val border by animateColorAsState(if (focused) Orange else Hairline, tween(180), label = "nameBorder")
     BasicTextField(
         value = name,
         onValueChange = { onName(it.take(60)) },
         singleLine = true,
         textStyle = MaterialTheme.typography.titleLarge.copy(color = TextPrimary, textAlign = TextAlign.Center),
-        cursorBrush = SolidColor(Lime),
+        cursorBrush = SolidColor(Orange),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
         keyboardActions = KeyboardActions(onNext = { onDone() }),
         modifier = Modifier
@@ -276,7 +276,7 @@ internal fun SexPage(sex: String, greetName: String, onPick: (String) -> Unit, o
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SexCircle("Male", male = true, tint = BodyStart, selected = sex == "M", dimmed = sex == "F", size = circle) { onPick("M") }
-                    SexCircle("Female", male = false, tint = Lilac, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
+                    SexCircle("Female", male = false, tint = Apricot, selected = sex == "F", dimmed = sex == "M", size = circle) { onPick("F") }
                 }
                 TextButton(onClick = onPreferNot, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Prefer not to say", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
@@ -356,7 +356,7 @@ internal fun BirthPage(date: LocalDate, today: LocalDate, onDate: (LocalDate) ->
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier
                     .clip(ChipShape)
-                    .background(Lilac)
+                    .background(Apricot)
                     .padding(horizontal = 18.dp, vertical = 8.dp),
             )
         }
@@ -391,7 +391,7 @@ internal fun WeightPage(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Text(weightShown(kg), style = big, color = TextPrimary, modifier = Modifier.alignByBaseline())
-                    Text(" kg", style = unit, color = Lime, modifier = Modifier.alignByBaseline())
+                    Text(" kg", style = unit, color = Orange, modifier = Modifier.alignByBaseline())
                 }
             } else {
                 NumberEntry(
@@ -465,7 +465,7 @@ internal fun HeightPage(
                     onCentreTap = { onTyped(cm.toString()) },
                 )
                 if (typed != null) {
-                    // Covers the centred row, between the wheel's two lime lines.
+                    // Covers the centred row, between the wheel's two orange lines.
                     Box(
                         Modifier
                             .fillMaxWidth(0.72f)
@@ -541,7 +541,7 @@ private fun NumberEntry(
         },
         singleLine = true,
         textStyle = textStyle,
-        cursorBrush = SolidColor(Lime),
+        cursorBrush = SolidColor(Orange),
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.None,
             autoCorrectEnabled = false,
@@ -556,7 +556,7 @@ private fun NumberEntry(
                     Modifier
                         .clip(NumberShape)
                         .background(SurfaceLow)
-                        .border(1.5.dp, Lime, NumberShape)
+                        .border(1.5.dp, Orange, NumberShape)
                         .padding(horizontal = 20.dp, vertical = 4.dp)
                 } else {
                     Modifier
@@ -564,7 +564,7 @@ private fun NumberEntry(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Box(Modifier.width(width).alignByBaseline()) { inner() }
-                Text(unit, style = unitStyle, color = Lime, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Text(unit, style = unitStyle, color = Orange, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
         },
     )
@@ -601,7 +601,7 @@ private fun TypingLine(
     }
 }
 
-/** A short lime action inside a line of text, with a 48dp touch target. */
+/** A short orange action inside a line of text, with a 48dp touch target. */
 @Composable
 private fun LinkText(text: String, onClick: () -> Unit) {
     Box(
@@ -612,16 +612,16 @@ private fun LinkText(text: String, onClick: () -> Unit) {
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Lime, style = MaterialTheme.typography.labelLarge)
+        Text(text, color = Orange, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 private data class GoalCardInfo(val title: String, val detail: String, val icon: DrawableResource, val tint: Color)
 
 private val GOAL_CARDS = listOf(
-    GoalCardInfo(GOAL_OPTIONS[0], "More muscle mass.", Res.drawable.ic_fitness, Lime),
+    GoalCardInfo(GOAL_OPTIONS[0], "More muscle mass.", Res.drawable.ic_fitness, Orange),
     GoalCardInfo(GOAL_OPTIONS[1], "Without losing muscle.", Res.drawable.ic_nutri, FoodStart),
-    GoalCardInfo(GOAL_OPTIONS[2], "Lift more weight.", Res.drawable.ic_level, Lilac),
+    GoalCardInfo(GOAL_OPTIONS[2], "Lift more weight.", Res.drawable.ic_level, Apricot),
     GoalCardInfo(GOAL_OPTIONS[3], "Training, food and rest.", Res.drawable.ic_health, HeartStart),
     GoalCardInfo(GOAL_OTHER, "Type your goal.", Res.drawable.ic_more, BodyStart),
 )
@@ -665,8 +665,8 @@ internal fun GoalPage(choice: String, other: String, onChoice: (String) -> Unit,
 @Composable
 private fun GoalCard(card: GoalCardInfo, selected: Boolean, onClick: () -> Unit, extra: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    val border by animateColorAsState(if (selected) Lime else Hairline, tween(180), label = "goalBorder")
-    val fill by animateColorAsState(if (selected) Lime.copy(alpha = 0.1f) else Surface, tween(180), label = "goalFill")
+    val border by animateColorAsState(if (selected) Orange else Hairline, tween(180), label = "goalBorder")
+    val fill by animateColorAsState(if (selected) Orange.copy(alpha = 0.1f) else Surface, tween(180), label = "goalFill")
     Column(
         Modifier
             .fillMaxWidth()
@@ -709,7 +709,7 @@ private fun OtherGoalField(value: String, onValue: (String) -> Unit, onDone: () 
         onValueChange = { onValue(it.take(80)) },
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
-        cursorBrush = SolidColor(Lime),
+        cursorBrush = SolidColor(Orange),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = "Your goal" },
@@ -730,13 +730,13 @@ private fun OtherGoalField(value: String, onValue: (String) -> Unit, onDone: () 
 
 @Composable
 private fun RadioMark(selected: Boolean) {
-    val fill by animateColorAsState(if (selected) Lime else Color.Transparent, tween(180), label = "radio")
+    val fill by animateColorAsState(if (selected) Orange else Color.Transparent, tween(180), label = "radio")
     Box(
         Modifier
             .size(26.dp)
             .clip(CircleShape)
             .background(fill)
-            .border(2.dp, if (selected) Lime else SurfaceHigh, CircleShape),
+            .border(2.dp, if (selected) Orange else SurfaceHigh, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
@@ -783,8 +783,8 @@ internal fun ModulesPage(off: Set<String>, onToggle: (String) -> Unit) {
 @Composable
 private fun ModuleChoice(module: AppModule, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
-    val border by animateColorAsState(if (on) Lime else Hairline, tween(180), label = "moduleBorder")
-    val fill by animateColorAsState(if (on) Lime.copy(alpha = 0.1f) else Surface, tween(180), label = "moduleFill")
+    val border by animateColorAsState(if (on) Orange else Hairline, tween(180), label = "moduleBorder")
+    val fill by animateColorAsState(if (on) Orange.copy(alpha = 0.1f) else Surface, tween(180), label = "moduleFill")
     Row(
         Modifier
             .fillMaxWidth()

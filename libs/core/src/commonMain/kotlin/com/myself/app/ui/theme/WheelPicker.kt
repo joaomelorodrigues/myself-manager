@@ -234,7 +234,7 @@ fun WheelText(text: String, focus: () -> Float, style: TextStyle, suffix: String
             Text(
                 " $suffix",
                 style = MaterialTheme.typography.titleMedium,
-                color = Lime,
+                color = Orange,
                 maxLines = 1,
                 modifier = Modifier
                     .alignByBaseline()
@@ -244,15 +244,15 @@ fun WheelText(text: String, focus: () -> Float, style: TextStyle, suffix: String
     }
 }
 
-/** Two thin lime lines around the centre row, fading out at both ends. */
+/** Two thin orange lines around the centre row, fading out at both ends. */
 @Composable
 fun WheelIndicator(itemHeight: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val half = itemHeight.toPx() / 2f
         val brush = Brush.horizontalGradient(
             0f to Color.Transparent,
-            0.18f to Lime.copy(alpha = 0.85f),
-            0.82f to Lime.copy(alpha = 0.85f),
+            0.18f to Orange.copy(alpha = 0.85f),
+            0.82f to Orange.copy(alpha = 0.85f),
             1f to Color.Transparent,
         )
         val stroke = 1.5.dp.toPx()

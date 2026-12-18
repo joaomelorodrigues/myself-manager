@@ -40,7 +40,7 @@ interface WatchModule {
     fun AppEffects(nav: NavHostController) {}
 }
 
-/** A module's line on the main list. [now]: something under way, shown in lime. */
+/** A module's line on the main list. [now]: something under way, shown in orange. */
 data class WatchStatus(val line: String, val now: Boolean = false)
 
 /** The modules this build of the watch app has, in no particular order (the phone's order wins). */

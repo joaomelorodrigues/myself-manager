@@ -53,7 +53,7 @@ actual object Notifier {
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)
-            .setColor(0xFFD7F25A.toInt())
+            .setColor(0xFFFF7A1A.toInt())
             .setAutoCancel(true)
             .build()
         context.getSystemService(NotificationManager::class.java).notify(id, notification)

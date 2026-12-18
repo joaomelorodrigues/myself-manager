@@ -125,7 +125,7 @@ private fun SettingsCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (icon != null) com.myself.app.ui.theme.IconPill(icon, com.myself.app.ui.theme.Lime)
+                if (icon != null) com.myself.app.ui.theme.IconPill(icon, com.myself.app.ui.theme.Orange)
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

@@ -1,6 +1,6 @@
 /*
  * Keycloak's admin console and account page (PatternFly 5) in Myself's colours and type: the
- * app's dark surfaces, lime for what you act on, Plus Jakarta Sans, rounded controls and pill
+ * app's dark surfaces, orange for what you act on, Plus Jakarta Sans, rounded controls and pill
  * buttons. Only PatternFly's tokens and a few surfaces change, so every screen keeps working.
  * The sign-in pages have their own file (login/resources/css/myself.css).
  */
@@ -14,22 +14,22 @@
 
 html.pf-v5-theme-dark,
 html {
-  --m-bg: #10110E;
-  --m-lift: #161814;
-  --m-s1: #1A1C16;
-  --m-s2: #22241C;
-  --m-s3: #2C2E24;
-  --m-s4: #34362C;
-  --m-lime: #D7F25A;
-  --m-lime-hi: #E6F98A;
-  --m-lilac: #B9A7F5;
-  --m-ink: #16180F;
-  --m-t1: #F7F8F2;
-  --m-t2: #C5C8B8;
-  --m-t3: #8E927F;
+  --m-bg: #0D0D0C;
+  --m-lift: #121211;
+  --m-s1: #151514;
+  --m-s2: #1C1B1A;
+  --m-s3: #262524;
+  --m-s4: #302F2D;
+  --m-orange: #FF7A1A;
+  --m-orange-hi: #FF9A45;
+  --m-apricot: #FFB178;
+  --m-ink: #14110F;
+  --m-t1: #F7F6F4;
+  --m-t2: #BDBAB6;
+  --m-t3: #8C8984;
   --m-line: rgba(255, 255, 255, 0.08);
   --m-line-hi: rgba(255, 255, 255, 0.16);
-  --m-error: #FF8B7B;
+  --m-error: #FF6B7D;
   --m-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   color-scheme: dark;
@@ -60,19 +60,19 @@ html {
   --pf-v5-global--Color--dark-100: var(--m-t1);
   --pf-v5-global--Color--dark-200: var(--m-t2);
 
-  --pf-v5-global--primary-color--100: var(--m-lime);
-  --pf-v5-global--primary-color--200: var(--m-lime-hi);
-  --pf-v5-global--primary-color--light-100: var(--m-lime);
-  --pf-v5-global--primary-color--dark-100: var(--m-lime);
-  --pf-v5-global--active-color--100: var(--m-lime);
-  --pf-v5-global--active-color--200: var(--m-lime-hi);
-  --pf-v5-global--active-color--300: var(--m-lime);
-  --pf-v5-global--link--Color: var(--m-lime);
-  --pf-v5-global--link--Color--hover: var(--m-lime-hi);
-  --pf-v5-global--link--Color--light: var(--m-lime);
-  --pf-v5-global--link--Color--light--hover: var(--m-lime-hi);
-  --pf-v5-global--link--Color--dark: var(--m-lime);
-  --pf-v5-global--link--Color--dark--hover: var(--m-lime-hi);
+  --pf-v5-global--primary-color--100: var(--m-orange);
+  --pf-v5-global--primary-color--200: var(--m-orange-hi);
+  --pf-v5-global--primary-color--light-100: var(--m-orange);
+  --pf-v5-global--primary-color--dark-100: var(--m-orange);
+  --pf-v5-global--active-color--100: var(--m-orange);
+  --pf-v5-global--active-color--200: var(--m-orange-hi);
+  --pf-v5-global--active-color--300: var(--m-orange);
+  --pf-v5-global--link--Color: var(--m-orange);
+  --pf-v5-global--link--Color--hover: var(--m-orange-hi);
+  --pf-v5-global--link--Color--light: var(--m-orange);
+  --pf-v5-global--link--Color--light--hover: var(--m-orange-hi);
+  --pf-v5-global--link--Color--dark: var(--m-orange);
+  --pf-v5-global--link--Color--dark--hover: var(--m-orange-hi);
 
   --pf-v5-global--BorderColor--100: var(--m-line-hi);
   --pf-v5-global--BorderColor--200: var(--m-line-hi);
@@ -94,7 +94,7 @@ body {
 }
 
 ::selection {
-  background: rgba(215, 242, 90, 0.35);
+  background: rgba(255, 122, 26, 0.35);
 }
 
 /* ---- The frame: top bar, side menu, page. */
@@ -136,7 +136,7 @@ html .pf-v5-c-page__main-section.pf-m-light-100 {
   background-color: var(--m-lift);
 }
 
-/* The side menu: the page you are on in lime, like the app's chips. */
+/* The side menu: the page you are on in orange, like the app's chips. */
 html .pf-v5-c-nav {
   --pf-v5-c-nav--BackgroundColor: transparent;
   --pf-v5-c-nav__link--Color: var(--m-t2);
@@ -147,7 +147,7 @@ html .pf-v5-c-nav {
   --pf-v5-c-nav__link--active--Color: var(--m-t1);
   --pf-v5-c-nav__link--active--BackgroundColor: var(--m-s2);
   --pf-v5-c-nav__link--m-current--Color: var(--m-ink);
-  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--m-lime);
+  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--m-orange);
   --pf-v5-c-nav__link--before--BorderColor: transparent;
   --pf-v5-c-nav__link--after--BorderColor: transparent;
   --pf-v5-c-nav__section-title--Color: var(--m-t3);
@@ -167,7 +167,7 @@ html .pf-v5-c-nav__link::before {
 
 html .pf-v5-c-nav__link.pf-m-current,
 html .pf-v5-c-nav__link.pf-m-current:hover {
-  background-color: var(--m-lime);
+  background-color: var(--m-orange);
   color: var(--m-ink);
   font-weight: 600;
 }
@@ -227,13 +227,13 @@ html .pf-v5-c-button {
 }
 
 html .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--m-lime);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--m-orange);
   --pf-v5-c-button--m-primary--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--hover--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--focus--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--active--Color: var(--m-ink);
 }
 
@@ -247,8 +247,8 @@ html .pf-v5-c-button.pf-m-secondary {
 }
 
 html .pf-v5-c-button.pf-m-link {
-  --pf-v5-c-button--m-link--Color: var(--m-lime);
-  --pf-v5-c-button--m-link--hover--Color: var(--m-lime-hi);
+  --pf-v5-c-button--m-link--Color: var(--m-orange);
+  --pf-v5-c-button--m-link--hover--Color: var(--m-orange-hi);
 }
 
 html .pf-v5-c-form-control,
@@ -283,11 +283,11 @@ html .pf-v5-c-form-control {
 
 html .pf-v5-c-form-control:focus-within::after,
 html .pf-v5-c-menu-toggle:focus::after {
-  border-bottom-color: var(--m-lime);
+  border-bottom-color: var(--m-orange);
 }
 
 html .pf-v5-c-switch {
-  --pf-v5-c-switch__input--checked__toggle--BackgroundColor: var(--m-lime);
+  --pf-v5-c-switch__input--checked__toggle--BackgroundColor: var(--m-orange);
   --pf-v5-c-switch__input--checked__toggle--before--BackgroundColor: var(--m-ink);
 }
 
@@ -295,7 +295,7 @@ html .pf-v5-c-tabs {
   --pf-v5-c-tabs__link--Color: var(--m-t2);
   --pf-v5-c-tabs__item--m-current__link--Color: var(--m-t1);
   --pf-v5-c-tabs__link--after--BorderColor: transparent;
-  --pf-v5-c-tabs__item--m-current__link--after--BorderColor: var(--m-lime);
+  --pf-v5-c-tabs__item--m-current__link--after--BorderColor: var(--m-orange);
   --pf-v5-c-tabs--before--BorderColor: var(--m-line);
 }
 

@@ -38,7 +38,7 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.ic_fitness
 import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -159,7 +159,7 @@ private fun DownloadedGif(fileName: String, name: String, modifier: Modifier, qu
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CircularProgressIndicator(Modifier.size(12.dp), color = Lime, strokeWidth = 2.dp, trackColor = Color.Transparent)
+                CircularProgressIndicator(Modifier.size(12.dp), color = Orange, strokeWidth = 2.dp, trackColor = Color.Transparent)
                 Text("Loading the animation", color = Color.White, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -214,10 +214,10 @@ private fun GifFallback(name: String, cues: List<String>, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Box(
-            Modifier.size(88.dp).clip(CircleShape).background(Lime.copy(alpha = 0.18f)),
+            Modifier.size(88.dp).clip(CircleShape).background(Orange.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(Res.drawable.ic_fitness), contentDescription = null, tint = Lime, modifier = Modifier.size(40.dp))
+            Icon(painterResource(Res.drawable.ic_fitness), contentDescription = null, tint = Orange, modifier = Modifier.size(40.dp))
         }
         Text(name, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
         Text("No video for this exercise.", color = Muted, style = MaterialTheme.typography.bodyMedium)

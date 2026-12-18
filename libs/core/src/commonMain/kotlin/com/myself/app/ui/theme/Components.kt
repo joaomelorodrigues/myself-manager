@@ -2,6 +2,7 @@ package com.myself.app.ui.theme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -75,22 +76,18 @@ fun AppCard(
 ) {
     val shape = CardShape
     val body: @Composable () -> Unit = {
-        Box {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Brush.verticalGradient(listOf(Highlight, Color.Transparent))),
-            )
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-        }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
-    val styled = modifier.shadow(10.dp, shape, clip = false, ambientColor = Color.Black.copy(0.35f), spotColor = Color.Black.copy(0.45f))
+    // Flat, with a fine edge: on the near-black ground the edge draws the card, not a shadow.
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = styled, shape = shape, color = Surface) { body() }
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = Surface, border = CardEdge) { body() }
     } else {
-        Surface(modifier = styled, shape = shape, color = Surface) { body() }
+        Surface(modifier = modifier, shape = shape, color = Surface, border = CardEdge) { body() }
     }
 }
+
+/** The fine line round a card or a row. */
+val CardEdge = BorderStroke(1.dp, Hairline)
 
 @Composable
 fun AccentCard(
@@ -100,9 +97,8 @@ fun AccentCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = CardShape
-    val onAccent = if (color == Lilac || color == LilacDeep) Ink else Ink
     val body: @Composable () -> Unit = {
-        CompositionLocalProvider(LocalContentColor provides onAccent) {
+        CompositionLocalProvider(LocalContentColor provides Ink) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
@@ -125,7 +121,7 @@ fun GlowButton(
         modifier
             .heightIn(min = 52.dp)
             .clip(shape)
-            .background(if (enabled) Lime else SurfaceHigh)
+            .background(if (enabled) Orange else SurfaceHigh)
             .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
@@ -202,7 +198,7 @@ fun DismissDialog(
 
 @Composable
 fun AccentChip(text: String, color: Color, modifier: Modifier = Modifier) {
-    val onAccent = if (color == Lime || color == Lilac || color == LilacDeep || color == FoodEnd) Ink else TextPrimary
+    val onAccent = if (color == Orange || color == Apricot || color == Lavender || color == FoodEnd) Ink else TextPrimary
     Text(
         text,
         modifier = modifier
@@ -458,17 +454,17 @@ fun Toast(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .shadow(12.dp, CardShape, clip = false)
             .clip(RoundedCornerShape(24.dp))
-            .background(if (error) Color(0xFF3A2420) else SurfaceHigh)
+            .background(if (error) ErrorSurface else SurfaceHigh)
             .border(1.dp, Hairline, RoundedCornerShape(24.dp))
             .padding(start = 16.dp)
             .androidx_semantics_live(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (error) HeartStart else Lime))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (error) HeartStart else Orange))
         Text(
             message,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 12.dp),
-            color = if (error) Color(0xFFFFD2C8) else TextPrimary,
+            color = if (error) OnErrorSurface else TextPrimary,
             style = MaterialTheme.typography.bodyMedium,
         )
         CloseButton(onClick = onDismiss)
@@ -485,7 +481,7 @@ fun SegmentedTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = Lime,
+    accent: Color = Orange,
     track: Color = SurfaceLow,
     selectedText: Color = Ink,
     text: Color = TextSecondary,
@@ -544,7 +540,7 @@ fun EmptyState(
     ) {
         if (icon != null) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(SurfaceHigh), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = null, tint = Lilac, modifier = Modifier.size(26.dp))
+                Icon(painterResource(icon), contentDescription = null, tint = Apricot, modifier = Modifier.size(26.dp))
             }
         }
         Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -571,6 +567,7 @@ fun LoadingCard(modifier: Modifier = Modifier, lines: Int = 3) {
             .fillMaxWidth()
             .clip(CardShape)
             .background(Surface)
+            .border(CardEdge, CardShape)
             .padding(16.dp)
             .semantics { contentDescription = "Loading" },
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -594,11 +591,11 @@ fun ListRow(
     modifier: Modifier = Modifier,
     detail: String? = null,
     icon: DrawableResource? = null,
-    tint: Color = Lime,
+    tint: Color = Orange,
     trailing: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = Surface, modifier = modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = Surface, border = CardEdge, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

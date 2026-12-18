@@ -95,7 +95,7 @@ fun Task.dueDate(): LocalDate? = isoDateOrNull(due)
 
 // ---------------------------------------------------------------- Due days
 
-/** How a due day reads next to a task: late in coral, today and tomorrow in green, the rest plain. */
+/** How a due day reads next to a task: late in red, today and tomorrow in green, the rest plain. */
 enum class DueTone { LATE, SOON, LATER }
 
 fun dueTone(due: LocalDate, today: LocalDate): DueTone = when {
@@ -142,7 +142,7 @@ enum class Bucket(val title: String) {
     DONE("Completed"),
 }
 
-/** Late tasks stay under "Do today" (their day shows in coral); "this week" is the next seven days. */
+/** Late tasks stay under "Do today" (their day shows in red); "this week" is the next seven days. */
 fun bucketOf(due: LocalDate?, today: LocalDate): Bucket = when {
     due == null -> Bucket.NO_DATE
     due <= today -> Bucket.TODAY

@@ -1,7 +1,7 @@
 /*
  * Myself's sign-in pages: the app's look on top of Keycloak's keycloak.v2 (PatternFly 5).
  * The colours, type and shapes are the app's (libs/core/.../ui/theme/Theme.kt): a dark
- * background, lime for what you act on, Plus Jakarta Sans, pill-shaped fields and buttons.
+ * background, orange for what you act on, Plus Jakarta Sans, pill-shaped fields and buttons.
  */
 
 @font-face {
@@ -13,23 +13,23 @@
 
 :root,
 .pf-v5-theme-dark {
-  --m-bg: #10110E;
-  --m-lift: #161814;
-  --m-s1: #1A1C16;
-  --m-s2: #22241C;
-  --m-s3: #2C2E24;
-  --m-lime: #D7F25A;
-  --m-lime-hi: #E6F98A;
-  --m-lilac: #B9A7F5;
-  --m-ink: #16180F;
-  --m-t1: #F7F8F2;
-  --m-t2: #C5C8B8;
-  --m-t3: #8E927F;
+  --m-bg: #0D0D0C;
+  --m-lift: #121211;
+  --m-s1: #151514;
+  --m-s2: #1C1B1A;
+  --m-s3: #262524;
+  --m-orange: #FF7A1A;
+  --m-orange-hi: #FF9A45;
+  --m-apricot: #FFB178;
+  --m-ink: #14110F;
+  --m-t1: #F7F6F4;
+  --m-t2: #BDBAB6;
+  --m-t3: #8C8984;
   --m-line: rgba(255, 255, 255, 0.08);
   --m-line-hi: rgba(255, 255, 255, 0.16);
-  --m-error: #FF8B7B;
-  --m-error-bg: #3A2420;
-  --m-error-text: #FFD2C8;
+  --m-error: #FF6B7D;
+  --m-error-bg: #3A1F24;
+  --m-error-text: #FFD3D8;
   --m-warn: #F6C445;
   --m-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --m-pill: 28px;
@@ -44,15 +44,15 @@
   --pf-v5-global--Color--100: var(--m-t1);
   --pf-v5-global--Color--200: var(--m-t2);
   --pf-v5-global--Color--light-100: var(--m-t1);
-  --pf-v5-global--primary-color--100: var(--m-lime);
-  --pf-v5-global--primary-color--200: var(--m-lime-hi);
-  --pf-v5-global--link--Color: var(--m-lime);
-  --pf-v5-global--link--Color--hover: var(--m-lime-hi);
+  --pf-v5-global--primary-color--100: var(--m-orange);
+  --pf-v5-global--primary-color--200: var(--m-orange-hi);
+  --pf-v5-global--link--Color: var(--m-orange);
+  --pf-v5-global--link--Color--hover: var(--m-orange-hi);
   --pf-v5-global--BorderColor--100: var(--m-line);
   --pf-v5-global--BorderColor--200: var(--m-line-hi);
   --pf-v5-global--danger-color--100: var(--m-error);
   --pf-v5-global--danger-color--200: var(--m-error);
-  --pf-v5-global--active-color--100: var(--m-lime);
+  --pf-v5-global--active-color--100: var(--m-orange);
   --keycloak-bg-logo-url: none;
   --keycloak-card-top-color: transparent;
 }
@@ -61,7 +61,7 @@ html,
 body,
 .login-pf body {
   min-height: 100%;
-  background: radial-gradient(90% 45% at 50% 0%, rgba(215, 242, 90, 0.10), transparent 70%) no-repeat, var(--m-bg);
+  background: radial-gradient(90% 45% at 50% 0%, rgba(255, 122, 26, 0.10), transparent 70%) no-repeat, var(--m-bg);
   background-color: var(--m-bg);
   color: var(--m-t1);
   font-family: var(--m-font);
@@ -81,7 +81,7 @@ textarea,
 }
 
 ::selection {
-  background: rgba(215, 242, 90, 0.35);
+  background: rgba(255, 122, 26, 0.35);
 }
 
 /* ---- Layout: one column in the middle, like the app's screens. */
@@ -113,7 +113,7 @@ textarea,
   padding: 0;
   border-radius: 24px;
   background: url("../../../common/myself/img/myself.svg") center / cover no-repeat;
-  box-shadow: 0 0 0 1px var(--m-line), 0 18px 48px rgba(215, 242, 90, 0.14);
+  box-shadow: 0 0 0 1px var(--m-line), 0 18px 48px rgba(255, 122, 26, 0.14);
   font-size: 0;
   color: transparent !important;
   overflow: hidden;
@@ -196,14 +196,14 @@ textarea,
 a,
 .pf-v5-c-button.pf-m-link,
 .pf-v5-c-button.pf-m-inline {
-  color: var(--m-lime);
+  color: var(--m-orange);
   font-weight: 600;
   text-decoration: none;
 }
 
 a:hover,
 .pf-v5-c-button.pf-m-link:hover {
-  color: var(--m-lime-hi);
+  color: var(--m-orange-hi);
   text-decoration: none;
 }
 
@@ -258,7 +258,7 @@ label.pf-v5-c-form__label {
   background: transparent;
   color: var(--m-t1);
   font-size: 16px;
-  caret-color: var(--m-lime);
+  caret-color: var(--m-orange);
   border: 0;
   outline: 0;
 }
@@ -272,7 +272,7 @@ label.pf-v5-c-form__label {
 }
 
 .pf-v5-c-form-control:focus-within::before {
-  border: 1.5px solid var(--m-lime);
+  border: 1.5px solid var(--m-orange);
 }
 
 .pf-v5-c-form-control.pf-m-error::before {
@@ -304,7 +304,7 @@ label.pf-v5-c-form__label {
 }
 
 .pf-v5-c-input-group:focus-within {
-  box-shadow: inset 0 0 0 1.5px var(--m-lime);
+  box-shadow: inset 0 0 0 1.5px var(--m-orange);
 }
 
 .pf-v5-c-input-group:has(.pf-m-error) {
@@ -338,7 +338,7 @@ label.pf-v5-c-form__label {
 
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:hover,
 .pf-v5-c-input-group .pf-v5-c-button.pf-m-control:focus-visible {
-  color: var(--m-lime);
+  color: var(--m-orange);
 }
 
 /* What the browser fills in keeps the field's colours. */
@@ -347,7 +347,7 @@ input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 100px var(--m-s1) inset;
   -webkit-text-fill-color: var(--m-t1);
-  caret-color: var(--m-lime);
+  caret-color: var(--m-orange);
   border-radius: var(--m-pill);
 }
 
@@ -374,7 +374,7 @@ input:-webkit-autofill:focus {
   color: var(--m-t3);
 }
 
-/* Keep me signed in, and other ticks: a rounded box that turns lime. */
+/* Keep me signed in, and other ticks: a rounded box that turns orange. */
 .pf-v5-c-check {
   display: flex;
   align-items: center;
@@ -402,13 +402,13 @@ label.pf-v5-c-check {
 }
 
 .pf-v5-c-check__input:checked {
-  border-color: var(--m-lime);
-  background-color: var(--m-lime);
+  border-color: var(--m-orange);
+  background-color: var(--m-orange);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3L13 4.8' fill='none' stroke='%2316180F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .pf-v5-c-check__input:focus-visible {
-  outline: 2px solid var(--m-lime);
+  outline: 2px solid var(--m-orange);
   outline-offset: 3px;
 }
 
@@ -417,7 +417,7 @@ label.pf-v5-c-check {
   font-size: 15px;
 }
 
-/* ---- Buttons: the app's lime pill, and quieter ones beside it. */
+/* ---- Buttons: the app's orange pill, and quieter ones beside it. */
 
 .pf-v5-c-button {
   --pf-v5-c-button--BorderRadius: var(--m-pill);
@@ -439,21 +439,21 @@ label.pf-v5-c-check {
 }
 
 .pf-v5-c-button.pf-m-primary {
-  --pf-v5-c-button--m-primary--BackgroundColor: var(--m-lime);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--m-orange);
   --pf-v5-c-button--m-primary--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--hover--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--focus--Color: var(--m-ink);
-  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--m-lime-hi);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--m-orange-hi);
   --pf-v5-c-button--m-primary--active--Color: var(--m-ink);
-  background: var(--m-lime);
+  background: var(--m-orange);
   color: var(--m-ink);
 }
 
 .pf-v5-c-button.pf-m-primary:hover,
 .pf-v5-c-button.pf-m-primary:focus {
-  background: var(--m-lime-hi);
+  background: var(--m-orange-hi);
   color: var(--m-ink);
 }
 
@@ -488,7 +488,7 @@ label.pf-v5-c-check {
 }
 
 .pf-v5-c-button:focus-visible {
-  outline: 2px solid var(--m-lime);
+  outline: 2px solid var(--m-orange);
   outline-offset: 3px;
 }
 
@@ -541,11 +541,11 @@ label.pf-v5-c-check {
 }
 
 .pf-v5-c-alert.pf-m-success .pf-v5-c-alert__icon {
-  color: var(--m-lime);
+  color: var(--m-orange);
 }
 
 .pf-v5-c-alert.pf-m-info .pf-v5-c-alert__icon {
-  color: var(--m-lilac);
+  color: var(--m-apricot);
 }
 
 /* ---- Lists of choices (other ways to sign in), codes and the authenticator's QR code. */
@@ -566,7 +566,7 @@ label.pf-v5-c-check {
 }
 
 .pf-v5-c-data-list__item:hover {
-  border-color: var(--m-lime);
+  border-color: var(--m-orange);
 }
 
 #kc-totp-secret-qr-code {

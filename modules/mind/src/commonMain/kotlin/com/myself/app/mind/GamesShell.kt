@@ -117,8 +117,8 @@ import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.HeartEnd
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Lavender
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.SurfaceLow
 import com.myself.app.ui.theme.TextPrimary
@@ -146,16 +146,16 @@ import org.jetbrains.compose.resources.painterResource
 // ---------------------------------------------------------------------------------------------
 
 internal fun gameAccent(id: String): Color = when (id) {
-    "game-tone" -> Lilac
-    "game-odd-one-out" -> Lime
+    "game-tone" -> Lavender
+    "game-odd-one-out" -> Orange
     "game-rain" -> BodyStart
     "game-echo" -> FoodStart
     else -> HeartStart
 }
 
 internal fun Tone.fill(): Color = when (this) {
-    Tone.TOP -> Lime
-    Tone.GOOD -> Lilac
+    Tone.TOP -> Orange
+    Tone.GOOD -> Lavender
     Tone.OK -> FoodStart
     Tone.MISS -> HeartStart
 }
@@ -165,8 +165,8 @@ internal fun Hsv.toColor(): Color =
 
 /** Soft pastel keys for Echo, in the app's palette family. */
 internal val EchoColours = listOf(
-    Lime, Lilac, HeartStart, FoodStart, BodyStart,
-    Color(0xFF8EC5FF), Color(0xFFF2A0D0), Color(0xFFFFB877), Color(0xFFA8C79A),
+    Orange, Lavender, HeartStart, FoodStart, BodyStart,
+    Color(0xFF8EC5FF), Color(0xFFF2A0D0), Color(0xFFD7F25A), Color(0xFFA8C79A),
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -674,9 +674,9 @@ internal fun Modifier.wiggle(trigger: Int): Modifier {
     return this.graphicsLayer { rotationZ = angle.value }
 }
 
-/** A bar that drains over [millis]; it stops while Mind is paused and turns coral near the end. */
+/** A bar that drains over [millis]; it stops while Mind is paused and turns red near the end. */
 @Composable
-internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifier = Modifier, accent: Color = Lime) {
+internal fun DrainBar(key: Any, millis: Long, running: Boolean, modifier: Modifier = Modifier, accent: Color = Orange) {
     val left = remember { Animatable(1f) }
     val shownKey = remember { arrayOfNulls<Any>(1) }
     LaunchedEffect(key, running) {
@@ -893,9 +893,9 @@ private fun RecordBadge(label: String, modifier: Modifier = Modifier) {
                 this.alpha = alpha.value
                 rotationZ = 6f
             }
-            .shadow(12.dp, shape, ambientColor = Lime, spotColor = Lime)
+            .shadow(12.dp, shape, ambientColor = Orange, spotColor = Orange)
             .clip(shape)
-            .background(Lime)
+            .background(Orange)
             .border(2.dp, Ink.copy(alpha = 0.2f), shape)
             .padding(horizontal = 14.dp, vertical = 6.dp),
     )
@@ -921,7 +921,7 @@ private fun RecapRow(number: Int, recap: Recap, accent: Color) {
             is Recap.Angle -> {
                 Canvas(Modifier.size(44.dp)) {
                     drawCircle(SurfaceHigh)
-                    drawTilt(recap.target, Lime, 3.dp.toPx(), size.minDimension * 0.42f)
+                    drawTilt(recap.target, Orange, 3.dp.toPx(), size.minDimension * 0.42f)
                     drawTilt(recap.guess, HeartStart, 3.dp.toPx(), size.minDimension * 0.42f)
                 }
                 Column(Modifier.weight(1f)) {

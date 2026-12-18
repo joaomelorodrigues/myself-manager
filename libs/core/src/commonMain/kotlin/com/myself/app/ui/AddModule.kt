@@ -31,7 +31,7 @@ import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import com.myself.app.ui.theme.IconPill
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Surface
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
@@ -45,7 +45,7 @@ internal fun AddModuleItem(off: List<AppModule>, onClick: () -> Unit) {
         detail = off.joinToString(", ") { it.title },
         onClick = onClick,
         modifier = Modifier.testTag("home-add-module"),
-        leading = { HomeIcon(Res.drawable.ic_add, Lime) },
+        leading = { HomeIcon(Res.drawable.ic_add, Orange) },
     )
 }
 

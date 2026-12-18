@@ -67,8 +67,8 @@ import org.jetbrains.compose.resources.painterResource
 /** What a list or a project can be coloured with. Each stores the index. */
 val SWATCHES: List<Color> = listOf(
     TaskStart,
-    Lime,
-    Lilac,
+    Orange,
+    Lavender,
     BodyStart,
     FoodStart,
     HeartStart,
@@ -95,7 +95,7 @@ fun LingerEffects(ids: SnapshotStateList<String>) {
 }
 
 /**
- * The round tick of a task or a line of a list: an outline with a faint check while open, filled in lime once done.
+ * The round tick of a task or a line of a list: an outline with a faint check while open, filled in orange once done.
  * The touch target is 48dp whatever the [size] of the circle.
  */
 @Composable
@@ -106,7 +106,7 @@ fun CheckCircle(
     modifier: Modifier = Modifier,
     size: Dp = 26.dp,
 ) {
-    val fill by animateColorAsState(if (done) Lime else Color.Transparent, tween(160), label = "tick")
+    val fill by animateColorAsState(if (done) Orange else Color.Transparent, tween(160), label = "tick")
     Box(
         modifier
             .size(48.dp)
@@ -196,13 +196,13 @@ fun GroupHeader(
     }
 }
 
-/** The lime pill that adds something, bottom-right of a list. */
+/** The orange pill that adds something, bottom-right of a list. */
 @Composable
 fun AddFab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),
-        color = Lime,
+        color = Orange,
         shadowElevation = 8.dp,
         modifier = modifier.height(56.dp),
     ) {
@@ -230,8 +230,8 @@ fun PickChip(
     Surface(
         onClick = onClick,
         shape = ChipShape,
-        color = if (active) Lime.copy(alpha = 0.16f) else Color.Transparent,
-        border = BorderStroke(1.dp, if (active) Lime.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
+        color = if (active) Orange.copy(alpha = 0.16f) else Color.Transparent,
+        border = BorderStroke(1.dp, if (active) Orange.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f)),
         modifier = modifier.heightIn(min = 44.dp),
     ) {
         Row(
@@ -241,9 +241,9 @@ fun PickChip(
         ) {
             if (dot != null) Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
             if (icon != null) {
-                Icon(painterResource(icon), contentDescription = null, tint = if (active) Lime else TextSecondary, modifier = Modifier.size(18.dp))
+                Icon(painterResource(icon), contentDescription = null, tint = if (active) Orange else TextSecondary, modifier = Modifier.size(18.dp))
             }
-            Text(text, color = if (active) Lime else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(text, color = if (active) Orange else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
@@ -298,7 +298,7 @@ fun NameColorDialog(
     }
 }
 
-/** "Delete…?" with what goes, a coral confirm and "Cancel". */
+/** "Delete…?" with what goes, a red confirm and "Cancel". */
 @Composable
 fun DeleteDialog(title: String, body: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     DismissDialog(

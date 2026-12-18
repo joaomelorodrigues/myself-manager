@@ -55,7 +55,7 @@ fun AppMenu(
 
 /**
  * One line of an [AppMenu]: an icon, the action and, under it, an optional [detail] (why it is
- * off, or where it goes). [destructive] items are coral, like "Delete" in the dialogs; a disabled
+ * off, or where it goes). [destructive] items are red, like "Delete" in the dialogs; a disabled
  * item keeps its detail readable, so the reason shows.
  */
 @Composable
@@ -107,6 +107,6 @@ fun AppMenuDivider() {
 private val MenuShape = RoundedCornerShape(20.dp)
 
 /** One step above [SurfaceHigh]: clear of the cards (`Surface`) and of the chips on them. */
-private val MenuColor = Color(0xFF34362C)
+private val MenuColor = SurfaceTop
 
 private val MenuEdge = Color.White.copy(alpha = 0.10f)

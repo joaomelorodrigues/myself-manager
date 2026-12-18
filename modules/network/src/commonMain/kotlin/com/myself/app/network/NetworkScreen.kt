@@ -53,7 +53,7 @@ import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.TextPrimary
 import com.myself.app.ui.theme.TextSecondary
-import com.myself.app.ui.theme.Violet
+import com.myself.app.ui.theme.Apricot
 import kotlinx.datetime.LocalDate
 import com.myself.app.platform.isoDateOrNull
 
@@ -172,7 +172,7 @@ private fun PersonList(
             items = listOf("List", "Map"),
             selected = if (mode == "map") 1 else 0,
             onSelect = { onMode(if (it == 1) "map" else "list") },
-            accent = Violet,
+            accent = Apricot,
         )
         if (people.isEmpty()) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
@@ -210,7 +210,7 @@ private fun PersonList(
                     com.myself.app.ui.theme.EmptyState("No one found", "Try another name, company or tag.")
                 }
                 shown.forEach { person ->
-                    AppCard(onClick = { onOpen(person.id) }, accent = Violet, modifier = Modifier.fillMaxWidth()) {
+                    AppCard(onClick = { onOpen(person.id) }, accent = Apricot, modifier = Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Avatar(person.name)
                             Column(Modifier.weight(1f)) {
@@ -232,7 +232,7 @@ private fun PersonList(
                 modifier = Modifier.weight(1f).height(52.dp),
                 shape = RoundedCornerShape(50),
             ) {
-                Text("Import", color = Violet, style = MaterialTheme.typography.titleMedium)
+                Text("Import", color = Apricot, style = MaterialTheme.typography.titleMedium)
             }
             GlowButton(onClick = onAdd, modifier = Modifier.weight(1f).height(52.dp)) {
                 Text("Add", style = MaterialTheme.typography.titleMedium)
@@ -267,7 +267,7 @@ private fun PersonDetail(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             CloseButton(onClick = onBack)
         }
-        com.myself.app.ui.theme.AccentCard(color = Violet, modifier = Modifier.fillMaxWidth()) {
+        com.myself.app.ui.theme.AccentCard(color = Apricot, modifier = Modifier.fillMaxWidth()) {
             Avatar(person.name, onAccent = true)
             Text(person.name, style = MaterialTheme.typography.headlineSmall)
             if (person.role.isNotBlank()) Text(person.role, style = MaterialTheme.typography.bodyMedium)
@@ -349,7 +349,7 @@ private fun PersonForm(
         Text("Separate tags with commas.", color = Muted, style = MaterialTheme.typography.bodySmall)
         AppCard(
             onClick = { picking = true },
-            accent = Violet,
+            accent = Apricot,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Last contact", color = Muted, style = MaterialTheme.typography.labelMedium)
@@ -434,10 +434,10 @@ private fun Avatar(name: String, onAccent: Boolean = false) {
         Modifier
             .size(44.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (onAccent) com.myself.app.ui.theme.Ink else Violet.copy(alpha = 0.2f)),
+            .background(if (onAccent) com.myself.app.ui.theme.Ink else Apricot.copy(alpha = 0.2f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(initials.ifBlank { "?" }, color = Violet, style = MaterialTheme.typography.titleSmall)
+        Text(initials.ifBlank { "?" }, color = Apricot, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -450,7 +450,7 @@ private fun ContactButton(label: String, modifier: Modifier, onClick: () -> Unit
         modifier = modifier.height(48.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = Violet, style = MaterialTheme.typography.labelLarge)
+            Text(label, color = Apricot, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

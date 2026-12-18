@@ -24,7 +24,7 @@ import com.myself.app.ui.AppEvents
 import com.myself.app.ui.DayRow
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 
 /**
  * Workout as a module: the plan, the sessions and Progress (opened from Workout's page), with its
@@ -42,7 +42,7 @@ object WorkoutModule : AppModule {
     override val title = "Workout"
     override val summary = "Your plan, sessions and progress"
     override val icon = Res.drawable.ic_fitness
-    override val tint = Lime
+    override val tint = Orange
     override val takesShares = false
     override val backup = WorkoutBackupSection
     override val reminders = WorkoutReminders.all

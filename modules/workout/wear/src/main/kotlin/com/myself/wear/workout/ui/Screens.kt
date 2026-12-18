@@ -76,7 +76,7 @@ import com.myself.wear.workout.volumeKg
 
 /**
  * The start screen: the workout in progress, then the plan's workouts (the suggested one first in
- * lime), then where the last workouts are and when the plan came from the phone.
+ * orange), then where the last workouts are and when the plan came from the phone.
  */
 @Composable
 fun HomeScreen(
@@ -317,7 +317,7 @@ fun ExercisesScreen(
                     Button(
                         onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
                         modifier = Modifier.fillMaxWidth(),
-                        // Lime once everything is done; until then it stays out of the way.
+                        // Orange once everything is done; until then it stays out of the way.
                         colors = if (workout.allDone) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
                         icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
                         label = { Text("Finish workout") },
@@ -398,7 +398,7 @@ fun ExercisesScreen(
 
 /**
  * One exercise in the list: its animation (✕ when left out), name and sets, and its tick on the
- * right (lime when done). The one under way in lime.
+ * right (orange when done). The one under way in orange.
  */
 @Composable
 private fun ExerciseRow(exercise: WorkoutExercise, underWay: Boolean, onClick: () -> Unit, onCheck: () -> Unit) {

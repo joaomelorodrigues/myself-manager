@@ -47,8 +47,8 @@ import com.myself.app.resources.ic_level
 import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextSecondary
@@ -81,7 +81,7 @@ fun ExerciseInfo(
             }
         }
         cue.note?.let { note ->
-            Text(note, color = Lilac, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exercise-note"))
+            Text(note, color = Apricot, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("exercise-note"))
         }
         if (cue.steps.isNotEmpty()) {
             Text("How to do it", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
@@ -91,7 +91,7 @@ fun ExerciseInfo(
                         Modifier.size(28.dp).clip(CircleShape).background(SurfaceHigh),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("${index + 1}", color = Lime, style = MaterialTheme.typography.labelMedium)
+                        Text("${index + 1}", color = Orange, style = MaterialTheme.typography.labelMedium)
                     }
                     Text(
                         step,
@@ -122,7 +122,7 @@ fun ExercisePager(
                 Surface(
                     onClick = { onSelect(index) },
                     shape = RoundedCornerShape(50),
-                    color = if (index == current) Lilac else com.myself.app.ui.theme.Surface,
+                    color = if (index == current) Apricot else com.myself.app.ui.theme.Surface,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .widthIn(min = 48.dp)

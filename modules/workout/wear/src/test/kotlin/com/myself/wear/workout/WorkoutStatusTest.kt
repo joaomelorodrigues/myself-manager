@@ -20,7 +20,7 @@ class WorkoutStatusTest {
     private val today = "2026-11-25"
 
     @Test
-    fun aWorkoutUnderWayInLime() {
+    fun aWorkoutUnderWayInOrange() {
         val workout = startWorkout(plan, dayA, today, "2026-11-25T18:00:00+00:00").completeSet(1_000L)
         assertEquals(WatchStatus("Workout A · 1 of 2 sets", now = true), workoutStatus(plan, workout, emptyList(), today))
     }

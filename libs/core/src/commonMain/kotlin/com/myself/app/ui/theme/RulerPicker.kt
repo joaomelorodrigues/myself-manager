@@ -73,7 +73,7 @@ fun rulerOnMultiple(value: Float, every: Float): Boolean {
 private const val DECAY_FRICTION = 4.2f * 0.9f
 
 /**
- * Horizontal ruler that you drag under a fixed lime needle. It flings, then always
+ * Horizontal ruler that you drag under a fixed orange needle. It flings, then always
  * lands on a mark. Long marks every [majorEvery] carry a label, medium marks every
  * [mediumEvery], short marks every [step].
  *
@@ -95,7 +95,7 @@ fun RulerPicker(
     mediumEvery: Float = 1f,
     tickSpacing: Dp = 12.dp,
     height: Dp = 112.dp,
-    accent: Color = Lime,
+    accent: Color = Orange,
     labelText: (Float) -> String = { it.roundToInt().toString() },
 ) {
     val count = rulerCount(min, max, step)

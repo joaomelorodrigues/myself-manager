@@ -57,7 +57,7 @@ class TasksTest {
     }
 
     @Test
-    fun lateIsCoralTodayAndTomorrowAreGreen() {
+    fun lateIsRedTodayAndTomorrowAreGreen() {
         assertEquals(DueTone.LATE, dueTone(LocalDate(2026, 11, 12), today))
         assertEquals(DueTone.SOON, dueTone(today, today))
         assertEquals(DueTone.SOON, dueTone(LocalDate(2026, 11, 14), today))

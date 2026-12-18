@@ -43,7 +43,7 @@ import com.myself.app.ui.theme.GradientBars
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.Primary
-import com.myself.app.ui.theme.Violet
+import com.myself.app.ui.theme.Apricot
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import org.jetbrains.compose.resources.painterResource
@@ -217,10 +217,10 @@ private fun BestLifts(history: List<WorkoutSession>) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("${formatKg(kg)} kg", style = MaterialTheme.typography.labelLarge, color = Violet)
+                    Text("${formatKg(kg)} kg", style = MaterialTheme.typography.labelLarge, color = Apricot)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth((kg / top).toFloat()).height(6.dp).background(Violet, RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth((kg / top).toFloat()).height(6.dp).background(Apricot, RoundedCornerShape(3.dp)))
                 }
             }
         }
@@ -240,7 +240,7 @@ private fun VolumeChart(
             values = points.map { it.second.toFloat() },
             labels = points.map { "W${it.first}" },
             start = Primary,
-            end = Violet,
+            end = Apricot,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = description },
@@ -261,10 +261,10 @@ private fun BestReps(history: List<WorkoutSession>) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text(if (reps == 1) "1 rep" else "$reps reps", style = MaterialTheme.typography.labelLarge, color = Violet)
+                    Text(if (reps == 1) "1 rep" else "$reps reps", style = MaterialTheme.typography.labelLarge, color = Apricot)
                 }
                 Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(Violet, RoundedCornerShape(3.dp)))
+                    Box(Modifier.fillMaxWidth(reps.toFloat() / top).height(6.dp).background(Apricot, RoundedCornerShape(3.dp)))
                 }
             }
         }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Myself logo: a lime "M" drawn in one stroke with a lilac dot, a person with raised arms.
+<!-- Myself logo: an orange "M" drawn in one stroke with an apricot dot, a person with raised arms.
      Source: docs/logo/myself-logo.svg. Scaled to 72% so it stays inside the adaptive-icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -25,8 +25,8 @@
                     android:startX="0"
                     android:startY="320"
                     android:type="linear">
-                    <item android:color="#FFE6F98A" android:offset="0" />
-                    <item android:color="#FFC6E63C" android:offset="1" />
+                    <item android:color="#FFFF9A45" android:offset="0" />
+                    <item android:color="#FFF2620A" android:offset="1" />
                 </gradient>
             </aapt:attr>
         </path>
@@ -38,8 +38,8 @@
                     android:startX="448"
                     android:startY="254"
                     android:type="linear">
-                    <item android:color="#FFD3C8FA" android:offset="0" />
-                    <item android:color="#FF9F8BEE" android:offset="1" />
+                    <item android:color="#FFFFE4D0" android:offset="0" />
+                    <item android:color="#FFFFB178" android:offset="1" />
                 </gradient>
             </aapt:attr>
         </path>

@@ -24,28 +24,34 @@ import com.myself.app.resources.Res
 import com.myself.app.resources.plus_jakarta_sans
 import org.jetbrains.compose.resources.Font
 
-val Background = Color(0xFF10110E)
-val SurfaceLow = Color(0xFF1A1C16)
-val Surface = Color(0xFF22241C)
-val SurfaceHigh = Color(0xFF2C2E24)
-val Lime = Color(0xFFD7F25A)
-val Lilac = Color(0xFFB9A7F5)
-val LilacDeep = Color(0xFFA99BF0)
-val Ink = Color(0xFF16180F)
-val Primary = Lime
-val Violet = Lilac
-val TextPrimary = Color(0xFFF7F8F2)
-val TextSecondary = Color(0xFFC5C8B8)
-val TextTertiary = Color(0xFF8E927F)
-val Hairline = Color.White.copy(alpha = 0.06f)
-val Highlight = Color.White.copy(alpha = 0.04f)
+/*
+ * Black and orange: a near-black ground with a touch of warmth, flat cards with a fine edge,
+ * orange for what you act on and apricot, its lighter side, for what goes with it. The other
+ * colours are for data (sleep, heart, food, body, tasks) and each module's own tint.
+ */
+val Background = Color(0xFF0D0D0C)
+val SurfaceLow = Color(0xFF151514)
+val Surface = Color(0xFF1C1B1A)
+val SurfaceHigh = Color(0xFF262524)
+val SurfaceTop = Color(0xFF302F2D)
+val Orange = Color(0xFFFF7A1A)
+val Apricot = Color(0xFFFFB178)
+val Ink = Color(0xFF14110F)
+val Primary = Orange
+val TextPrimary = Color(0xFFF7F6F4)
+val TextSecondary = Color(0xFFBDBAB6)
+val TextTertiary = Color(0xFF8C8984)
+val Hairline = Color.White.copy(alpha = 0.07f)
 
-val SleepStart = LilacDeep
-val SleepEnd = Lilac
-val ActivityStart = Lime
-val ActivityEnd = Color(0xFFE7F79A)
-val HeartStart = Color(0xFFFF8B7B)
-val HeartEnd = Color(0xFFFFB4A8)
+/** A cool colour beside the warm ones, for data: sleep, a list's colour, a game's. */
+val Lavender = Color(0xFFB9A7F5)
+
+val SleepStart = Color(0xFFA99BF0)
+val SleepEnd = Lavender
+val ActivityStart = Orange
+val ActivityEnd = Apricot
+val HeartStart = Color(0xFFFF6B7D)
+val HeartEnd = Color(0xFFFFA3AE)
 val FoodStart = Color(0xFFF6C445)
 val FoodEnd = Color(0xFFFFE08A)
 val BodyStart = Color(0xFF7EE0C6)
@@ -55,18 +61,22 @@ val TaskStart = Color(0xFF8CC8FF)
 val Blue = Primary
 val Muted = TextSecondary
 
+/** The red of an error's box, under [HeartStart]'s text. */
+val ErrorSurface = Color(0xFF3A1F24)
+val OnErrorSurface = Color(0xFFFFD3D8)
+
 val CardShape = RoundedCornerShape(28.dp)
 val ChipShape = RoundedCornerShape(50)
 val ButtonShape = RoundedCornerShape(28.dp)
 
 private val Night = darkColorScheme(
-    primary = Lime,
+    primary = Orange,
     onPrimary = Ink,
-    primaryContainer = Lime,
+    primaryContainer = Orange,
     onPrimaryContainer = Ink,
-    secondary = Lilac,
+    secondary = Apricot,
     onSecondary = Ink,
-    secondaryContainer = Lime,
+    secondaryContainer = Orange,
     onSecondaryContainer = Ink,
     tertiary = BodyStart,
     onTertiary = Ink,
@@ -80,13 +90,13 @@ private val Night = darkColorScheme(
     surfaceContainerLow = SurfaceLow,
     surfaceContainer = Surface,
     surfaceContainerHigh = SurfaceHigh,
-    surfaceContainerHighest = Color(0xFF34362C),
-    outline = Color.White.copy(alpha = 0.08f),
-    outlineVariant = Color.White.copy(alpha = 0.05f),
+    surfaceContainerHighest = SurfaceTop,
+    outline = Color.White.copy(alpha = 0.10f),
+    outlineVariant = Hairline,
     error = HeartStart,
     onError = Ink,
-    errorContainer = Color(0xFF3A2420),
-    onErrorContainer = Color(0xFFFFD2C8),
+    errorContainer = ErrorSurface,
+    onErrorContainer = OnErrorSurface,
 )
 
 @Composable

@@ -25,8 +25,8 @@ import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
 import kotlinx.coroutines.delay
 
-/** The warm orange of Meal Planner. */
-val MealsTint = Color(0xFFFFA26B)
+/** The gold of Meal Planner, clear of the app's orange. */
+val MealsTint = Color(0xFFF6C445)
 
 /**
  * Meal Planner as a module: today's next meal on Home, the day's meals in "Your day", its page,

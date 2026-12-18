@@ -15,7 +15,7 @@ import com.myself.app.resources.ic_mind
 import com.myself.app.settings.BackupSection
 import com.myself.app.ui.theme.HomeIcon
 import com.myself.app.ui.theme.HomeItem
-import com.myself.app.ui.theme.Lilac
+import com.myself.app.ui.theme.Apricot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 
@@ -28,7 +28,7 @@ object MindModule : AppModule {
     override val title = "Mind"
     override val summary = "Today's session and exercises"
     override val icon = Res.drawable.ic_mind
-    override val tint = Lilac
+    override val tint = Apricot
     override val takesShares = false
     override val backup = MindBackup
     override val reminders = MindReminders.all
@@ -75,7 +75,7 @@ fun MindHomeCard(problem: String? = null, onClick: () -> Unit) {
         detail = "about 10 min",
         onClick = onClick,
         modifier = Modifier.testTag("home-mind"),
-        leading = { HomeIcon(Res.drawable.ic_mind, Lilac) },
+        leading = { HomeIcon(Res.drawable.ic_mind, Apricot) },
         problem = problem,
     )
 }

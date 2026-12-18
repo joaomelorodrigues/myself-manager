@@ -16,44 +16,44 @@ import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Typography
 import com.myself.wear.core.R
 
-/** The phone app's colours (lime and lilac on near-black), on the watch's black for the OLED screen. */
-val Lime = Color(0xFFD7F25A)
-val Lilac = Color(0xFFB9A7F5)
-val Ink = Color(0xFF16180F)
-val Coral = Color(0xFFFF8B7B)
-val TextPrimary = Color(0xFFF7F8F2)
-val TextSecondary = Color(0xFFC5C8B8)
+/** The phone app's colours (orange and apricot on near-black), on the watch's black for the OLED screen. */
+val Orange = Color(0xFFFF7A1A)
+val Apricot = Color(0xFFFFB178)
+val Ink = Color(0xFF14110F)
+val Red = Color(0xFFFF6B7D)
+val TextPrimary = Color(0xFFF7F6F4)
+val TextSecondary = Color(0xFFBDBAB6)
 
 private val WatchColors = ColorScheme(
-    primary = Lime,
-    primaryDim = Color(0xFFB9D24C),
-    primaryContainer = Color(0xFF3B4416),
+    primary = Orange,
+    primaryDim = Color(0xFFE0650F),
+    primaryContainer = Color(0xFF4A2408),
     onPrimary = Ink,
-    onPrimaryContainer = Color(0xFFEAF8B0),
-    secondary = Lilac,
-    secondaryDim = Color(0xFF9D8DDB),
-    secondaryContainer = Color(0xFF34305A),
+    onPrimaryContainer = Color(0xFFFFDCC2),
+    secondary = Apricot,
+    secondaryDim = Color(0xFFE0965F),
+    secondaryContainer = Color(0xFF4A3020),
     onSecondary = Ink,
-    onSecondaryContainer = Color(0xFFE6DFFF),
+    onSecondaryContainer = Color(0xFFFFE3CF),
     tertiary = Color(0xFF7EE0C6),
     tertiaryDim = Color(0xFF66C2AA),
     tertiaryContainer = Color(0xFF1F4A40),
     onTertiary = Ink,
     onTertiaryContainer = Color(0xFFB8F3E4),
-    surfaceContainerLow = Color(0xFF161814),
-    surfaceContainer = Color(0xFF22241C),
-    surfaceContainerHigh = Color(0xFF2C2E24),
+    surfaceContainerLow = Color(0xFF151514),
+    surfaceContainer = Color(0xFF1F1E1D),
+    surfaceContainerHigh = Color(0xFF2A2927),
     onSurface = TextPrimary,
     onSurfaceVariant = TextSecondary,
-    outline = Color(0xFF8E927F),
-    outlineVariant = Color(0xFF3A3D31),
+    outline = Color(0xFF8C8984),
+    outlineVariant = Color(0xFF3A3836),
     background = Color.Black,
     onBackground = TextPrimary,
-    error = Coral,
-    errorDim = Color(0xFFE0766A),
-    errorContainer = Color(0xFF5A2620),
+    error = Red,
+    errorDim = Color(0xFFE05A6B),
+    errorContainer = Color(0xFF5A222B),
     onError = Ink,
-    onErrorContainer = Color(0xFFFFDAD4),
+    onErrorContainer = Color(0xFFFFD3D8),
 )
 
 private val Jakarta = FontFamily(

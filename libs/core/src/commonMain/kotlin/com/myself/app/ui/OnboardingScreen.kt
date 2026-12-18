@@ -68,7 +68,7 @@ import com.myself.app.settings.ProfileStore
 import com.myself.app.settings.UserProfile
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.SurfaceLow
 import com.myself.app.ui.theme.TextPrimary
@@ -448,7 +448,7 @@ private fun StepProgress(step: OnboardingStep) {
                 .fillMaxHeight()
                 .fillMaxWidth(shown.coerceIn(0f, 1f))
                 .clip(CircleShape)
-                .background(Lime),
+                .background(Orange),
         )
     }
 }

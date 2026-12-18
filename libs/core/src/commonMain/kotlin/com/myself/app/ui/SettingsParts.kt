@@ -44,7 +44,9 @@ import com.myself.app.platform.openNotificationSettings
 import com.myself.app.platform.pad2
 import com.myself.app.platform.rememberNotificationPermissionRequest
 import com.myself.app.ui.theme.DismissDialog
+import com.myself.app.ui.theme.ErrorSurface
 import com.myself.app.ui.theme.Hairline
+import com.myself.app.ui.theme.OnErrorSurface
 import com.myself.app.ui.theme.Primary
 import com.myself.app.ui.theme.Surface as CardSurface
 import com.myself.app.ui.theme.TextPrimary
@@ -197,13 +199,13 @@ fun clock(hour: Int, minute: Int) = "${pad2(hour)}:${pad2(minute)}"
 /** A system setting that stops something from working, with the one button that fixes it. */
 @Composable
 fun SystemNotice(text: String, action: String, onAction: () -> Unit) {
-    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF3A2420), modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = RoundedCornerShape(24.dp), color = ErrorSurface, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(text, color = Color(0xFFFFD2C8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            Text(text, color = OnErrorSurface, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(action, color = Primary, style = MaterialTheme.typography.labelLarge)
             }

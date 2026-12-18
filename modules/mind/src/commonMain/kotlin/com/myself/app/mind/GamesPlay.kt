@@ -69,8 +69,8 @@ import com.myself.app.ui.theme.BodyStart
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Hairline
 import com.myself.app.ui.theme.HeartStart
-import com.myself.app.ui.theme.Lilac
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Apricot
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.SurfaceLow
 import com.myself.app.ui.theme.TextPrimary
@@ -178,7 +178,7 @@ internal fun ToneBoard(
     onContinue: () -> Unit,
 ) {
     Column(gamePage(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (step == Step.SHOW) DrainBar(turn, round.memorizeMs, running = true, accent = Lilac) else Gap(8.dp)
+        if (step == Step.SHOW) DrainBar(turn, round.memorizeMs, running = true, accent = Apricot) else Gap(8.dp)
         PromptSlot(
             when (step) {
                 Step.SHOW -> "Memorise this colour."
@@ -295,7 +295,7 @@ internal fun OddOneOutBoardView(
     onTap: (Int) -> Unit,
 ) {
     Column(gamePage(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        DrainBar(turn, board.seconds * 1000L, running = step == Step.BUILD, accent = Lime)
+        DrainBar(turn, board.seconds * 1000L, running = step == Step.BUILD, accent = Orange)
         PromptSlot(if (step == Step.BUILD) "Tap the square that is different." else "", feedback)
         BoxWithConstraints(Modifier.fillMaxWidth().wiggle(shake).semantics { mindAnswer = "${board.oddIndex + 1}" }) {
             val side = board.side
@@ -776,7 +776,7 @@ internal fun ClockHandBoardView(
             }
             Step.REVEAL -> {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                    LegendDot(Lime, "Target")
+                    LegendDot(Orange, "Target")
                     LegendDot(HeartStart, "Yours")
                 }
                 ContinueHint(onContinue)
@@ -886,7 +886,7 @@ private fun ClockHandDial(round: ClockHandRound, angle: Float, step: Step, turn:
                         size = Size(reach * 2, reach * 2),
                     )
                 }
-                drawTilt(round.target, Lime, 8.dp.toPx(), reach)
+                drawTilt(round.target, Orange, 8.dp.toPx(), reach)
                 drawTilt(angle, HeartStart, 8.dp.toPx(), reach)
             }
         }

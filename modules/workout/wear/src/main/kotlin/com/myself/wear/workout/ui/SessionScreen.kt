@@ -252,8 +252,8 @@ private fun setLabel(exercise: WorkoutExercise): String {
 }
 
 /**
- * A workout screen: [label] (lilac) and [name] on top, then the exercise's animation, large, with
- * [side] beside it. [hint] (lime) goes under the name. The name and the animation open how the
+ * A workout screen: [label] (apricot) and [name] on top, then the exercise's animation, large, with
+ * [side] beside it. [hint] (orange) goes under the name. The name and the animation open how the
  * exercise is done. [onCancel], when set, is the ✕ on the animation's corner; a set puts that
  * control under its Done button instead. [bottom] keeps the frame clear of whatever sits below.
  */
@@ -427,24 +427,24 @@ private fun ValueBox(value: String, unit: String, selected: Boolean, onSelect: (
     }
 }
 
-/** "62.5 kg × 10": the next set, with the value the bezel moves in lime. */
+/** "62.5 kg × 10": the next set, with the value the bezel moves in orange. */
 @Composable
 private fun nextSetText(exercise: WorkoutExercise, selected: Field) = buildAnnotatedString {
     val set = exercise.sets.getOrNull(exercise.nextSet ?: return@buildAnnotatedString) ?: return@buildAnnotatedString
-    val lime = SpanStyle(color = MaterialTheme.colorScheme.primary)
+    val orange = SpanStyle(color = MaterialTheme.colorScheme.primary)
     if (exercise.timed) {
         append(exercise.info.reps)
         return@buildAnnotatedString
     }
     if (exercise.info.load) {
         val kg = "${set.kg?.let(::formatKg) ?: "—"} kg"
-        if (selected == Field.KG) withStyle(lime) { append(kg) } else append(kg)
+        if (selected == Field.KG) withStyle(orange) { append(kg) } else append(kg)
         append(" × ")
         val reps = "${set.reps ?: "—"}"
-        if (selected == Field.REPS) withStyle(lime) { append(reps) } else append(reps)
+        if (selected == Field.REPS) withStyle(orange) { append(reps) } else append(reps)
     } else {
         val reps = "${set.reps ?: "—"} reps"
-        if (selected == Field.REPS) withStyle(lime) { append(reps) } else append(reps)
+        if (selected == Field.REPS) withStyle(orange) { append(reps) } else append(reps)
     }
 }
 
@@ -458,7 +458,7 @@ private fun RestView(workout: Workout, exercise: WorkoutExercise, now: Long, sel
         strokeWidth = 6.dp,
         colors = ProgressIndicatorDefaults.colors(indicatorColor = MaterialTheme.colorScheme.secondary),
     )
-    // The lilac ring says it is the rest; beside the next exercise's animation, what is left.
+    // The apricot ring says it is the rest; beside the next exercise's animation, what is left.
     ExerciseFrame(label = "Up next", name = exercise.info.name, gif = exercise.info.gif, onOpen = actions.onOpenExercise, gap = 0.dp, onCancel = onCancel) {
         Text(clockText(left), style = MaterialTheme.typography.numeralSmall)
         Text(nextSetText(exercise, selected), style = MaterialTheme.typography.labelMedium, maxLines = 1)

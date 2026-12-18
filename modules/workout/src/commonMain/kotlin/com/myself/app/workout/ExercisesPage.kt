@@ -50,7 +50,7 @@ import com.myself.app.ui.theme.DismissDialog
 import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
-import com.myself.app.ui.theme.Lime
+import com.myself.app.ui.theme.Orange
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextSecondary
@@ -108,7 +108,7 @@ internal fun ExercisesPage(
                 LinearProgressIndicator(
                     progress = { finished / exercises.size.toFloat() },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = Lime,
+                    color = Orange,
                     trackColor = SurfaceHigh,
                     drawStopIndicator = {},
                 )
@@ -206,7 +206,7 @@ internal fun ExercisesPage(
 
 /**
  * One exercise of the checklist: its number, name and sets so far, and its tick. Done ones are
- * tinted; the one under way has a lime edge.
+ * tinted; the one under way has a orange edge.
  */
 @Composable
 private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean, onOpen: () -> Unit, onTick: () -> Unit) {
@@ -215,8 +215,8 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean
     Surface(
         onClick = onOpen,
         shape = RoundedCornerShape(20.dp),
-        color = if (done) Lime.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
-        border = if (underWay) BorderStroke(2.dp, Lime) else null,
+        color = if (done) Orange.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
+        border = if (underWay) BorderStroke(2.dp, Orange) else null,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("exercise-$index"),
     ) {
         Row(
@@ -237,7 +237,7 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean
                 )
                 Text(
                     if (done) "Done · ${setsLabel(setsDone)}" else "$setsDone of ${setsLabel(exercise.sets.size)}",
-                    color = if (underWay) Lime else Muted,
+                    color = if (underWay) Orange else Muted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                 )

@@ -254,7 +254,7 @@ fun KeepScreenOnWhile(on: Boolean) {
 }
 
 /**
- * Workout's line on the main list: the workout under way (in lime), else what is done today or
+ * Workout's line on the main list: the workout under way (in orange), else what is done today or
  * next, else why there is nothing to train.
  */
 fun workoutStatus(plan: WearPlan?, workout: Workout?, finished: List<Finished>, today: String): WatchStatus {
