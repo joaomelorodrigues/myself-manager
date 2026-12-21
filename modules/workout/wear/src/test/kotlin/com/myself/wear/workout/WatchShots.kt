@@ -5,7 +5,9 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.wear.compose.material3.AppScaffold
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myself.app.wearlink.WearDay
@@ -141,6 +143,20 @@ class WatchShots {
     /** The second set: Undo takes the first back. */
     @Test
     fun secondSet() = shot("set_second") { SessionScreen(workout.completeSet(t0).skipRest(), t0, SessionActions(), startOnList = false) }
+
+    /** Under a set's screen, a swipe up away: Undo and Cancel. */
+    @Test
+    fun underTheSet() {
+        compose.setContent {
+            WatchTheme {
+                AppScaffold(timeText = {}) { SessionScreen(workout.completeSet(t0).skipRest(), t0, SessionActions(), startOnList = false) }
+            }
+        }
+        Thread.sleep(300)
+        compose.onNodeWithText("Cancel exercise").performScrollTo()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/wear_set_under.png")
+    }
 
     /** A set without a load: reps alone beside the animation (here the icon: no animation yet). */
     @Test

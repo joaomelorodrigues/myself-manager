@@ -7,12 +7,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,10 +62,11 @@ import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.CompactButton
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
-import androidx.wear.compose.material3.FilledTonalIconButton
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ProgressIndicatorDefaults
+import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
 import com.myself.wear.workout.R
 import com.myself.wear.workout.Workout
@@ -250,8 +253,11 @@ private fun Modifier.rotarySteps(onStep: (Int) -> Unit): Modifier {
 /** The animation's size on the screen of an exercise you are done with. */
 private val GIF_SIZE = 84.dp
 
-/** The animation's size on a set's, a rest's and a timed set's screen: the middle is its. */
-private val ACTION_GIF_SIZE = 86.dp
+/** The animation's size on a set's screen: the middle is its. */
+private val ACTION_GIF_SIZE = 96.dp
+
+/** Within a ring (the rest's, a timed set's), a little smaller and lower: what is beside it stays inside. */
+private val RING_GIF_SIZE = 84.dp
 
 /** "Set 2/3". */
 private fun setLabel(exercise: WorkoutExercise): String {
@@ -262,9 +268,11 @@ private fun setLabel(exercise: WorkoutExercise): String {
 /**
  * The screen of the exercise in focus while there is something to do (a set, its rest, a timed
  * set): its [name] on top, its animation large with [side] beside it ([label], in the soft accent,
- * on top of that), and along the bottom [main] (Done, Skip, Start) with Cancel (the exercise) and
- * Undo (its last set, back one set each time) under it. The name and the animation open how the
- * exercise is done.
+ * on top of that), and [main] (Done, Skip, Start) at the bottom. Under the screen, a swipe up away
+ * (the bezel moves the set), what is seldom wanted: Undo (the exercise's last set, back one set each
+ * time; the screen comes back up) and Cancel (the exercise). [inRing]: laid out inside the ring
+ * around the edge (the rest's, a timed set's); [indicator]: the scroll's mark on the edge, where no
+ * ring is. The name and the animation open how the exercise is done.
  */
 @Composable
 private fun ActionFrame(
@@ -275,65 +283,75 @@ private fun ActionFrame(
     onCancel: () -> Unit,
     onUndo: () -> Unit,
     canUndo: Boolean,
+    indicator: Boolean,
+    inRing: Boolean = false,
     main: @Composable () -> Unit,
     side: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        Text(
-            name,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 14.dp, start = 40.dp, end = 40.dp)
-                .clickable(onClick = onOpen),
-        )
-        // Between the name and the buttons.
-        Row(
-            Modifier.align(Alignment.TopCenter).padding(top = 34.dp).height(88.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ExerciseGif(gif, ACTION_GIF_SIZE, Modifier.clickable(onClick = onOpen))
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, maxLines = 1) }
-                side()
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(screen)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 14.dp, start = 40.dp, end = 40.dp)
+                        .clickable(onClick = onOpen),
+                )
+                // Between the name and the main button.
+                Row(
+                    Modifier.align(Alignment.TopCenter).padding(top = if (inRing) 40.dp else 34.dp).height(if (inRing) 104.dp else 108.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ExerciseGif(gif, if (inRing) RING_GIF_SIZE else ACTION_GIF_SIZE, Modifier.clickable(onClick = onOpen))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, maxLines = 1) }
+                        side()
+                    }
+                }
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) { main() }
             }
+            FilledTonalButton(
+                onClick = {
+                    onUndo()
+                    scope.launch { scroll.animateScrollTo(0) }
+                },
+                enabled = canUndo,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                icon = { Icon(painterResource(R.drawable.ic_undo), contentDescription = null) },
+                label = { Text("Undo last set", maxLines = 1) },
+            )
+            Spacer(Modifier.height(6.dp))
+            FilledTonalButton(
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                icon = { Icon(painterResource(R.drawable.ic_close), contentDescription = null) },
+                label = { Text("Cancel exercise", maxLines = 1) },
+            )
+            // Room under them, to bring them to the middle, where the round screen is widest.
+            Spacer(Modifier.height(screen / 4))
         }
-        Column(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            main()
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallButton(R.drawable.ic_close, "Cancel exercise", onClick = onCancel)
-                SmallButton(R.drawable.ic_undo, "Undo last set", onClick = onUndo, enabled = canUndo)
-            }
-        }
+        if (indicator) ScrollIndicator(state = scroll, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 
-/** The screen's main button, above Cancel and Undo. */
+/** The screen's main button, at the bottom. */
 @Composable
 private fun MainButton(text: String, icon: Int?, onClick: () -> Unit) {
     Button(
         onClick = onClick,
-        modifier = Modifier.width(92.dp).height(38.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp),
+        modifier = Modifier.width(120.dp).height(46.dp),
         icon = icon?.let { { Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(20.dp)) } },
-        label = { Text(text, maxLines = 1, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+        label = { Text(text, maxLines = 1) },
     )
-}
-
-/** Cancel or Undo, under the main button: small, as they are seldom wanted. */
-@Composable
-private fun SmallButton(icon: Int, label: String, onClick: () -> Unit, enabled: Boolean = true) {
-    FilledTonalIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(32.dp)) {
-        Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(18.dp))
-    }
 }
 
 /**
@@ -400,6 +418,7 @@ private fun SetView(
         onCancel = onCancel,
         onUndo = actions.onUndoSet,
         canUndo = canUndo,
+        indicator = true,
         main = { MainButton("Done", R.drawable.ic_check, actions.onDone) },
     ) {
         if (exercise.info.load) {
@@ -431,7 +450,7 @@ private fun ValueBox(value: String, unit: String, selected: Boolean, onSelect: (
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier
-            .width(78.dp)
+            .width(74.dp)
             .background(if (selected) colors.primaryContainer else colors.surfaceContainer, shape)
             .border(2.dp, if (selected) colors.primary else Color.Transparent, shape)
             .clickable(onClick = onSelect)
@@ -500,10 +519,12 @@ private fun RestView(workout: Workout, exercise: WorkoutExercise, now: Long, sel
         onCancel = onCancel,
         onUndo = actions.onUndoSet,
         canUndo = workout.canUndoSet,
+        // The ring has the edge.
+        indicator = false,
+        inRing = true,
         main = { MainButton("Skip", R.drawable.ic_skip, actions.onSkipRest) },
     ) {
-        // A size down from the timed set's: +30 s fits under it.
-        Text(clockText(left), style = MaterialTheme.typography.numeralExtraSmall, maxLines = 1)
+        Text(clockText(left), style = MaterialTheme.typography.numeralSmall, maxLines = 1)
         Text(nextSetText(exercise, selected), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         CompactButton(onClick = { actions.onAddRest(30) }, label = { Text("+30 s") })
     }
@@ -530,6 +551,9 @@ private fun TimedView(workout: Workout, exercise: WorkoutExercise, now: Long, ac
         onCancel = onCancel,
         onUndo = actions.onUndoSet,
         canUndo = workout.canUndoSet,
+        // The ring has the edge while it counts.
+        indicator = timer == null,
+        inRing = true,
         main = {
             when {
                 timer == null -> MainButton("Start", R.drawable.ic_play, actions.onStartTimer)

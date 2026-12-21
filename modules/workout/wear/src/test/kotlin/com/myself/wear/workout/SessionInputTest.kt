@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.NavHostController
 import androidx.test.core.app.ApplicationProvider
 import androidx.wear.compose.material3.AppScaffold
@@ -162,13 +163,15 @@ class SessionInputTest {
     fun undoOnTheSetGoesBackOneSet() {
         openTheExercise("Bench press")
         // Nothing to take back on the first set.
-        compose.onNodeWithContentDescription("Undo last set").assertIsNotEnabled()
+        compose.onNodeWithText("Undo last set").assertIsNotEnabled()
         compose.onNodeWithText("Done").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Set 2/3").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Undo last set").performClick()
+        // Under the screen: a swipe up away, then back up with the set before.
+        compose.onNodeWithText("Undo last set").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Set 1/3").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertIsDisplayed()
         assertEquals(listOf(false, false, false), current.exercises[0].sets.map { it.done })
     }
 
