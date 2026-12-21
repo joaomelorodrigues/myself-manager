@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_close
 import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.CloseButton
 import com.myself.app.ui.theme.DismissDialog
@@ -207,7 +210,8 @@ internal fun ExercisesPage(
 
 /**
  * One exercise of the checklist: its animation, name and sets so far, and its tick. Done ones are
- * tinted; the one under way has an edge in the accent.
+ * tinted; the one under way has an edge in the accent; one left out is dimmed, with an ✕ on its
+ * animation (open it to bring it back, or tick it).
  */
 @Composable
 private fun ExerciseItem(index: Int, exercise: LoggedExercise, gif: String?, underWay: Boolean, onOpen: () -> Unit, onTick: () -> Unit) {
@@ -218,14 +222,29 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, gif: String?, und
         shape = RoundedCornerShape(20.dp),
         color = if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer,
         border = if (underWay) BorderStroke(2.dp, Accent) else null,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).testTag("exercise-$index"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).alpha(if (exercise.leftOut) 0.6f else 1f).testTag("exercise-$index"),
     ) {
         Row(
             Modifier.padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RowGif(gif, exercise.name)
+            Box {
+                RowGif(gif, exercise.name)
+                if (exercise.leftOut) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 4.dp, y = 2.dp)
+                            .size(20.dp)
+                            .background(SurfaceHigh, CircleShape)
+                            .border(1.5.dp, MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(Res.drawable.ic_close), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(12.dp))
+                    }
+                }
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     exercise.name,
@@ -235,7 +254,11 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, gif: String?, und
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (done) "Done · ${setsLabel(setsDone)}" else "$setsDone of ${setsLabel(exercise.sets.size)}",
+                    when {
+                        exercise.leftOut -> "Left out · $setsDone of ${setsLabel(exercise.sets.size)}"
+                        done -> "Done · ${setsLabel(setsDone)}"
+                        else -> "$setsDone of ${setsLabel(exercise.sets.size)}"
+                    },
                     color = if (underWay) Accent else Muted,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,

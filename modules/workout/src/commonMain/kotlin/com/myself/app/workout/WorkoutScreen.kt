@@ -56,6 +56,8 @@ import com.myself.app.platform.pad2
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_arrow_back
 import com.myself.app.resources.ic_check
+import com.myself.app.resources.ic_close
+import com.myself.app.resources.ic_add
 import com.myself.app.resources.ic_edit
 import com.myself.app.resources.ic_more
 import com.myself.app.resources.ic_pause
@@ -64,11 +66,13 @@ import com.myself.app.resources.ic_skip
 import com.myself.app.ui.theme.AppCard
 import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.GlowButton
+import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.Muted
 import com.myself.app.workout.resources.Res as WorkoutRes
 import com.myself.app.workout.resources.ic_nav_chart
+import com.myself.app.workout.resources.ic_undo
 import org.jetbrains.compose.resources.painterResource
 
 @Composable
@@ -99,6 +103,10 @@ fun WorkoutScreen(
     onStartWork: (Int, Int) -> Unit = { _, _ -> },
     onPauseWork: () -> Unit = {},
     onStopWork: () -> Unit = {},
+    /** Takes back the last set done of the exercise open, from its page. */
+    onUndoSet: () -> Unit = {},
+    /** Leaves the exercise open out of the workout ("Cancel exercise"). */
+    onLeaveOut: () -> Unit = {},
     /** Opens the editor page for the plan the builder holds. */
     onOpenEditor: () -> Unit = {},
     /** The plan was saved: Workout trains it from now on. */
@@ -155,6 +163,9 @@ fun WorkoutScreen(
             page == "session" && state.session.exercises.isNotEmpty() -> SessionPage(
                 state, onToggle, onBumpKg, onBumpReps, onStopRest, onPauseRest, onAddSet, onExercises,
                 onAddRest, onNotes, WorkActions(onStartWork, onPauseWork, onStopWork),
+                onUndoSet = onUndoSet,
+                onLeaveOut = onLeaveOut,
+                onFocus = onFocus,
             )
             else -> UserList(
                 state = state,
@@ -387,9 +398,12 @@ private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, o
 }
 
 /**
- * One exercise of the workout under way: its animation, its sets (kg and reps from last time) and
- * the rest. When its last set is ticked the workout goes back to its list of exercises; so do the
- * arrow, back and "Exercises", to pick another.
+ * One exercise of the workout under way, as on the watch: its animation, then one set at a time.
+ * "Set 2 of 3" with its kg and reps, and Done; then the rest counting down, and Skip rest; a timed
+ * set counts down with Start, Pause and Continue. Under the main button, Undo last set (one set back
+ * each time, as far as the first) and Cancel exercise (left out, after asking). When its last set is
+ * done, or it is left out, the workout goes back to its list of exercises; so do the arrow and back,
+ * to pick another.
  */
 @Composable
 private fun SessionPage(
@@ -404,6 +418,9 @@ private fun SessionPage(
     onAddRest: (Int) -> Unit,
     onNotes: (String) -> Unit,
     work: WorkActions,
+    onUndoSet: () -> Unit,
+    onLeaveOut: () -> Unit,
+    onFocus: (Int) -> Unit,
 ) {
     val exercises = state.session.exercises
     val current = state.exerciseIndex.coerceIn(0, exercises.lastIndex)
@@ -414,12 +431,18 @@ private fun SessionPage(
     val dose = plan?.let { prescriptionFor(program, state.week, it) }
     // A set against the clock ("30 s") shows its seconds and a countdown instead of kg and reps.
     val timed = dose?.let { timedWork(it.reps) }
-    val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }
+    // Nothing to load at home, nor in a body-weight exercise at the gym.
+    val showKg = !program.home && plan?.equip != "Body weight"
+    val over = exerciseOver(header)
+    val next = nextSet(header)
+    val running = state.work?.takeIf { it.exercise == current }
     val finishedExercises = exercises.count(::exerciseDone)
     var enlarged by rememberSaveable { mutableStateOf(false) }
     var moreActions by rememberSaveable { mutableStateOf(false) }
+    var confirmLeaveOut by rememberSaveable { mutableStateOf(false) }
     PlatformBackHandler {
         when {
+            confirmLeaveOut -> confirmLeaveOut = false
             moreActions -> moreActions = false
             enlarged -> enlarged = false
             else -> onExercises()
@@ -430,13 +453,13 @@ private fun SessionPage(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onExercises, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onExercises, modifier = Modifier.size(48.dp).testTag("to-exercises")) {
                 Icon(painterResource(Res.drawable.ic_arrow_back), contentDescription = "Exercises", tint = MaterialTheme.colorScheme.onBackground)
             }
             Spacer(Modifier.width(4.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "Exercise ${current + 1} of ${exercises.size}",
+                    "Exercise ${current + 1} of ${exercises.size} · $finishedExercises done",
                     color = Muted,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -451,12 +474,12 @@ private fun SessionPage(
         }
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
+                    .height(260.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color.White),
             ) {
@@ -478,8 +501,9 @@ private fun SessionPage(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val meta = listOfNotNull(cue.muscles.takeIf { it.isNotBlank() }, if (exerciseDone) "done" else null).joinToString(" · ")
-                    if (meta.isNotBlank()) Text(meta, color = if (exerciseDone) Accent else Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (cue.muscles.isNotBlank()) {
+                        Text(cue.muscles, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     // Without loads to read, the target is the dose itself. A plan of yours shows the dose you wrote.
                     if ((program.home || program.custom) && dose != null) {
                         Text(
@@ -506,56 +530,66 @@ private fun SessionPage(
                     }
                 }
             }
-            state.work?.let { running ->
-                WorkBar(
-                    work = running,
-                    exerciseName = exercises.getOrNull(running.exercise)?.name.takeIf { running.exercise != current },
-                    onPause = work.onPause,
-                    onStop = work.onStop,
+            // A timed set of another exercise, still counting.
+            state.work?.takeIf { it.exercise != current }?.let { other ->
+                WorkBar(work = other, exerciseName = exercises.getOrNull(other.exercise)?.name, onPause = work.onPause, onStop = work.onStop)
+            }
+            val restLeft = state.restLeft
+            when {
+                over -> {
+                    // Done with it while the rest counts: the rest still shows, with its own Skip.
+                    restLeft?.let { RestBar(it, state.restPaused, onPauseRest, { onAddRest(15) }, onStopRest) }
+                    OverCard(header, onAddSet = { onAddSet(current) }, onResume = { onFocus(current) })
+                }
+                restLeft != null -> RestCard(
+                    left = restLeft,
+                    total = state.restLabel?.let(::restSeconds) ?: restLeft,
+                    paused = state.restPaused,
+                    next = "Next · ${setLabel(header)} · ${setText(header, next, timed, showKg)}",
+                    onPause = onPauseRest,
+                    onAdd = { onAddRest(15) },
+                )
+                timed != null -> TimedCard(header, timed, running, onStop = work.onStop)
+                next != null -> SetCard(
+                    exercise = header,
+                    set = header.sets[next],
+                    showKg = showKg,
+                    onKg = { delta -> onBumpKg(current, next, delta) },
+                    onReps = { delta -> onBumpReps(current, next, delta) },
                 )
             }
-            state.restLeft?.let { left ->
-                RestBar(left, state.restPaused, onPauseRest, { onAddRest(15) }, onStopRest)
+        }
+        // Fixed at the bottom, as on the watch: the main button, and under it what is seldom wanted.
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                over -> MainAction("Exercises", null, onExercises)
+                state.restLeft != null -> MainAction("Skip rest", Res.drawable.ic_skip, onStopRest)
+                timed != null && next != null -> when {
+                    running == null -> MainAction("Start", Res.drawable.ic_play) { work.onStart(current, next) }
+                    running.paused -> MainAction("Continue", Res.drawable.ic_play, work.onPause)
+                    else -> MainAction("Pause", Res.drawable.ic_pause, work.onPause)
+                }
+                next != null -> MainAction("Done", Res.drawable.ic_check) { onToggle(current, next) }
             }
-            header.sets.forEachIndexed { setIndex, set ->
-                if (timed != null) {
-                    TimedSetRow(
-                        index = setIndex,
-                        work = timed,
-                        done = set.done,
-                        running = state.work?.let { it.exercise == current && it.set == setIndex } == true,
-                        onStart = { work.onStart(current, setIndex) },
-                        onToggle = { onToggle(current, setIndex) },
-                    )
-                } else {
-                    SetRow(
-                        index = setIndex,
-                        kg = set.kg,
-                        reps = set.reps,
-                        done = set.done,
-                        onToggle = { onToggle(current, setIndex) },
-                        onKg = { delta -> onBumpKg(current, setIndex, delta) },
-                        onReps = { delta -> onBumpReps(current, setIndex, delta) },
-                        // Nothing to load at home, nor in a body-weight exercise at the gym.
-                        showKg = !program.home && plan?.equip != "Body weight",
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryAction(
+                    text = "Undo last set",
+                    icon = WorkoutRes.drawable.ic_undo,
+                    enabled = header.sets.any { it.done } && state.session.finishedAt == null,
+                    onClick = onUndoSet,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!over) {
+                    SecondaryAction(
+                        text = "Cancel exercise",
+                        icon = Res.drawable.ic_close,
+                        onClick = { confirmLeaveOut = true },
+                        modifier = Modifier.weight(1f),
                     )
                 }
-            }
-        }
-        // Fixed bottom bar: back to the list of exercises, in the same place whatever the number of sets.
-        Surface(
-            onClick = onExercises,
-            shape = RoundedCornerShape(28.dp),
-            color = com.myself.app.ui.theme.Surface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
-                .height(56.dp)
-                .testTag("to-exercises"),
-        ) {
-            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Exercises", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("$finishedExercises of ${exercises.size} done", color = Muted, style = MaterialTheme.typography.labelLarge)
             }
         }
         if (moreActions) {
@@ -574,7 +608,248 @@ private fun SessionPage(
                 }
             }
         }
+        if (confirmLeaveOut) {
+            val left = header.sets.count { !it.done }
+            com.myself.app.ui.theme.DismissDialog(
+                onDismiss = { confirmLeaveOut = false },
+                title = "Cancel exercise?",
+                confirm = {
+                    TextButton(onClick = {
+                        confirmLeaveOut = false
+                        onLeaveOut()
+                    }, modifier = Modifier.heightIn(min = 48.dp).testTag("cancel-exercise-confirm")) { Text("Cancel exercise", color = HeartStart) }
+                },
+                dismiss = {
+                    TextButton(onClick = { confirmLeaveOut = false }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Continue") }
+                },
+            ) {
+                Text("${header.name}: " + if (left == 1) "the set left stays undone." else "the $left sets left stay undone.")
+            }
+        }
         if (enlarged) GifZoom(cue.gif, header.name, cue.steps) { enlarged = false }
+    }
+}
+
+/** "62.5 kg × 8", "8 reps" or "30 s per side": set [index] of [exercise] as it will be done. */
+private fun setText(exercise: LoggedExercise, index: Int?, timed: TimedWork?, showKg: Boolean): String {
+    if (timed != null) return timedLabel(timed) + if (timed.sides == 2) " per side" else ""
+    val set = index?.let { exercise.sets.getOrNull(it) } ?: return ""
+    val reps = set.reps?.toString() ?: "—"
+    return if (showKg) "${set.kg?.let { formatKg(it) } ?: "—"} kg × $reps" else "$reps reps"
+}
+
+/** The card under the exercise's name: what there is to do now. */
+@Composable
+private fun ActionCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+/** A set to do: "Set 2 of 3" and its kg and reps, moved with − and +. Done is the main button. */
+@Composable
+private fun SetCard(exercise: LoggedExercise, set: LoggedSet, showKg: Boolean, onKg: (Double) -> Unit, onReps: (Int) -> Unit) {
+    ActionCard(Modifier.testTag("set-card")) {
+        Text(setLabel(exercise), color = AccentSoft, style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (showKg) ValueStepper("kg", set.kg?.let { formatKg(it) } ?: "—", { onKg(-2.5) }, { onKg(2.5) }, Modifier.weight(1f))
+            ValueStepper("reps", set.reps?.toString() ?: "—", { onReps(-1) }, { onReps(1) }, Modifier.weight(1f))
+        }
+    }
+}
+
+/** A value of the set, large, between − and +. */
+@Composable
+private fun ValueStepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(com.myself.app.ui.theme.SurfaceHigh)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = minus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Decrease $label" }) {
+                Text("−", fontSize = 26.sp, color = MaterialTheme.colorScheme.onBackground)
+            }
+            Text(
+                value,
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = plus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Increase $label" }) {
+                Text("+", fontSize = 26.sp, color = MaterialTheme.colorScheme.onBackground)
+            }
+        }
+        Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** The rest after a set: what is left of it, large, with pause and +15 s, and the set that comes next. Skip is the main button. */
+@Composable
+private fun RestCard(left: Int, total: Int, paused: Boolean, next: String, onPause: () -> Unit, onAdd: () -> Unit) {
+    ActionCard(
+        Modifier
+            .testTag("rest-card")
+            .semantics(mergeDescendants = false) { contentDescription = "Rest ${formatClock(left)}" + if (paused) ", paused" else "" },
+    ) {
+        Text(if (paused) "Rest paused" else "Rest", color = AccentSoft, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    painterResource(if (paused) Res.drawable.ic_play else Res.drawable.ic_pause),
+                    contentDescription = if (paused) "Resume rest" else "Pause rest",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Text(
+                formatClock(left),
+                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.displayMedium,
+                modifier = Modifier.padding(horizontal = 12.dp),
+            )
+            TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "15 more seconds" }) {
+                Text("+15 s", color = AccentSoft, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        LinearProgressIndicator(
+            progress = { if (total <= 0) 0f else (left.toFloat() / total).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            color = AccentSoft,
+            trackColor = com.myself.app.ui.theme.SurfaceHigh,
+            drawStopIndicator = {},
+        )
+        Text(next, color = Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A set against the clock: "Set 2 of 3" and its seconds; once started, the countdown (which side,
+ * on two-sided sets) and a bar for the whole set. Start, Pause and Continue are the main button.
+ */
+@Composable
+private fun TimedCard(exercise: LoggedExercise, work: TimedWork, running: WorkTimer?, onStop: () -> Unit) {
+    ActionCard(
+        Modifier
+            .testTag("timed-card")
+            .semantics(mergeDescendants = false) {
+                contentDescription = if (running == null) "${setLabel(exercise)}, ${timedSpoken(work)}" else "${formatClock(running.sideLeft)} left"
+            },
+    ) {
+        Text(setLabel(exercise), color = AccentSoft, style = MaterialTheme.typography.titleSmall)
+        Text(
+            if (running == null) timedLabel(work) else formatClock(running.sideLeft),
+            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.displayMedium,
+        )
+        val side = when {
+            work.sides < 2 -> if (running?.paused == true) "Paused" else null
+            running == null -> "per side"
+            else -> (if (running.side == 1) "1st side" else "2nd side") + if (running.paused) " · paused" else ""
+        }
+        side?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelLarge) }
+        if (running != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LinearProgressIndicator(
+                    progress = { running.progress },
+                    modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = Accent,
+                    trackColor = com.myself.app.ui.theme.SurfaceHigh,
+                    drawStopIndicator = {},
+                )
+                TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Stop", color = AccentSoft, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An exercise you are done with: every set done (one more set?) or left out (resume it?). The main
+ * button goes back to the list, to pick the next one.
+ */
+@Composable
+private fun OverCard(exercise: LoggedExercise, onAddSet: () -> Unit, onResume: () -> Unit) {
+    val done = exercise.sets.count { it.done }
+    ActionCard(Modifier.testTag("over-card")) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(if (exercise.leftOut) com.myself.app.ui.theme.SurfaceHigh else Accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(if (exercise.leftOut) Res.drawable.ic_close else Res.drawable.ic_check),
+                contentDescription = null,
+                tint = if (exercise.leftOut) MaterialTheme.colorScheme.onBackground else Ink,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Text(
+            if (exercise.leftOut) "Left out · $done of ${setsText(exercise.sets.size)}" else "Done · ${setsText(done)}",
+            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (exercise.leftOut) {
+            SecondaryAction("Resume", Res.drawable.ic_play, onClick = onResume)
+        } else {
+            SecondaryAction("1 set", Res.drawable.ic_add, onClick = onAddSet)
+        }
+    }
+}
+
+private fun setsText(count: Int): String = if (count == 1) "1 set" else "$count sets"
+
+/** The page's main button, at the bottom: Done, Skip rest, Start, Pause, Continue or Exercises. */
+@Composable
+private fun MainAction(text: String, icon: org.jetbrains.compose.resources.DrawableResource?, onClick: () -> Unit) {
+    GlowButton(onClick = onClick, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("main-action")) {
+        icon?.let {
+            Icon(painterResource(it), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** A button under the main one: Undo last set, Cancel exercise; and in the card, Resume and 1 set. */
+@Composable
+private fun SecondaryAction(
+    text: String,
+    icon: org.jetbrains.compose.resources.DrawableResource,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val tint = if (enabled) MaterialTheme.colorScheme.onBackground else Muted.copy(alpha = 0.6f)
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(24.dp),
+        color = com.myself.app.ui.theme.SurfaceHigh,
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(text, color = tint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
     }
 }
 
@@ -677,73 +952,6 @@ internal fun WorkBar(work: WorkTimer, exerciseName: String?, onPause: () -> Unit
     }
 }
 
-/** A set against the clock: its seconds, a button that starts the countdown, and the tick. */
-@Composable
-private fun TimedSetRow(
-    index: Int,
-    work: TimedWork,
-    done: Boolean,
-    running: Boolean,
-    onStart: () -> Unit,
-    onToggle: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-            .testTag("timed-set-$index"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "${index + 1}",
-            modifier = Modifier.width(24.dp),
-            color = if (done) Accent else MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-        )
-        Column(Modifier.weight(1f).padding(start = 4.dp)) {
-            Text(timedLabel(work), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(if (work.sides == 2) "per side" else "against the clock", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
-        Surface(
-            onClick = onStart,
-            enabled = !done && !running,
-            shape = RoundedCornerShape(50),
-            color = when {
-                running -> Accent.copy(alpha = 0.24f)
-                done -> Color.Transparent
-                else -> AccentSoft
-            },
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = "Start set ${index + 1}, ${timedSpoken(work)}" },
-        ) {
-            Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (!done) {
-                    Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = if (running) Accent else Ink, modifier = Modifier.size(16.dp))
-                }
-                Text(
-                    when {
-                        running -> "Counting"
-                        done -> "Done"
-                        else -> "Start"
-                    },
-                    color = if (running || done) Accent else Ink,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        SetCheck(index, done, onToggle)
-    }
-}
-
 private fun timedSpoken(work: TimedWork): String {
     val amount = if (work.seconds >= 60 && work.seconds % 60 == 0) {
         val minutes = work.seconds / 60
@@ -753,82 +961,6 @@ private fun timedSpoken(work: TimedWork): String {
     }
     return if (work.sides == 2) "$amount per side" else amount
 }
-
-@Composable
-private fun SetRow(
-    index: Int,
-    kg: Double?,
-    reps: Int?,
-    done: Boolean,
-    onToggle: () -> Unit,
-    onKg: (Double) -> Unit,
-    onReps: (Int) -> Unit,
-    /** Off at home, where there is no load to log: the reps take the whole row. */
-    showKg: Boolean = true,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (done) Accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            "${index + 1}",
-            modifier = Modifier.width(24.dp),
-            color = if (done) Accent else MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-        )
-        if (showKg) SetStepper("kg", kg?.let { formatKg(it) } ?: "—", { onKg(-2.5) }, { onKg(2.5) }, Modifier.weight(1.15f))
-        SetStepper("reps", reps?.toString() ?: "—", { onReps(-1) }, { onReps(1) }, Modifier.weight(1f))
-        SetCheck(index, done, onToggle)
-    }
-}
-
-/** The round tick at the end of a set row. */
-@Composable
-private fun SetCheck(index: Int, done: Boolean, onToggle: () -> Unit) {
-    val mark = if (done) Accent else Color.Transparent
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(mark)
-            .border(2.dp, if (done) Accent else Muted, CircleShape)
-            .clickable(onClick = onToggle)
-            .semantics {
-                contentDescription = if (done) "Set ${index + 1} done" else "Tick set ${index + 1}"
-                onClick(if (done) "Untick set" else "Tick set") {
-                    onToggle()
-                    true
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (done) {
-            Icon(painterResource(Res.drawable.ic_check), contentDescription = null, tint = com.myself.app.ui.theme.Ink, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun SetStepper(label: String, value: String, minus: () -> Unit, plus: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = minus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Decrease $label" }) {
-            Text("−", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(40.dp)) {
-            Text(value, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
-        }
-        IconButton(onClick = plus, modifier = Modifier.size(48.dp).semantics { contentDescription = "Increase $label" }) {
-            Text("+", fontSize = 22.sp, color = MaterialTheme.colorScheme.onBackground)
-        }
-    }
-}
-
 
 @Composable
 private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {

@@ -56,4 +56,48 @@ class ChecklistTest {
         assertEquals(List(2) { LoggedSet() }, unticked.exercises[1].sets)
         assertEquals(session.exercises[0].sets, withExerciseUnchecked(ticked, 0).exercises[0].sets)
     }
+
+    @Test
+    fun undoTakesBackTheLastSetDoneOneAtATime() {
+        val two = toggleSetIn(toggleSetIn(session, 0, 0), 0, 1)
+        assertEquals(1, lastSetDone(two, 0))
+        assertEquals("Set 3 of 3", setLabel(two.exercises[0]))
+        val one = withLastSetUndone(two, 0)
+        assertEquals(listOf(true, false, false), one.exercises[0].sets.map { it.done })
+        assertEquals("Set 2 of 3", setLabel(one.exercises[0]))
+        val none = withLastSetUndone(one, 0)
+        assertEquals(null, lastSetDone(none, 0))
+        // Nothing left to take back; the plank is left alone.
+        assertEquals(none, withLastSetUndone(none, 0))
+        assertEquals(session.exercises[1], none.exercises[1])
+        // A timed set forgets its seconds.
+        val plank = withLastSetUndone(withExerciseChecked(session, 1, 30), 1)
+        assertEquals(listOf(LoggedSet(done = true, seconds = 30), LoggedSet()), plank.exercises[1].sets)
+    }
+
+    @Test
+    fun anExerciseLeftOutNoLongerCountsAndComesBack() {
+        val started = toggleSetIn(session, 0, 0)
+        assertEquals(4, openSets(started))
+        val out = withExerciseLeftOut(started, 0)
+        assertTrue(out.exercises[0].leftOut)
+        assertTrue(exerciseOver(out.exercises[0]))
+        assertFalse(exerciseUnderWay(out.exercises[0]))
+        // Its set done stays; the two left no longer count.
+        assertEquals(listOf(true, false, false), out.exercises[0].sets.map { it.done })
+        assertEquals(2, openSets(out))
+        assertEquals(started, withExerciseLeftOut(out, 0, leftOut = false))
+        // Ticked from the list, it comes back done.
+        val ticked = withExerciseChecked(out, 0, null)
+        assertFalse(ticked.exercises[0].leftOut)
+        assertTrue(exerciseDone(ticked.exercises[0]))
+    }
+
+    @Test
+    fun leftOutIsWrittenOnlyWhenTrue() {
+        assertFalse(session.encode().contains("leftOut"))
+        val out = withExerciseLeftOut(session, 1)
+        assertTrue(out.encode().contains("\"leftOut\": true"))
+        assertEquals(listOf(false, true), decodeWorkoutSession(out.encode()).exercises.map { it.leftOut })
+    }
 }

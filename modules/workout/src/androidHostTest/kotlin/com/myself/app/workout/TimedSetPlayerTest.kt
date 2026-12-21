@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -80,21 +81,22 @@ class TimedSetPlayerTest {
         rule.onNodeWithTag("gif-credit").assertExists()
         rule.onNodeWithText("5 × 30 s · rest 30 s").assertExists()
         rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        rule.onNodeWithContentDescription("Start set 2, 30 seconds").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Set 1 of 5, 30 seconds").assertExists()
+        rule.onNodeWithTag("main-action").assertTextContains("Start").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
-        assertEquals(2 to 1, started)
-        rule.onNodeWithTag("work-bar").assertExists()
+        assertEquals(2 to 0, started)
         rule.onNodeWithText("0:30").assertExists()
-        rule.onNodeWithText("Counting").assertExists()
+        // Counting: the main button pauses it.
+        rule.onNodeWithTag("main-action").assertTextContains("Pause")
 
-        state = state.copy(work = state.work!!.copy(left = 12))
+        state = state.copy(work = state.work!!.copy(left = 12, paused = true))
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         rule.onNodeWithText("0:12").assertExists()
-
-        rule.onNodeWithContentDescription("Tick set 1").performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(2 to 0, toggled)
+        rule.onNodeWithTag("main-action").assertTextContains("Continue")
+        // A timed set is ticked by its countdown, never with Done.
+        assertNull(toggled)
     }
 
     @Test
@@ -124,7 +126,8 @@ class TimedSetPlayerTest {
         }
         rule.onNodeWithText("Stationary bike").assertExists()
         rule.onNodeWithText("5 min").assertExists()
-        rule.onNodeWithContentDescription("Start set 1, 5 minutes").assertExists()
+        rule.onNodeWithContentDescription("Set 1 of 1, 5 minutes").assertExists()
+        rule.onNodeWithTag("main-action").assertTextContains("Start")
         assertTrue(rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().isEmpty())
     }
 
@@ -157,7 +160,9 @@ class TimedSetPlayerTest {
         rule.onNodeWithText("Push-up").assertExists()
         rule.onNodeWithText("3 × 8–12 · rest 75 s").assertExists()
         assertTrue(rule.onAllNodesWithContentDescription("Increase kg").fetchSemanticsNodes().isEmpty())
-        assertEquals(3, rule.onAllNodesWithContentDescription("Increase reps").fetchSemanticsNodes().size)
+        // One set at a time: the next one's reps.
+        assertEquals(1, rule.onAllNodesWithContentDescription("Increase reps").fetchSemanticsNodes().size)
+        rule.onNodeWithText("Set 1 of 3").assertExists()
     }
 
     @Test

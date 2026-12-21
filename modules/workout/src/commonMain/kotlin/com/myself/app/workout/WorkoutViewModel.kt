@@ -82,6 +82,9 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
     private var restJob: Job? = null
     private var workJob: Job? = null
 
+    /** The last set ticked (exercise, set): the rest running is its, so undoing it drops the rest. */
+    private var lastTicked: Pair<Int, Int>? = null
+
     init {
         // Your plan, read fresh at start.
         CustomPlanRegistry.reload(app.filesPath)
@@ -337,9 +340,47 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         _ui.update { it.copy(page = "exercises", showSummary = false) }
     }
 
+    /** Opens exercise [index] of the workout; one left out comes back. */
     fun focusExercise(index: Int) {
         val last = (_ui.value.session.exercises.size - 1).coerceAtLeast(0)
-        _ui.update { it.copy(page = "session", exerciseIndex = index.coerceIn(0, last), showSummary = false) }
+        val at = index.coerceIn(0, last)
+        if (_ui.value.session.exercises.getOrNull(at)?.leftOut == true) {
+            edit(at) { it.copy(leftOut = false) }
+        }
+        _ui.update { it.copy(page = "session", exerciseIndex = at, showSummary = false) }
+    }
+
+    /**
+     * "Undo last set" on the exercise's page: its last set done goes back to not done, one set each
+     * time as far as its first. The rest that set started goes, and its countdown, if any, stops.
+     */
+    fun undoSet() {
+        val state = _ui.value
+        val index = state.exerciseIndex
+        val last = lastSetDone(state.session, index) ?: return
+        val undone = withLastSetUndone(state.session, index).exercises.getOrNull(index) ?: return
+        edit(index) { undone }
+        if (lastTicked == index to last) {
+            stopRest()
+            lastTicked = null
+        }
+        state.work?.let { if (it.exercise == index) stopWork() }
+    }
+
+    /**
+     * "Cancel exercise": the exercise in focus is left out of the workout. Its sets done stay, the
+     * others stay undone and no longer count; back to the list, to pick another. Opening it again
+     * brings it back.
+     */
+    fun leaveOutExercise() {
+        val state = _ui.value
+        val index = state.exerciseIndex
+        val left = withExerciseLeftOut(state.session, index)
+        if (left == state.session) return
+        edit(index) { left.exercises[index] }
+        state.work?.let { if (it.exercise == index) stopWork() }
+        if (openSets(_ui.value.session) == 0) stopRest()
+        _ui.update { it.copy(page = "exercises") }
     }
 
     fun toggleSet(exerciseIndex: Int, setIndex: Int) {
@@ -369,7 +410,9 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         if (completedBy(before, after, exerciseIndex, setIndex) && _ui.value.page == "session") _ui.update { it.copy(page = "exercises") }
         // Ticked by hand while its countdown runs: the countdown is no longer needed.
         _ui.value.work?.let { work -> if (work.exercise == exerciseIndex && work.set == setIndex) stopWork() }
+        if (wasDone && !nowDone && lastTicked == exerciseIndex to setIndex) lastTicked = null
         if (!wasDone && nowDone) {
+            lastTicked = exerciseIndex to setIndex
             vibrate()
             // The library's treadmill walk has no rest; in a plan of yours the rest you wrote counts.
             if (plan != null && dose != null && (program.custom || plan.id != "3666")) startRest(dose.rest)

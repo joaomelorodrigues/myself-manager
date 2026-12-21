@@ -113,9 +113,41 @@ fun completedBy(before: WorkoutSession, after: WorkoutSession, exerciseIndex: In
     return !wasDone && sets.getOrNull(setIndex)?.done == true && sets.all { it.done }
 }
 
-/** Some sets of the exercise done, others left: the workout reopens on it. */
+/** Some sets of the exercise done, others left (and not left out): the workout reopens on it. */
 fun exerciseUnderWay(exercise: LoggedExercise?): Boolean =
-    exercise != null && exercise.sets.any { it.done } && exercise.sets.any { !it.done }
+    exercise != null && !exercise.leftOut && exercise.sets.any { it.done } && exercise.sets.any { !it.done }
+
+/** You are done with the exercise: every set done, or left out. */
+fun exerciseOver(exercise: LoggedExercise): Boolean = exercise.leftOut || exerciseDone(exercise)
+
+/** The next set to do of the exercise, or null when every set is done. */
+fun nextSet(exercise: LoggedExercise): Int? = exercise.sets.indexOfFirst { !it.done }.takeIf { it >= 0 }
+
+/** "Set 2 of 3": the next set to do, or the last one when every set is done. */
+fun setLabel(exercise: LoggedExercise): String =
+    "Set ${(nextSet(exercise) ?: exercise.sets.lastIndex) + 1} of ${exercise.sets.size}"
+
+/** The last set done of exercise [exerciseIndex], which "Undo last set" takes back; null when none is. */
+fun lastSetDone(session: WorkoutSession, exerciseIndex: Int): Int? =
+    session.exercises.getOrNull(exerciseIndex)?.sets?.indexOfLast { it.done }?.takeIf { it >= 0 }
+
+/**
+ * "Undo last set": the last set done of exercise [exerciseIndex] back to not done, one set each time
+ * as far as its first, as on the watch.
+ */
+fun withLastSetUndone(session: WorkoutSession, exerciseIndex: Int): WorkoutSession {
+    val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
+    val last = lastSetDone(session, exerciseIndex) ?: return session
+    val sets = exercise.sets.toMutableList().also { it[last] = it[last].copy(done = false, seconds = null) }
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets) })
+}
+
+/** Exercise [exerciseIndex] left out of the workout ([leftOut] true), or brought back (false). */
+fun withExerciseLeftOut(session: WorkoutSession, exerciseIndex: Int, leftOut: Boolean = true): WorkoutSession {
+    val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
+    if (exercise.leftOut == leftOut) return session
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(leftOut = leftOut) })
+}
 
 /** Every set of the exercise done. */
 fun exerciseDone(exercise: LoggedExercise): Boolean = exercise.sets.isNotEmpty() && exercise.sets.all { it.done }
@@ -145,7 +177,8 @@ private fun editSetsFrom(session: WorkoutSession, exerciseIndex: Int, setIndex: 
 fun withExerciseChecked(session: WorkoutSession, exerciseIndex: Int, timedSeconds: Int?): WorkoutSession {
     val exercise = session.exercises.getOrNull(exerciseIndex) ?: return session
     val sets = exercise.sets.map { set -> if (set.done) set else set.copy(done = true, seconds = timedSeconds ?: set.seconds) }
-    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets) })
+    // One left out comes back, done.
+    return session.copy(exercises = session.exercises.toMutableList().also { it[exerciseIndex] = exercise.copy(sets = sets, leftOut = false) })
 }
 
 /** Exercise [exerciseIndex] unticked from the list: every set of it back to not done. */
@@ -212,8 +245,9 @@ data class WorkTimer(
     val progress: Float get() = if (total <= 0) 1f else (total - left).toFloat() / total
 }
 
-/** Sets not yet ticked across the whole session. */
-fun openSets(session: WorkoutSession): Int = session.exercises.sumOf { exercise -> exercise.sets.count { !it.done } }
+/** Sets not yet ticked across the whole session; those of an exercise left out no longer count. */
+fun openSets(session: WorkoutSession): Int =
+    session.exercises.filterNot { it.leftOut }.sumOf { exercise -> exercise.sets.count { !it.done } }
 
 /** Reps and seconds done in a home session, and the best set per exercise compared with earlier sessions. */
 data class HomeRecap(val reps: Int, val seconds: Int, val records: List<String>)

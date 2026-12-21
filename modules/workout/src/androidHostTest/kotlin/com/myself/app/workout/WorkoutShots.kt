@@ -70,11 +70,11 @@ class WorkoutShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutPlayer() = shot("workout-player") { playerShot(done = false) }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun workoutPlayerDone() = shot("workout-player-done") { playerShot(done = true) }
 
     /** The workout's exercises: two done, the third under way, a rest counting. */

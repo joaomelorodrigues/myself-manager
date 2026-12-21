@@ -44,7 +44,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimed() = shot("workout-player-timed") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "ED", program).let { session ->
@@ -69,7 +69,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimedPerSide() = shot("workout-player-timed-side") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "EB", program).copy(startedAt = "2026-11-11T18:00:00Z")
@@ -83,7 +83,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerWarmUp() = shot("workout-player-warmup") {
         val program = programById(GYM_PLAN_ID)
         val session = blankSession(start, 1, "GA", program).copy(startedAt = "2026-11-09T18:00:00Z")
@@ -97,7 +97,7 @@ class HomePlanShots {
     }
 
     @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerReps() = shot("workout-player-home") {
         val program = programById(HOME_PLAN_ID)
         val session = blankSession(start, 1, "EA", program).let { session ->

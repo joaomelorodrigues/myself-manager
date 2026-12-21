@@ -22,6 +22,7 @@ data class LoggedSet(
     val seconds: Int? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class LoggedExercise(
     val id: String,
@@ -30,6 +31,12 @@ data class LoggedExercise(
     /** True in sessions saved with the old exercise swap. Kept so those files still read the same. */
     val substitute: Boolean = false,
     val sets: List<LoggedSet> = emptyList(),
+    /**
+     * Left out of this workout ("Cancel exercise"): its sets done stay, the others stay undone and no
+     * longer count. Opening it again brings it back. Only written when true.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val leftOut: Boolean = false,
 )
 
 /** Workout files on the phone: `workout_<date>_<day>.json`. */
