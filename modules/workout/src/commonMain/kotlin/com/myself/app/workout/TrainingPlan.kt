@@ -41,10 +41,7 @@ data class PlanExercise(
     val timed: Boolean = false,
     /** The same dose in every phase, whatever the role: warm-up, cool-down and steady cardio. */
     val fixed: Prescription? = null,
-    /**
-     * The dose a plan of your own sets for this exercise ("Create my plan"). Unlike [fixed], a
-     * light day drops a set and one effort point, as in the library plans.
-     */
+    /** The dose a plan of your own sets for this exercise ("Create my plan"). */
     val dose: Prescription? = null,
     /** A note of your own for this exercise, shown with its dose. */
     val note: String? = null,
@@ -95,29 +92,25 @@ private val Z2_MINUTES = mapOf("F1" to 30, "F2" to 35, "DL" to 30, "F3" to 40, "
 internal fun phasePrescription(
     phaseKey: String,
     exercise: PlanExercise,
-    light: Boolean,
     zone2: Boolean,
 ): Prescription {
     if (zone2 || exercise.id == "3666") {
-        val minutes = if (light) 30 else Z2_MINUTES.getValue(phaseKey)
-        return Prescription(sets = 1, reps = "$minutes min", rpe = "3–4", rest = "—")
+        return Prescription(sets = 1, reps = "${Z2_MINUTES.getValue(phaseKey)} min", rpe = "3–4", rest = "—")
     }
-    return shapeDose(RX.getValue(phaseKey).getValue(exercise.role), exercise, light)
+    return shapeDose(RX.getValue(phaseKey).getValue(exercise.role), exercise)
 }
 
 /**
  * The phase dose fitted to one exercise: "per leg" and "per side" go after the phase's reps or
- * seconds, any other note replaces them. The light day drops a set (never below two) and one RPE point.
+ * seconds, any other note replaces them.
  */
-internal fun shapeDose(base: Prescription, exercise: PlanExercise, light: Boolean): Prescription {
+internal fun shapeDose(base: Prescription, exercise: PlanExercise): Prescription {
     val reps = when (exercise.repNote) {
         "per leg", "per side" -> "${base.reps} ${exercise.repNote}"
         null -> base.reps
         else -> exercise.repNote
     }
-    val sets = if (light) maxOf(2, base.sets - 1) else base.sets
-    val rpe = if (light) "${base.rpe} (−1)" else base.rpe
-    return Prescription(sets, reps, rpe, base.rest)
+    return Prescription(base.sets, reps, base.rpe, base.rest)
 }
 
 /** Top of a rep range such as "8–10" or "8–10 per leg". Null for timed work ("30 min", "40 s"). */
@@ -291,6 +284,5 @@ data class Readiness(
         if (hrvMs != null && hrvMs < 55.0) add("HRV under 55 ms")
         if (restingHr != null && restingHr >= 55) add("Resting HR ≥ 55 bpm")
     }
-    val suggestLight: Boolean get() = signals.size == 1
     val suggestWalk: Boolean get() = signals.size >= 2
 }

@@ -93,7 +93,7 @@ object WorkoutModule : AppModule {
         return workoutToday(state, LisbonTime.today().toString())
     }
 
-    /** The workout's notes (lighter session, plan changed, a restore), not over a session or its summary. */
+    /** The workout's notes (signs of tiredness, plan changed, a restore), not over a session or its summary. */
     @Composable
     override fun note(): String? {
         val state by workoutModel().ui.collectAsStateWithLifecycle()
@@ -171,7 +171,6 @@ fun WorkoutTab(onClose: (() -> Unit)? = null, onProgress: (() -> Unit)? = null, 
         onToggle = model::toggleSet,
         onBumpKg = model::bumpKg,
         onBumpReps = model::bumpReps,
-        onLight = model::setLight,
         onStopRest = model::stopRest,
         onPauseRest = model::pauseRest,
         onFinish = model::finish,

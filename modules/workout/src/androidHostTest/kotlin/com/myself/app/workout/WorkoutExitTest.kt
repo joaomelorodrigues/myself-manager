@@ -119,7 +119,7 @@ class CancelSheetTest {
                 day = "A",
                 planId = program.id,
                 date = start,
-                session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z"),
+                session = blankSession(start, 1, "A", program).copy(startedAt = "2026-11-09T18:00:00Z"),
                 page = "exercises",
             ),
         )
@@ -132,7 +132,6 @@ class CancelSheetTest {
                     onToggle = { _, _ -> },
                     onBumpKg = { _, _, _ -> },
                     onBumpReps = { _, _, _ -> },
-                    onLight = {},
                     onStopRest = {},
                     onFinish = { state = state.copy(page = "summary", session = state.session.copy(finishedAt = "now")) },
                     onBackToList = { left = true; state = state.copy(page = "list") },
@@ -163,7 +162,7 @@ class CancelSheetTest {
         val program = programById("full-body-12")
         val start = LocalDate.parse("2026-11-09")
         var finished = 0
-        val session = blankSession(start, 1, "A", false, program).copy(startedAt = "2026-11-09T18:00:00Z")
+        val session = blankSession(start, 1, "A", program).copy(startedAt = "2026-11-09T18:00:00Z")
         rule.setContent {
             HealthSyncTheme {
                 WorkoutScreen(
@@ -173,7 +172,6 @@ class CancelSheetTest {
                     onToggle = { _, _ -> },
                     onBumpKg = { _, _, _ -> },
                     onBumpReps = { _, _, _ -> },
-                    onLight = {},
                     onStopRest = {},
                     onFinish = { finished++ },
                     onBackToList = {},

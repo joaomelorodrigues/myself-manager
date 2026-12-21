@@ -203,7 +203,7 @@ class CustomPlanShots {
         runBlocking { cache.prefetch(plan.id, plan.gifs()) }
         val program = programById(plan.id)
         val start = LocalDate.parse("2026-11-16")
-        val session = blankSession(start, 1, "Uforca1", false, program).copy(startedAt = "2026-11-16T18:00:00Z")
+        val session = blankSession(start, 1, "Uforca1", program).copy(startedAt = "2026-11-16T18:00:00Z")
         shot("my-plan-player") {
             WorkoutScreen(
                 state = WorkoutUi(
@@ -211,7 +211,7 @@ class CustomPlanShots {
                     phaseName = phaseFor(program, 1).name, session = session, page = "session", exerciseIndex = 0,
                 ),
                 onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
-                onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
+                onStopRest = {}, onFinish = {}, onBackToList = {},
             )
         }
     }
@@ -227,10 +227,10 @@ class CustomPlanShots {
             WorkoutScreen(
                 state = WorkoutUi(
                     week = 1, day = "Uforca2", planId = program.id, planName = program.name, startDate = start, date = start,
-                    phaseName = phaseFor(program, 1).name, session = blankSession(start, 1, "Uforca2", false, program), page = "list",
+                    phaseName = phaseFor(program, 1).name, session = blankSession(start, 1, "Uforca2", program), page = "list",
                 ),
                 onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
-                onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
+                onStopRest = {}, onFinish = {}, onBackToList = {},
             )
         }
     }

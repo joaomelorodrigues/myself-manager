@@ -51,7 +51,7 @@ object CustomPlanFixtures {
                 id = day.id,
                 label = day.label,
                 items = exercisesFor(program, day.id, 1).distinctBy { it.id }.map { exercise ->
-                    val rx = prescriptionFor(program, 1, exercise, light = false)
+                    val rx = prescriptionFor(program, 1, exercise)
                     CustomItem(
                         exerciseId = exercise.id,
                         name = exercise.title,

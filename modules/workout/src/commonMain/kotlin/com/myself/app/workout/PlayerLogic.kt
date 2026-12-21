@@ -86,19 +86,10 @@ private fun musclesOf(exercise: PlanExercise): String = listOfNotNull(
 ).joinToString(" · ")
 
 /** [effortText], or null when a plan of yours leaves the effort out. */
-fun effortTextOrNull(rpe: String): String? =
-    if (rpe.substringBefore(" (").isBlank()) null else effortText(rpe)
+fun effortTextOrNull(rpe: String): String? = if (rpe.isBlank()) null else effortText(rpe)
 
-/** "6–7" reads "Effort 6–7/10". The light day's "6–7 (−1)" is one point lower: "Effort 5–6/10". */
-fun effortText(rpe: String): String {
-    val base = rpe.substringBefore(" (").trim()
-    val value = if (rpe.contains("(−1)")) {
-        Regex("\\d+").replace(base) { match -> (match.value.toInt() - 1).coerceAtLeast(1).toString() }
-    } else {
-        base
-    }
-    return "Effort $value/10"
-}
+/** "6–7" reads "Effort 6–7/10". */
+fun effortText(rpe: String): String = "Effort ${rpe.trim()}/10"
 
 fun toggleSetIn(session: WorkoutSession, exerciseIndex: Int, setIndex: Int): WorkoutSession {
     val exercises = session.exercises.toMutableList()

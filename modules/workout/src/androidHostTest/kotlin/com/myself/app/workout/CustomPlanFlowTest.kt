@@ -80,7 +80,6 @@ class CustomPlanFlowTest {
                 onToggle = model::toggleSet,
                 onBumpKg = model::bumpKg,
                 onBumpReps = model::bumpReps,
-                onLight = model::setLight,
                 onStopRest = model::stopRest,
                 onFinish = model::finish,
                 onBackToList = model::backToList,

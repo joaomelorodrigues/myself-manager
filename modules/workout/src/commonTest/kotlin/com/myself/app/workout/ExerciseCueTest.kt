@@ -20,7 +20,7 @@ class ExerciseCueTest {
 
     @Test
     fun playerCueMatchesThePlanExercise() {
-        val session = blankSession(PLAN_START, 1, "A", false, program)
+        val session = blankSession(PLAN_START, 1, "A", program)
         val squat = session.exercises.first()
         assertEquals(cueOf(planExercise(DayKey.A, "0043")!!), cueFor(program, "A", squat))
         assertEquals("0043", planFor(program, "A", squat)?.id)
@@ -56,9 +56,5 @@ class ExerciseCueTest {
     fun effortReadsOutOfTen() {
         assertEquals("Effort 6–7/10", effortText("6–7"))
         assertEquals("Effort 8/10", effortText("8"))
-        assertEquals("Effort 5–6/10", effortText("6–7 (−1)"))
-        assertEquals("Effort 6/10", effortText("7 (−1)"))
-        val light = prescriptionFor(program, 1, planExercise(DayKey.A, "0043")!!, light = true)
-        assertEquals("Effort 5–6/10", effortText(light.rpe))
     }
 }

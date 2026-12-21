@@ -270,7 +270,7 @@ private fun EditorBody(
                     val exercises = program.days.firstOrNull { it.id == day.id }?.exercises.orEmpty()
                     DayCard(
                         day = day,
-                        seconds = sessionSeconds(program, 1, exercises, light = false),
+                        seconds = sessionSeconds(program, 1, exercises),
                         first = position == 0,
                         last = position == draft.days.lastIndex,
                         onAdd = { model.openPicker(day.id) },

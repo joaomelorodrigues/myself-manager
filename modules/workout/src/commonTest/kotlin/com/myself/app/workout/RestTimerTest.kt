@@ -22,7 +22,7 @@ class RestTimerTest {
     @Test
     fun openSetsCountsEverySetNotTicked() {
         val program = programById("full-body-12")
-        val session = blankSession(LocalDate.parse("2026-11-09"), 1, "A", false, program)
+        val session = blankSession(LocalDate.parse("2026-11-09"), 1, "A", program)
         val total = session.exercises.sumOf { it.sets.size }
         assertEquals(total, openSets(session))
         val ticked = toggleSetIn(session, 0, 0)

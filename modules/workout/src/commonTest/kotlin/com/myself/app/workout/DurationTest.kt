@@ -83,7 +83,7 @@ class DurationTest {
         PROGRAMS.forEach { program ->
             phaseWeeks(program).forEach { (band, weeks) ->
                 program.days.filter { !it.zone2 }.forEach { day ->
-                    val minutes = sessionSeconds(program, weeks.first, exercisesFor(program, day.id, weeks.first), light = false) / 60
+                    val minutes = sessionSeconds(program, weeks.first, exercisesFor(program, day.id, weeks.first)) / 60
                     val range = if (band.key == "D") 25..65 else 45..65
                     check(minutes in range) { "${program.id} ${day.id} ${band.name}: $minutes min" }
                 }
@@ -94,7 +94,7 @@ class DurationTest {
         }
         // The cards leave the easy Saturday out of the average.
         val gym = programById(GYM_PLAN_ID)
-        val withZone2 = gym.days.sumOf { sessionSeconds(gym, 1, exercisesFor(gym, it.id, 1), false) } / gym.days.size
+        val withZone2 = gym.days.sumOf { sessionSeconds(gym, 1, exercisesFor(gym, it.id, 1)) } / gym.days.size
         check(programSessionSeconds(gym) > withZone2)
     }
 }

@@ -35,7 +35,7 @@ class WorkoutShots {
         ExercisePreview(
             title = "${day.label} · Week 1",
             exercises = day.exercises,
-            doses = day.exercises.map { prescriptionFor(program, 1, it, light = false) },
+            doses = day.exercises.map { prescriptionFor(program, 1, it) },
             index = 3,
             onIndex = {},
             onClose = {},
@@ -44,7 +44,7 @@ class WorkoutShots {
 
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
-    fun workoutEffort() = shot("workout-effort") {
+    fun workoutPlan() = shot("workout-plan") {
         val program = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         WorkoutScreen(
@@ -56,7 +56,6 @@ class WorkoutShots {
                 startDate = start,
                 date = start,
                 phaseName = "Phase 1 · Base and technique",
-                light = false,
                 page = "list",
             ),
             onStart = {},
@@ -64,7 +63,6 @@ class WorkoutShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},
@@ -98,7 +96,7 @@ class WorkoutShots {
                 date = start,
                 phaseName = "Phase 1 · Base and technique",
                 exerciseIndex = 2,
-                session = blankSession(start, 1, "GA", false, program).let { session ->
+                session = blankSession(start, 1, "GA", program).let { session ->
                     session.copy(
                         exercises = session.exercises.mapIndexed { index, exercise ->
                             if (index < 2) {
@@ -124,7 +122,6 @@ class WorkoutShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},
@@ -145,7 +142,7 @@ class WorkoutShots {
                 date = start,
                 phaseName = "Phase 1 · Base and technique",
                 exerciseIndex = 2,
-                session = blankSession(start, 1, "GA", false, program).let { session ->
+                session = blankSession(start, 1, "GA", program).let { session ->
                     session.copy(
                         exercises = session.exercises.mapIndexed { index, exercise ->
                             if (index < 2) {
@@ -169,7 +166,6 @@ class WorkoutShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},
@@ -190,7 +186,7 @@ class WorkoutShots {
                 planName = program.name,
                 startDate = start,
                 date = start,
-                session = blankSession(start, 1, "GA", false, program),
+                session = blankSession(start, 1, "GA", program),
                 page = "list",
             ),
             onStart = {},
@@ -198,7 +194,6 @@ class WorkoutShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},
@@ -218,7 +213,6 @@ class WorkoutShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},
@@ -270,7 +264,7 @@ class WorkoutShots {
     fun workoutSummary() = shot("workout-summary") {
         val program = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
-        val session = blankSession(start, 1, "GA", false, program).let { s ->
+        val session = blankSession(start, 1, "GA", program).let { s ->
             s.copy(
                 finishedAt = "2026-11-09T19:00:00+00:00",
                 durationMinutes = 48,
@@ -280,7 +274,7 @@ class WorkoutShots {
         WorkoutScreen(
             state = WorkoutUi(planId = program.id, planName = program.name, startDate = start, date = start, page = "summary", showSummary = true, session = session),
             onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
-            onLight = {}, onStopRest = {}, onFinish = {}, onBackToList = {},
+            onStopRest = {}, onFinish = {}, onBackToList = {},
         )
     }
 

@@ -36,7 +36,7 @@ class HomePlanShots {
         ExercisePreview(
             title = "${program.name} · Full body B",
             exercises = exercises,
-            doses = exercises.map { prescriptionFor(program, 1, it, light = false) },
+            doses = exercises.map { prescriptionFor(program, 1, it) },
             index = 8,
             onIndex = {},
             onClose = {},
@@ -47,7 +47,7 @@ class HomePlanShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimed() = shot("workout-player-timed") {
         val program = programById(HOME_PLAN_ID)
-        val session = blankSession(start, 1, "ED", false, program).let { session ->
+        val session = blankSession(start, 1, "ED", program).let { session ->
             session.copy(
                 startedAt = "2026-11-14T10:00:00Z",
                 exercises = session.exercises.mapIndexed { index, exercise ->
@@ -72,7 +72,7 @@ class HomePlanShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerTimedPerSide() = shot("workout-player-timed-side") {
         val program = programById(HOME_PLAN_ID)
-        val session = blankSession(start, 1, "EB", false, program).copy(startedAt = "2026-11-11T18:00:00Z")
+        val session = blankSession(start, 1, "EB", program).copy(startedAt = "2026-11-11T18:00:00Z")
         player(
             WorkoutUi(
                 week = 1, day = "EB", planId = program.id, planName = program.name, startDate = start, date = start,
@@ -86,7 +86,7 @@ class HomePlanShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerWarmUp() = shot("workout-player-warmup") {
         val program = programById(GYM_PLAN_ID)
-        val session = blankSession(start, 1, "GA", false, program).copy(startedAt = "2026-11-09T18:00:00Z")
+        val session = blankSession(start, 1, "GA", program).copy(startedAt = "2026-11-09T18:00:00Z")
         player(
             WorkoutUi(
                 week = 1, day = "GA", planId = program.id, planName = program.name, startDate = start, date = start,
@@ -100,7 +100,7 @@ class HomePlanShots {
     @Config(sdk = [33], qualifiers = "w390dp-h1280dp-xhdpi", application = com.myself.app.TestApp::class)
     fun playerReps() = shot("workout-player-home") {
         val program = programById(HOME_PLAN_ID)
-        val session = blankSession(start, 1, "EA", false, program).let { session ->
+        val session = blankSession(start, 1, "EA", program).let { session ->
             session.copy(
                 startedAt = "2026-11-09T18:00:00Z",
                 exercises = session.exercises.mapIndexed { index, exercise ->
@@ -127,7 +127,7 @@ class HomePlanShots {
         player(
             WorkoutUi(
                 week = 9, day = "EA", planId = program.id, planName = program.name, startDate = start, date = start,
-                phaseName = phaseFor(program, 9).name, session = blankSession(start, 9, "EA", false, program), page = "list",
+                phaseName = phaseFor(program, 9).name, session = blankSession(start, 9, "EA", program), page = "list",
             ),
         )
     }
@@ -135,7 +135,7 @@ class HomePlanShots {
     @Test
     fun summaryHome() = shot("workout-summary-home") {
         val program = programById(HOME_PLAN_ID)
-        val session = blankSession(start, 1, "EA", false, program).let { s ->
+        val session = blankSession(start, 1, "EA", program).let { s ->
             s.copy(
                 finishedAt = "2026-11-09T19:00:00+00:00",
                 durationMinutes = 54,
@@ -151,7 +151,7 @@ class HomePlanShots {
         val program = programById(HOME_PLAN_ID)
         val history = listOf(1 to "EA", 1 to "EB", 1 to "EC", 2 to "EA", 2 to "EB").mapIndexed { index, (week, day) ->
             val date = start.plusDays((week - 1) * 7 + listOf("EA", "EB", "EC").indexOf(day) * 2)
-            blankSession(date, week, day, false, program).let { s ->
+            blankSession(date, week, day, program).let { s ->
                 s.copy(
                     finishedAt = "${date}T19:00:00+00:00",
                     exercises = s.exercises.map { e -> e.copy(sets = e.sets.map { set -> set.copy(done = true, reps = set.reps?.plus(index), seconds = if (set.reps == null) 30 else null) }) },
@@ -170,7 +170,6 @@ class HomePlanShots {
             onToggle = { _, _ -> },
             onBumpKg = { _, _, _ -> },
             onBumpReps = { _, _, _ -> },
-            onLight = {},
             onStopRest = {},
             onFinish = {},
             onBackToList = {},

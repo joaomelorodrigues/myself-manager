@@ -30,7 +30,7 @@ class CustomPlanHistoryTest {
     /** Workout A of the sample plan, finished with every set done. */
     private fun finishedSession(): WorkoutSession {
         val program = programById("my-test01")
-        val blank = blankSession(monday, 1, "Uaaaaa0", false, program)
+        val blank = blankSession(monday, 1, "Uaaaaa0", program)
         return blank.copy(
             startedAt = "2026-11-16T18:00:00Z",
             finishedAt = "2026-11-16T19:00:00Z",

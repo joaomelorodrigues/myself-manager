@@ -81,14 +81,14 @@ fun exerciseSeconds(rx: Prescription): Int {
 }
 
 /** Estimated seconds for the whole session of [exercises] in [week]. */
-fun sessionSeconds(program: TrainingProgram, week: Int, exercises: List<PlanExercise>, light: Boolean): Int =
-    exercises.sumOf { exerciseSeconds(prescriptionFor(program, week, it, light)) }
+fun sessionSeconds(program: TrainingProgram, week: Int, exercises: List<PlanExercise>): Int =
+    exercises.sumOf { exerciseSeconds(prescriptionFor(program, week, it)) }
 
 /** Average session length of a program in its first week, for the plan cards. Easy cardio days do not count. */
 fun programSessionSeconds(program: TrainingProgram): Int {
     val days = program.days.filter { it.exercises.isNotEmpty() && !it.zone2 }
     if (days.isEmpty()) return 0
-    return days.sumOf { sessionSeconds(program, 1, exercisesFor(program, it.id, 1), light = false) } / days.size
+    return days.sumOf { sessionSeconds(program, 1, exercisesFor(program, it.id, 1)) } / days.size
 }
 
 /** "≈ 8 min", "≈ 1 h 05". Rounded to the minute, at least 1 min. */

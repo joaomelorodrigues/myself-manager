@@ -88,13 +88,9 @@ class CustomPlansTest {
     fun eachExerciseKeepsItsOwnDose() {
         val program = samplePlan().toProgram()
         val squat = program.days[0].exercises[0]
-        assertEquals(Prescription(4, "6–8", "", "2 min"), prescriptionFor(program, 1, squat, light = false))
+        assertEquals(Prescription(4, "6–8", "", "2 min"), prescriptionFor(program, 1, squat))
         // The same in any week: one phase.
-        assertEquals(Prescription(4, "6–8", "", "2 min"), prescriptionFor(program, 7, squat, light = false))
-        // A light day drops a set; two sets stay two.
-        assertEquals(3, prescriptionFor(program, 1, squat, light = true).sets)
-        val curl = program.days[1].exercises[1]
-        assertEquals(2, prescriptionFor(program, 1, curl, light = true).sets)
+        assertEquals(Prescription(4, "6–8", "", "2 min"), prescriptionFor(program, 7, squat))
         val plank = program.days[0].exercises[2]
         assertTrue(plank.timed)
         assertFalse(squat.timed)
@@ -105,19 +101,18 @@ class CustomPlansTest {
     }
 
     @Test
-    fun aDoseCopiedWithItsEffortGetsLighterToo() {
+    fun aDoseCopiedWithItsEffortKeepsIt() {
         val plan = samplePlan().let { plan ->
             plan.copy(days = plan.days.map { day -> day.copy(items = day.items.map { it.copy(rpe = "7") }) })
         }
         val program = plan.toProgram()
         val squat = program.days[0].exercises[0]
-        assertEquals("7 (−1)", prescriptionFor(program, 1, squat, light = true).rpe)
-        assertEquals("Effort 6/10", effortText(prescriptionFor(program, 1, squat, light = true).rpe))
-        // Without an effort, there is no effort chip (and none on a light day either).
+        assertEquals("7", prescriptionFor(program, 1, squat).rpe)
+        assertEquals("Effort 7/10", effortText(prescriptionFor(program, 1, squat).rpe))
+        // Without an effort, there is no effort chip.
         val plain = samplePlan().toProgram()
         val plainSquat = plain.days[0].exercises[0]
-        assertNull(effortTextOrNull(prescriptionFor(plain, 1, plainSquat, light = false).rpe))
-        assertNull(effortTextOrNull(prescriptionFor(plain, 1, plainSquat, light = true).rpe))
+        assertNull(effortTextOrNull(prescriptionFor(plain, 1, plainSquat).rpe))
     }
 
     @Test
@@ -125,9 +120,9 @@ class CustomPlansTest {
         val program = samplePlan().toProgram()
         val day = program.days[0]
         val expected = samplePlan().days.first { it.id == day.id }.items.sumOf { exerciseSeconds(it.dose()) }
-        assertEquals(expected, sessionSeconds(program, 1, day.exercises, light = false))
+        assertEquals(expected, sessionSeconds(program, 1, day.exercises))
         // The card's average counts every workout, cardio too.
-        assertEquals(program.days.sumOf { sessionSeconds(program, 1, it.exercises, false) } / program.days.size, programSessionSeconds(program))
+        assertEquals(program.days.sumOf { sessionSeconds(program, 1, it.exercises) } / program.days.size, programSessionSeconds(program))
         assertEquals(programSessionSeconds(program) / 60, program.sessionMinutes)
         // 3 × 30 s plank: 30 s + 5 s set-up + 45 s rest per set.
         assertEquals(3 * (30 + 5 + 45), exerciseSeconds(day.exercises[2].dose!!))
@@ -148,7 +143,7 @@ class CustomPlansTest {
     @Test
     fun aSessionOfYourPlanHasTheSetsYouWrote() {
         val program = samplePlan().toProgram()
-        val session = blankSession(LocalDate(2026, 11, 16), 1, "Uaaaaa0", false, program)
+        val session = blankSession(LocalDate(2026, 11, 16), 1, "Uaaaaa0", program)
         assertEquals(program.id, session.planId)
         assertEquals("Strength 2 days", session.planName)
         assertEquals(listOf(4, 3, 3), session.exercises.map { it.sets.size })
@@ -160,7 +155,7 @@ class CustomPlansTest {
     fun theWeeklyChartFollowsAPlanPastWeekTwelve() {
         val program = samplePlan().copy(weeks = null).toProgram()
         val done = { week: Int ->
-            blankSession(LocalDate(2026, 11, 16), week, "Uaaaaa0", false, program).let { s ->
+            blankSession(LocalDate(2026, 11, 16), week, "Uaaaaa0", program).let { s ->
                 s.copy(finishedAt = "x", exercises = s.exercises.map { e -> e.copy(sets = e.sets.map { it.copy(done = true, kg = 20.0, reps = 10) }) })
             }
         }

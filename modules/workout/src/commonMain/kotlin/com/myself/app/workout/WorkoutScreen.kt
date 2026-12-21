@@ -80,7 +80,6 @@ fun WorkoutScreen(
     onToggle: (Int, Int) -> Unit,
     onBumpKg: (Int, Int, Double) -> Unit,
     onBumpReps: (Int, Int, Int) -> Unit,
-    onLight: (Boolean) -> Unit,
     onStopRest: () -> Unit,
     onPauseRest: () -> Unit = {},
     onFinish: (Boolean) -> Unit,
@@ -161,7 +160,6 @@ fun WorkoutScreen(
             else -> UserList(
                 state = state,
                 onStart = onStart,
-                onLight = onLight,
                 onFinish = onFinish,
                 onResume = onResume,
                 onPickWorkout = onPickWorkout,
@@ -213,7 +211,6 @@ private fun NoPlan(history: Int, onCreate: () -> Unit, onProgress: (() -> Unit)?
 private fun UserList(
     state: WorkoutUi,
     onStart: () -> Unit,
-    onLight: (Boolean) -> Unit,
     onFinish: (Boolean) -> Unit,
     onResume: () -> Unit,
     onPickWorkout: (String) -> Unit = {},
@@ -235,7 +232,7 @@ private fun UserList(
         ExercisePreview(
             title = planDay.label,
             exercises = dayExercises,
-            doses = dayExercises.map { prescriptionFor(program, state.week, it, state.light) },
+            doses = dayExercises.map { prescriptionFor(program, state.week, it) },
             index = index,
             onIndex = { preview = it },
             onClose = { preview = null },
@@ -272,8 +269,7 @@ private fun UserList(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(planDay.label, color = Ink, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${dayExercises.size} ${if (dayExercises.size == 1) "exercise" else "exercises"} · ${durationLabel(sessionSeconds(program, state.week, dayExercises, state.light))}" +
-                            if (state.light) " · light" else "",
+                        "${dayExercises.size} ${if (dayExercises.size == 1) "exercise" else "exercises"} · ${durationLabel(sessionSeconds(program, state.week, dayExercises))}",
                         color = Ink.copy(alpha = 0.72f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -312,34 +308,16 @@ private fun UserList(
                 }
             }
         }
-        if (!done) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Today's effort", color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        if (state.light) "One set fewer, less effort." else "As the plan says.",
-                        color = Muted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                com.myself.app.ui.theme.SegmentedTabs(
-                    items = listOf("Normal", "Light"),
-                    selected = if (state.light) 1 else 0,
-                    onSelect = { onLight(it == 1) },
-                    modifier = Modifier.width(180.dp),
-                )
-            }
-        }
         if (state.readiness.suggestWalk) {
             com.myself.app.ui.theme.AccentCard(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
                 Text("Two signs of tiredness", style = MaterialTheme.typography.titleSmall)
-                Text("A walk does more for you today. If you train, choose Light effort.", style = MaterialTheme.typography.bodySmall)
+                Text("A walk does more for you today.", style = MaterialTheme.typography.bodySmall)
             }
         }
         com.myself.app.ui.theme.SectionLabel("Exercises")
         com.myself.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
             dayExercises.forEachIndexed { index, exercise ->
-                val rx = prescriptionFor(program, state.week, exercise, state.light)
+                val rx = prescriptionFor(program, state.week, exercise)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -437,7 +415,7 @@ private fun SessionPage(
     val program = programById(state.planId ?: state.session.planId)
     val cue = sessionCue(state.session, header)
     val plan = planFor(program, state.day, header, state.week)
-    val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }
+    val dose = plan?.let { prescriptionFor(program, state.week, it) }
     // A set against the clock ("30 s") shows its seconds and a countdown instead of kg and reps.
     val timed = dose?.let { timedWork(it.reps) }
     val exerciseDone = header.sets.isNotEmpty() && header.sets.all { it.done }

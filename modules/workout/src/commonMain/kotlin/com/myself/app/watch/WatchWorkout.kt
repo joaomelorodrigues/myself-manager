@@ -53,16 +53,16 @@ fun wearPlanFor(active: ActivePlan?, sessions: List<WorkoutSession>, today: Loca
     val week = weekOf(active.startDate(), today, program.weeks)
     val finished = sessions.filter { it.finishedAt != null }
     val days = program.days.map { day ->
-        val session = prefilledSession(today, week, day.id, light = false, program, sessions)
+        val session = prefilledSession(today, week, day.id, program, sessions)
         val hints = progressionHints(session, sessions)
         val planned = session.exercises.mapNotNull { logged -> planFor(program, day.id, logged, week)?.let { logged to it } }
         WearDay(
             id = day.id,
             label = day.label,
             easy = day.zone2,
-            minutes = (sessionSeconds(program, week, planned.map { it.second }, light = false) / 60.0).roundToInt().takeIf { it > 0 },
+            minutes = (sessionSeconds(program, week, planned.map { it.second }) / 60.0).roundToInt().takeIf { it > 0 },
             exercises = planned.map { (logged, plan) ->
-                val dose = prescriptionFor(program, week, plan, light = false)
+                val dose = prescriptionFor(program, week, plan)
                 val work = timedWork(dose.reps)
                 // Done as its substitute: the substitute's animation and equipment, as on the phone.
                 val cue = cueOf(plan, logged)
@@ -124,7 +124,6 @@ fun sessionFromWatch(result: WearSession, existing: WorkoutSession?, active: Act
         date = result.date,
         week = week,
         day = result.day,
-        light = false,
         walkInstead = false,
         startedAt = result.startedAt,
         finishedAt = result.finishedAt,

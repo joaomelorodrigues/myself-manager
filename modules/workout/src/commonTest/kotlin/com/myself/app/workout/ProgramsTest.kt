@@ -64,7 +64,7 @@ class ProgramsTest {
         val out = mutableMapOf<String, Double>()
         program.days.forEach { day ->
             exercisesFor(program, day.id, week).filter { it.fixed == null }.forEach { exercise ->
-                val sets = prescriptionFor(program, week, exercise, light = false).sets
+                val sets = prescriptionFor(program, week, exercise).sets
                 table[exercise.id]?.forEach { (group, share) -> out[group] = (out[group] ?: 0.0) + sets * share }
             }
         }
@@ -72,7 +72,7 @@ class ProgramsTest {
     }
 
     private fun minutes(program: TrainingProgram, week: Int, dayId: String): Int =
-        sessionSeconds(program, week, exercisesFor(program, dayId, week), light = false) / 60
+        sessionSeconds(program, week, exercisesFor(program, dayId, week)) / 60
 
     @Test
     fun theReadyMadePlansStillResolveForTheirWorkouts() {
@@ -133,8 +133,6 @@ class ProgramsTest {
                             band.key == "D" -> assertTrue(minutes in 25..50, "${program.id} ${day.id} deload: $minutes min")
                             else -> assertTrue(minutes in 45..65, "${program.id} ${day.id} week $week (${band.name}): $minutes min")
                         }
-                        val light = sessionSeconds(program, week, exercisesFor(program, day.id, week), light = true) / 60
-                        assertTrue(light <= minutes, "${program.id} ${day.id} week $week light")
                     }
                 }
                 println(
@@ -195,19 +193,18 @@ class ProgramsTest {
     @Test
     fun dosesProgressThroughThePhases() {
         val squat = exercisesFor(gym, "GA", 1).first { it.id == "0043" }
-        assertEquals(Prescription(3, "8–10", "6–7", "2 min"), prescriptionFor(gym, 1, squat, false))
-        assertEquals(Prescription(4, "8–10", "7–8", "2 min"), prescriptionFor(gym, 5, squat, false))
-        assertEquals(Prescription(2, "8", "6", "2 min"), prescriptionFor(gym, 8, squat, false))
-        assertEquals(Prescription(4, "4–6", "8", "2–3 min"), prescriptionFor(gym, 10, squat, false))
-        assertEquals(Prescription(3, "3–5", "8–9", "3 min"), prescriptionFor(gym, 12, squat, false))
-        assertEquals(Prescription(2, "8–10", "6–7 (−1)", "2 min"), prescriptionFor(gym, 1, squat, light = true))
-        // The warm-up keeps its dose in every phase and on a light day.
+        assertEquals(Prescription(3, "8–10", "6–7", "2 min"), prescriptionFor(gym, 1, squat))
+        assertEquals(Prescription(4, "8–10", "7–8", "2 min"), prescriptionFor(gym, 5, squat))
+        assertEquals(Prescription(2, "8", "6", "2 min"), prescriptionFor(gym, 8, squat))
+        assertEquals(Prescription(4, "4–6", "8", "2–3 min"), prescriptionFor(gym, 10, squat))
+        assertEquals(Prescription(3, "3–5", "8–9", "3 min"), prescriptionFor(gym, 12, squat))
+        // The warm-up keeps its dose in every phase.
         val bike = exercisesFor(gym, "GA", 1).first()
-        assertEquals(Prescription(1, "5 min", "3–4", "—"), prescriptionFor(gym, 1, bike, false))
-        assertEquals(Prescription(1, "5 min", "3–4", "—"), prescriptionFor(gym, 10, bike, light = true))
-        assertEquals(TimedWork(300, 1), timedWork(prescriptionFor(gym, 10, bike, false).reps))
+        assertEquals(Prescription(1, "5 min", "3–4", "—"), prescriptionFor(gym, 1, bike))
+        assertEquals(Prescription(1, "5 min", "3–4", "—"), prescriptionFor(gym, 10, bike))
+        assertEquals(TimedWork(300, 1), timedWork(prescriptionFor(gym, 10, bike).reps))
         // Saturday's zone 2 grows: 30, 35 and 40 min.
-        assertEquals(listOf("30 min", "35 min", "40 min"), listOf(1, 5, 9).map { prescriptionFor(gym, it, exercisesFor(gym, "GZ", it).single(), false).reps })
+        assertEquals(listOf("30 min", "35 min", "40 min"), listOf(1, 5, 9).map { prescriptionFor(gym, it, exercisesFor(gym, "GZ", it).single()).reps })
         // Strength phase: deadlift, barbell row and standing press come in.
         assertEquals("0032", exercisesFor(gym, "GB", 9).first { it.fixed == null }.id)
         assertEquals("0085", exercisesFor(gym, "GB", 8).first { it.fixed == null }.id)

@@ -41,7 +41,6 @@ data class WorkoutUi(
     val startDate: LocalDate = PLAN_START,
     val date: LocalDate = PLAN_START,
     val phaseName: String = "",
-    val light: Boolean = false,
     val session: WorkoutSession = placeholderSession(),
     val readiness: Readiness = Readiness(null, null, null),
     val hints: Map<String, String> = emptyMap(),
@@ -133,7 +132,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                 week = 1,
                 day = "",
                 phaseName = "",
-                light = false,
                 session = placeholderSession(),
                 hints = emptyMap(),
                 exerciseIndex = 0,
@@ -244,7 +242,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         // One read of the saved workouts serves the session, its hints and the history.
         val sessions = store.list()
         val existing = sessions.firstOrNull { it.date == date.toString() && it.day == day }?.takeIf { it.planId == program.id }
-        val session = existing ?: prefilledSession(date, week, day, light = false, program, sessions)
+        val session = existing ?: prefilledSession(date, week, day, program, sessions)
         _ui.update {
             it.copy(
                 week = week,
@@ -254,7 +252,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
                 planName = program.name,
                 startDate = start,
                 phaseName = phaseFor(program, week).name,
-                light = session.light,
                 session = session,
                 hints = progressionHints(session, sessions),
                 history = sessions.filter { item -> item.finishedAt != null },
@@ -267,14 +264,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
 
     fun show(page: String) {
         _ui.update { it.copy(page = page, history = finishedSessions()) }
-    }
-
-    fun setLight(light: Boolean) {
-        val state = _ui.value
-        if (state.session.finishedAt != null) return
-        val session = resize(state.session, state.week, state.day, light)
-        store.save(session)
-        _ui.update { it.copy(light = light, session = session, hints = progressionHints(session, it.history)) }
     }
 
     fun backToList() {
@@ -306,11 +295,10 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
             showNoPlan(page = "list")
             return
         }
-        val fresh = prefilled(state.date, state.week, state.day, light = false, program)
+        val fresh = prefilled(state.date, state.week, state.day, program)
         _ui.update {
             it.copy(
                 session = fresh.copy(startedAt = null, finishedAt = null),
-                light = false,
                 page = "list",
                 showSummary = false,
                 exerciseIndex = 0,
@@ -360,7 +348,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val wasDone = before.exercises.getOrNull(exerciseIndex)?.sets?.getOrNull(setIndex)?.done == true
         val program = state.planId?.let(::findProgram) ?: return
         val plan = before.exercises.getOrNull(exerciseIndex)?.let { planFor(program, state.day, it, state.week) }
-        val dose = plan?.let { prescriptionFor(program, state.week, it, state.light) }
+        val dose = plan?.let { prescriptionFor(program, state.week, it) }
         // A timed set records its seconds when ticked, and forgets them when unticked.
         val timedTotal = dose?.let { timedWork(it.reps)?.total }
         edit(exerciseIndex) { exercise ->
@@ -396,7 +384,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         if (setIndex !in logged.sets.indices) return
         val program = state.planId?.let(::findProgram) ?: return
         val plan = planFor(program, state.day, logged, state.week) ?: return
-        val work = timedWork(prescriptionFor(program, state.week, plan, state.light).reps) ?: return
+        val work = timedWork(prescriptionFor(program, state.week, plan).reps) ?: return
         stopRest()
         if (state.session.startedAt == null) edit(exerciseIndex) { it }
         runWork(WorkTimer(exerciseIndex, setIndex, left = work.total, total = work.total, sides = work.sides))
@@ -459,7 +447,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val logged = state.session.exercises.getOrNull(exerciseIndex) ?: return
         if (exerciseDone(logged)) return
         val program = state.planId?.let(::findProgram)
-        val dose = program?.let { planFor(it, state.day, logged, state.week) }?.let { prescriptionFor(program, state.week, it, state.light) }
+        val dose = program?.let { planFor(it, state.day, logged, state.week) }?.let { prescriptionFor(program, state.week, it) }
         val ticked = withExerciseChecked(state.session, exerciseIndex, dose?.let { timedWork(it.reps)?.total })
         edit(exerciseIndex) { ticked.exercises[exerciseIndex] }
         state.work?.let { if (it.exercise == exerciseIndex) stopWork() }
@@ -570,7 +558,6 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         val started = state.session.startedAt ?: now
         val minutes = if (walk) 35 else elapsedMinutes(started)
         val session = state.session.copy(
-            light = state.light,
             walkInstead = walk,
             startedAt = started,
             finishedAt = now,
@@ -624,7 +611,7 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         if (exerciseIndex !in exercises.indices) return
         exercises[exerciseIndex] = block(exercises[exerciseIndex])
         val started = state.session.startedAt ?: LisbonTime.format(Clock.System.now())
-        val session = state.session.copy(exercises = exercises, startedAt = started, light = state.light)
+        val session = state.session.copy(exercises = exercises, startedAt = started)
         store.save(session)
         // The hints read the history already loaded (kept fresh on every change), not every saved file at each tap.
         _ui.update { it.copy(session = session, hints = progressionHints(session, it.history)) }
@@ -637,44 +624,23 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         }
         _ui.update { state ->
             val ready = Readiness(hours, state.session.hrvMs, state.session.restingHr)
-            val suggest = ready.suggestLight && !state.session.light && state.session.finishedAt == null
             state.copy(
                 readiness = ready,
                 session = state.session.copy(sleepHours = hours),
-                light = if (suggest) true else state.light,
-                banner = when {
-                    ready.suggestWalk && !state.readiness.suggestWalk -> "Two signs of tiredness. A 30–40 min walk will do you more good."
-                    suggest -> "You slept under 6 h. The light version is on."
-                    else -> state.banner
+                banner = if (ready.suggestWalk && !state.readiness.suggestWalk) {
+                    "Two signs of tiredness. A 30–40 min walk will do you more good."
+                } else {
+                    state.banner
                 },
-            ).let { updated ->
-                if (suggest) updated.copy(session = resize(updated.session, updated.week, updated.day, true)) else updated
-            }
+            )
         }
     }
 
     /** The workouts finished, newest first: the history. */
     private fun finishedSessions(): List<WorkoutSession> = store.list().filter { it.finishedAt != null }
 
-    private fun prefilled(date: LocalDate, week: Int, day: String, light: Boolean, program: TrainingProgram): WorkoutSession =
-        prefilledSession(date, week, day, light, program, store.list())
-
-    private fun resize(session: WorkoutSession, week: Int, day: String, light: Boolean): WorkoutSession {
-        val program = programById(session.planId)
-        val exercises = session.exercises.map { logged ->
-            val plan = planFor(program, day, logged, week)
-            val count = if (plan == null) logged.sets.size else prescriptionFor(program, week, plan, light).sets
-            // A new set starts from the kg and reps of the last one.
-            val seed = logged.sets.lastOrNull().let { LoggedSet(kg = it?.kg, reps = it?.reps) }
-            val sets = when {
-                logged.sets.size == count -> logged.sets
-                logged.sets.size > count -> logged.sets.take(count)
-                else -> logged.sets + List(count - logged.sets.size) { seed }
-            }
-            logged.copy(sets = sets)
-        }
-        return session.copy(light = light, exercises = exercises)
-    }
+    private fun prefilled(date: LocalDate, week: Int, day: String, program: TrainingProgram): WorkoutSession =
+        prefilledSession(date, week, day, program, store.list())
 
     private fun vibrate() {
         runCatching { app.vibrate(45) }

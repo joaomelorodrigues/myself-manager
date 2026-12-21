@@ -124,8 +124,8 @@ fun heroGif(exercises: List<PlanExercise>): String? =
     (exercises.firstOrNull { it.fixed == null } ?: exercises.firstOrNull())?.gif
 
 /**
- * The same dose in every phase and on a light day, against the clock: warm-up, cool-down and
- * steady cardio ("5 min", "30 s per side"). No rest after it.
+ * The same dose in every phase, against the clock: warm-up, cool-down and steady cardio ("5 min",
+ * "30 s per side"). No rest after it.
  */
 internal fun PlanExercise.always(reps: String, rpe: String, sets: Int = 1): PlanExercise =
     copy(role = Role.A, timed = true, repNote = null, fixed = Prescription(sets, reps, rpe, "—"))
@@ -135,33 +135,25 @@ fun phaseFor(program: TrainingProgram, week: Int): Phase {
     return Phase(band.key, band.name)
 }
 
-fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise, light: Boolean): Prescription {
-    // Warm-up, cool-down and steady cardio keep their dose in every phase and on a light day.
+/** The dose of [exercise] in [week]: the plan's, as it is written. */
+fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise): Prescription {
+    // Warm-up, cool-down and steady cardio keep their dose in every phase.
     exercise.fixed?.let { return it }
-    // A plan of your own: the dose you wrote, one set and one effort point lighter on a light day.
-    exercise.dose?.let { return if (light) lighterDose(it) else it }
+    // A plan of your own: the dose you wrote.
+    exercise.dose?.let { return it }
     if (program.linear) {
         val heavy = phaseFor(program, week).key != "DL"
-        val sets = if (exercise.id == "0032") 1 else if (light) 3 else if (heavy) 5 else 3
-        val rpe = if (light) "7 (−1)" else if (heavy) "8" else "6"
+        val sets = if (exercise.id == "0032") 1 else if (heavy) 5 else 3
+        val rpe = if (heavy) "8" else "6"
         return Prescription(sets, "5", rpe, "3 min")
     }
     program.dosing?.let { dosing ->
         val table = if (exercise.timed) dosing.timed else dosing.reps
         val base = table.getValue(phaseFor(program, week).key).getValue(exercise.role)
-        return shapeDose(base, exercise, light)
+        return shapeDose(base, exercise)
     }
-    return phasePrescription(phaseFor(program, week).key, exercise, light, zone2 = exercise.id == "3666")
+    return phasePrescription(phaseFor(program, week).key, exercise, zone2 = exercise.id == "3666")
 }
-
-/**
- * Your own dose on a light day: one set fewer (never below what a one- or two-set exercise has)
- * and one effort point lower, when the plan gives an effort at all.
- */
-internal fun lighterDose(dose: Prescription): Prescription = dose.copy(
-    sets = if (dose.sets > 2) dose.sets - 1 else dose.sets,
-    rpe = if (dose.rpe.isBlank()) dose.rpe else "${dose.rpe} (−1)",
-)
 
 /** Exercise list of the phase [week] falls in. */
 fun TrainingProgram.stageFor(week: Int): Int =

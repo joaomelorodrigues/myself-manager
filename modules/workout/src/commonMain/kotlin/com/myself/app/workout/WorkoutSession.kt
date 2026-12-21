@@ -40,7 +40,6 @@ data class WorkoutSession(
     val date: String,
     val week: Int,
     val day: String,
-    val light: Boolean = false,
     val walkInstead: Boolean = false,
     val startedAt: String? = null,
     val finishedAt: String? = null,
@@ -74,7 +73,6 @@ fun blankSession(
     date: LocalDate,
     week: Int,
     dayId: String,
-    light: Boolean,
     program: TrainingProgram = programById(GYM_PLAN_ID),
 ): WorkoutSession {
     val day = program.days.first { it.id == dayId }
@@ -82,11 +80,10 @@ fun blankSession(
         date = date.toString(),
         week = week,
         day = dayId,
-        light = light,
         planId = program.id,
         planName = program.name,
         exercises = day.exercisesAt(program.stageFor(week)).map { exercise ->
-            val rx = prescriptionFor(program, week, exercise, light)
+            val rx = prescriptionFor(program, week, exercise)
             // Reps start at the bottom of the plan's range ("8–12" → 8); timed work has none.
             val reps = if (!exercise.timed) lowReps(rx.reps) else null
             LoggedExercise(
@@ -110,11 +107,10 @@ fun prefilledSession(
     date: LocalDate,
     week: Int,
     dayId: String,
-    light: Boolean,
     program: TrainingProgram,
     history: List<WorkoutSession>,
 ): WorkoutSession {
-    val blank = blankSession(date, week, dayId, light, program)
+    val blank = blankSession(date, week, dayId, program)
     return blank.copy(
         exercises = blank.exercises.map { logged ->
             val prior = lastLoads(history, logged.id)
@@ -145,7 +141,7 @@ fun progressionHints(session: WorkoutSession, sessions: List<WorkoutSession>): M
     if (program.days.none { it.id == session.day }) return emptyMap()
     return session.exercises.mapNotNull { logged ->
         val exercise = planFor(program, session.day, logged, session.week) ?: return@mapNotNull null
-        val rx = prescriptionFor(program, session.week, exercise, session.light)
+        val rx = prescriptionFor(program, session.week, exercise)
         val previous = lastLoads(history, logged.id)
         val hint = progressionHint(exercise, rx.reps, previous) ?: return@mapNotNull null
         logged.id to hint.message
