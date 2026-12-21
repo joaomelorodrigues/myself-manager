@@ -211,10 +211,6 @@ object WorkoutWatch : WatchModule {
                     vm.focus(index)
                     nav.popBackStack()
                 },
-                onAddSet = {
-                    vm.addSet()
-                    nav.popBackStack()
-                },
                 onUndo = {
                     vm.undo()
                     nav.popBackStack()

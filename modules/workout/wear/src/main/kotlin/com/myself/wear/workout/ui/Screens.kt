@@ -265,14 +265,13 @@ fun exerciseItem(workout: Workout, index: Int): Int = (if (workout.rest != null)
 /**
  * The workout's exercises, a checklist in no set order: tap one to do it (done or not), or tick it
  * here as done with the kg and reps it shows (tick it again to undo, after asking). While a rest
- * runs it counts down around the edge and on top (tap to skip). At the end: one more set, undo,
- * "Finish workout" and "Discard workout". Opens centred on the exercise in focus.
+ * runs it counts down around the edge and on top (tap to skip). At the end: undo, "Finish
+ * workout" and "Discard workout". Opens centred on the exercise in focus.
  */
 @Composable
 fun ExercisesScreen(
     workout: Workout,
     onFocus: (Int) -> Unit,
-    onAddSet: () -> Unit,
     onUndo: () -> Unit,
     onFinish: () -> Unit,
     onDiscard: () -> Unit,
@@ -322,15 +321,6 @@ fun ExercisesScreen(
                             onCheck = { if (exercise.done && !exercise.cancelled) unchecking = index else onCheck(index) },
                         )
                     }
-                }
-                item(key = "add-set") {
-                    FilledTonalButton(
-                        onClick = onAddSet,
-                        modifier = Modifier.fillMaxWidth(),
-                        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                        label = { Text("One more set") },
-                        secondaryLabel = workout.exercise?.let { { Text(it.info.name, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-                    )
                 }
                 if (workout.lastDone != null) {
                     item(key = "undo") {

@@ -112,7 +112,6 @@ class SessionInputTest {
     private fun openTheExercise(name: String) {
         openTheWorkout()
         compose.onNodeWithContentDescription("Tick Bench press").assertIsDisplayed()
-        // The first: "One more set" names the exercise in focus too.
         compose.onAllNodesWithText(name).onFirst().performClick()
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()

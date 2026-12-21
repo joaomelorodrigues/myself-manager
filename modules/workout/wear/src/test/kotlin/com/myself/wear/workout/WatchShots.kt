@@ -206,22 +206,22 @@ class WatchShots {
     fun list() = shot("exercises") {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
-        ExercisesScreen(done.focus(2).cancelExercise().focus(0), {}, {}, {}, {}, {}, now = t0 + 36_000)
+        ExercisesScreen(done.focus(2).cancelExercise().focus(0), {}, {}, {}, {}, now = t0 + 36_000)
     }
 
-    /** The end of the list: one more set, undo, then "Finish workout" just above "Discard workout". */
+    /** The end of the list: undo, then "Finish workout" just above "Discard workout". */
     @Test
     fun listEnd() = shot("exercises_end") {
         val done = workout.completeSet(t0).copy(rest = null)
-        // Header, the exercises, one more set and undo: "Finish workout" is next.
-        val finish = 1 + done.exercises.size + 2
-        ExercisesScreen(done, {}, {}, {}, {}, {}, list = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState(initialCenterItemIndex = finish))
+        // Header, the exercises and undo: "Finish workout" is next.
+        val finish = 1 + done.exercises.size + 1
+        ExercisesScreen(done, {}, {}, {}, {}, list = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState(initialCenterItemIndex = finish))
     }
 
     /** The row under way, between two of its sets. */
     @Test
     fun listMidExercise() = shot("exercises_mid") {
-        ExercisesScreen(workout.checkExercise(0).focus(1).completeSet(t0).copy(rest = null), {}, {}, {}, {}, {})
+        ExercisesScreen(workout.checkExercise(0).focus(1).completeSet(t0).copy(rest = null), {}, {}, {}, {})
     }
 
     @Test

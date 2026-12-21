@@ -163,7 +163,6 @@ fun SessionScreen(
             ExercisesScreen(
                 workout = workout,
                 onFocus = { index -> actions.onFocus(index); back() },
-                onAddSet = { actions.onAddSet(); back() },
                 onUndo = { actions.onUndo(); back() },
                 onFinish = actions.onFinish,
                 onDiscard = actions.onDiscard,
