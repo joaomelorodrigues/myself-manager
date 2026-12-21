@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,7 +53,6 @@ import com.myself.app.ui.theme.HeartStart
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Muted
 import com.myself.app.ui.theme.SurfaceHigh
-import com.myself.app.ui.theme.TextSecondary
 import org.jetbrains.compose.resources.painterResource
 
 /** What the rest bar can do: pause or resume it, add 15 s, skip it. */
@@ -127,11 +127,13 @@ internal fun ExercisesPage(
                 ExerciseItem(
                     index = index,
                     exercise = exercise,
+                    gif = remember(state.session.planId, state.session.day, exercise.id) { sessionExercise(state.session, exercise)?.gif },
                     underWay = index == state.exerciseIndex && exerciseUnderWay(exercise),
                     onOpen = { onFocus(index) },
                     onTick = { if (exerciseDone(exercise)) unchecking = index else onCheck(index) },
                 )
             }
+            GifCreditLine(Modifier.padding(horizontal = 4.dp))
         }
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
@@ -204,11 +206,11 @@ internal fun ExercisesPage(
 }
 
 /**
- * One exercise of the checklist: its number, name and sets so far, and its tick. Done ones are
- * tinted; the one under way has a orange edge.
+ * One exercise of the checklist: its animation, name and sets so far, and its tick. Done ones are
+ * tinted; the one under way has an edge in the accent.
  */
 @Composable
-private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean, onOpen: () -> Unit, onTick: () -> Unit) {
+private fun ExerciseItem(index: Int, exercise: LoggedExercise, gif: String?, underWay: Boolean, onOpen: () -> Unit, onTick: () -> Unit) {
     val done = exerciseDone(exercise)
     val setsDone = exercise.sets.count { it.done }
     Surface(
@@ -223,9 +225,7 @@ private fun ExerciseItem(index: Int, exercise: LoggedExercise, underWay: Boolean
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(32.dp).clip(CircleShape).background(SurfaceHigh), contentAlignment = Alignment.Center) {
-                Text("${index + 1}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-            }
+            RowGif(gif, exercise.name)
             Column(Modifier.weight(1f)) {
                 Text(
                     exercise.name,

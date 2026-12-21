@@ -67,7 +67,6 @@ import com.myself.app.ui.theme.GlowButton
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.AccentSoft
 import com.myself.app.ui.theme.Muted
-import com.myself.app.ui.theme.TextSecondary
 import com.myself.app.workout.resources.Res as WorkoutRes
 import com.myself.app.workout.resources.ic_nav_chart
 import org.jetbrains.compose.resources.painterResource
@@ -321,23 +320,19 @@ private fun UserList(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClickLabel = "View exercise") { preview = index },
+                        .clickable(onClickLabel = "View exercise") { preview = index }
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(com.myself.app.ui.theme.SurfaceHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("${index + 1}", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
-                    }
+                    RowGif(exercise.gif, exercise.title)
                     Text(
                         exercise.title,
                         color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -349,6 +344,7 @@ private fun UserList(
                 }
             }
         }
+        GifCreditLine(Modifier.padding(horizontal = 4.dp))
         // Says so only when animations are missing for a workout without internet.
         CustomPlanRegistry.definition(program.id)?.let { plan ->
             val context = LocalPlatformContext.current

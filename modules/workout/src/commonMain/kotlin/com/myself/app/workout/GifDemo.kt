@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myself.app.platform.AnimatedGif
 import com.myself.app.platform.AnimatedGifFile
@@ -40,7 +42,9 @@ import com.myself.app.ui.theme.Background
 import com.myself.app.ui.theme.Ink
 import com.myself.app.ui.theme.Accent
 import com.myself.app.ui.theme.Muted
+import com.myself.app.ui.theme.SurfaceHigh
 import com.myself.app.ui.theme.TextPrimary
+import com.myself.app.ui.theme.TextSecondary
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
@@ -231,6 +235,31 @@ private fun GifFallback(name: String, cues: List<String>, modifier: Modifier) {
 fun HeroGif(fileName: String, name: String, modifier: Modifier = Modifier.fillMaxSize()) {
     Box(modifier) {
         WorkoutGif(fileName, name, emptyList(), Modifier.fillMaxSize(), quiet = true)
+    }
+}
+
+/**
+ * An exercise's animation in a small circle at the start of its row in a list, as on the watch.
+ * It plays when the animation is on the phone; a plan's own animations show their still until
+ * downloaded. Without one, the Workout icon. Decorative: the row says the exercise's name.
+ */
+@Composable
+fun RowGif(fileName: String?, name: String, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    val known = remember(fileName) { hasGifAsset(fileName) || hasThumb(fileName) }
+    Box(
+        modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (known) Color.White else SurfaceHigh)
+            .clearAndSetSemantics {}
+            .testTag("row-gif"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (known) {
+            WorkoutGif(fileName, name, emptyList(), Modifier.fillMaxSize(), quiet = true)
+        } else {
+            Icon(painterResource(Res.drawable.ic_fitness), contentDescription = null, tint = TextSecondary, modifier = Modifier.size(size * 0.45f))
+        }
     }
 }
 
