@@ -184,6 +184,7 @@ object WorkoutWatch : WatchModule {
                     onUncheck = vm::uncheckExercise,
                     onAddSet = vm::addSet,
                     onUndo = vm::undo,
+                    onUndoSet = vm::undoSet,
                     onFinish = {
                         vm.finish()
                         nav.navigate(SUMMARY) { popUpTo(HOME) }

@@ -97,6 +97,8 @@ class WorkoutViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undo() = WorkoutEngine.update { undoLast() }
 
+    fun undoSet() = WorkoutEngine.update { undoSet() }
+
     fun finish(): Finished? = WorkoutEngine.finish(link)
 
     fun discard() = WorkoutEngine.discard()

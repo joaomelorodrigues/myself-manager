@@ -229,6 +229,27 @@ fun Workout.undoLast(): Workout {
     )
 }
 
+/** The exercise in focus has a set done to take back ([undoSet]). */
+val Workout.canUndoSet: Boolean get() = exercise?.sets?.any { it.done } == true
+
+/**
+ * Unticks the last set done of the exercise in focus, from its own screen: one set back each time,
+ * as far as its first. The rest that set started goes, and a timed set counting stops.
+ */
+fun Workout.undoSet(): Workout {
+    val exercise = exercise ?: return this
+    val last = exercise.sets.indexOfLast { it.done }.takeIf { it >= 0 } ?: return this
+    val restored = exercise.copy(
+        sets = exercise.sets.toMutableList().also { it[last] = it[last].copy(done = false, seconds = null) },
+    )
+    return copy(
+        exercises = exercises.toMutableList().also { it[current] = restored },
+        rest = rest.takeUnless { lastDone == SetRef(current, last) },
+        timer = timer?.takeIf { it.exercise != current },
+        lastDone = lastDone?.takeIf { it.exercise != current },
+    )
+}
+
 /**
  * Puts the focus on exercise [index]; one that was cancelled comes back. A timed set running
  * elsewhere stops; the rest keeps counting.

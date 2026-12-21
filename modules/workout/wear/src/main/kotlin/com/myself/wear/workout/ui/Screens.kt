@@ -259,14 +259,14 @@ private fun ExerciseDetails(exercise: WearExercise, list: ScalingLazyListState, 
     }
 }
 
-/** Where exercise [index] is in [ExercisesScreen]: after the header, the rest (while resting) and "Finish workout". */
-fun exerciseItem(workout: Workout, index: Int): Int = (if (workout.rest != null) 3 else 2) + index
+/** Where exercise [index] is in [ExercisesScreen]: after the header and the rest (while resting). */
+fun exerciseItem(workout: Workout, index: Int): Int = (if (workout.rest != null) 2 else 1) + index
 
 /**
  * The workout's exercises, a checklist in no set order: tap one to do it (done or not), or tick it
  * here as done with the kg and reps it shows (tick it again to undo, after asking). While a rest
- * runs it counts down around the edge and on top (tap to skip). "Finish workout" on top; one more
- * set, undo and "Discard workout" at the end. Opens centred on the exercise in focus.
+ * runs it counts down around the edge and on top (tap to skip). At the end: one more set, undo,
+ * "Finish workout" and "Discard workout". Opens centred on the exercise in focus.
  */
 @Composable
 fun ExercisesScreen(
@@ -313,17 +313,6 @@ fun ExercisesScreen(
                         )
                     }
                 }
-                item(key = "finish") {
-                    Button(
-                        onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
-                        modifier = Modifier.fillMaxWidth(),
-                        // In the accent once everything is done; until then it stays out of the way.
-                        colors = if (workout.allDone) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
-                        icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                        label = { Text("Finish workout") },
-                        secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
-                    )
-                }
                 workout.exercises.forEachIndexed { index, exercise ->
                     item(key = "exercise-$index") {
                         ExerciseRow(
@@ -347,6 +336,17 @@ fun ExercisesScreen(
                     item(key = "undo") {
                         FilledTonalButton(onClick = onUndo, modifier = Modifier.fillMaxWidth(), label = { Text("Undo last set") })
                     }
+                }
+                item(key = "finish") {
+                    Button(
+                        onClick = { if (workout.openSets > 0) confirmFinish = true else onFinish() },
+                        modifier = Modifier.fillMaxWidth(),
+                        // In the accent once everything is done; until then it stays out of the way.
+                        colors = if (workout.allDone) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                        icon = { Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                        label = { Text("Finish workout") },
+                        secondaryLabel = { Text("${workout.doneSets} of ${setsText(workout.doneSets + workout.openSets)}") },
+                    )
                 }
                 item(key = "discard") {
                     OutlinedButton(

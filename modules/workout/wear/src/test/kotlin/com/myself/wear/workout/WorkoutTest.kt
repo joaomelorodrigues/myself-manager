@@ -180,6 +180,32 @@ class WorkoutTest {
     }
 
     @Test
+    fun theExercisesUndoGoesBackOneSetAtATime() {
+        val two = fresh().completeSet(t0).skipRest().completeSet(t0)
+        assertTrue(two.canUndoSet)
+        // The set just done, and the rest it started.
+        val one = two.undoSet()
+        assertEquals(listOf(true, false, false), one.exercises[0].sets.map { it.done })
+        assertNull(one.rest)
+        assertNull(one.lastDone)
+        // And again, back to the first.
+        val none = one.undoSet()
+        assertEquals(listOf(false, false, false), none.exercises[0].sets.map { it.done })
+        assertFalse(none.canUndoSet)
+        assertEquals(none, none.undoSet())
+    }
+
+    @Test
+    fun theExercisesUndoLeavesTheOthersAlone() {
+        // Bench's set done, then Push-ups' last one: back on Bench, its undo takes only Bench's.
+        val workout = fresh().completeSet(t0).focus(2).completeSet(t0).focus(0).undoSet()
+        assertEquals(listOf(false, false, false), workout.exercises[0].sets.map { it.done })
+        assertEquals(listOf(true), workout.exercises[2].sets.map { it.done })
+        // Push-ups' set is still the last done, for the list's "Undo last set".
+        assertEquals(SetRef(2, 0), workout.lastDone)
+    }
+
+    @Test
     fun aTimedSetCountsDownAndTicksItself() {
         val started = fresh().focus(1).startTimer(t0)
         assertEquals(WorkTimer(1, 0, t0 + 60_000, 60, sides = 2), started.timer)

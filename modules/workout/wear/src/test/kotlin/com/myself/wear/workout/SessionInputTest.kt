@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -92,6 +93,7 @@ class SessionInputTest {
                                     onDone = { current = current.completeSet(0L).skipRest() },
                                     onCheck = { current = current.checkExercise(it) },
                                     onUncheck = { current = current.uncheckExercise(it) },
+                                    onUndoSet = { current = current.undoSet() },
                                 ),
                             )
                         }
@@ -108,7 +110,7 @@ class SessionInputTest {
     /** The workout opens on its list; [name] is picked there. */
     private fun openTheExercise(name: String) {
         openTheWorkout()
-        compose.onNodeWithText("Finish workout").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tick Bench press").assertIsDisplayed()
         // The first: "One more set" names the exercise in focus too.
         compose.onAllNodesWithText(name).onFirst().performClick()
         compose.mainClock.advanceTimeBy(2_000)
@@ -131,7 +133,7 @@ class SessionInputTest {
         openTheExercise("Dumbbell row")
         assertEquals(1, current.current)
         compose.onNodeWithText("Done").assertIsDisplayed()
-        compose.onNodeWithText("Set 1/3 · target 10–12").assertIsDisplayed()
+        compose.onNodeWithText("Set 1/3").assertIsDisplayed()
         compose.onRoot().performRotaryScrollInput { rotateToScrollVertically(click) }
         compose.waitForIdle()
         assertEquals(listOf(1), reps)
@@ -153,7 +155,21 @@ class SessionInputTest {
         compose.onNodeWithText("Bench press").performClick()
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
-        compose.onNodeWithText("Set 1/3 · target 8–10").assertIsDisplayed()
+        compose.onNodeWithText("Set 1/3").assertIsDisplayed()
+    }
+
+    @Test
+    fun undoOnTheSetGoesBackOneSet() {
+        openTheExercise("Bench press")
+        // Nothing to take back on the first set.
+        compose.onNodeWithContentDescription("Undo last set").assertIsNotEnabled()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Set 2/3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Undo last set").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Set 1/3").assertIsDisplayed()
+        assertEquals(listOf(false, false, false), current.exercises[0].sets.map { it.done })
     }
 
     @Test
@@ -173,7 +189,7 @@ class SessionInputTest {
         compose.waitForIdle()
         assertEquals(listOf(true, true, true), current.exercises[1].sets.map { it.done })
         // The list stays: you pick what comes next.
-        compose.onNodeWithText("Finish workout").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Tick Bench press").assertIsDisplayed()
         // Unticking asks first.
         compose.onNodeWithContentDescription("Dumbbell row done").performClick()
         compose.waitForIdle()
@@ -184,6 +200,9 @@ class SessionInputTest {
     @Test
     fun finishAsksFirstWhenSetsAreLeft() {
         openTheWorkout()
+        // At the end of the list, above "Discard workout".
+        compose.onRoot().performRotaryScrollInput { rotateToScrollVertically(3_000f) }
+        compose.waitForIdle()
         compose.onNodeWithText("Finish workout").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("6 sets left. What you did is saved.").assertIsDisplayed()

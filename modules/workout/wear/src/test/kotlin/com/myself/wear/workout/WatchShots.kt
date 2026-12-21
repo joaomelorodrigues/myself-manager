@@ -138,6 +138,17 @@ class WatchShots {
     @Test
     fun set() = shot("set") { SessionScreen(workout, t0, SessionActions(), startOnList = false) }
 
+    /** The second set: Undo takes the first back. */
+    @Test
+    fun secondSet() = shot("set_second") { SessionScreen(workout.completeSet(t0).skipRest(), t0, SessionActions(), startOnList = false) }
+
+    /** A set without a load: reps alone beside the animation (here the icon: no animation yet). */
+    @Test
+    fun bodyweightSet() = shot("set_bodyweight") {
+        val pushUps = WearExercise(id = "0662", name = "Push-ups", reps = "12", restSeconds = 60, load = false, sets = List(3) { WearSet(reps = 12) })
+        SessionScreen(workout.copy(exercises = listOf(WorkoutExercise(pushUps, pushUps.sets)), current = 0), t0, SessionActions(), startOnList = false)
+    }
+
     /** A set with the phone's accent at teal: the watch follows it. */
     @Test
     fun setInTeal() {
@@ -180,6 +191,15 @@ class WatchShots {
         var done = workout
         repeat(3) { done = done.copy(rest = null).completeSet(t0) }
         ExercisesScreen(done.focus(2).cancelExercise().focus(0), {}, {}, {}, {}, {}, now = t0 + 36_000)
+    }
+
+    /** The end of the list: one more set, undo, then "Finish workout" just above "Discard workout". */
+    @Test
+    fun listEnd() = shot("exercises_end") {
+        val done = workout.completeSet(t0).copy(rest = null)
+        // Header, the exercises, one more set and undo: "Finish workout" is next.
+        val finish = 1 + done.exercises.size + 2
+        ExercisesScreen(done, {}, {}, {}, {}, {}, list = androidx.wear.compose.foundation.lazy.rememberScalingLazyListState(initialCenterItemIndex = finish))
     }
 
     /** The row under way, between two of its sets. */
