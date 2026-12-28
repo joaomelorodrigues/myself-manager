@@ -18,6 +18,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
@@ -57,6 +58,9 @@ private const val MAX_RESULTS = 12
 private const val WIKI_LANGUAGE = "en"
 private const val TMDB_LANGUAGE = "en-GB"
 
+/** A Wikipedia's language in its address: "en", "zh-min-nan". */
+private val WIKI_CODE = Regex("[a-z-]+")
+
 class Sources(
     private val http: HttpClient,
     private val tmdbKey: () -> String? = { null },
@@ -90,7 +94,9 @@ class Sources(
         if (!page.status.isSuccess()) return null
         val type = page.headers[HttpHeaders.ContentType].orEmpty()
         if (type.isNotEmpty() && !type.contains("html", ignoreCase = true)) return null
-        return parsePage(page.bodyAsText(), url)?.let { it.copy(kind = it.kind ?: kindOfLink(url)) }
+        // Read against where the redirects ended (its pictures are beside it), kept under the link given.
+        return parsePage(page.bodyAsText(), page.request.url.toString())
+            ?.let { it.copy(record = it.record.copy(url = url), kind = it.kind ?: kindOfLink(url)) }
     }
 
     /** Fills in what a search result leaves out (the synopsis, the year, the episodes) once it is added. */
@@ -132,24 +138,24 @@ class Sources(
         val host = hostOf(url)
         fun match(pattern: String): MatchResult? = Regex(pattern, RegexOption.IGNORE_CASE).find(url)
         return when {
-            host.endsWith("anilist.co") -> match("""anilist\.co/anime/(\d+)""")?.let { anilistById(it.groupValues[1].toInt(), mal = false) }
-            host.endsWith("myanimelist.net") -> match("""myanimelist\.net/anime/(\d+)""")?.let { anilistById(it.groupValues[1].toInt(), mal = true) }
-            host.endsWith("tvmaze.com") -> match("""tvmaze\.com/shows/(\d+)""")?.let {
+            host.isOf("anilist.co") -> match("""anilist\.co/anime/(\d+)""")?.let { anilistById(it.groupValues[1].toInt(), mal = false) }
+            host.isOf("myanimelist.net") -> match("""myanimelist\.net/anime/(\d+)""")?.let { anilistById(it.groupValues[1].toInt(), mal = true) }
+            host.isOf("tvmaze.com") -> match("""tvmaze\.com/shows/(\d+)""")?.let {
                 parseTvmazeShow(getText("https://api.tvmaze.com/shows/${it.groupValues[1]}?embed=episodes"))
             }
-            host.endsWith("themoviedb.org") -> {
+            host.isOf("themoviedb.org") -> {
                 val key = tmdbKey() ?: return null
                 match("""themoviedb\.org/(movie|tv)/(\d+)""")?.let { tmdbDetails(key, it.groupValues[2], tv = it.groupValues[1] == "tv") }
             }
-            host.endsWith("imdb.com") -> match("""imdb\.com/(?:[a-z-]+/)?title/(tt\d+)""")?.let { imdb(it.groupValues[1]) }
-            host.endsWith("wikipedia.org") -> match("""([a-z-]+)(?:\.m)?\.wikipedia\.org/wiki/([^?#]+)""")?.let {
+            host.isOf("imdb.com") -> match("""imdb\.com/(?:[a-z-]+/)?title/(tt\d+)""")?.let { imdb(it.groupValues[1]) }
+            host.isOf("wikipedia.org") -> match("""([a-z-]+)(?:\.m)?\.wikipedia\.org/wiki/([^?#]+)""")?.let {
                 wikiPage(it.groupValues[1], title = it.groupValues[2].decodeURLPart().replace('_', ' '))
             }
-            host.endsWith("steampowered.com") -> match("""/app/(\d+)""")?.let { steamDetails(it.groupValues[1]) }
-            host.endsWith("deezer.com") -> match("""deezer\.com/(?:[a-z]{2}/)?album/(\d+)""")?.let {
+            host.isOf("steampowered.com") -> match("""/app/(\d+)""")?.let { steamDetails(it.groupValues[1]) }
+            host.isOf("deezer.com") -> match("""deezer\.com/(?:[a-z]{2}/)?album/(\d+)""")?.let {
                 parseDeezerAlbum(getText("https://api.deezer.com/album/${it.groupValues[1]}"))
             }
-            host.endsWith("openlibrary.org") -> match("""/works/(OL\d+W)""")?.let { work ->
+            host.isOf("openlibrary.org") -> match("""/works/(OL\d+W)""")?.let { work ->
                 val id = work.groupValues[1]
                 val text = getText("https://openlibrary.org/works/$id.json")
                 parseOpenLibraryWorkFull(text, id)
@@ -202,6 +208,8 @@ class Sources(
     }
 
     private suspend fun wikiPage(lang: String, title: String? = null, pageId: String? = null): Hit? {
+        // It comes from a record's id, which others may have written, and goes in the address.
+        if (!WIKI_CODE.matches(lang)) return null
         val text = getText("https://$lang.wikipedia.org/w/api.php") {
             if (pageId != null) parameter("pageids", pageId) else parameter("titles", title)
             parameter("redirects", 1)

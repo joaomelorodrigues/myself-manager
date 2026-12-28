@@ -30,6 +30,19 @@ class MindFinishTest {
     }
 
     @Test
+    fun whatASyncBroughtBackMeanwhileStays() {
+        val model = model()
+        val store = MindStore(ApplicationProvider.getApplicationContext<android.app.Application>().filesPath)
+        val back = MindAttempt("nback", "2026-12-13T10:00:00Z", 2.0, "N 2", 2)
+        model.play("stroop")
+        store.update { it.copy(attempts = listOf(back)) }
+        model.finish("stroop", 0, PlayResult(120.0, "18/20 · effect 120 ms", 1500))
+        assertEquals(listOf("nback", "stroop"), store.read().attempts.map { it.exercise })
+        model.savePlaces(listOf("Kitchen"))
+        assertEquals(2, store.read().attempts.size)
+    }
+
+    @Test
     fun nothingIsSavedWhileTheLeaveDialogIsOpen() {
         val model = model()
         model.play("gono")

@@ -39,10 +39,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myself.app.export.LisbonTime
 import com.myself.app.platform.LocalPlatformContext
 import com.myself.app.platform.PlatformBackHandler
 import com.myself.app.platform.appContext
-import com.myself.app.platform.localDateNow
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_search
 import com.myself.app.tasks.resources.Res as TasksRes
@@ -99,7 +99,7 @@ fun TasksScreen(
     on: TasksActions,
     onBack: () -> Unit,
     onClose: (() -> Unit)? = null,
-    today: LocalDate = localDateNow(),
+    today: LocalDate = LisbonTime.today(),
     onSettings: (() -> Unit)? = null,
 ) {
     val pages = rememberSaveableStateHolder()

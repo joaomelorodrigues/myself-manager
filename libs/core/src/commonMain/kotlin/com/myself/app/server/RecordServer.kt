@@ -17,7 +17,8 @@ import com.myself.app.sync.SyncOutcome
  *
  * - The first time on the server, every record the phone has ([all]) is queued, so nothing made
  *   before goes missing.
- * - A phone with none ([isEmpty]: new, or reset) gets them back from the server ([restore]).
+ * - The first time, and whenever the phone has none ([isEmpty]: reset), it gets back from the
+ *   server the ones it lacks ([restore]): one used before it signed in has some of its own already.
  * - [before] runs before each sync: what the module queues first (Workout's sessions from the
  *   watch, Health's days an older version left on the phone).
  * - [after] runs after each send, in the same session: what the module reads from its space
@@ -30,8 +31,11 @@ class RecordServer(
     /** Every record the phone has, as entries. */
     private val all: (PlatformContext) -> List<EntryChange>,
     private val isEmpty: (PlatformContext) -> Boolean,
-    /** Records brought back from the server, a page at a time, for the module to keep; how many it kept. */
-    private val restore: suspend (PlatformContext, List<Entry>) -> Int,
+    /**
+     * Records brought back from the server, a page at a time, for the module to keep beside its own;
+     * how many it lacked. Null for a module that keeps none on the phone.
+     */
+    private val restore: (suspend (PlatformContext, List<Entry>) -> Int)?,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
     private val after: suspend (PlatformContext, ServerSession, String) -> String? = { _, _, _ -> null },
     /** What its alerts are about, in its Server group. */
@@ -69,7 +73,10 @@ class RecordServer(
             }
             val sent = queue.send(session.client, own)
             var restored = 0
-            if (isEmpty(context)) restoreRecords(session.client, own, collections) { restored += restore(context, it) }
+            if (restore != null && (isEmpty(context) || !prefs.getBoolean("$key|restored", false))) {
+                restoreRecords(session.client, own, collections) { restored += restore(context, it) }
+                prefs.edit().putBoolean("$key|restored", true).commit()
+            }
             (sent to restored) to after(context, session, own)
         } ?: return null
         val (sent, restored) = counts
@@ -84,7 +91,7 @@ class RecordServer(
     }
 
     private companion object {
-        /** Whether the phone's own records were queued, once per account and module. */
+        /** Whether the phone's own records were queued, and the server's brought back, once per account and module. */
         const val FIRST_FILE = "record_server"
     }
 }

@@ -53,7 +53,7 @@ class BackupParseTest {
     @Test
     fun versionOneKeepsPlanAndMealsUntouched() {
         val file = parseBackup("""{"version": 1, "profile": {"name": "Alex"}, "workouts": []}""")
-        assertEquals("Alex", file.profile.name)
+        assertEquals("Alex", file.profile?.name)
         assertNull(file.valueOf(WorkoutBackupSection)?.activePlan)
         assertNull(file.valueOf(MealsBackup))
     }
@@ -64,7 +64,7 @@ class BackupParseTest {
         val file = parseBackup(
             """{"version": 2, "profile": {"name": "Alex"}, "tennisDays": [3, 5], "workouts": [], "network": [], "nutri": {"choices": {}, "eaten": []}}""",
         )
-        assertEquals("Alex", file.profile.name)
+        assertEquals("Alex", file.profile?.name)
         assertEquals(0, file.valueOf(WorkoutBackupSection)?.workouts?.size)
     }
 

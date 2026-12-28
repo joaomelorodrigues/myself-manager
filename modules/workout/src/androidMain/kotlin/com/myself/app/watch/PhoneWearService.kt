@@ -27,7 +27,9 @@ import kotlinx.datetime.LocalDate
  *   deleted (the watch reads that as "arrived"), the plan sent back (the suggestion moves on, the
  *   loads are the new ones), then the upload to the server. If the server is out of reach the
  *   6-hour sync sends it later, as for a workout done on the phone.
- * - "send me the plan" ([WearPaths.REQUEST]): the plan, fresh.
+ * - "send me the plan" ([WearPaths.REQUEST]): the plan, fresh, and any workout still waiting.
+ *
+ * A workout this app can't read (from a newer watch app) or save stays where it is, for a later try.
  *
  * Workouts and requests at the paths of an older watch app ([WearPaths.Legacy]) are taken the same way.
  *
@@ -41,42 +43,50 @@ class PhoneWearService : WearableListenerService() {
             .filter { it.type == DataEvent.TYPE_CHANGED && WearPaths.sessionKey(it.dataItem.uri.path.orEmpty()) != null }
             .map { it.dataItem.uri to it.dataItem.data?.copyOf() }
         if (arrived.isEmpty()) return
-        runBlocking {
-            var saved = 0
-            arrived.forEach { (uri, bytes) -> if (receive(uri, bytes)) saved += 1 }
-            runCatching { WatchPublisher.publish(applicationContext) }
-            if (saved > 0) {
-                runCatching { ReminderScheduler.reschedule(applicationContext) }
-                withTimeoutOrNull(UPLOAD_TIMEOUT_MS) { runCatching { WorkoutServer.syncNow(applicationContext) } }
-            }
-        }
+        runBlocking { take(arrived) }
     }
 
     override fun onMessageReceived(event: MessageEvent) {
         if (event.path != WearPaths.REQUEST && event.path != WearPaths.Legacy.REQUEST) return
-        runBlocking { runCatching { WatchPublisher.publish(applicationContext) } }
+        runBlocking { take(runCatching { waiting() }.getOrDefault(emptyList())) }
     }
 
-    /** Saves one workout from the watch and deletes its item. True when it was written. */
-    private suspend fun receive(uri: Uri, bytes: ByteArray?): Boolean {
-        val result = bytes?.let { runCatching { WearJson.decodeSession(it.decodeToString()) }.getOrNull() }
-        var saved = false
-        if (result != null) {
-            val store = WorkoutStore(applicationContext.filesPath)
-            val session = sessionFromWatch(result, store.find(result.date, result.day), store.peekActive())
-            if (session != null) {
-                // Last night's sleep, as the phone records it when a workout is finished there.
-                val sleep = session.sleepHours ?: runCatching {
-                    healthGateway(applicationContext).readNightSleepHours(LocalDate.parse(result.date))
-                }.getOrNull()
-                store.save(session.copy(sleepHours = sleep))
-                AppEvents.workoutFromWatch.tryEmit(result.date to result.day)
-                saved = true
-            }
+    /** The workouts still in the Data Layer: those an earlier try could not read or save. */
+    private suspend fun waiting(): List<Pair<Uri, ByteArray?>> {
+        val items = Wearable.getDataClient(applicationContext).dataItems.await()
+        return try {
+            items.filter { WearPaths.sessionKey(it.uri.path.orEmpty()) != null }.map { it.uri to it.data?.copyOf() }
+        } finally {
+            items.release()
         }
-        // Delete it even when it could not be read or was older: otherwise the watch waits forever.
+    }
+
+    /** Takes [workouts], sends the plan back and, when one was saved, uploads it. */
+    private suspend fun take(workouts: List<Pair<Uri, ByteArray?>>) {
+        val saved = workouts.count { (uri, bytes) -> runCatching { receive(uri, bytes) }.getOrDefault(false) }
+        runCatching { WatchPublisher.publish(applicationContext) }
+        if (saved > 0) {
+            runCatching { ReminderScheduler.reschedule(applicationContext) }
+            withTimeoutOrNull(UPLOAD_TIMEOUT_MS) { runCatching { WorkoutServer.syncNow(applicationContext) } }
+        }
+    }
+
+    /** Saves one workout from the watch, then deletes its item. True when it was written. */
+    private suspend fun receive(uri: Uri, bytes: ByteArray?): Boolean {
+        val result = bytes?.let { runCatching { WearJson.decodeSession(it.decodeToString()) }.getOrNull() } ?: return false
+        val store = WorkoutStore(applicationContext.filesPath)
+        val session = sessionFromWatch(result, store.find(result.date, result.day), store.peekActive())
+        if (session != null) {
+            // Last night's sleep, as the phone records it when a workout is finished there.
+            val sleep = session.sleepHours ?: runCatching {
+                healthGateway(applicationContext).readNightSleepHours(LocalDate.parse(result.date))
+            }.getOrNull()
+            store.save(session.copy(sleepHours = sleep))
+            AppEvents.workoutFromWatch.tryEmit(result.date to result.day)
+        }
+        // Also when the phone's own was newer: the watch reads the item gone as "arrived".
         runCatching { Wearable.getDataClient(applicationContext).deleteDataItems(uri).await() }
-        return saved
+        return session != null
     }
 
     private companion object {

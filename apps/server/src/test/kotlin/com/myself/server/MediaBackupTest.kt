@@ -5,6 +5,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.io.path.exists
 import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -62,5 +63,22 @@ class MediaBackupTest {
         assertNull(after.open(neverCopied))
         // Nothing missing: nothing to do.
         assertEquals(0, MediaBackup(after, backupDir, Duration.ofDays(14)) { now }.restore(listOf(photo)))
+    }
+
+    @Test
+    fun aDamagedCopyIsNeverPutBackAndIsCopiedAgain() {
+        val store = FolderMediaStore(root.resolve("store"))
+        val photo = key("home", 1)
+        store.put(photo, byteArrayOf(1))
+        val backup = MediaBackup(store, backupDir, Duration.ofDays(14)) { now }
+        backup.copy()
+        backupDir.resolve(photo.path).writeBytes(byteArrayOf(9))
+
+        val empty = FolderMediaStore(root.resolve("new-store"))
+        assertEquals(0, MediaBackup(empty, backupDir, Duration.ofDays(14)) { now }.restore(listOf(photo)))
+        assertNull(empty.open(photo))
+
+        assertEquals(1, backup.copy().copied)
+        assertContentEquals(byteArrayOf(1), backupDir.resolve(photo.path).readBytes())
     }
 }

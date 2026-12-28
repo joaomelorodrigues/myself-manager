@@ -17,8 +17,9 @@ import kotlin.io.path.readBytes
  * The files beside the databases' dumps, in [dir] (`BACKUP_DIR/media/<module>/<space>/<sha256>`):
  * the object store is in the stack's own data, which the dumps don't cover.
  *
- * - [copy], every night: what is new in the store comes down; a file the store no longer has
- *   stays [keep] more (as long as the dumps that still know it), then goes.
+ * - [copy], every night: what is new in the store comes down, and what was damaged here comes
+ *   again; a file the store no longer has stays [keep] more (as long as the dumps that still know
+ *   it), then goes.
  * - [restore], at start: a file the database knows that the store lost (a new, empty store, after
  *   a restore from the dumps) goes back up from here.
  */
@@ -38,9 +39,13 @@ class MediaBackup(
         var copied = 0
         kept.forEach { key ->
             val target = dir.resolve(key.path)
-            if (!Files.isRegularFile(target)) {
-                val file = store.open(key) ?: return@forEach
-                writeWhole(target, file.open())
+            if (!Files.isRegularFile(target) || !target.readBytes().isOf(key)) {
+                val bytes = store.open(key)?.open()?.use { it.readBytes() } ?: return@forEach
+                if (!bytes.isOf(key)) {
+                    log.error("{} is damaged in the store: not copied", key.path)
+                    return@forEach
+                }
+                writeWhole(target, bytes.inputStream())
                 copied++
             }
             // Seen in the store tonight: a file that isn't any more is counted from its last night.
@@ -74,12 +79,20 @@ class MediaBackup(
         known.forEach { key ->
             if (key in kept) return@forEach
             val file = dir.resolve(key.path).takeIf { Files.isRegularFile(it) } ?: return@forEach
-            store.put(key, file.readBytes())
+            val bytes = file.readBytes()
+            if (!bytes.isOf(key)) {
+                log.error("{} is damaged in the copy: not put back", key.path)
+                return@forEach
+            }
+            store.put(key, bytes)
             restored++
         }
         if (restored > 0) log.info("Put {} files back from {}", restored, dir)
         return restored
     }
+
+    /** A file is named by its content, so its bytes say whether it is whole. */
+    private fun ByteArray.isOf(key: MediaKey) = Store.sha256(this) == key.sha256
 
     private fun removeEmptyFolders() {
         if (!Files.isDirectory(dir)) return

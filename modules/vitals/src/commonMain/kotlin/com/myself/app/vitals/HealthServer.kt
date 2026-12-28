@@ -58,7 +58,7 @@ object HealthServer : ModuleServer {
         // The phone keeps no days of its own: they are in Health Connect or Apple Health.
         all = { emptyList() },
         isEmpty = { false },
-        restore = { _, _ -> 0 },
+        restore = null,
         before = { context, queue ->
             queueLeftovers(LocalHealthStore(context.filesPath), queue, LisbonTime.format(Clock.System.now()))
         },
@@ -189,7 +189,7 @@ internal fun dayEntry(date: LocalDate, body: String): EntryChange =
 
 /**
  * The days an older version left waiting on the phone as files: they go to the server, and the
- * files go. What can't be read is left out.
+ * files go. What can't be read is set aside: it may be the only copy.
  */
 internal suspend fun queueLeftovers(store: LocalHealthStore, queue: RecordQueue, at: String) {
     for (date in store.pendingDates()) {
@@ -198,8 +198,10 @@ internal suspend fun queueLeftovers(store: LocalHealthStore, queue: RecordQueue,
         if (body != null && runCatching { decodeHealthDay(body) }.isSuccess) {
             queue.add(listOf(dayEntry(date, body)))
             store.markUploaded(date, at, body.length.toLong())
+            store.deleteDayFile(date)
+        } else {
+            store.setAside(date)
         }
-        store.deleteDayFile(date)
     }
 }
 

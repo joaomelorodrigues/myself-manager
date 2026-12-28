@@ -221,6 +221,7 @@ class ListsTest {
         assertEquals(ListKind.FILMS, kindOfLink("https://www.imdb.com/title/tt0816692/"))
         assertEquals(ListKind.GAMES, kindOfLink("https://store.steampowered.com/app/1245620/ELDEN_RING/"))
         assertNull(kindOfLink("https://www.publico.pt/"))
+        assertNull(kindOfLink("https://notimdb.com/title/tt0816692/"))
         assertEquals("DP", initialsOf("Dune: Part Two"))
     }
 
@@ -372,6 +373,19 @@ class ListsTest {
         assertNull(parsePage("<html><body>nothing</body></html>", "https://x.pt"))
     }
 
+    @Test
+    fun aFilmIsFoundInAnyWayItsJsonLdIsWritten() {
+        fun page(ld: String) = parsePage("""<html><head><title>Site</title><script type="application/ld+json">$ld</script></head></html>""", "https://x.pt/f")!!
+        val film = """{"@type":"https://schema.org/Movie","name":"Dune","director":{"name":"Denis Villeneuve"}}"""
+        listOf(film, "<!-- $film -->", """{"@type":"WebPage","name":"Site","mainEntity":$film}""").forEach {
+            assertEquals("Dune", page(it).title)
+            assertEquals(ListKind.FILMS, page(it).kind)
+        }
+        // A page's questions are not what it is.
+        assertEquals("Site", page("""{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How long is it?"}]}""").title)
+        assertEquals("Site", page("""{"@type":"https://schema.org/WebSite","name":"Letterboxd"}""").title)
+    }
+
     // ---------------------------------------------------------------- Going to the sites
 
     private class Site(val answer: (String) -> Pair<HttpStatusCode, String>?) {
@@ -389,6 +403,29 @@ class ListsTest {
                 },
             ) { expectSuccess = false },
         )
+    }
+
+    @Test
+    fun aRecordsIdNeverChoosesTheHost() = runTest {
+        val site = Site { HttpStatusCode.OK to "{}" }
+        listOf("evil.com#:1", "127.0.0.1#:9", "evil.com/:1").forEach {
+            assertNull(site.sources.refetch(SiteRecord(SOURCE_WIKIPEDIA, sourceId = it)))
+        }
+        assertTrue(site.asked.isEmpty())
+    }
+
+    @Test
+    fun aLinkThatRedirectsHasItsPicturesFromWhereItEnds() = runTest {
+        val http = HttpClient(MockEngine { request ->
+            if (request.url.host == "short.pt") {
+                respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://site.pt/posts/r"))
+            } else {
+                respond("""<html><head><title>Post</title><meta property="og:image" content="photo.jpg"></head></html>""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "text/html"))
+            }
+        }) { expectSuccess = false }
+        val record = Sources(http).link("https://short.pt/r")!!.record
+        assertEquals("https://site.pt/posts/photo.jpg", record.image)
+        assertEquals("https://short.pt/r", record.url)
     }
 
     @Test

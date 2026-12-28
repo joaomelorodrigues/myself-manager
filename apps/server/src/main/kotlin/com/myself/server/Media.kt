@@ -17,7 +17,7 @@ interface MediaStore {
     /** The file, or null when it is gone. */
     fun open(key: MediaKey): StoredFile?
 
-    /** Everything a deleted space kept. */
+    /** Deletes everything a space kept; throws when a file stays. */
     fun deleteSpace(module: String, spaceId: String)
 
     /** Every file kept. */
@@ -67,7 +67,7 @@ class FolderMediaStore(private val root: Path) : MediaStore {
 
     override fun deleteSpace(module: String, spaceId: String) {
         val folder = root.resolve(checkPart(module)).resolve(checkPart(spaceId)).toFile()
-        if (folder.isDirectory) folder.deleteRecursively()
+        if (folder.isDirectory) check(folder.deleteRecursively()) { "Some files of $module/$spaceId were not deleted" }
     }
 
     override fun keys(): List<MediaKey> = filesUnder(root).mapNotNull { MediaKey.at(root, it) }

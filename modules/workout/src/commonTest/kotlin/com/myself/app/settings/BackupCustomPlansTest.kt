@@ -85,6 +85,18 @@ class BackupCustomPlansTest {
     }
 
     @Test
+    fun aBackupWithOnlyYourPlansKeepsTheWorkoutsAndTheActivePlan() {
+        val root = useFakeFileSystem()
+        val session = WorkoutSession(date = "2026-11-16", week = 1, day = "Uaaaaa0", finishedAt = "2026-11-16T19:00:00Z", planId = "my-test01", planName = "Strength 2 days")
+        restoreWorkout(root, WorkoutBackup(listOf(session), ActivePlan("my-test01", "2026-11-16"), listOf(samplePlan())))
+        val file = parseBackup("""{"version": 2, "customPlans": []}""")
+        restoreWorkout(root, file.workout()!!.copy(customPlans = listOf(samplePlan())))
+        assertEquals(listOf(session), WorkoutStore(root).list())
+        assertEquals(ActivePlan("my-test01", "2026-11-16"), WorkoutStore(root).readActive())
+        assertEquals("Backup imported.", importSummary(file))
+    }
+
+    @Test
     fun anEmptyListOfPlansReplacesThePhonesPlans() {
         val root = useFakeFileSystem()
         CustomPlanStore(root).save(samplePlan())

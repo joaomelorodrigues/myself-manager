@@ -101,6 +101,16 @@ class MindServerTest {
     }
 
     @Test
+    fun aPhoneUsedBeforeSigningInGetsTheOtherDaysBack() {
+        val own = server.personal("alex", MindModule.id)
+        val day = MindDay("2026-12-12", listOf(attempt("2026-12-12T10:00:00Z", 1.0)))
+        server.put(own, "alex", EntryChange(ENTRY_DAY, day.date, Json { encodeDefaults = true }.encodeToJsonElement(MindDay.serializer(), day)))
+        store().write(MindFile(attempts = listOf(attempt("2026-12-14T10:00:00Z", 3.0))))
+        assertEquals("Mind: 1 sent, 1 brought back from the server.", sync()?.message)
+        assertEquals(listOf(1.0, 3.0), store().read().attempts.map { it.score })
+    }
+
+    @Test
     fun aPhoneWithNoneGetsItsDaysBack() {
         val own = server.personal("alex", MindModule.id)
         val json = Json { encodeDefaults = true }

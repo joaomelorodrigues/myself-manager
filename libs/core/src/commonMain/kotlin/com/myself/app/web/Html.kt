@@ -118,11 +118,10 @@ fun titleTag(html: String): String? = TITLE_TAG.find(html)?.groupValues?.get(1)
 
 /**
  * The text of each `<script type="application/ld+json">` on the page, without the CDATA marks some
- * pages wrap it in and, with [comments], the `<!--` and `-->` of older pages.
+ * pages wrap it in and the `<!--` and `-->` of older pages.
  */
-fun jsonLdScripts(html: String, comments: Boolean = true): Sequence<String> = LD_SCRIPT.findAll(html).map { script ->
-    val body = script.groupValues[1]
-    (if (comments) body.replace("<!--", "").replace("-->", "") else body)
+fun jsonLdScripts(html: String): Sequence<String> = LD_SCRIPT.findAll(html).map { script ->
+    script.groupValues[1].replace("<!--", "").replace("-->", "")
         .replace("/* <![CDATA[ */", "").replace("/* ]]> */", "")
         .replace("<![CDATA[", "").replace("]]>", "")
         .trim()
@@ -132,10 +131,11 @@ fun jsonLdScripts(html: String, comments: Boolean = true): Sequence<String> = LD
 fun absoluteUrl(src: String, pageUrl: String, names: Map<String, String> = HTML_ENTITIES): String {
     val clean = decodeEntities(src.trim(), names)
     val scheme = pageUrl.substringBefore("://", "https")
+    val page = pageUrl.substringAfter("://").substringBefore('#').substringBefore('?')
     return when {
         clean.startsWith("http://", ignoreCase = true) || clean.startsWith("https://", ignoreCase = true) -> clean
         clean.startsWith("//") -> "$scheme:$clean"
-        clean.startsWith("/") -> "$scheme://${pageUrl.substringAfter("://").substringBefore('/')}$clean"
-        else -> pageUrl.substringBeforeLast('/') + "/" + clean
+        clean.startsWith("/") -> "$scheme://${page.substringBefore('/')}$clean"
+        else -> "$scheme://${page.substringBeforeLast('/')}/$clean"
     }
 }

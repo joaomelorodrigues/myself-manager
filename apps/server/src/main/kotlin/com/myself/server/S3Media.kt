@@ -84,7 +84,9 @@ class S3MediaStore(
         s3.listObjectsV2Paginator { it.bucket(bucket).prefix(prefix) }.forEach { page ->
             val objects = page.contents().map { ObjectIdentifier.builder().key(it.key()).build() }
             if (objects.isNotEmpty()) {
-                s3.deleteObjects { it.bucket(bucket).delete(Delete.builder().objects(objects).quiet(true).build()) }
+                // S3 answers 200 even when some stay: each one that did is in the errors.
+                val errors = s3.deleteObjects { it.bucket(bucket).delete(Delete.builder().objects(objects).quiet(true).build()) }.errors()
+                check(errors.isEmpty()) { "${errors.size} files of $prefix were not deleted: ${errors.first().message()}" }
             }
         }
     }

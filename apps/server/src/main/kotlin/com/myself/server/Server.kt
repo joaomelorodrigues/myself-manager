@@ -177,8 +177,7 @@ private fun Route.spaceRoutes(services: Services) {
         call.respond(space)
     }
     delete {
-        val deleted = io { store.deleteSpace(call.caller.id, call.spaceId) }
-        io { services.media.deleteSpace(deleted.module, deleted.id) }
+        val deleted = io { store.deleteSpace(call.caller.id, call.spaceId) { services.media.deleteSpace(it.module, it.id) } }
         hub.spacesChanged(deleted.members, deleted.id)
         call.respond(HttpStatusCode.NoContent)
     }

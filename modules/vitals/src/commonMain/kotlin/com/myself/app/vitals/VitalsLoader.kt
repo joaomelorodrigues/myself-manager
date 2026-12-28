@@ -1,6 +1,7 @@
 package com.myself.app.vitals
 
 import com.myself.app.export.HealthDayDocument
+import com.myself.app.export.LisbonTime
 import com.myself.app.export.decodeHealthDay
 import com.myself.app.export.encode
 import com.myself.app.export.healthFileName
@@ -11,6 +12,7 @@ import com.myself.app.platform.delete
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.isFile
 import com.myself.app.platform.mkdirs
+import com.myself.app.platform.plusDays
 import com.myself.app.platform.readText
 import com.myself.app.platform.writeText
 import com.myself.app.server.serverClient
@@ -20,6 +22,7 @@ import com.myself.app.workout.WorkoutStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.LocalDate
 import okio.Path
+import kotlin.time.Instant
 
 class VitalsCache(root: Path) {
     init {
@@ -56,6 +59,10 @@ fun HealthDayDocument.worthKeeping(): Boolean =
         records.oxygenSaturation.isNotEmpty() ||
         records.weight.isNotEmpty()
 
+/** Read once the day after it was over too: until then Samsung Health may still write to it. */
+private fun HealthDayDocument.settled(date: LocalDate): Boolean =
+    runCatching { LisbonTime.today(Instant.parse(exportedAt)) > date.plusDays(1) }.getOrDefault(false)
+
 /**
  * Health's days in [dates]: each from the page's copy, from Health Connect or Apple Health, or else
  * from the server (the days the phone no longer has), with the food an assistant logged.
@@ -77,7 +84,7 @@ suspend fun loadVitals(context: PlatformContext, dates: List<LocalDate>): Vitals
     val gateway = HealthServer.gateway(context)
     if (gateway.isAvailable()) {
         for (date in dates) {
-            if (date in health) continue
+            if (health[date]?.settled(date) == true) continue
             val document = runCatching { gateway.readDay(date) }.getOrNull() ?: continue
             if (!document.worthKeeping()) continue
             health[date] = document

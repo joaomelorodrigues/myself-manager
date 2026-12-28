@@ -2,12 +2,12 @@ package com.myself.app.vitals
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myself.app.export.LisbonTime
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.moduleProblem
-import com.myself.app.platform.minusDays
 import com.myself.app.resources.Res
 import com.myself.app.resources.ic_health
 import com.myself.app.ui.theme.HeartStart
@@ -48,13 +48,17 @@ object VitalsModule : AppModule {
     /** Last night's sleep, today's steps and protein; under them, what kept its days off the server. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
-        val state by vitalsViewModel().ui.collectAsStateWithLifecycle()
+        val model = vitalsViewModel()
+        val state by model.ui.collectAsStateWithLifecycle()
+        LifecycleResumeEffect(model) {
+            model.shown()
+            onPauseOrDispose {}
+        }
         val today = LisbonTime.today()
         val now = state.days.find { it.date == today }
-        val night = state.days.find { it.date == today.minusDays(1) }
         VitalsHomeCard(
             TodayVitals(
-                sleep = formatHours(night?.sleep?.hours),
+                sleep = formatHours(state.nightHours),
                 steps = formatSteps(now?.activity?.steps),
                 protein = formatGrams(now?.food?.proteinG),
             ),

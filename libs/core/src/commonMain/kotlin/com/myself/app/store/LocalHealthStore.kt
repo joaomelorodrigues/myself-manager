@@ -8,6 +8,7 @@ import com.myself.app.platform.isFile
 import com.myself.app.platform.length
 import com.myself.app.platform.mkdirs
 import com.myself.app.platform.readText
+import com.myself.app.platform.renameTo
 import com.myself.app.platform.writeText
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -78,6 +79,14 @@ class LocalHealthStore(private val root: Path) {
     fun deleteDayFile(date: LocalDate) {
         synchronized(lock) {
             (queueDir / healthFileName(date)).delete()
+        }
+    }
+
+    /** Takes a day's file that can't be read out of the queue without deleting it (`….json.unreadable`). */
+    fun setAside(date: LocalDate) {
+        synchronized(lock) {
+            val file = queueDir / healthFileName(date)
+            file.renameTo(queueDir / "${file.name}.unreadable")
         }
     }
 

@@ -12,12 +12,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
+import com.myself.app.platform.currentTimeMillis
 import com.myself.app.platform.minusDays
 import com.myself.app.modules.ModuleController
 import kotlinx.datetime.LocalDate
 
 data class VitalsUi(
     val days: List<VitalsDay> = emptyList(),
+    /** Last night's sleep, across midnight: a day only has its own side of it. */
+    val nightHours: Double? = null,
     val selected: LocalDate = LisbonTime.today(),
     val detail: VitalsTopic? = null,
     val range: Int = 7,
@@ -29,12 +32,20 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
     private val _ui = MutableStateFlow(VitalsUi())
     val ui: StateFlow<VitalsUi> = _ui.asStateFlow()
 
+    private var readAt = 0L
+
     init {
         refresh()
     }
 
+    /** Health is on screen (its page or its card): read again, unless that was just done. */
+    fun shown() {
+        if (currentTimeMillis() - readAt > FRESH_MS) refresh()
+    }
+
     /** Reads the days again: the phone's health store, then the server for what is not on the phone. */
     fun refresh() {
+        readAt = currentTimeMillis()
         viewModelScope.launch {
             val today = LisbonTime.today()
             val dates = (29 downTo 0).map { today.minusDays(it.toLong()) }
@@ -44,9 +55,11 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
                     VitalsLoad(dates.map(VitalsDay::empty), error.message ?: "Couldn't read the history.")
                 }
             }
+            val night = withContext(Dispatchers.IO) { runCatching { HealthServer.gateway(app).readNightSleepHours(today) }.getOrNull() }
             _ui.update {
                 it.copy(
                     days = loaded.days,
+                    nightHours = night,
                     loading = false,
                     note = loaded.note,
                     selected = it.selected.coerceInWindow(loaded.days),
@@ -72,6 +85,10 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
 
     fun setRange(days: Int) {
         _ui.update { it.copy(range = days) }
+    }
+
+    private companion object {
+        const val FRESH_MS = 60_000L
     }
 
     private fun LocalDate.coerceInWindow(days: List<VitalsDay>): LocalDate {

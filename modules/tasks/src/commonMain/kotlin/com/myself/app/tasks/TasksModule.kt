@@ -5,13 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.myself.app.export.LisbonTime
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.modules.AppModule
 import com.myself.app.modules.ModuleController
 import com.myself.app.server.ModuleServerSettings
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.localDateNow
 import com.myself.app.settings.BackupSection
 import com.myself.app.tasks.resources.Res
 import com.myself.app.tasks.resources.ic_tasks
@@ -49,7 +49,7 @@ object TasksModule : AppModule {
         val state by model.ui.collectAsStateWithLifecycle()
         val openCount = state.tasks.count { !it.done }
         TasksHomeCard(
-            TasksCard(tasksForToday(state.tasks, localDateNow()), openCount),
+            TasksCard(tasksForToday(state.tasks, LisbonTime.today()), openCount),
             onTasks = {
                 model.openStart()
                 open()

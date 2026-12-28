@@ -113,13 +113,16 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         spaceFor(userId, space.id) to memberIds(space.id)
     }
 
-    /** Deletes a shared space and everything in it ("Stop sharing"): who was in it, to tell them. */
-    fun deleteSpace(userId: String, spaceId: String): DeletedSpace = db.tx {
+    /**
+     * Deletes a shared space and everything in it ("Stop sharing"): who was in it, to tell them.
+     * [deleteFiles] runs before it is final: when it throws, the space stays, to try again.
+     */
+    fun deleteSpace(userId: String, spaceId: String, deleteFiles: (DeletedSpace) -> Unit): DeletedSpace = db.tx {
         val space = owned(userId, spaceId, "Only an owner can stop sharing it.")
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be deleted.")
         val members = memberIds(space.id)
         update("delete from spaces where id = ?", space.id)
-        DeletedSpace(space.module, space.id, members)
+        DeletedSpace(space.module, space.id, members).also(deleteFiles)
     }
 
     data class DeletedSpace(val module: String, val id: String, val members: List<String>)
@@ -130,6 +133,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     /** A member's new role: everyone in it now, to tell and to show. A space always keeps an owner. */
     fun setRole(userId: String, spaceId: String, targetId: String, role: Role): List<Member> = db.tx {
+        lockSpace(spaceId)
         val space = owned(userId, spaceId, "Only an owner can change roles.")
         val current = roleOf(space.id, targetId) ?: notFound("They aren't in it.")
         if (current == Role.OWNER && role != Role.OWNER && owners(space.id) == 1) {
@@ -144,6 +148,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
      * ([targetId] is the person asking). Who to tell, the one who left included.
      */
     fun removeMember(userId: String, spaceId: String, targetId: String): List<String> = db.tx {
+        lockSpace(spaceId)
         val (space, mine) = access(userId, spaceId)
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be left.")
         if (targetId != userId && !mine.canManage) forbidden("Only an owner can remove people.")
@@ -274,7 +279,8 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         budget: Int = PULL_BUDGET,
         collections: Set<String>? = null,
     ): PullResult = db.tx {
-        // The space's seq, read first with the role: every entry up to it was committed with it.
+        // The seq and the entries from one snapshot: an entry written in between would be in neither.
+        update("set transaction isolation level repeatable read")
         val (space, _) = access(userId, spaceId)
         val most = limit.coerceIn(1, MAX_BATCH)
         val top = space.seq
@@ -363,6 +369,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     fun spaceToEdit(userId: String, spaceId: String): SpaceRow = db.tx { editable(userId, spaceId) }
 
     fun recordMedia(userId: String, spaceId: String, contentType: String, size: Long, sha256: String): MediaRow = db.tx {
+        editable(userId, spaceId)
         update(
             """insert into media (id, space_id, content_type, size, sha256, created_by) values (?, ?, ?, ?, ?, ?)
                on conflict (space_id, sha256) do nothing""",
@@ -435,8 +442,17 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         userId, spaceId,
     ) { it.toRow() to role(it.getString("role")) } ?: notFound("No such space.")
 
+    /**
+     * Holds the space until the transaction ends. Who changes a role, leaves or writes takes it
+     * before reading the roles, so none decides on a role another is changing.
+     */
+    private fun Tx.lockSpace(spaceId: String) {
+        one("select id from spaces where id = ? for update", spaceId) { it.getString("id") }
+    }
+
     /** The space, when the person may change what is in it. */
     private fun Tx.editable(userId: String, spaceId: String): SpaceRow {
+        lockSpace(spaceId)
         val (space, role) = access(userId, spaceId)
         if (!role.canEdit) forbidden("You can only view this.")
         return space

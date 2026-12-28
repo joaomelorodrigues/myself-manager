@@ -291,18 +291,47 @@ internal fun durationMinutes(text: String?): Int? {
 
 private val ITEMPROP = """itemprop\s*=\s*["'](?:%s)["']"""
 
-/** The text of each element marked `itemprop` [names] (`recipeIngredient|ingredients`). */
-private fun itemprops(html: String, names: String): List<String> =
-    Regex("""<(\w+)[^>]*${ITEMPROP.replace("%s", names)}[^>]*>([\s\S]*?)</\1>""", RegexOption.IGNORE_CASE)
-        .findAll(html).map { it.groupValues[2] }.toList()
+/** The HTML inside each element marked `itemprop` [names] (`recipeIngredient|ingredients`), of any [tag] or those given. */
+private fun itemprops(html: String, names: String, tag: String = """\w+"""): List<String> {
+    val open = Regex("""<($tag)\b[^>]*${ITEMPROP.replace("%s", names)}[^>]*>""", RegexOption.IGNORE_CASE)
+    val found = mutableListOf<String>()
+    var start = open.find(html)
+    while (start != null) {
+        val from = start.range.last + 1
+        val end = closing(html, start.groupValues[1], from)
+        if (end != null) found += html.substring(from, end.first)
+        start = open.find(html, end?.last ?: from)
+    }
+    return found
+}
+
+/** Where the [tag] opened before [from] closes, past those of its kind inside it; the first close when they don't add up. */
+private fun closing(html: String, tag: String, from: Int): IntRange? {
+    var inside = 0
+    var first: IntRange? = null
+    for (match in Regex("""<(/?)$tag\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html, from)) {
+        if (match.groupValues[1].isEmpty()) {
+            inside++
+        } else {
+            if (inside == 0) return match.range
+            inside--
+            if (first == null) first = match.range
+        }
+    }
+    return first
+}
+
+/** The end of a block of text, where a browser starts a new line. */
+private val BLOCK_END = Regex("""</(?:div|p|h[1-6])>""", RegexOption.IGNORE_CASE)
 
 /** A page marked up with microdata: its ingredients and directions, or null when it has neither. */
 private fun recipeFromMicrodata(html: String, pageUrl: String, site: String): Recipe? {
     val ingredients = itemprops(html, "recipeIngredient|ingredients").mapNotNull { stripHtml(it)?.let(::oneLine) }.filter { it.isNotEmpty() }
-    val directions = itemprops(html, "recipeInstructions").flatMap { textSteps(it) }
+    val directions = itemprops(html, "recipeInstructions").flatMap { textSteps(it.replace(BLOCK_END, "\n")) }
     if (ingredients.isEmpty() && directions.isEmpty()) return null
     val metas = metaTags(html)
-    val name = itemprops(html, "name").firstNotNullOfOrNull { stripHtml(it)?.let(::oneLine)?.takeIf { text -> text.isNotEmpty() } }
+    // The author has a name too: the page's headings first.
+    val name = listOf("h1", "h[2-6]", """\w+""").flatMap { itemprops(html, "name", it) }.firstNotNullOfOrNull { stripHtml(it)?.let(::oneLine)?.takeIf { text -> text.isNotEmpty() } }
     return Recipe(
         id = "",
         name = name.orEmpty(),

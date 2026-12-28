@@ -12,6 +12,7 @@ import com.myself.app.platform.delete
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.minusDays
+import com.myself.app.platform.readText
 import com.myself.app.server.ServerAccounts
 import com.myself.app.server.ServerSettings
 import com.myself.app.server.ServerWiring
@@ -20,6 +21,7 @@ import com.myself.app.server.Tokens
 import com.myself.app.server.serverSettings
 import com.myself.app.sharelink.AuthConfig
 import com.myself.app.sharelink.EntryChange
+import com.myself.app.store.LocalHealthStore
 import com.myself.app.testing.FAKE_SERVER_URL
 import com.myself.app.testing.FakeHealth
 import com.myself.app.testing.FakeServer
@@ -36,6 +38,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Health on the Myself Server: the phone's days go up, the food an assistant logged comes down, and the page reads the days the phone doesn't have. */
 @RunWith(RobolectricTestRunner::class)
@@ -111,6 +115,32 @@ class HealthServerTest {
         // Kept: the next look doesn't ask again.
         server.offline = true
         assertEquals(12L, load(old).days.single().activity.steps)
+    }
+
+    @Test
+    fun aDayThatMayStillChangeIsReadAgain() {
+        var steps = 2_000L
+        HealthServer.gateway = { object : HealthGateway by health {
+            override suspend fun readDay(date: LocalDate, exportedAt: Instant, activeTypes: Set<String>?) = health.readDay(date, exportedAt, activeTypes)
+                .let { it.copy(exportedAt = LisbonTime.format(Clock.System.now()), summary = it.summary.copy(steps = steps)) }
+        } }
+        val old = today.minusDays(5)
+        load(old, today)
+        steps = 9_000L
+        assertEquals(listOf(2_000L, 9_000L), load(old, today).days.map { it.activity.steps })
+    }
+
+    @Test
+    fun anUnreadableDayLeftOnThePhoneIsKept() {
+        val old = LocalDate.parse("2025-03-01")
+        val store = LocalHealthStore(app.filesPath)
+        val file = store.writeDay(old, """{"date":"2025-03""")
+        store.markPending(old, "2025-03-02T10:00:00+00:00", null)
+        val queue = HealthServer.records.queue(app)
+        runBlocking { queueLeftovers(store, queue, "2026-12-28T10:00:00+00:00") }
+        assertEquals("""{"date":"2025-03""", (file.parent!! / "${file.name}.unreadable").readText())
+        assertNull(store.existingFile(old))
+        assertEquals(0, runBlocking { queue.size() })
     }
 
     @Test

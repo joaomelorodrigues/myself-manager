@@ -49,7 +49,7 @@ fun CustomPlan.inEnglish(): CustomPlan = copy(id = englishPlanId(id), days = day
  * [com.myself.app.settings.BackupSection].
  */
 fun WorkoutBackup.inEnglish(): WorkoutBackup = copy(
-    workouts = workouts.map { it.inEnglish() },
+    workouts = workouts?.map { it.inEnglish() },
     activePlan = activePlan?.inEnglish(),
     customPlans = customPlans?.map { it.inEnglish() },
 )

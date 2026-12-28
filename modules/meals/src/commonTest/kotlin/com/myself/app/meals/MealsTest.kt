@@ -129,6 +129,23 @@ class MealsTest {
     }
 
     @Test
+    fun microdataWithBlocksInsideKeepsEveryStepAndTheRecipesName() {
+        val page = """
+            <div itemscope itemtype="http://schema.org/Recipe">
+              <span itemprop="author"><span itemprop="name">Jane Cook</span></span>
+              <h1 itemprop="name">Apple Pie</h1>
+              <div itemprop="ingredients"><div>2 apples</div></div>
+              <div itemprop="recipeInstructions"><div>Mix flour.</div><div>Bake 20 min.</div></div>
+              <div>Share this</div>
+            </div>
+        """.trimIndent()
+        val recipe = parseRecipePage(page, "https://www.old.test/pie").recipe
+        assertEquals("Apple Pie", recipe.name)
+        assertEquals(listOf("2 apples"), recipe.ingredients)
+        assertEquals(listOf("Mix flour.", "Bake 20 min."), recipe.directions)
+    }
+
+    @Test
     fun aPageWithoutARecipeGivesItsTitleAndPhoto() {
         val page = """<html><head><meta property="og:title" content="My trip to Porto"><meta property="og:image" content="//cdn.test/porto.jpg"></head></html>"""
         val draft = parseRecipePage(page, "https://blog.test/porto")

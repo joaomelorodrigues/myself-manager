@@ -15,6 +15,7 @@ import com.myself.app.server.serverClient
 import com.myself.app.sharelink.NewSpace
 import com.myself.app.sharelink.Role
 import com.myself.app.web.NoConnection
+import com.myself.app.web.PublicWebOnly
 import com.myself.app.web.SiteFailed
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CancellationException
@@ -156,6 +157,7 @@ class ListsViewModel(
     private val sources: Sources = sources ?: Sources(
         plainHttpClient {
             expectSuccess = false
+            install(PublicWebOnly)
             install(HttpTimeout) {
                 requestTimeoutMillis = 15_000
                 connectTimeoutMillis = 10_000

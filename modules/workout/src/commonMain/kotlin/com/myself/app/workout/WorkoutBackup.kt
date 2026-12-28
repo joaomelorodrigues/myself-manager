@@ -20,7 +20,8 @@ import okio.Path
 @Serializable
 data class WorkoutBackup(
     @JsonNames(LegacyBackupFields.WORKOUTS)
-    val workouts: List<WorkoutSession> = emptyList(),
+    /** Null in a file without them (one made by hand): the phone keeps its own. */
+    val workouts: List<WorkoutSession>? = null,
     val activePlan: ActivePlan? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in files from before "Create my plan". */
     val customPlans: List<CustomPlan>? = null,
@@ -41,24 +42,25 @@ val WorkoutBackupSection = BackupSection(
     describe = { backup ->
         val plans = backup.customPlans.orEmpty().count { !it.deleted }
         listOfNotNull(
-            counted(backup.workouts.size, "workout", "workouts"),
+            backup.workouts?.let { counted(it.size, "workout", "workouts") },
             if (plans > 0) counted(plans, "plan of yours", "plans of yours") else null,
-        ).joinToString(", ")
+        ).joinToString(", ").ifEmpty { null }
     },
 )
 
 /**
  * Sessions, your plans and the active plan from a backup. The plans go first, so an active plan of
- * yours is known when it is read back. A file without `customPlans` leaves the phone's plans alone.
- * A copy made with no plan (version 2, no `activePlan`) leaves no plan here either; a version 1
- * file never had one, so the phone keeps its own.
+ * yours is known when it is read back. A file without `customPlans` or without `workouts` leaves the
+ * phone's alone, and one without `workouts` its active plan too. A copy made with no plan (version 2,
+ * no `activePlan`) leaves no plan here either; a version 1 file never had one, so the phone keeps its
+ * own.
  */
 internal fun restoreWorkout(root: Path, backup: WorkoutBackup) {
     backup.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
     val workouts = WorkoutStore(root)
-    workouts.replaceAll(backup.workouts)
+    backup.workouts?.let(workouts::replaceAll)
     when {
         backup.activePlan != null -> workouts.writeActive(backup.activePlan)
-        backup.version >= 2 -> workouts.writeActive(null)
+        backup.workouts != null && backup.version >= 2 -> workouts.writeActive(null)
     }
 }

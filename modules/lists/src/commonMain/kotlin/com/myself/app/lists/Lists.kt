@@ -438,6 +438,9 @@ fun asUrl(text: String): String {
 fun hostOf(url: String): String =
     url.substringAfter("://").substringBefore('/').substringBefore('?').removePrefix("www.").lowercase()
 
+/** This host is [site] or one of its own ("store.steampowered.com"), not a look-alike ("notimdb.com"). */
+internal fun String.isOf(site: String): Boolean = this == site || endsWith(".$site")
+
 /**
  * The kind of collection a shared link belongs in, from its address: Letterboxd and IMDb films go to
  * Films, MyAnimeList to Anime… Null when the address does not say.
@@ -446,15 +449,15 @@ fun kindOfLink(url: String): ListKind? {
     val host = hostOf(url)
     val path = url.substringAfter(host, "").lowercase()
     return when {
-        host.endsWith("anilist.co") || host.endsWith("myanimelist.net") || host.endsWith("crunchyroll.com") -> ListKind.ANIME
-        host.endsWith("letterboxd.com") -> ListKind.FILMS
-        host.endsWith("themoviedb.org") && path.startsWith("/tv") -> ListKind.SERIES
-        host.endsWith("themoviedb.org") -> ListKind.FILMS
-        host.endsWith("tvmaze.com") || host.endsWith("serializd.com") -> ListKind.SERIES
-        host.endsWith("imdb.com") -> ListKind.FILMS
-        host.endsWith("goodreads.com") || host.endsWith("openlibrary.org") || host.endsWith("bertrand.pt") || host.endsWith("wook.pt") -> ListKind.BOOKS
-        host.endsWith("steampowered.com") || host.endsWith("backloggd.com") || host.endsWith("nintendo.com") || host.endsWith("playstation.com") -> ListKind.GAMES
-        host.endsWith("deezer.com") || host.endsWith("spotify.com") || host.endsWith("music.apple.com") || host.endsWith("bandcamp.com") -> ListKind.MUSIC
+        host.isOf("anilist.co") || host.isOf("myanimelist.net") || host.isOf("crunchyroll.com") -> ListKind.ANIME
+        host.isOf("letterboxd.com") -> ListKind.FILMS
+        host.isOf("themoviedb.org") && path.startsWith("/tv") -> ListKind.SERIES
+        host.isOf("themoviedb.org") -> ListKind.FILMS
+        host.isOf("tvmaze.com") || host.isOf("serializd.com") -> ListKind.SERIES
+        host.isOf("imdb.com") -> ListKind.FILMS
+        host.isOf("goodreads.com") || host.isOf("openlibrary.org") || host.isOf("bertrand.pt") || host.isOf("wook.pt") -> ListKind.BOOKS
+        host.isOf("steampowered.com") || host.isOf("backloggd.com") || host.isOf("nintendo.com") || host.isOf("playstation.com") -> ListKind.GAMES
+        host.isOf("deezer.com") || host.isOf("spotify.com") || host.isOf("music.apple.com") || host.isOf("bandcamp.com") -> ListKind.MUSIC
         else -> null
     }
 }

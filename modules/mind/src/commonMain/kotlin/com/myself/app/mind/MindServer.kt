@@ -17,8 +17,8 @@ const val ENTRY_DAY = "day"
 
 /**
  * Mind on the Myself Server: each day's exercises (scores only: notes, intentions and recall
- * cards stay on the phone) go up to the person's own space as they are done, and come back to a
- * phone that has none.
+ * cards stay on the phone) go up to the person's own space as they are done, and a phone gets back
+ * those it lacks.
  */
 val MindServer = RecordServer(
     module = { MindModule },

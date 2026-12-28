@@ -2,9 +2,9 @@ package com.myself.app.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.myself.app.export.LisbonTime
 import com.myself.app.platform.PlatformContext
 import com.myself.app.platform.filesPath
-import com.myself.app.platform.localDateNow
 import com.myself.app.platform.randomUuid
 import com.myself.app.modules.ModuleController
 import com.myself.app.modules.ModuleData
@@ -120,7 +120,7 @@ interface TasksActions {
  */
 class TasksViewModel(
     private val app: PlatformContext,
-    private val today: () -> LocalDate = { localDateNow() },
+    private val today: () -> LocalDate = { LisbonTime.today() },
 ) : ViewModel(), TasksActions, ModuleController {
     private val store = TasksStore(app.filesPath)
 

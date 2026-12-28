@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myself.app.platform.LocalPlatformContext
@@ -71,6 +72,10 @@ fun vitalsViewModel(): VitalsViewModel {
 fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val model: VitalsViewModel = vitalsViewModel()
     val state by model.ui.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(model) {
+        model.shown()
+        onPauseOrDispose {}
+    }
     val topic = state.detail
     PlatformBackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {

@@ -87,11 +87,12 @@ internal fun parsePage(html: String, pageUrl: String): Hit? {
 
 /**
  * The JSON-LD object about the page's subject: a film, series, book, game or album first, else the
- * first thing with a name that is not the site itself. Looks inside lists and `@graph`.
+ * first thing with a name that is not the site itself. Looks inside lists and `@graph`; in a page's
+ * `mainEntity` only for the former, since it is as often a question or a person.
  */
 internal fun jsonLd(html: String): JsonObject? {
-    val candidates = jsonLdScripts(html, comments = false).flatMap { flatten(parseJson(it)) }.toList()
-    return candidates.firstOrNull { ldType(it)?.let { type -> type in MEDIA_TYPES } == true }
+    val candidates = jsonLdScripts(html).flatMap { flatten(parseJson(it)) }.toList()
+    return candidates.flatMap { listOf(it) + flatten(it["mainEntity"]) }.firstOrNull { ldType(it) in MEDIA_TYPES }
         ?: candidates.firstOrNull { ldType(it)?.let { type -> type in SITE_TYPES } != true && it["name"].str != null }
 }
 
@@ -101,8 +102,9 @@ private fun flatten(element: JsonElement?): List<JsonObject> = when (element) {
     else -> emptyList()
 }
 
-/** The first `@type`, in lower case ("movie"). */
-private fun ldType(ld: JsonElement?): String? = (ld["@type"].arr?.firstOrNull() ?: ld["@type"]).str?.lowercase()
+/** The first `@type`, in lower case and without its vocabulary ("https://schema.org/Movie" is "movie"). */
+private fun ldType(ld: JsonElement?): String? =
+    (ld["@type"].arr?.firstOrNull() ?: ld["@type"]).str?.lowercase()?.substringAfterLast('/')?.substringAfterLast(':')
 
 private fun ldYear(ld: JsonElement?): Int? =
     listOf("datePublished", "dateCreated", "startDate", "copyrightYear", "uploadDate").firstNotNullOfOrNull { yearIn(ld[it].str) }

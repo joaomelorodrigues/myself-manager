@@ -176,6 +176,7 @@ fun rememberWebImages(folder: String, maxSide: Int, memorySize: Int, prepare: (P
                     root / folder,
                     plainHttpClient {
                         expectSuccess = false
+                        install(PublicWebOnly)
                         install(HttpTimeout) {
                             requestTimeoutMillis = 20_000
                             connectTimeoutMillis = 10_000

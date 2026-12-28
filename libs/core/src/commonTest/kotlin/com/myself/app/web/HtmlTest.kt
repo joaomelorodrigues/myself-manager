@@ -59,7 +59,6 @@ class HtmlTest {
         assertEquals(" Cod &ndash; Blog ", titleTag(html))
         assertNull(titleTag("<html></html>"))
         assertEquals(listOf("""{"a":1}""", """{"b":2}"""), jsonLdScripts(html).toList())
-        assertEquals(listOf("""<!-- {"a":1} -->""", """{"b":2}"""), jsonLdScripts(html, comments = false).toList())
     }
 
     @Test
@@ -67,6 +66,9 @@ class HtmlTest {
         assertEquals("https://cdn.x.pt/a.jpg", absoluteUrl("//cdn.x.pt/a.jpg", "https://x.pt/p"))
         assertEquals("http://x.pt/img/a.jpg", absoluteUrl(" /img/a.jpg", "http://x.pt/recipes/cod"))
         assertEquals("https://x.pt/recipes/a.jpg", absoluteUrl("a.jpg", "https://x.pt/recipes/cod"))
+        assertEquals("https://x.pt/a.jpg", absoluteUrl("a.jpg", "https://x.pt"))
+        assertEquals("https://x.pt/a.jpg", absoluteUrl("a.jpg", "https://x.pt/cod?from=/b/c"))
+        assertEquals("https://x.pt/a.jpg", absoluteUrl("/a.jpg", "https://x.pt?p=1"))
         assertEquals("https://x.pt/a.jpg?w=1&h=2", absoluteUrl("https://x.pt/a.jpg?w=1&amp;h=2", "https://x.pt/p"))
     }
 }

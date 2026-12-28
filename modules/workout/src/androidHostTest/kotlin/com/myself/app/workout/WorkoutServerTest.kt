@@ -103,6 +103,19 @@ class WorkoutServerTest {
     }
 
     @Test
+    fun aPhoneUsedBeforeSigningInGetsTheOthersBack() {
+        val own = server.personal("alex", WorkoutModule.id)
+        listOf(session("2026-12-10", "A"), session("2026-12-14", "A")).forEach { server.put(own, "alex", it.entry()) }
+        store().save(session("2026-12-12", "B"))
+        store().save(session("2026-12-14", "A", finished = false))
+        assertEquals("Workout: 1 sent, 1 brought back from the server.", sync()?.message)
+        assertEquals(listOf("2026-12-14", "2026-12-12", "2026-12-10"), store().list().map { it.date })
+        // The one under way stays under way.
+        assertEquals(null, store().find("2026-12-14", "A")!!.finishedAt)
+        assertNull(sync())
+    }
+
+    @Test
     fun aPhoneWithNoneGetsItsSessionsBack() {
         val own = server.personal("alex", WorkoutModule.id)
         listOf(session("2026-12-10", "A"), session("2026-12-12", "B")).forEach { server.put(own, "alex", it.entry()) }

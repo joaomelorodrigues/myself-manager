@@ -54,6 +54,9 @@ object OidcSignIn : SignInProvider {
     private suspend fun client(config: AuthConfig): OpenIdConnectClient = lock.withLock {
         val key = "${config.issuer}|${config.clientId}"
         clients[key]?.let { return@withLock it }
+        // The server says where its sign-in is: the tokens go there, so it is held to HTTPS as the server is.
+        runCatching { normalizeServerUrl(config.issuer) }
+            .onFailure { throw ServerUnreachable("The server's sign-in must be on HTTPS, and it is at ${config.issuer}.") }
         val settings = OpenIdConnectClientConfig(discoveryUri = config.issuer.trimEnd('/') + "/.well-known/openid-configuration").apply {
             clientId = config.clientId
             scope = config.scopes.joinToString(" ")

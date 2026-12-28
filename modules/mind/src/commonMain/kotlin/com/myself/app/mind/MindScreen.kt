@@ -145,8 +145,9 @@ class MindViewModel(private val context: PlatformContext) : ViewModel(), ModuleC
         val state = _ui.value
         if (state.page != "game" || state.confirmLeave || state.exerciseId != outcome.game) return
         val attempt = MindAttempt(outcome.game, Clock.System.now().toString(), outcome.points.toDouble(), gameDetail(outcome), outcome.level)
-        val best = state.file.games + (outcome.game to state.file.games[outcome.game].updatedWith(outcome))
-        val saved = saveAttempt(state.file.copy(games = best), attempt, reschedule = true)
+        val saved = saveAttempt(attempt, reschedule = true) {
+            it.copy(games = it.games + (outcome.game to it.games[outcome.game].updatedWith(outcome)))
+        }
         _ui.update { it.copy(file = saved, engaged = false, confirmLeave = false) }
     }
 
@@ -173,20 +174,18 @@ class MindViewModel(private val context: PlatformContext) : ViewModel(), ModuleC
         save { it.copy(intentions = it.intentions + item) }
     }
 
-    /** [change] made to the file on screen, and written. */
+    /** [change] made to the file as it is now: a sync may have brought days back since it was read. */
     private fun save(change: (MindFile) -> MindFile) {
-        val next = change(_ui.value.file)
-        store.write(next)
+        val next = store.update(change)
         _ui.update { it.copy(file = next) }
     }
 
     /**
-     * [attempt] added to [file] and written, and its day queued for the server. With [reschedule]
+     * [attempt] added to the file, with [also], and its day queued for the server. With [reschedule]
      * the reminders are planned again: today's session may be done.
      */
-    private fun saveAttempt(file: MindFile, attempt: MindAttempt, reschedule: Boolean): MindFile {
-        val saved = file.copy(attempts = file.attempts + attempt)
-        store.write(saved)
+    private fun saveAttempt(attempt: MindAttempt, reschedule: Boolean, also: (MindFile) -> MindFile = { it }): MindFile {
+        val saved = store.update { also(it).copy(attempts = it.attempts + attempt) }
         viewModelScope.launch(Dispatchers.IO) { runCatching { recordMindDay(context, saved, today) } }
         if (reschedule) runCatching { ReminderScheduler.reschedule(context) }
         return saved
@@ -211,7 +210,7 @@ class MindViewModel(private val context: PlatformContext) : ViewModel(), ModuleC
         val file = if (result.skipped) {
             state.file
         } else {
-            saveAttempt(state.file, MindAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level), reschedule = advanced == null)
+            saveAttempt(MindAttempt(id, Clock.System.now().toString(), result.score, result.detail, result.level), reschedule = advanced == null)
         }
         _ui.update {
             if (advanced != null) {

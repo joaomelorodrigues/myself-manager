@@ -29,7 +29,8 @@ const val BACKUP_VERSION = 2
 data class BackupFile(
     val version: Int = BACKUP_VERSION,
     val app: String = BACKUP_APP,
-    val profile: UserProfile = UserProfile(),
+    /** Null in a file without one: the phone keeps its own. */
+    val profile: UserProfile? = null,
     /** The modules' fields, one part per module that has one, after the fields above. */
     @Transient
     val parts: List<BackupPart<*>> = emptyList(),
@@ -80,7 +81,8 @@ fun parseBackup(text: String, sections: List<BackupSection<*>> = Modules.backupS
 /** Returns what was restored, for the confirmation line. Throws [BackupRejected] and changes nothing on a bad file. */
 fun importBackup(context: PlatformContext, text: String, sections: List<BackupSection<*>> = Modules.backupSections): BackupFile {
     val file = parseBackup(text, sections)
-    ProfileStore(context.filesPath).write(file.profile.copy(onboarded = true))
+    val profiles = ProfileStore(context.filesPath)
+    profiles.write((file.profile ?: profiles.read()).copy(onboarded = true))
     file.parts.forEach { it.restore(context) }
     return file
 }
