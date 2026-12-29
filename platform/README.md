@@ -31,7 +31,7 @@ The app signs in only on HTTPS. Plain HTTP is allowed only for `localhost` (see 
 - **A domain**, with three DNS records pointing at that machine: the domain itself (or a subdomain of it, such as `myself.example.com`), `api.` and `auth.`. Use `A` records, plus `AAAA` records if the machine has IPv6.
 - **HTTPS in front.** Use one of these:
   1. **Caddy, in this stack.** It gets the certificates by itself. Ports 80 and 443 must be open to the internet and not used by anything else.
-  2. **A proxy already on the machine**, such as nginx or Apache. It forwards to `http://127.0.0.1` on `SITE_PORT`, `API_PORT` and `AUTH_PORT`.
+  2. **A proxy already on the machine**, such as nginx or Apache. It forwards to `http://127.0.0.1` on `SITE_PORT`, `API_PORT` and `AUTH_PORT`. If that proxy runs in Docker on the default `bridge` network, set `BIND_ADDRESS` to that network's address (usually `172.17.0.1`) and forward there: the machine's own network doesn't reach it.
   3. **A proxy already running in Docker**, such as Nginx Proxy Manager or Traefik. It forwards to the containers by name, on its own Docker network.
 
 ## Setting it up
@@ -158,6 +158,24 @@ CHECK_ONLY=1 platform/deploy.sh   # checks the settings, SSH, Docker and the dis
 platform/deploy.sh                # everything
 platform/deploy.sh api            # only the services named
 ```
+
+## Deploying through Portainer
+
+`deploy-portainer.sh` does it on a machine you reach only through Portainer, such as a Synology NAS. It builds the images there with Portainer's API and makes or updates the stack `myself` from the same `docker-compose.yml`. The first time takes about 10 minutes on a NAS.
+
+It needs `jq` on your computer, and reads:
+
+- **`deploy.env`:** `PORTAINER_URL`, such as `https://nas.lan:9443`. Its certificate isn't checked, so use it only on a network you trust or over a VPN.
+- **`.env.production`:** the platform's settings, which become the stack's variables. Set `DATA_DIR` to a full path in a folder the machine already has (`/volume1/docker/myself` on a Synology), and the three ports.
+- **`~/.portainer-token`:** an access token (Portainer → **My account → Access tokens**), readable only by you (`chmod 600`).
+
+```bash
+CHECK_ONLY=1 platform/deploy-portainer.sh   # checks the settings, the ports and Portainer; changes nothing
+platform/deploy-portainer.sh                # everything
+platform/deploy-portainer.sh api            # builds only the images of the services named
+```
+
+Whoever is an administrator in Portainer can read the stack's variables, secrets included.
 
 ## On your computer
 

@@ -33,29 +33,7 @@ if [[ ! "$REMOTE_DIR" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   exit 1
 fi
 
-ENV_FILE="$HERE/.env.production"
-if [[ ! -r "$ENV_FILE" ]]; then
-  echo "platform/.env.production is missing: copy platform/.env.example to it and fill it in." >&2
-  exit 1
-fi
-
-# The settings, read in a subshell so they don't mix with this script's.
-setting() { (set -a; . "$ENV_FILE"; set +a; printf '%s' "${!1:-}"); }
-missing=()
-for name in SITE_URL API_URL AUTH_URL POSTGRES_PASSWORD MYSELF_DB_PASSWORD KEYCLOAK_DB_PASSWORD KEYCLOAK_ADMIN KEYCLOAK_ADMIN_PASSWORD MINIO_ROOT_USER MINIO_ROOT_PASSWORD; do
-  [[ -n "$(setting "$name")" ]] || missing+=("$name")
-done
-if (( ${#missing[@]} )); then
-  echo "Not set in platform/.env.production: ${missing[*]}" >&2
-  exit 1
-fi
-for name in SITE_URL API_URL AUTH_URL; do
-  value="$(setting "$name")"
-  if [[ "$value" != https://* || "$value" == *example.com* ]]; then
-    echo "${name} must be the platform's own https:// address, not '${value}'" >&2
-    exit 1
-  fi
-done
+. "$HERE/settings.sh"
 SITE_PORT="$(setting SITE_PORT)"; SITE_PORT="${SITE_PORT:-4012}"
 API_PORT="$(setting API_PORT)"; API_PORT="${API_PORT:-4010}"
 AUTH_PORT="$(setting AUTH_PORT)"; AUTH_PORT="${AUTH_PORT:-4011}"

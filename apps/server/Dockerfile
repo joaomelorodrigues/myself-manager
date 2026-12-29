@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # The Myself Server's api, built from the repository with nothing but Docker: no JDK, no Android SDK.
 # The build context is the repository's root (platform/docker-compose.yml builds it):
 #   docker build -f apps/server/Dockerfile -t myself-server .
