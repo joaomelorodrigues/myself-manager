@@ -90,7 +90,7 @@ proxy_busy_buffers_size 256k;
 For each host:
 
 - Use scheme `http`, with **Block Common Exploits** on.
-- In the **SSL** tab, request a Let's Encrypt certificate, with **Force SSL** and **HTTP/2 Support**.
+- In the **SSL** tab, request a Let's Encrypt certificate, with **Force SSL** and **HTTP/2 Support**. Then open the host again and check those two: version 2.16 turns them off when it makes the certificate.
 - For Keycloak's host, put the three `proxy_buffer…` lines above in **Advanced**.
 
 ### Checking it
