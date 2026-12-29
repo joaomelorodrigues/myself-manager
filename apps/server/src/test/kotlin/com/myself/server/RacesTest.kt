@@ -42,6 +42,48 @@ class RacesTest {
     }
 
     @Test
+    fun twoOwnersSteppingDownAtOnceLeaveOneBehind() = repeat(20) {
+        val id = shared(Role.OWNER)
+        val down = listOf("ana", "rui").map { who -> supplyAsync { store.setRole(who, id, who, Role.EDITOR) } }.map { it.outcome() }
+        assertEquals(1, down.count { it.isSuccess })
+        assertIs<ApiException>(down.single { it.isFailure }.exceptionOrNull())
+    }
+
+    @Test
+    fun acceptingAnInviteWhileTheSpaceGoesOrTheOwnerAddsYouNeverDeadlocks() = repeat(40) {
+        val id = store.createSpace("ana", NewSpace("lists", "list", "Groceries")).id
+        val code = store.createInvite("ana", id, Role.EDITOR, "http://x").code
+        // They share another, so that Ana may add Rui to this one.
+        val shared = if (it % 2 == 0) shared(Role.EDITOR) else null
+        val both = listOf(
+            supplyAsync { store.acceptInvite("rui", code) },
+            supplyAsync { if (shared == null) store.deleteSpace("ana", id) else store.addMember("ana", id, "rui", Role.VIEWER) },
+        ).map { run -> run.outcome() }
+        both.mapNotNull { run -> run.exceptionOrNull() }.forEach { e -> assertIs<ApiException>(e) }
+    }
+
+    @Test
+    fun someoneNoLongerAnOwnerDoesNothingAsOne() {
+        val asOwner = listOf<(String) -> Any>(
+            { store.deleteSpace("rui", it) },
+            { store.renameSpace("rui", it, "Mine") },
+            { store.createInvite("rui", it, Role.EDITOR, "http://x") },
+            { store.addMember("rui", it, "ana", Role.VIEWER) },
+        )
+        asOwner.forEachIndexed { index, act ->
+            val id = shared(Role.OWNER)
+            lateinit var acted: CompletableFuture<*>
+            TestServer.db.tx {
+                one("select id from spaces where id = ? for update", id) { true }
+                update("update members set role = 'viewer' where space_id = ? and user_id = 'rui'", id)
+                acted = supplyAsync { act(id) }
+                Thread.sleep(300)
+            }
+            assertEquals(403, (acted.outcome().exceptionOrNull() as? ApiException)?.status?.value, "action $index")
+        }
+    }
+
+    @Test
     fun someoneMadeAViewerMeanwhileDoesNotWrite() {
         val id = shared(Role.EDITOR)
         lateinit var push: CompletableFuture<*>
@@ -67,14 +109,5 @@ class RacesTest {
             pulls++
         }
         assertTrue(writes.outcome().isSuccess && pulls > 0)
-    }
-
-    @Test
-    fun aSpaceWhoseFilesCouldNotBeDeletedStaysToTryAgain() {
-        val id = shared(Role.EDITOR)
-        assertFailsWith<IllegalStateException> { store.deleteSpace("ana", id) { error("The object store is down") } }
-        assertEquals(id, store.space("ana", id).id)
-        store.deleteSpace("ana", id) {}
-        assertFailsWith<ApiException> { store.space("ana", id) }
     }
 }

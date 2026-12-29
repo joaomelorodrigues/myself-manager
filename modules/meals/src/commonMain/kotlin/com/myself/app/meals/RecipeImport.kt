@@ -2,6 +2,7 @@ package com.myself.app.meals
 
 import com.myself.app.web.BROWSER_USER_AGENT
 import com.myself.app.web.NoConnection
+import com.myself.app.web.NotPublic
 import com.myself.app.web.SiteFailed
 import com.myself.app.web.absoluteUrl
 import com.myself.app.web.arr
@@ -22,6 +23,8 @@ import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -47,7 +50,7 @@ class NotAPage : Exception("Not a web page.")
 
 /** Reads recipe pages with [http]. */
 class RecipeReader(private val http: HttpClient) {
-    /** The recipe at [raw] (an address, with or without `https://`). Throws [NoConnection], [SiteFailed] or [NotAPage]. */
+    /** The recipe at [raw] (an address, with or without `https://`). Throws [NoConnection], [NotPublic], [SiteFailed] or [NotAPage]. */
     suspend fun read(raw: String): RecipeDraft {
         val url = asUrl(raw)
         val response = try {
@@ -58,6 +61,8 @@ class RecipeReader(private val http: HttpClient) {
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: NotPublic) {
+            throw e
         } catch (e: Throwable) {
             throw NoConnection(e)
         }
@@ -65,7 +70,9 @@ class RecipeReader(private val http: HttpClient) {
         val type = response.headers[HttpHeaders.ContentType].orEmpty()
         if (type.isNotEmpty() && !type.contains("html", ignoreCase = true)) throw NotAPage()
         val finalUrl = response.request.url.toString().ifBlank { url }
-        return parseRecipePage(response.bodyAsText(), finalUrl)
+        val html = response.bodyAsText()
+        // Away from the screen: a long page takes a while.
+        return withContext(Dispatchers.Default) { parseRecipePage(html, finalUrl) }
     }
 }
 
@@ -291,47 +298,61 @@ internal fun durationMinutes(text: String?): Int? {
 
 private val ITEMPROP = """itemprop\s*=\s*["'](?:%s)["']"""
 
-/** The HTML inside each element marked `itemprop` [names] (`recipeIngredient|ingredients`), of any [tag] or those given. */
-private fun itemprops(html: String, names: String, tag: String = """\w+"""): List<String> {
-    val open = Regex("""<($tag)\b[^>]*${ITEMPROP.replace("%s", names)}[^>]*>""", RegexOption.IGNORE_CASE)
+/** The rest of a tag, `<` in an attribute included; with a limit, so that a page of tags that never end ends. */
+private const val INSIDE = "[^>]{0,2000}"
+
+/** The HTML inside each element marked `itemprop` [names] (`recipeIngredient|ingredients`), of any tag or [tagName]. */
+private fun itemprops(html: String, names: String, tagName: String = """\w+"""): List<String> {
+    val open = Regex("""<($tagName)\b$INSIDE${ITEMPROP.replace("%s", names)}$INSIDE>""", RegexOption.IGNORE_CASE)
+    val tags = mutableMapOf<String, Closings>()
     val found = mutableListOf<String>()
     var start = open.find(html)
     while (start != null) {
         val from = start.range.last + 1
-        val end = closing(html, start.groupValues[1], from)
+        val tag = start.groupValues[1].lowercase()
+        val end = tags.getOrPut(tag) { Closings(html, tag) }.of(start.range.first)
         if (end != null) found += html.substring(from, end.first)
         start = open.find(html, end?.last ?: from)
     }
     return found
 }
 
-/** Where the [tag] opened before [from] closes, past those of its kind inside it; the first close when they don't add up. */
-private fun closing(html: String, tag: String, from: Int): IntRange? {
-    var inside = 0
-    var first: IntRange? = null
-    for (match in Regex("""<(/?)$tag\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(html, from)) {
-        if (match.groupValues[1].isEmpty()) {
-            inside++
-        } else {
-            if (inside == 0) return match.range
-            inside--
-            if (first == null) first = match.range
+/** Where each [tag] of a page closes, past those of its kind inside it, from one reading of the page. */
+private class Closings(html: String, tag: String) {
+    private val all = mutableListOf<IntRange>()
+    private val byStart = mutableMapOf<Int, IntRange>()
+
+    init {
+        val open = ArrayDeque<Int>()
+        Regex("""<(/?)$tag\b$INSIDE>""", RegexOption.IGNORE_CASE).findAll(html).forEach { match ->
+            if (match.groupValues[1].isEmpty()) {
+                open.addLast(match.range.first)
+            } else {
+                all += match.range
+                open.removeLastOrNull()?.let { byStart[it] = match.range }
+            }
         }
     }
-    return first
+
+    /** Where the one that starts at [start] closes; the next close there is, when they don't add up. */
+    fun of(start: Int): IntRange? = byStart[start] ?: all.getOrNull(-all.binarySearch { if (it.first > start) 1 else -1 } - 1)
 }
 
 /** The end of a block of text, where a browser starts a new line. */
 private val BLOCK_END = Regex("""</(?:div|p|h[1-6])>""", RegexOption.IGNORE_CASE)
 
+/** The end of a cell: a space, not a new line. */
+private val CELL_END = Regex("""</(?:t[dh]|d[td])>""", RegexOption.IGNORE_CASE)
+
 /** A page marked up with microdata: its ingredients and directions, or null when it has neither. */
 private fun recipeFromMicrodata(html: String, pageUrl: String, site: String): Recipe? {
-    val ingredients = itemprops(html, "recipeIngredient|ingredients").mapNotNull { stripHtml(it)?.let(::oneLine) }.filter { it.isNotEmpty() }
-    val directions = itemprops(html, "recipeInstructions").flatMap { textSteps(it.replace(BLOCK_END, "\n")) }
+    val ingredients = itemprops(html, "recipeIngredient|ingredients").mapNotNull { stripHtml(it.replace(CELL_END, " ").replace(BLOCK_END, " "))?.let(::oneLine) }.filter { it.isNotEmpty() }
+    val directions = itemprops(html, "recipeInstructions").flatMap { textSteps(it.replace(CELL_END, " ").replace(BLOCK_END, "\n")) }
     if (ingredients.isEmpty() && directions.isEmpty()) return null
     val metas = metaTags(html)
-    // The author has a name too: the page's headings first.
-    val name = listOf("h1", "h[2-6]", """\w+""").flatMap { itemprops(html, "name", it) }.firstNotNullOfOrNull { stripHtml(it)?.let(::oneLine)?.takeIf { text -> text.isNotEmpty() } }
+    // The site, the breadcrumbs and the author have names too: the page's own title first, and never theirs.
+    val others = itemprops(html, "author|creator|publisher|itemListElement").flatMap { itemprops(it, "name") }.toSet()
+    val name = (itemprops(html, "name", "h1") + (itemprops(html, "name") - others)).firstNotNullOfOrNull { stripHtml(it)?.let(::oneLine)?.takeIf { text -> text.isNotEmpty() } }
     return Recipe(
         id = "",
         name = name.orEmpty(),

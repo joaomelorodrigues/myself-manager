@@ -59,9 +59,6 @@ object HealthServer : ModuleServer {
         all = { emptyList() },
         isEmpty = { false },
         restore = null,
-        before = { context, queue ->
-            queueLeftovers(LocalHealthStore(context.filesPath), queue, LisbonTime.format(Clock.System.now()))
-        },
         after = { context, session, own ->
             val days = pullFood(context, session.client, session.account, own)
             if (days > 0) ModuleData.changed(VitalsModule.id)
@@ -88,10 +85,13 @@ object HealthServer : ModuleServer {
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? {
         val gateway = gateway(context)
         val ready = context.serverClient(VitalsModule) != null
+        val store = LocalHealthStore(context.filesPath)
+        // First: once a day was read from the phone's health store, its file would no longer go.
+        if (ready) queueLeftovers(store, records.queue(context), LisbonTime.format(Clock.System.now()))
         val run = when {
             !ready -> null
             !gateway.isAvailable() -> HealthRun(blocked = storeUnavailableMessage(gateway))
-            else -> HealthDays(gateway, LocalHealthStore(context.filesPath), records.queue(context)).read(backfillDays, Clock.System.now())
+            else -> HealthDays(gateway, store, records.queue(context)).read(backfillDays, Clock.System.now())
         }
         val sent = records.syncNow(context)
         // After the send: a send that works clears Health's card, and these are Health's own.
@@ -149,15 +149,18 @@ internal class HealthDays(
         for (date in split.toRead) {
             try {
                 val document = gateway.readDay(date, now)
-                if (backfillDays != null && !document.records.hasRecords()) {
-                    skipped += 1
+                if (document.readErrors.isNotEmpty()) notes += "$date (${document.readErrors.joinToString { it.type }})"
+                // Nothing here: another phone may have sent the day, which an empty one would replace.
+                if (!document.records.hasRecords()) {
+                    if (backfillDays != null) skipped += 1
+                    // What an older version left of it went up already.
+                    if (date in pending) store.markUploaded(date, at, 0)
                     continue
                 }
                 val body = document.encode()
                 queue.add(listOf(dayEntry(date, body)))
                 store.markUploaded(date, at, body.length.toLong())
                 queued += date
-                if (document.readErrors.isNotEmpty()) notes += "$date (${document.readErrors.joinToString { it.type }})"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: HealthPermissionException) {
@@ -195,12 +198,16 @@ internal suspend fun queueLeftovers(store: LocalHealthStore, queue: RecordQueue,
     for (date in store.pendingDates()) {
         val file = store.existingFile(date) ?: continue
         val body = runCatching { file.readText() }.getOrNull()
-        if (body != null && runCatching { decodeHealthDay(body) }.isSuccess) {
+        val document = body?.let { runCatching { decodeHealthDay(it) }.getOrNull() }
+        if (body != null && document != null) {
             queue.add(listOf(dayEntry(date, body)))
-            store.markUploaded(date, at, body.length.toLong())
+            // Written before its day was over, it isn't the last word: the day is still to be read.
+            val whole = runCatching { LisbonTime.today(Instant.parse(document.exportedAt)) > date }.getOrDefault(false)
+            if (whole) store.markUploaded(date, at, body.length.toLong())
             store.deleteDayFile(date)
         } else {
             store.setAside(date)
+            store.markReadFailed(date, at, "Its file couldn't be read.")
         }
     }
 }

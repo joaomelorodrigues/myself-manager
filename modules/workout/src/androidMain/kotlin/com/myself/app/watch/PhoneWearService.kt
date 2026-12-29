@@ -1,5 +1,6 @@
 package com.myself.app.watch
 
+import android.content.Context
 import android.net.Uri
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
@@ -63,7 +64,10 @@ class PhoneWearService : WearableListenerService() {
 
     /** Takes [workouts], sends the plan back and, when one was saved, uploads it. */
     private suspend fun take(workouts: List<Pair<Uri, ByteArray?>>) {
-        val saved = workouts.count { (uri, bytes) -> runCatching { receive(uri, bytes) }.getOrDefault(false) }
+        val data = Wearable.getDataClient(applicationContext)
+        val saved = workouts.count { (uri, bytes) ->
+            runCatching { receiveWorkout(applicationContext, bytes) { data.deleteDataItems(uri).await() } }.getOrDefault(false)
+        }
         runCatching { WatchPublisher.publish(applicationContext) }
         if (saved > 0) {
             runCatching { ReminderScheduler.reschedule(applicationContext) }
@@ -71,25 +75,26 @@ class PhoneWearService : WearableListenerService() {
         }
     }
 
-    /** Saves one workout from the watch, then deletes its item. True when it was written. */
-    private suspend fun receive(uri: Uri, bytes: ByteArray?): Boolean {
-        val result = bytes?.let { runCatching { WearJson.decodeSession(it.decodeToString()) }.getOrNull() } ?: return false
-        val store = WorkoutStore(applicationContext.filesPath)
-        val session = sessionFromWatch(result, store.find(result.date, result.day), store.peekActive())
-        if (session != null) {
-            // Last night's sleep, as the phone records it when a workout is finished there.
-            val sleep = session.sleepHours ?: runCatching {
-                healthGateway(applicationContext).readNightSleepHours(LocalDate.parse(result.date))
-            }.getOrNull()
-            store.save(session.copy(sleepHours = sleep))
-            AppEvents.workoutFromWatch.tryEmit(result.date to result.day)
-        }
-        // Also when the phone's own was newer: the watch reads the item gone as "arrived".
-        runCatching { Wearable.getDataClient(applicationContext).deleteDataItems(uri).await() }
-        return session != null
-    }
-
     private companion object {
         const val UPLOAD_TIMEOUT_MS = 60_000L
     }
+}
+
+/**
+ * Saves one workout from the watch, then deletes its item ([delete]). True when it was written.
+ * One that can't be read stays in the Data Layer.
+ */
+internal suspend fun receiveWorkout(context: Context, bytes: ByteArray?, delete: suspend () -> Unit): Boolean {
+    val result = bytes?.let { runCatching { WearJson.decodeSession(it.decodeToString()) }.getOrNull() } ?: return false
+    val store = WorkoutStore(context.filesPath)
+    val session = sessionFromWatch(result, store.find(result.date, result.day), store.peekActive())
+    if (session != null) {
+        // Last night's sleep, as the phone records it when a workout is finished there.
+        val sleep = session.sleepHours ?: runCatching { healthGateway(context).readNightSleepHours(LocalDate.parse(result.date)) }.getOrNull()
+        store.save(session.copy(sleepHours = sleep))
+        AppEvents.workoutFromWatch.tryEmit(result.date to result.day)
+    }
+    // Also when the phone's own was newer: the watch reads the item gone as "arrived".
+    runCatching { delete() }
+    return session != null
 }

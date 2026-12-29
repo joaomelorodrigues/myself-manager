@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.json.Json
@@ -177,8 +178,15 @@ private fun Route.spaceRoutes(services: Services) {
         call.respond(space)
     }
     delete {
-        val deleted = io { store.deleteSpace(call.caller.id, call.spaceId) { services.media.deleteSpace(it.module, it.id) } }
+        val deleted = io { store.deleteSpace(call.caller.id, call.spaceId) }
         hub.spacesChanged(deleted.members, deleted.id)
+        // The space is gone whatever happens to its files, which no one can open any more: no one waits for them.
+        // shortcut: files that couldn't be deleted stay, in the nightly copy too; once the app uploads
+        // files, keep what is to be deleted in the database and try again.
+        call.application.launch(fileDeletes) {
+            runCatching { services.media.deleteSpace(deleted.module, deleted.id) }
+                .onFailure { call.application.environment.log.error("Files left behind: ${deleted.module}/${deleted.id}", it) }
+        }
         call.respond(HttpStatusCode.NoContent)
     }
 
@@ -248,6 +256,9 @@ private fun Route.spaceRoutes(services: Services) {
         call.respond(HttpStatusCode.Created, MediaRef(row.id, row.contentType, row.size, row.sha256))
     }
 }
+
+/** One at a time, so that an object store that hangs doesn't hold the threads everything else runs on. */
+private val fileDeletes = Dispatchers.IO.limitedParallelism(1)
 
 private val ApplicationCall.spaceId: String get() = parameters["id"].orEmpty()
 

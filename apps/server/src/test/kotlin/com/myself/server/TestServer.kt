@@ -108,12 +108,13 @@ object TestServer {
 fun serverTest(
     clock: () -> Instant = Instant::now,
     media: Path = Files.createTempDirectory("media"),
+    files: MediaStore = FolderMediaStore(media),
     block: suspend ServerTestScope.() -> Unit,
 ) {
     TestServer.reset()
     val store = Store(TestServer.db, clock)
     val hub = EventHub()
-    val services = Services(TestServer.config(media), store, FolderMediaStore(media), hub, TestServer.issuerKeys)
+    val services = Services(TestServer.config(media), store, files, hub, TestServer.issuerKeys)
     testApplication {
         application { myselfServer(services) }
         val client = createClient { install(ContentNegotiation) { json(wire) } }

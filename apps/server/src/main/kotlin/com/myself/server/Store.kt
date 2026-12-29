@@ -113,16 +113,13 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         spaceFor(userId, space.id) to memberIds(space.id)
     }
 
-    /**
-     * Deletes a shared space and everything in it ("Stop sharing"): who was in it, to tell them.
-     * [deleteFiles] runs before it is final: when it throws, the space stays, to try again.
-     */
-    fun deleteSpace(userId: String, spaceId: String, deleteFiles: (DeletedSpace) -> Unit): DeletedSpace = db.tx {
+    /** Deletes a shared space and everything in it but its files ("Stop sharing"): who was in it, to tell them. */
+    fun deleteSpace(userId: String, spaceId: String): DeletedSpace = db.tx {
         val space = owned(userId, spaceId, "Only an owner can stop sharing it.")
         if (space.kind == KIND_PERSONAL) conflict("personal", "Your own space can't be deleted.")
         val members = memberIds(space.id)
         update("delete from spaces where id = ?", space.id)
-        DeletedSpace(space.module, space.id, members).also(deleteFiles)
+        DeletedSpace(space.module, space.id, members)
     }
 
     data class DeletedSpace(val module: String, val id: String, val members: List<String>)
@@ -133,7 +130,6 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     /** A member's new role: everyone in it now, to tell and to show. A space always keeps an owner. */
     fun setRole(userId: String, spaceId: String, targetId: String, role: Role): List<Member> = db.tx {
-        lockSpace(spaceId)
         val space = owned(userId, spaceId, "Only an owner can change roles.")
         val current = roleOf(space.id, targetId) ?: notFound("They aren't in it.")
         if (current == Role.OWNER && role != Role.OWNER && owners(space.id) == 1) {
@@ -222,6 +218,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     /** Joins the invite's space: the space, and who to tell. Someone in it already stays as they were. */
     fun acceptInvite(userId: String, code: String): Pair<Space, List<String>> = db.tx {
+        lockSpace(inviteByCode(code, lock = false).spaceId)
         val invite = inviteByCode(code, lock = true)
         if (roleOf(invite.spaceId, userId) != null) return@tx spaceFor(userId, invite.spaceId) to emptyList()
         invite.checkUsable(clock())
@@ -331,12 +328,23 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
         // Their spaces in one go.
         val ids = found.map { it.first }.distinct()
         val spaces = query("$SPACE_SELECT where s.id = any(?::text[])", userId, ids) { it.toSpace() }.associateBy { it.id }
-        found.map { (spaceId, entry) -> spaces.getValue(spaceId) to entry }
+        // One deleted, or left, since the first question has nothing to show.
+        found.mapNotNull { (spaceId, entry) -> spaces[spaceId]?.let { it to entry } }
     }
 
     /** Writes [changes] in order, each one later than the last: where they landed, and who to tell. */
     fun push(userId: String, spaceId: String, changes: List<EntryChange>): Pair<PushResult, List<String>> = db.tx {
+        write(userId, editable(userId, spaceId), changes)
+    }
+
+    /** Changes one entry from what it holds now (null for none), with no other write in between. */
+    fun edit(userId: String, spaceId: String, collection: String, id: String, change: (JsonElement?) -> JsonElement): Pair<PushResult, List<String>> = db.tx {
         val space = editable(userId, spaceId)
+        val now = one("$ENTRY_SELECT where space_id = ? and collection = ? and entry_id = ?", space.id, collection, id) { it.toEntry() }?.data
+        write(userId, space, listOf(EntryChange(collection, id, change(now))))
+    }
+
+    private fun Tx.write(userId: String, space: SpaceRow, changes: List<EntryChange>): Pair<PushResult, List<String>> {
         if (changes.size > MAX_BATCH) badRequest("At most $MAX_BATCH changes at a time.")
         val texts = changes.map { change ->
             checkName(change.collection, "collection")
@@ -346,7 +354,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
                 if (it.length > MAX_ENTRY) tooLarge("${change.collection}/${change.id} is too large.")
             }
         }
-        if (changes.isEmpty()) return@tx PushResult(space.seq, emptyList()) to emptyList()
+        if (changes.isEmpty()) return PushResult(space.seq, emptyList()) to emptyList()
         val top = one("update spaces set seq = seq + ? where id = ? returning seq", changes.size, space.id) { it.getLong("seq") }
             ?: notFound("No such space.")
         val first = top - changes.size + 1
@@ -360,7 +368,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
             changes.mapIndexed { index, change -> listOf(space.id, change.collection, change.id, texts[index], change.deleted, first + index, userId, now) },
         )
         val applied = changes.mapIndexed { index, change -> Applied(change.collection, change.id, first + index) }
-        PushResult(top, applied) to memberIds(space.id)
+        return PushResult(top, applied) to memberIds(space.id)
     }
 
     // ------------------------------------------------------------------ Media
@@ -443,8 +451,9 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
     ) { it.toRow() to role(it.getString("role")) } ?: notFound("No such space.")
 
     /**
-     * Holds the space until the transaction ends. Who changes a role, leaves or writes takes it
-     * before reading the roles, so none decides on a role another is changing.
+     * Holds the space until the transaction ends. Whatever a role decides takes it before reading
+     * the roles, so none goes by a role another is changing. Always before the space's invites and
+     * members, so that two never wait for each other.
      */
     private fun Tx.lockSpace(spaceId: String) {
         one("select id from spaces where id = ? for update", spaceId) { it.getString("id") }
@@ -460,6 +469,7 @@ class Store(private val db: Db, private val clock: () -> Instant = Instant::now)
 
     /** The space, when the person is one of its owners; [refusal] for anyone else in it. */
     private fun Tx.owned(userId: String, spaceId: String, refusal: String): SpaceRow {
+        lockSpace(spaceId)
         val (space, role) = access(userId, spaceId)
         if (!role.canManage) forbidden(refusal)
         return space

@@ -1,7 +1,11 @@
 package com.myself.app.vitals
 
 import androidx.test.core.app.ApplicationProvider
+import com.myself.app.export.HealthDayDocument
+import com.myself.app.export.HealthDayInputs
 import com.myself.app.export.LisbonTime
+import com.myself.app.export.ReadErrorJson
+import com.myself.app.export.buildHealthDay
 import com.myself.app.export.encode
 import com.myself.app.health.HealthGateway
 import com.myself.app.health.HealthStoreStatus
@@ -12,6 +16,7 @@ import com.myself.app.platform.delete
 import com.myself.app.platform.deleteRecursively
 import com.myself.app.platform.filesPath
 import com.myself.app.platform.minusDays
+import com.myself.app.platform.plusDays
 import com.myself.app.platform.readText
 import com.myself.app.server.ServerAccounts
 import com.myself.app.server.ServerSettings
@@ -26,6 +31,8 @@ import com.myself.app.testing.FAKE_SERVER_URL
 import com.myself.app.testing.FakeHealth
 import com.myself.app.testing.FakeServer
 import com.myself.app.testing.stepDay
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
@@ -130,6 +137,168 @@ class HealthServerTest {
         assertEquals(listOf(2_000L, 9_000L), load(old, today).days.map { it.activity.steps })
     }
 
+    /** Health Connect as it answers now: the steps of each day (none: nothing), and the types that fail. */
+    private var steps: Long? = 9_000L
+    private var failing = emptySet<String>()
+    private var reads = 0
+
+    private fun changingHealth() {
+        HealthServer.gateway = { object : HealthGateway by health {
+            override suspend fun readDay(date: LocalDate, exportedAt: Instant, activeTypes: Set<String>?): HealthDayDocument {
+                reads++
+                val day = steps?.let { count -> stepDay(date).let { it.copy(summary = it.summary.copy(steps = count)) } }
+                    ?: buildHealthDay(date, exportedAt, HealthDayInputs())
+                return day.copy(exportedAt = LisbonTime.format(Clock.System.now()), readErrors = failing.map { ReadErrorJson(it, "Rate limited") })
+            }
+        } }
+    }
+
+    @Test
+    fun aDayReadInPartNeverReplacesAWholeOne() {
+        changingHealth()
+        assertEquals(9_000L, load(today).days.single().activity.steps)
+        steps = 1L
+        failing = setOf("heartRate")
+        assertEquals(9_000L, load(today).days.single().activity.steps)
+        // A type never allowed fails every time: the day still moves on.
+        listOf("vitals-cache").forEach { (app.filesPath / it).deleteRecursively() }
+        load(today)
+        steps = 5_000L
+        assertEquals(5_000L, load(today).days.single().activity.steps)
+    }
+
+    @Test
+    fun anOldDayReadInPartIsReadAgainOnceTheRestCanBe() {
+        changingHealth()
+        val old = today.minusDays(5)
+        failing = setOf("heartRate")
+        load(old, today)
+        reads = 0
+        load(old, today)
+        assertEquals(1, reads)
+        failing = emptySet()
+        reads = 0
+        load(old, today)
+        assertEquals(2, reads)
+        reads = 0
+        load(old, today)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun aDayOnlyTheServerHasIsNotLookedForOverAndOver() {
+        changingHealth()
+        steps = null
+        val old = today.minusDays(5)
+        server.put(server.personal("alex", VitalsModule.id), "alex", EntryChange(ENTRY_DAY, old.toString(), Json.parseToJsonElement(stepDay(old).copy(exportedAt = LisbonTime.format(LisbonTime.dayRange(old).second)).encode())))
+        repeat(2) { assertEquals(12L, load(old).days.single().activity.steps) }
+        reads = 0
+        assertEquals(12L, load(old).days.single().activity.steps)
+        assertEquals(0, reads)
+    }
+
+    /** [date] as another phone sent it at [at]. */
+    private fun sentByAnotherPhone(date: LocalDate, count: Long, at: Instant) {
+        val day = stepDay(date).let { it.copy(exportedAt = LisbonTime.format(at), summary = it.summary.copy(steps = count)) }
+        server.put(server.personal("alex", VitalsModule.id), "alex", EntryChange(ENTRY_DAY, date.toString(), Json.parseToJsonElement(day.encode())))
+    }
+
+    @Test
+    fun todayOnAnotherPhoneIsAskedForAgain() {
+        changingHealth()
+        steps = null
+        sentByAnotherPhone(today, 100, Clock.System.now().minus(1.hours))
+        assertEquals(100L, load(today).days.single().activity.steps)
+        sentByAnotherPhone(today, 9_000, Clock.System.now().plus(1.seconds))
+        assertEquals(9_000L, load(today).days.single().activity.steps)
+        // One read there before this look, but that arrived after it, counts as well.
+        sentByAnotherPhone(today, 9_500, Clock.System.now().plus(2.seconds))
+        assertEquals(9_500L, load(today).days.single().activity.steps)
+        // An older copy there doesn't replace this one.
+        sentByAnotherPhone(today, 50, Clock.System.now().minus(2.hours))
+        assertEquals(9_500L, load(today).days.single().activity.steps)
+    }
+
+    @Test
+    fun aCopyReadBeforeTheLastLookButSentAfterItIsTaken() {
+        changingHealth()
+        steps = null
+        sentByAnotherPhone(today, 100, Clock.System.now().minus(5.hours))
+        load(today)
+        sentByAnotherPhone(today, 9_000, Clock.System.now().minus(1.hours))
+        assertEquals(9_000L, load(today).days.single().activity.steps)
+    }
+
+    @Test
+    fun aDayHealthConnectFailedToReadIsNotFinal() {
+        val old = today.minusDays(3)
+        sentByAnotherPhone(old, 2_000, LisbonTime.dayRange(old).first.plus(12.hours))
+        HealthServer.gateway = { object : HealthGateway by health {
+            override suspend fun readDay(date: LocalDate, exportedAt: Instant, activeTypes: Set<String>?): HealthDayDocument = error("Not now")
+        } }
+        assertEquals(2_000L, load(old).days.single().activity.steps)
+        changingHealth()
+        assertEquals(9_000L, load(old).days.single().activity.steps)
+    }
+
+    @Test
+    fun aDayLeftHalfWayThroughIsReadAgain() {
+        changingHealth()
+        val old = today.minusDays(4)
+        val store = LocalHealthStore(app.filesPath)
+        store.writeDay(old, stepDay(old).copy(exportedAt = LisbonTime.format(LisbonTime.dayRange(old).first.plus(10.hours))).encode())
+        store.markPending(old, "2026-12-01T10:00:00+00:00", null)
+        sync()
+        assertTrue("9000" in server.content(server.personal("alex", VitalsModule.id)).getValue("day/$old").toString())
+        assertTrue(store.pendingDates().isEmpty())
+    }
+
+    @Test
+    fun aTypeNotAllowedDoesNotHaveTheServersDaysReadOverAndOver() {
+        changingHealth()
+        steps = null
+        failing = setOf("heartRate")
+        val old = today.minusDays(5)
+        sentByAnotherPhone(old, 9_000, LisbonTime.dayRange(old).second)
+        load(old, today)
+        reads = 0
+        assertEquals(9_000L, load(old, today).days.first().activity.steps)
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun aPhoneWithNothingDoesNotEmptyTheDayAnotherSent() {
+        changingHealth()
+        steps = null
+        sentByAnotherPhone(today, 9_000, Clock.System.now())
+        sync()
+        assertTrue("9000" in server.content(server.personal("alex", VitalsModule.id)).getValue("day/$today").toString())
+    }
+
+    @Test
+    fun aDayLeftAsAFileGoesUpWhateverHealthConnectHasOfIt() = listOf(null, 1L).forEach { inHealthConnect ->
+        changingHealth()
+        steps = inHealthConnect
+        val old = LocalDate.parse("2025-03-01")
+        val store = LocalHealthStore(app.filesPath)
+        store.writeDay(old, stepDay(old).encode())
+        store.markPending(old, "2025-03-02T10:00:00+00:00", null)
+        sync()
+        val sent = server.content(server.personal("alex", VitalsModule.id)).getValue("day/$old").toString()
+        assertTrue(sent, "\"steps\":12" in sent)
+        assertTrue(store.pendingDates().isEmpty())
+    }
+
+    @Test
+    fun healthStaysOnTheLatestDayWhenAnotherBegins() {
+        fun days(last: LocalDate) = (3 downTo 0).map { VitalsDay.empty(last.minusDays(it)) }
+        val tomorrow = days(today).last().date.plusDays(1)
+        assertEquals(tomorrow, selectedAfter(today, days(today), days(tomorrow)))
+        assertEquals(today.minusDays(1), selectedAfter(today.minusDays(1), days(today), days(tomorrow)))
+        // Out of the days there are now.
+        assertEquals(tomorrow, selectedAfter(today.minusDays(3), days(today), days(tomorrow)))
+    }
+
     @Test
     fun anUnreadableDayLeftOnThePhoneIsKept() {
         val old = LocalDate.parse("2025-03-01")
@@ -140,6 +309,7 @@ class HealthServerTest {
         runBlocking { queueLeftovers(store, queue, "2026-12-28T10:00:00+00:00") }
         assertEquals("""{"date":"2025-03""", (file.parent!! / "${file.name}.unreadable").readText())
         assertNull(store.existingFile(old))
+        assertTrue(store.pendingDates().isEmpty())
         assertEquals(0, runBlocking { queue.size() })
     }
 

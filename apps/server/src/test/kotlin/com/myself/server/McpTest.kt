@@ -14,6 +14,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -231,6 +235,16 @@ class McpTest {
             data.getValue("day_totals"),
         )
         assertTrue(tool("ana", "log_food", "date" to "Monday", "meal" to "lunch", "description" to "Soup").failed)
+    }
+
+    @Test
+    fun mealsLoggedAtOnceAreAllKept() = serverTest {
+        coroutineScope {
+            (1..8).map { async(Dispatchers.IO) { tool("ana", "log_food", "date" to "2026-12-14", "meal" to "snack $it", "description" to "Nuts", "kcal" to 100) } }.awaitAll()
+        }.forEach { assertFalse(it.failed, it.text) }
+        val day = pull("ana", own("ana", "vitals").id).entries.single().data!!.jsonObject
+        assertEquals(8, day.getValue("meals").jsonArray.size)
+        assertEquals(800, day.getValue("day_totals").jsonObject.getValue("kcal").jsonPrimitive.int)
     }
 
     @Test

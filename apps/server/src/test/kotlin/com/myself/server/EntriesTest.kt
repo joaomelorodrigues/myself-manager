@@ -15,10 +15,14 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -187,9 +191,33 @@ class EntriesTest {
             }.body<MediaRef>()
             assertEquals(ref.id, again.id)
 
-            // Gone with its space.
+            // Gone with its space, a moment later.
             client.delete("/spaces/${space.id}") { signedInAs("ana") }
-            assertTrue(media.toFile().walk().none { it.isFile })
+            withContext(Dispatchers.IO) {
+                withTimeout(10_000) { while (media.toFile().walk().any { it.isFile }) delay(20) }
+            }
+        }
+    }
+
+    @Test
+    fun anObjectStoreThatHangsHoldsNobodyUp() {
+        val hang = CountDownLatch(1)
+        val media = Files.createTempDirectory("media")
+        val hanging = object : MediaStore by FolderMediaStore(media) {
+            override fun deleteSpace(module: String, spaceId: String) = hang.await()
+        }
+        try {
+            serverTest(files = hanging) {
+                // More than the database connections, and than the threads (64) they are used from.
+                repeat(70) {
+                    val space = newSpace("ana", title = "List $it")
+                    assertEquals(HttpStatusCode.NoContent, client.delete("/spaces/${space.id}") { signedInAs("ana") }.status)
+                }
+                assertEquals(HttpStatusCode.OK, client.get("/spaces") { signedInAs("rui") }.status)
+                hang.countDown()
+            }
+        } finally {
+            hang.countDown()
         }
     }
 

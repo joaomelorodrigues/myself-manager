@@ -12,6 +12,8 @@ import com.myself.app.testing.restoreFileSystem
 import com.myself.app.testing.standInBackup
 import com.myself.app.testing.useFakeFileSystem
 import com.myself.app.web.NoConnection
+import com.myself.app.web.NotPublic
+import com.myself.app.web.PublicWebOnly
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -403,6 +405,18 @@ class ListsTest {
                 },
             ) { expectSuccess = false },
         )
+    }
+
+    @Test
+    fun aWikipediaLinkInCapitalsIsStillWikipedia() = runTest {
+        val site = Site { url -> if (url.startsWith("https://en.wikipedia.org/w/api.php")) HttpStatusCode.OK to """{"query": {"pages": [{"pageid": 4, "title": "Dune", "description": "1965 novel", "fullurl": "https://en.wikipedia.org/wiki/Dune"}]}}""" else null }
+        assertEquals("en:4", site.sources.link("https://EN.wikipedia.org/wiki/Dune")?.record?.sourceId)
+    }
+
+    @Test
+    fun aPrivateAddressSaysSo() = runTest {
+        val http = HttpClient(MockEngine { respond("") }) { install(PublicWebOnly) }
+        assertEquals("That address is on a private network.", assertFailsWith<NotPublic> { Sources(http).link("http://192.168.1.10/x") }.message)
     }
 
     @Test

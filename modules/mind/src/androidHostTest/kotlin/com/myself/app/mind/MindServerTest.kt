@@ -111,6 +111,50 @@ class MindServerTest {
     }
 
     @Test
+    fun aDayDoneOnTwoPhonesKeepsBoth() {
+        val own = server.personal("alex", MindModule.id)
+        val json = Json { encodeDefaults = true }
+        val morning = attempt("2026-12-14T08:00:00Z", 1.0)
+        fun fromTheOtherPhone(vararg attempts: MindAttempt) =
+            server.put(own, "alex", EntryChange(ENTRY_DAY, "2026-12-14", json.encodeToJsonElement(MindDay.serializer(), MindDay("2026-12-14", attempts.toList()))))
+        fun onTheServer() = server.content(own).getValue("day/2026-12-14").jsonObject.getValue("attempts").jsonArray.size
+        fromTheOtherPhone(morning)
+        store().write(MindFile(attempts = listOf(attempt("2026-12-14T10:00:00Z", 2.0))))
+        // The first sync.
+        assertEquals("Mind: 1 sent, 1 brought back from the server.", sync()?.message)
+        assertEquals(2, onTheServer())
+        // And any other: the other phone does one more, then this one.
+        fromTheOtherPhone(*store().read().attempts.toTypedArray(), attempt("2026-12-14T12:00:00Z", 3.0))
+        val now = store().update { it.copy(attempts = it.attempts + attempt("2026-12-14T14:00:00Z", 4.0)) }
+        runBlocking { recordMindDay(app, now, LocalDate(2026, 12, 14)) }
+        sync()
+        assertEquals(4, onTheServer())
+        assertEquals(4, store().read().attempts.size)
+        assertNull(sync())
+        // Cut off after the days were put together, with only this phone's still waiting.
+        fromTheOtherPhone(*store().read().attempts.toTypedArray(), attempt("2026-12-14T16:00:00Z", 5.0))
+        val waiting = store().update { it.copy(attempts = it.attempts + attempt("2026-12-14T18:00:00Z", 6.0)) }
+        runBlocking { recordMindDay(app, waiting, LocalDate(2026, 12, 14)) }
+        store().update { it.copy(attempts = (it.attempts + attempt("2026-12-14T16:00:00Z", 5.0)).sortedBy(MindAttempt::at)) }
+        sync()
+        assertEquals(6, onTheServer())
+        // Taken by the server with the answer lost, so it still waits, and the other phone did one more.
+        runBlocking { recordMindDay(app, store().read(), LocalDate(2026, 12, 14)) }
+        fromTheOtherPhone(*store().read().attempts.toTypedArray(), attempt("2026-12-14T20:00:00Z", 7.0))
+        sync()
+        assertEquals(7, onTheServer())
+    }
+
+    @Test
+    fun whatOnlyCameFromTheServerIsNotSentBack() {
+        val own = server.personal("alex", MindModule.id)
+        // Written by a newer app, with a field this one doesn't know.
+        server.put(own, "alex", EntryChange(ENTRY_DAY, "2026-12-12", Json.parseToJsonElement("""{"date":"2026-12-12","mood":4,"attempts":[{"exercise":"nback","at":"2026-12-12T10:00:00Z","score":1.0,"detail":"N 2","level":2}]}""")))
+        assertEquals("Mind: 1 brought back from the server.", sync()?.message)
+        assertTrue("mood" in server.content(own).getValue("day/2026-12-12").toString())
+    }
+
+    @Test
     fun aPhoneWithNoneGetsItsDaysBack() {
         val own = server.personal("alex", MindModule.id)
         val json = Json { encodeDefaults = true }

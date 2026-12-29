@@ -3,6 +3,7 @@ package com.myself.app.lists
 import com.myself.app.migration.LegacyWikipediaWords
 import com.myself.app.web.BROWSER_USER_AGENT
 import com.myself.app.web.NoConnection
+import com.myself.app.web.NotPublic
 import com.myself.app.web.SiteFailed
 import com.myself.app.web.arr
 import com.myself.app.web.get
@@ -149,7 +150,7 @@ class Sources(
             }
             host.isOf("imdb.com") -> match("""imdb\.com/(?:[a-z-]+/)?title/(tt\d+)""")?.let { imdb(it.groupValues[1]) }
             host.isOf("wikipedia.org") -> match("""([a-z-]+)(?:\.m)?\.wikipedia\.org/wiki/([^?#]+)""")?.let {
-                wikiPage(it.groupValues[1], title = it.groupValues[2].decodeURLPart().replace('_', ' '))
+                wikiPage(it.groupValues[1].lowercase(), title = it.groupValues[2].decodeURLPart().replace('_', ' '))
             }
             host.isOf("steampowered.com") -> match("""/app/(\d+)""")?.let { steamDetails(it.groupValues[1]) }
             host.isOf("deezer.com") -> match("""deezer\.com/(?:[a-z]{2}/)?album/(\d+)""")?.let {
@@ -359,6 +360,8 @@ class Sources(
         try {
             send()
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: NotPublic) {
             throw e
         } catch (e: Throwable) {
             throw NoConnection(e)

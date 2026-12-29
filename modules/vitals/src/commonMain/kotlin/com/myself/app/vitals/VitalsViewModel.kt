@@ -62,7 +62,7 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
                     nightHours = night,
                     loading = false,
                     note = loaded.note,
-                    selected = it.selected.coerceInWindow(loaded.days),
+                    selected = selectedAfter(it.selected, it.days, loaded.days),
                 )
             }
         }
@@ -90,10 +90,8 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
     private companion object {
         const val FRESH_MS = 60_000L
     }
-
-    private fun LocalDate.coerceInWindow(days: List<VitalsDay>): LocalDate {
-        if (days.isEmpty()) return this
-        if (days.any { it.date == this }) return this
-        return days.last().date
-    }
 }
+
+/** The day [selected] among [before]'s once [now]'s are in: on the latest it stays on the latest, when another has begun. */
+internal fun selectedAfter(selected: LocalDate, before: List<VitalsDay>, now: List<VitalsDay>): LocalDate =
+    if (selected == before.lastOrNull()?.date || now.none { it.date == selected }) now.lastOrNull()?.date ?: selected else selected

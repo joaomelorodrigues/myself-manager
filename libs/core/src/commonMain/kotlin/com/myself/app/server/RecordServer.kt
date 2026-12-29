@@ -15,10 +15,11 @@ import com.myself.app.sync.SyncOutcome
  * days): each is made on the phone and goes up to the person's own space once ([record]), waiting
  * on the phone until a send works ([RecordQueue]).
  *
+ * - Before it sends, it gets back from the server what it lacks ([restore]): the first time and
+ *   when the phone has none ([isEmpty]: reset), everything; then what changed since. A record that
+ *   others add to (a day of Mind, on two phones) goes up with both.
  * - The first time on the server, every record the phone has ([all]) is queued, so nothing made
  *   before goes missing.
- * - The first time, and whenever the phone has none ([isEmpty]: reset), it gets back from the
- *   server the ones it lacks ([restore]): one used before it signed in has some of its own already.
  * - [before] runs before each sync: what the module queues first (Workout's sessions from the
  *   watch, Health's days an older version left on the phone).
  * - [after] runs after each send, in the same session: what the module reads from its space
@@ -32,8 +33,8 @@ class RecordServer(
     private val all: (PlatformContext) -> List<EntryChange>,
     private val isEmpty: (PlatformContext) -> Boolean,
     /**
-     * Records brought back from the server, a page at a time, for the module to keep beside its own;
-     * how many it lacked. Null for a module that keeps none on the phone.
+     * Records brought back from the server, a page at a time, for the module to keep beside its own
+     * or put together with them; how many it lacked. Null for a module that keeps none on the phone.
      */
     private val restore: (suspend (PlatformContext, List<Entry>) -> Int)?,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
@@ -67,16 +68,33 @@ class RecordServer(
             val own = session.personalSpace(module.id)
             val prefs = context.preferences(FIRST_FILE)
             val key = "${session.account.server}|${session.account.userId}|${module.id}"
-            if (!prefs.getBoolean(key, false)) {
-                queue.add(all(context))
-                prefs.edit().putBoolean(key, true).commit()
+            val empty = isEmpty(context)
+            var restored = 0
+            if (restore != null && (empty || !prefs.contains("$key|seq") || queue.waiting())) {
+                val before = hashes(all(context))
+                val reached = prefs.getLong("$key|seq", 0L)
+                val there = mutableMapOf<EntryKey, Pair<String, Long>>()
+                val read = restoreRecords(session.client, own, collections, if (empty) 0L else reached) { page ->
+                    restored += restore(context, page)
+                    page.forEach { entry -> there[EntryKey(entry.collection, entry.id)] = entryHash(entry.data!!) to entry.seq }
+                }
+                // What goes up is what the phone had and the server hasn't: all of it the first time and when the
+                // server went back (restored from a backup), then what others' made different. And what waits
+                // goes as it is now, also when the server has it already: as it was, it would undo that.
+                val again = !prefs.getBoolean(key, false) || read < reached
+                val mine = all(context)
+                val now = hashes(mine)
+                queue.add(
+                    mine.filter { change ->
+                        val id = change.key
+                        queue.has(change) || now[id] != there[id]?.first && id in before && (again || now[id] != before[id])
+                    },
+                )
+                // One the phone didn't take (its own is under way, or it can't read it yet) is asked for again.
+                val missing = there.filterKeys { it !in now }.values.minOfOrNull { it.second }
+                prefs.edit().putBoolean(key, true).putLong("$key|seq", missing?.minus(1) ?: read).commit()
             }
             val sent = queue.send(session.client, own)
-            var restored = 0
-            if (restore != null && (isEmpty(context) || !prefs.getBoolean("$key|restored", false))) {
-                restoreRecords(session.client, own, collections) { restored += restore(context, it) }
-                prefs.edit().putBoolean("$key|restored", true).commit()
-            }
             (sent to restored) to after(context, session, own)
         } ?: return null
         val (sent, restored) = counts
@@ -91,7 +109,11 @@ class RecordServer(
     }
 
     private companion object {
-        /** Whether the phone's own records were queued, and the server's brought back, once per account and module. */
+        /** Per account and module: whether the phone's own records were queued, and how far (`|seq`) the server's were read. */
         const val FIRST_FILE = "record_server"
+
+        val EntryChange.key get() = EntryKey(collection, id)
+
+        fun hashes(records: List<EntryChange>): Map<EntryKey, String> = records.associate { it.key to entryHash(it.data!!) }
     }
 }

@@ -94,6 +94,9 @@ class BackupCustomPlansTest {
         assertEquals(listOf(session), WorkoutStore(root).list())
         assertEquals(ActivePlan("my-test01", "2026-11-16"), WorkoutStore(root).readActive())
         assertEquals("Backup imported.", importSummary(file))
+        // Nor does one with only workouts start the plan again.
+        restoreWorkout(root, parseBackup("""{"version": 2, "workouts": []}""").workout()!!)
+        assertEquals(ActivePlan("my-test01", "2026-11-16"), WorkoutStore(root).readActive())
     }
 
     @Test

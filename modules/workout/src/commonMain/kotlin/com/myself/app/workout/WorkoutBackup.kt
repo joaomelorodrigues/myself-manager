@@ -3,18 +3,21 @@ package com.myself.app.workout
 import com.myself.app.migration.LegacyBackupFields
 import com.myself.app.migration.inEnglish
 import com.myself.app.platform.filesPath
-import com.myself.app.settings.BACKUP_VERSION
 import com.myself.app.settings.BackupSection
 import com.myself.app.settings.counted
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
+import kotlinx.serialization.json.jsonObject
 import okio.Path
 
 /**
  * Workout's part of the backup: the sessions, your plans and the active plan. They are the file's
- * own `workouts`, `activePlan` and `customPlans` fields, as in the first backups. [version] is the
- * file's, read from it: a version 1 file never had a plan.
+ * own `workouts`, `activePlan` and `customPlans` fields, as in the first backups.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -25,12 +28,19 @@ data class WorkoutBackup(
     val activePlan: ActivePlan? = null,
     /** Your plans, deleted ones kept for their sessions included. Null in files from before "Create my plan". */
     val customPlans: List<CustomPlan>? = null,
-    val version: Int = BACKUP_VERSION,
+    /** The file says nothing of an active plan (not even that there is none): the phone keeps its own. */
+    val planMissing: Boolean = false,
 )
+
+/** Reads whether `activePlan` is in the file at all, which a null can't tell. */
+private object WorkoutBackupSerializer : JsonTransformingSerializer<WorkoutBackup>(WorkoutBackup.serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if ("activePlan" in element.jsonObject) element else JsonObject(element.jsonObject + ("planMissing" to JsonPrimitive(true)))
+}
 
 val WorkoutBackupSection = BackupSection(
     key = "workouts",
-    serializer = WorkoutBackup.serializer(),
+    serializer = WorkoutBackupSerializer,
     oldKeys = setOf(LegacyBackupFields.WORKOUTS),
     alsoKeys = setOf("activePlan", "customPlans"),
     read = { context ->
@@ -50,17 +60,12 @@ val WorkoutBackupSection = BackupSection(
 
 /**
  * Sessions, your plans and the active plan from a backup. The plans go first, so an active plan of
- * yours is known when it is read back. A file without `customPlans` or without `workouts` leaves the
- * phone's alone, and one without `workouts` its active plan too. A copy made with no plan (version 2,
- * no `activePlan`) leaves no plan here either; a version 1 file never had one, so the phone keeps its
- * own.
+ * yours is known when it is read back. What the file doesn't have stays as it is on the phone; a
+ * copy made with no plan says so (`"activePlan": null`), and leaves none here either.
  */
 internal fun restoreWorkout(root: Path, backup: WorkoutBackup) {
     backup.customPlans?.let { CustomPlanStore(root).replaceAll(it) }
     val workouts = WorkoutStore(root)
     backup.workouts?.let(workouts::replaceAll)
-    when {
-        backup.activePlan != null -> workouts.writeActive(backup.activePlan)
-        backup.workouts != null && backup.version >= 2 -> workouts.writeActive(null)
-    }
+    if (!backup.planMissing) workouts.writeActive(backup.activePlan)
 }

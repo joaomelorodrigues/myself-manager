@@ -10,6 +10,7 @@ import com.myself.app.sharelink.JsonSchema.number
 import com.myself.app.sharelink.JsonSchema.string
 import com.myself.app.sharelink.KIND_PERSONAL
 import com.myself.app.sharelink.NewSpace
+import com.myself.app.sharelink.PushResult
 import com.myself.app.sharelink.Space
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -419,23 +420,25 @@ private class McpCall(private val services: Services, private val caller: Caller
     private suspend fun logFood(args: JsonObject): String {
         val date = args.need("date").let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() ?: throw ToolError("date should be a day, as 2026-12-14.") }
         val space = own("vitals")
-        val before = io { store.entry(me, space.id, "food", date.toString()) }?.takeIf { !it.deleted }?.data as? JsonObject
-        val meals = (before?.get("meals") as? JsonArray).orEmpty() + buildJsonObject {
+        val meal = buildJsonObject {
             put("meal", args.need("meal").trim())
             args.text("time")?.let { put("time", it) }
             put("description", args.need("description").trim())
             val totals = buildJsonObject { EntrySchemas.MACROS.forEach { key -> args.number(key)?.let { put(key, plain(it)) } } }
             if (totals.isNotEmpty()) put("totals", totals)
         }
-        val day = JsonObject(
-            (before ?: JsonObject(emptyMap())) + mapOf(
-                "date" to JsonPrimitive(date.toString()),
-                "meals" to JsonArray(meals),
-                "day_totals" to totals(meals),
-            ),
-        )
-        write(space, EntryChange("food", date.toString(), day))
-        val sums = day.getValue("day_totals").jsonObject
+        var sums = JsonObject(emptyMap())
+        // The day is added to as it is then: two meals logged at once are both kept.
+        val written = io {
+            store.edit(me, space.id, "food", date.toString()) { now ->
+                val before = now as? JsonObject ?: JsonObject(emptyMap())
+                val meals = (before["meals"] as? JsonArray).orEmpty() + meal
+                sums = totals(meals)
+                JsonObject(before + mapOf("date" to JsonPrimitive(date.toString()), "meals" to JsonArray(meals), "day_totals" to sums))
+                    .also { check(space, EntryChange("food", date.toString(), it)) }
+            }
+        }
+        tell(space, written)
         val said = listOfNotNull(
             sums.number("kcal")?.let { "${it.roundToLong()} kcal" },
             sums.number("protein_g")?.let { "${it.roundToLong()} g protein" },
@@ -467,11 +470,17 @@ private class McpCall(private val services: Services, private val caller: Caller
 
     /** Checked against the module's shape, then written as the person, and the phones told. */
     private suspend fun write(space: Space, change: EntryChange) {
-        change.data?.let { data ->
-            val problems = EntrySchemas.check(space.module, change.collection, change.id, data)
-            if (problems.isNotEmpty()) throw ToolError(problems.joinToString(" "))
-        }
-        val (result, told) = io { store.push(me, space.id, listOf(change)) }
+        check(space, change)
+        tell(space, io { store.push(me, space.id, listOf(change)) })
+    }
+
+    private fun check(space: Space, change: EntryChange) {
+        val problems = change.data?.let { EntrySchemas.check(space.module, change.collection, change.id, it) }.orEmpty()
+        if (problems.isNotEmpty()) throw ToolError(problems.joinToString(" "))
+    }
+
+    private fun tell(space: Space, written: Pair<PushResult, List<String>>) {
+        val (result, told) = written
         if (result.applied.isNotEmpty()) services.hub.spaceChanged(space.id, result.seq, told)
     }
 

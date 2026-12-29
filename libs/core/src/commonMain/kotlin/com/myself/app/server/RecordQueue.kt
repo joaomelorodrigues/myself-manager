@@ -14,7 +14,7 @@ import okio.Path
  * What a module that keeps records (a workout, a day of Mind or of health) has for its own space
  * on the server and hasn't sent yet. The phone is where they are made: each goes up once, and
  * waits here, across restarts, until a send works (offline, it waits). The same record queued
- * again replaces the one waiting. [restoreRecords] brings them all back to a phone that has none.
+ * again replaces the one waiting. [restoreRecords] brings back those the phone lacks.
  *
  * Kept in [dir] (`server/<module>/queue/` in the app's files), a file per record, so a long
  * history (Health's) never sits whole in one file or in memory.
@@ -36,6 +36,9 @@ class RecordQueue(private val fs: FileSystem, private val dir: Path) {
 
     /** How many wait to go up. */
     suspend fun size(): Int = lock.withLock { waitingFiles().size }
+
+    /** Whether [change]'s record waits to go up, as it is or as it was. */
+    fun has(change: EntryChange): Boolean = fs.exists(dir / nameOf(change))
 
     /** Whether any waits to go up, without waiting for a send under way. */
     fun waiting(): Boolean = runCatching { fs.list(dir).any { it.name.endsWith(SUFFIX) } }.getOrDefault(false)
@@ -99,19 +102,17 @@ class RecordQueue(private val fs: FileSystem, private val dir: Path) {
 }
 
 /**
- * Everything in [spaceId] of the [collections] asked for, as the server has it now (the deleted
- * ones left out): a phone that has nothing gets its records back. Each page is given to [take]
- * as it comes, so a long history never sits whole in memory.
+ * What changed in [spaceId] after [since], of the [collections] asked for, as the server has it now
+ * (the deleted ones left out): how a phone gets records back. Each page is given to [take] as it
+ * comes, so a long history never sits whole in memory. How far it read, for the next [since].
  */
-suspend fun restoreRecords(client: ServerClient, spaceId: String, collections: Set<String>, take: suspend (List<Entry>) -> Unit): Int {
-    var from = 0L
-    var count = 0
+suspend fun restoreRecords(client: ServerClient, spaceId: String, collections: Set<String>, since: Long = 0, take: suspend (List<Entry>) -> Unit): Long {
+    var from = since
     while (true) {
         val page = client.pull(spaceId, from)
         val kept = page.entries.filter { !it.deleted && it.data != null && it.collection in collections }
         if (kept.isNotEmpty()) take(kept)
-        count += kept.size
         from = page.seq
-        if (!page.more) return count
+        if (!page.more) return from
     }
 }

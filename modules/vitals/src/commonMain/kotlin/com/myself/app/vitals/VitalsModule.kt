@@ -45,7 +45,7 @@ object VitalsModule : AppModule {
     @Composable
     override fun Settings() = HealthSettings()
 
-    /** Last night's sleep, today's steps and protein; under them, what kept its days off the server. */
+    /** Last night's sleep (since midnight, when only the server has it), today's steps and protein; under them, what kept its days off the server. */
     @Composable
     override fun HomeCard(open: () -> Unit) {
         val model = vitalsViewModel()
@@ -58,7 +58,7 @@ object VitalsModule : AppModule {
         val now = state.days.find { it.date == today }
         VitalsHomeCard(
             TodayVitals(
-                sleep = formatHours(state.nightHours),
+                sleep = formatHours(state.nightHours ?: now?.sleep?.hours),
                 steps = formatSteps(now?.activity?.steps),
                 protein = formatGrams(now?.food?.proteinG),
             ),

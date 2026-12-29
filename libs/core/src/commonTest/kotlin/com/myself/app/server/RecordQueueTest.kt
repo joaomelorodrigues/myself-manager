@@ -60,8 +60,12 @@ class RecordQueueTest {
         server.pageSize = 2
         server.put(own, "alex", *(1..5).map { session("day-$it", it) }.toTypedArray(), EntryChange("session", "day-1", deleted = true))
         val back = mutableListOf<String>()
-        val count = restoreRecords(alex, own.id, setOf("session")) { page -> back += page.map { it.id } }
-        assertEquals(4, count)
+        val read = restoreRecords(alex, own.id, setOf("session")) { page -> back += page.map { it.id } }
         assertEquals(listOf("day-2", "day-3", "day-4", "day-5"), back)
+        // Then only what is new.
+        server.put(own, "alex", session("day-6", 6))
+        back.clear()
+        restoreRecords(alex, own.id, setOf("session"), read) { page -> back += page.map { it.id } }
+        assertEquals(listOf("day-6"), back)
     }
 }

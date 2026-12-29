@@ -18,8 +18,8 @@ import kotlin.io.path.readBytes
  * the object store is in the stack's own data, which the dumps don't cover.
  *
  * - [copy], every night: what is new in the store comes down, and what was damaged here comes
- *   again; a file the store no longer has stays [keep] more (as long as the dumps that still know
- *   it), then goes.
+ *   again; a file the store no longer has stays [keep] more, and as long as a dump that still
+ *   knows it, then goes.
  * - [restore], at start: a file the database knows that the store lost (a new, empty store, after
  *   a restore from the dumps) goes back up from here.
  */
@@ -38,21 +38,15 @@ class MediaBackup(
         val kept = store.keys().toSet()
         var copied = 0
         kept.forEach { key ->
-            val target = dir.resolve(key.path)
-            if (!Files.isRegularFile(target) || !target.readBytes().isOf(key)) {
-                val bytes = store.open(key)?.open()?.use { it.readBytes() } ?: return@forEach
-                if (!bytes.isOf(key)) {
-                    log.error("{} is damaged in the store: not copied", key.path)
-                    return@forEach
-                }
-                writeWhole(target, bytes.inputStream())
-                copied++
+            // One file that can't be read or written doesn't keep the others from being copied.
+            try {
+                if (copy(key, now)) copied++
+            } catch (e: Exception) {
+                log.error("{} was not copied", key.path, e)
             }
-            // Seen in the store tonight: a file that isn't any more is counted from its last night.
-            Files.setLastModifiedTime(target, FileTime.from(now))
         }
         var removed = 0
-        val cutoff = now.minus(keep)
+        val cutoff = listOfNotNull(now.minus(keep), oldestDump()?.minus(Duration.ofDays(1))).min()
         filesUnder(dir).forEach { file ->
             val key = MediaKey.at(dir, file)
             if (key !in kept && Files.getLastModifiedTime(file).toInstant().isBefore(cutoff)) {
@@ -63,6 +57,24 @@ class MediaBackup(
         removeEmptyFolders()
         return Copied(copied, removed)
     }
+
+    /** [key]'s file from the store, unless a whole one is here already; whether it was copied. */
+    private fun copy(key: MediaKey, now: Instant): Boolean {
+        val target = dir.resolve(key.path)
+        val here = Files.isRegularFile(target) && runCatching { target.readBytes().isOf(key) }.getOrDefault(false)
+        if (!here) {
+            val bytes = store.open(key)?.open()?.use { it.readBytes() } ?: return false
+            check(bytes.isOf(key)) { "It is damaged in the store" }
+            writeWhole(target, bytes.inputStream())
+        }
+        // Seen in the store tonight: a file that isn't any more is counted from its last night.
+        Files.setLastModifiedTime(target, FileTime.from(now))
+        return !here
+    }
+
+    /** When the oldest dump beside [dir] was made: it may still know what went since. */
+    private fun oldestDump(): Instant? = dir.toAbsolutePath().parent.takeIf { it.isDirectory() }
+        ?.listDirectoryEntries("myself-*.sql.gz")?.minOfOrNull { Files.getLastModifiedTime(it).toInstant() }
 
     /** Runs [copy] every day at [at] in [zone], with the daily copy of the spaces. */
     fun schedule(scope: CoroutineScope, at: LocalTime, zone: ZoneId) = scope.daily(at, zone, clock) {
@@ -79,8 +91,8 @@ class MediaBackup(
         known.forEach { key ->
             if (key in kept) return@forEach
             val file = dir.resolve(key.path).takeIf { Files.isRegularFile(it) } ?: return@forEach
-            val bytes = file.readBytes()
-            if (!bytes.isOf(key)) {
+            val bytes = runCatching { file.readBytes() }.getOrNull()
+            if (bytes == null || !bytes.isOf(key)) {
                 log.error("{} is damaged in the copy: not put back", key.path)
                 return@forEach
             }

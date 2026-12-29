@@ -95,6 +95,7 @@ class HistoryBackfillRunner(private val context: PlatformContext) {
             return stopped(at, e.message ?: "Health Connect permission denied.")
         }
         val queue = HealthServer.records.queue(context)
+        queueLeftovers(store, queue, at)
         var waiting = 0
         val sizes = mutableMapOf<LocalDate, Long>()
         val backfill = HistoryBackfill(

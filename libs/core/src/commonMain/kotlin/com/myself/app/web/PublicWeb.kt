@@ -11,15 +11,23 @@ import kotlinx.io.IOException
 val PublicWebOnly = createClientPlugin("PublicWebOnly") {
     on(Send) { request ->
         val url = request.url
-        if (url.protocol.name !in setOf("http", "https") || !isPublicHost(url.host)) throw IOException("${url.host} isn't on the public web.")
+        if (url.protocol.name !in setOf("http", "https") || !isPublicHost(url.host)) throw NotPublic()
         proceed(request)
     }
 }
+
+/** The address is on this phone or its network. The message is for the person. */
+class NotPublic : IOException("That address is on a private network.")
 
 private val LOCAL_NAMES = setOf("localhost", "local", "internal", "lan", "home", "arpa")
 
 /** One of the groups of an IPv4 address in any way systems read it: 127, 0x7f, 0177. */
 private val NUMBER = Regex("""\d+|0x[0-9a-f]*""")
+
+/** How the last part of a public name is written: plainly, or in the letters of another alphabet ("рф", "みんな"). */
+private val PLAIN = Regex("[a-z0-9-]+")
+private val VOWEL_SIGNS = setOf(CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK)
+private fun isForeign(part: String) = part.all { (it.isLetter() || it.category in VOWEL_SIGNS) && (it in '\u0370'..'\u10ff' || it in '\u3041'..'\u9fff' || it in '\uac00'..'\ud7a3') }
 
 /**
  * [host] is a name or an address of the public internet.
@@ -31,6 +39,8 @@ internal fun isPublicHost(host: String): Boolean {
     // IPv6: the public ones are 2000::/3.
     if (':' in name) return Regex("[23][0-9a-f]{3}:.*").matches(name)
     val parts = name.split('.')
+    // "%31", "１" and "。" are other ways to write "1" and "." that end up in the same place.
+    if (!PLAIN.matches(parts.last()) && !isForeign(parts.last())) return false
     if (!NUMBER.matches(parts.last())) return parts.size > 1 && parts.last() !in LOCAL_NAMES
     // Only the plain form of an IPv4 address: "127.1" and "2130706433" are ways round the check.
     val ip = parts.map { part -> part.toIntOrNull()?.takeIf { it in 0..255 && it.toString() == part } ?: return false }

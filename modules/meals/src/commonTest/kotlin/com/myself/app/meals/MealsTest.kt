@@ -10,6 +10,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
@@ -143,6 +146,39 @@ class MealsTest {
         assertEquals("Apple Pie", recipe.name)
         assertEquals(listOf("2 apples"), recipe.ingredients)
         assertEquals(listOf("Mix flour.", "Bake 20 min."), recipe.directions)
+    }
+
+    @Test
+    fun microdataNamesTheRecipeNotItsAuthorNorAnother() {
+        fun name(inside: String) = parseRecipePage("""<div itemscope itemtype="http://schema.org/Recipe">$inside<p itemprop="ingredients">1 egg</p></div>""", "https://www.old.test/pie").recipe.name
+        val author = """<div itemprop="author"><h3 itemprop="name">Jane Cook</h3></div>"""
+        assertEquals("Apple Pie", name("""<span itemprop="name">Apple Pie</span>$author"""))
+        assertEquals("Apple Pie", name("""$author<span itemprop="name">Apple Pie</span>"""))
+        assertEquals("Apple Pie", name("""<div itemprop="name">Apple Pie</div><aside><h2 itemprop="name">Cherry Tart</h2></aside>"""))
+        val crumbs = """<ol><li itemprop="itemListElement"><span itemprop="name">Home</span></li></ol><div itemprop="publisher"><span itemprop="name">My Site</span></div>"""
+        assertEquals("Apple Pie", name("""$crumbs<h1 itemprop="name">Apple Pie</h1>$author"""))
+        assertEquals("Apple Pie", name("""$crumbs<h1><span itemprop="name">Apple Pie</span></h1>$author"""))
+        assertEquals("Apple Pie", name("""$crumbs<h2 itemprop="name">Apple Pie</h2>"""))
+        // An author who is only text, and in the recipe's name.
+        assertEquals("Jane's Pie", name("""<span itemprop="author">Jane</span><h1 itemprop="name">Jane's Pie</h1>"""))
+    }
+
+    @Test
+    fun microdataKeepsAnIngredientsPartsApart() {
+        val page = """<div itemprop="recipeIngredient"><div>200 g</div><div>flour</div></div><p itemprop="recipeIngredient" data-max="<5">2 <b>eggs</b></p><table><tr itemprop="recipeIngredient"><td>1 tsp</td><td>salt</td></tr></table>"""
+        assertEquals(listOf("200 g flour", "2 eggs", "1 tsp salt"), parseRecipePage(page, "https://www.old.test/pie").recipe.ingredients)
+    }
+
+    @Test
+    fun aLongBadlyNestedPageIsReadInOneGo() {
+        val page = "<p itemprop=\"ingredients\">a<p>b</p>".repeat(8_000)
+        val (recipe, took) = measureTimedValue { parseRecipePage(page, "https://www.old.test/pie").recipe }
+        assertTrue(recipe.ingredients.isNotEmpty())
+        // Nor does one with a thousand comments take long.
+        val comments = "<p itemprop=\"ingredients\">a</p>" + "<i itemprop=\"author\"><b itemprop=\"name\">Jo</b></i>${"x".repeat(900)}".repeat(1_000)
+        assertTrue(measureTime { parseRecipePage(comments, "https://www.old.test/pie") } < 10.seconds)
+        // It was 9 s on a Mac, and minutes on an iPhone's engine, when each ingredient read the page to its end.
+        assertTrue(took < 10.seconds, "$took")
     }
 
     @Test

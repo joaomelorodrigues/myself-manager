@@ -113,6 +113,22 @@ class WorkoutServerTest {
         // The one under way stays under way.
         assertEquals(null, store().find("2026-12-14", "A")!!.finishedAt)
         assertNull(sync())
+        // Cancelled: the finished one comes with the next send.
+        store().discard(store().find("2026-12-14", "A")!!)
+        store().save(session("2026-12-15", "B"))
+        assertEquals("Workout: 1 sent, 1 brought back from the server.", sync()?.message)
+        assertTrue(store().find("2026-12-14", "A")!!.finishedAt != null)
+    }
+
+    @Test
+    fun whatAnotherPhoneChangedIsNotPutBackAsItWas() {
+        store().save(session("2026-12-10", "A"))
+        sync()
+        val own = server.personal("alex", WorkoutModule.id)
+        server.put(own, "alex", session("2026-12-10", "A").copy(notes = "Edited on the other phone").entry())
+        store().save(session("2026-12-12", "B"))
+        sync()
+        assertTrue("Edited" in server.content(own).getValue("session/2026-12-10_A").toString())
     }
 
     @Test

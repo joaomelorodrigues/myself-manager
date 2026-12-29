@@ -12,11 +12,13 @@ while true; do
     if pg_dumpall --clean --if-exists | gzip > "${file}.tmp"; then
       mv "${file}.tmp" "$file"
       echo "Backed up to ${file}"
-      # Only after a good dump: while they fail, the last good ones stay.
-      find /backups -name 'myself-*.sql.gz' -mtime +"${KEEP_DAYS:-14}" -delete
     else
       rm -f "${file}.tmp"
       echo "The backup failed" >&2
+    fi
+    # Also after a failed one, which a full disk may be why; but never the last there are.
+    if [ -n "$(find /backups -name 'myself-*.sql.gz' ! -mtime +"${KEEP_DAYS:-14}")" ]; then
+      find /backups -name 'myself-*.sql.gz' -mtime +"${KEEP_DAYS:-14}" -delete
     fi
   fi
   sleep 3600

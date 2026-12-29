@@ -16,8 +16,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * The HTTP clients for the Myself Server and its sign-in (Keycloak), one per host, kept and reused.
- * Each talks only to its host: a request anywhere else is refused before it is sent, and redirects
- * are not followed.
+ * Each talks only to its host, and on HTTPS ([isSecure]): any other request is refused before it is
+ * sent, and redirects are not followed.
  */
 object ServerHttp {
     private val lock = SynchronizedObject()
@@ -61,6 +61,7 @@ object ServerHttp {
             if (!host.equals(expected, ignoreCase = true)) {
                 throw IOException("Refusing to contact $host. This client only talks to $expected.")
             }
+            if (!isSecure(request.url.build())) throw IOException("Refusing to contact $host without HTTPS.")
             proceed(request)
         }
     }
@@ -80,13 +81,17 @@ fun normalizeServerUrl(text: String): String {
     require(scheme == "http" || scheme == "https") { "The address starts with https://." }
     val rest = whole.substringAfter("://")
     require('?' !in rest && '#' !in rest && rest.none { it.isWhitespace() }) { "That isn't a server address." }
-    val host = runCatching { Url("$scheme://$rest").host }.getOrDefault("")
-    require(host.isNotEmpty() && rest.substringBefore('/').substringBefore(':').isNotEmpty()) { "That isn't a server address." }
-    require(scheme == "https" || host.lowercase().removePrefix("[").removeSuffix("]") in LOCAL_HOSTS) {
+    val url = runCatching { Url("$scheme://$rest") }.getOrNull()
+    require(url != null && url.host.isNotEmpty() && rest.substringBefore('/').substringBefore(':').isNotEmpty()) { "That isn't a server address." }
+    require(isSecure(url)) {
         "The server must be on HTTPS: its address starts with https://."
     }
     return "$scheme://$rest"
 }
+
+/** Tokens may go to [url]: it is on HTTPS, or on this device. */
+internal fun isSecure(url: Url): Boolean =
+    url.protocol.name == "https" || url.host.lowercase().removePrefix("[").removeSuffix("]") in LOCAL_HOSTS
 
 /**
  * Where plain HTTP is still taken: this device, and the computer as Android's emulator sees it

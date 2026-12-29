@@ -2,7 +2,9 @@ package com.myself.app.server
 
 import com.myself.app.sharelink.AUTH_REDIRECT
 import com.myself.app.sharelink.AuthConfig
+import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,6 +27,9 @@ import kotlin.coroutines.cancellation.CancellationException
 object OidcSignIn : SignInProvider {
     private val lock = Mutex()
     private val clients = mutableMapOf<String, OpenIdConnectClient>()
+
+    /** The client for an issuer; a test gives its own. */
+    internal var http: (issuer: String) -> HttpClient = ServerHttp::signInClient
 
     override suspend fun signIn(config: AuthConfig): Tokens = oidc {
         val client = client(config)
@@ -54,19 +59,24 @@ object OidcSignIn : SignInProvider {
     private suspend fun client(config: AuthConfig): OpenIdConnectClient = lock.withLock {
         val key = "${config.issuer}|${config.clientId}"
         clients[key]?.let { return@withLock it }
-        // The server says where its sign-in is: the tokens go there, so it is held to HTTPS as the server is.
-        runCatching { normalizeServerUrl(config.issuer) }
-            .onFailure { throw ServerUnreachable("The server's sign-in must be on HTTPS, and it is at ${config.issuer}.") }
+        // The server says where its sign-in is, and the sign-in where the browser opens it and the tokens
+        // go: all held to HTTPS, as the server is. The client refuses anything else too, but can't say why.
+        requireSecure(config.issuer)
         val settings = OpenIdConnectClientConfig(discoveryUri = config.issuer.trimEnd('/') + "/.well-known/openid-configuration").apply {
             clientId = config.clientId
             scope = config.scopes.joinToString(" ")
             redirectUri = AUTH_REDIRECT
             codeChallengeMethod = CodeChallengeMethod.S256
         }
-        val client = DefaultOpenIdConnectClient(ServerHttp.signInClient(config.issuer), settings)
+        val client = DefaultOpenIdConnectClient(http(config.issuer), settings)
         client.discover()
+        client.config.endpoints?.run { listOfNotNull(authorizationEndpoint, tokenEndpoint).forEach(::requireSecure) }
         clients[key] = client
         client
+    }
+
+    private fun requireSecure(address: String) {
+        if (!isSecure(Url(address))) throw ServerUnreachable("The server's sign-in must be on HTTPS, and it is at $address.")
     }
 
     /** The provider's failures as the server's: closed, signed out, out of reach. */
