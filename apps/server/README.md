@@ -1,6 +1,6 @@
-# Myself Server
+# Myself Manager Server
 
-The server that keeps every module's data and lets people share it. It runs as the `api` of the [Myself platform](../../platform/README.md), beside Keycloak (sign-in), PostgreSQL and MinIO (the files). Nothing in it is tied to a host, and anyone can run their own: [platform/README.md](../../platform/README.md) says how.
+The server that keeps every module's data and lets people share it. It runs as the `api` of the [Myself Manager platform](../../platform/README.md), beside Keycloak (sign-in), PostgreSQL and MinIO (the files). Nothing in it is tied to a host, and anyone can run their own: [platform/README.md](../../platform/README.md) says how.
 
 ## How it works
 
@@ -18,7 +18,7 @@ The server that keeps every module's data and lets people share it. It runs as t
   A space always keeps an owner. Someone the person isn't in a space with can't see it: it is "not found".
 - **Invites.**
   - An owner invites someone as an editor or a viewer.
-  - The invite is a link, `PUBLIC_URL/join/<code>`. Its page opens the app with `myself://join?server=…&code=…`.
+  - The invite is a link, `PUBLIC_URL/join/<code>`. Its page opens the app with `myselfmanager://join?server=…&code=…`.
   - A link works once and lasts 7 days, and its owner can withdraw it.
   - The server keeps only the code's hash.
   - An owner can also add, without an invite, someone they already share a space with (`GET /people`).
@@ -30,29 +30,32 @@ The server that keeps every module's data and lets people share it. It runs as t
   - A deleted entry stays, without data, so every phone hears of it.
 - **Live.** While the app is open it listens to `GET /events` (server-sent events). It hears when a space it is in changed, and when its spaces did. The answer carries `X-Accel-Buffering: no`, so an nginx in front passes each event on at once.
 - **Files.**
-  - Photos and PDFs (`POST /spaces/<id>/media`, at most 25 MB) are kept in MinIO's bucket `myself-media`, at `<module>/<space>/<sha256>`. The api makes the bucket the first time.
+  - Photos and PDFs (`POST /spaces/<id>/media`, at most 25 MB) are kept in MinIO's bucket `myself-manager-media`, at `<module>/<space>/<sha256>`. The api makes the bucket the first time.
   - The people of the space read them with `GET /media/<id>`.
   - Every night the api copies the new files to `DATA_DIR/backups/media`, beside the dumps ([Backups](#backups)).
   - Any S3 can take MinIO's place: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `S3_REGION` if it needs one.
 - **The daily copy** (off in the stack).
   - With `EXPORT_DIR` set, every space is written at 03:30 (`EXPORT_AT`, in `TZ`) to `EXPORT_DIR/<module>/<file>.json`, with its people and its entries. To turn it on, give the api a folder and `EXPORT_DIR` in `platform/docker-compose.yml`.
   - The copy is only for reading. Changes go through the app (or the MCP).
+- **Deleting an account.** `DELETE /me` deletes the person's sign-in in Keycloak, then every space only they were in, with its files. A shared space they were the last owner of goes to an editor, or else a viewer, whoever joined first. The backups forget them as they expire. The api does it as the realm's client `myself-manager-api`, whose secret is `KEYCLOAK_API_SECRET` and which may only manage users. Without the secret, a server answers `501 no_accounts`.
 - **Sign-in.**
-  - The app signs in through the phone's browser: the `myself-app` client, authorization code with PKCE, back to `myself://auth/callback`.
+  - The app signs in through the phone's browser: the `myself-manager-app` client, authorization code with PKCE, back to `myselfmanager://auth/callback`.
   - It asks for `offline_access`, so the syncs in the background keep working. An offline session ends after 90 days without use.
   - Anyone may create an account, but an account without an invite sees nothing. Sign-ups can be closed ([platform/README.md](../../platform/README.md#after-the-first-start)).
-  - Each person can add 2-step verification (an authenticator app) in their account page, `AUTH_URL/realms/myself/account`.
-  - The api takes tokens signed by the realm's keys, issued by `AUTH_URL/realms/myself`, for the audience `myself-server`.
+  - At the first sign-in, Keycloak says what the server keeps, with a link to `SITE_URL/privacy.html`, and asks to accept it.
+  - With an SMTP server (`SMTP_HOST`), an email is confirmed at sign-up and **Forgot your password?** sends a link. Without one there is neither.
+  - Each person can add 2-step verification (an authenticator app) in their account page, `AUTH_URL/realms/myself-manager/account`.
+  - The api takes tokens signed by the realm's keys, issued by `AUTH_URL/realms/myself-manager`, for the audience `myself-manager-server`.
   - The app signs in only on HTTPS, with the certificates the phone already trusts. Plain HTTP is allowed only for `localhost`, `127.0.0.1` and an emulator's `10.0.2.2`, for development. An invite to a server without HTTPS offers no sign-in.
   - Keycloak runs on plain HTTP behind the platform's proxy, which ends HTTPS. It builds its addresses from `AUTH_URL` and reads the scheme from `X-Forwarded-Proto`. The api reads the realm's keys inside the stack.
-  - The sign-in pages (sign in, create an account, the authenticator, errors, sign out) are Keycloak's own (`keycloak.v2`) in the app's look: the theme `myself`, in `keycloak/themes/myself/login`. It changes only the CSS and some words, so every page Keycloak has keeps working.
-  - The account page (`/realms/myself/account`) and the admin console (`/admin`) take the same look from `keycloak/themes/myself/account` and `admin`: only colours, type and shapes over Keycloak's own pages, in `common/resources/css/console.css`. The font and the icon are in `common` too.
+  - The sign-in pages (sign in, create an account, the authenticator, errors, sign out) are Keycloak's own (`keycloak.v2`) in the app's look: the theme `myself-manager`, in `keycloak/themes/myself-manager/login`. It changes only the CSS and some words, so every page Keycloak has keeps working.
+  - The account page (`/realms/myself-manager/account`) and the admin console (`/admin`) take the same look from `keycloak/themes/myself-manager/account` and `admin`: only colours, type and shapes over Keycloak's own pages, in `common/resources/css/console.css`. The font and the icon are in `common` too.
   - The image carries the theme, and makes it Keycloak's default (`KC_SPI_THEME__DEFAULT`). So every realm that names no theme of its own has it, `master` included, whose sign-in is the admin console's. Its `email` and `welcome` types are Keycloak's own; they are there so that every type exists.
   - `KEYCLOAK_ADMIN` is only Keycloak's first, temporary admin, made when `master` has no one yet; the console warns about it in a yellow bar. Replace it with a permanent one ([platform/README.md](../../platform/README.md#after-the-first-start)). Keycloak doesn't make it again while `master` has a user.
 
 ## The MCP
 
-An assistant such as Claude Code reaches Myself through `POST /mcp`. This is the Model Context Protocol over Streamable HTTP, without a stream: each message gets its answer in JSON, and `GET /mcp` is `405`. The assistant acts as the person who signed in, with that person's role in each space.
+An assistant such as Claude Code reaches Myself Manager through `POST /mcp`. This is the Model Context Protocol over Streamable HTTP, without a stream: each message gets its answer in JSON, and `GET /mcp` is `405`. The assistant acts as the person who signed in, with that person's role in each space.
 
 | Tool | What |
 | --- | --- |
@@ -70,21 +73,21 @@ An assistant such as Claude Code reaches Myself through `POST /mcp`. This is the
 - **Pages in a browser.** A request from a page on another origin (`Origin` other than `PUBLIC_URL`) is refused.
 - **Sign-in.**
   - A request without a token gets `401` with `WWW-Authenticate: Bearer resource_metadata="PUBLIC_URL/.well-known/oauth-protected-resource"`. That page (RFC 9728) names Keycloak as the place to sign in.
-  - The realm has a client for this, `myself-mcp`: public, authorization code with PKCE, back to `http://localhost:33418/callback`.
+  - The realm has a client for this, `myself-manager-mcp`: public, authorization code with PKCE, back to `http://localhost:33418/callback`.
 
 To add it to Claude Code, with the server's `API_URL`:
 
 ```bash
-claude mcp add --transport http --client-id myself-mcp --callback-port 33418 myself https://api.example.com/mcp
+claude mcp add --transport http --client-id myself-manager-mcp --callback-port 33418 myself-manager https://api.example.com/mcp
 ```
 
-Then, in Claude Code, `/mcp`, **myself**, **Authenticate**. Keycloak opens in the browser.
+Then, in Claude Code, `/mcp`, **myself-manager**, **Authenticate**. Keycloak opens in the browser.
 
 ## Backups
 
 The platform keeps them in `DATA_DIR/backups` ([how to restore](../../platform/README.md#backups)):
 
-- **`myself-<day>.sql.gz`**, once a day after 04:00: both databases, from the `backup` service, kept for `KEEP_DAYS`.
+- **`myself-manager-<day>.sql.gz`**, once a day after 04:00: both databases, from the `backup` service, kept for `KEEP_DAYS`.
 - **`media/<module>/<space>/<sha256>`**: every file in MinIO, copied by the api at 03:30 (`EXPORT_AT`) when it is new. A file MinIO no longer has stays here for `KEEP_DAYS` more, as long as the dumps that know it.
 
 At start, the api puts back into MinIO every file the database knows of but MinIO lacks, from `BACKUP_DIR/media`. That covers a MinIO that lost its data.
@@ -95,7 +98,7 @@ At start, the api puts back into MinIO every file the database knows of but MinI
 ./gradlew :server:test
 ```
 
-The tests need Docker. They run on a real PostgreSQL through Testcontainers, with tokens signed by the test. `S3MediaStoreTest` runs against the stack's MinIO image. `KeycloakRealmTest` also starts Keycloak with `keycloak/myself-realm.json`, signs in the way the app does, and checks that the api takes the token.
+The tests need Docker. They run on a real PostgreSQL through Testcontainers, with tokens signed by the test. `S3MediaStoreTest` runs against the stack's MinIO image. `KeycloakRealmTest` also starts Keycloak with `keycloak/myself-manager-realm.json`, signs in the way the app does, and checks that the api takes the token.
 
 ## The code
 
@@ -113,7 +116,7 @@ The tests need Docker. They run on a real PostgreSQL through Testcontainers, wit
 | `JoinPage.kt` | The invite's page |
 | `Dockerfile` | The api's image, built from the repository's root with nothing but Docker (`docker.settings.gradle.kts`) |
 | `db/` | PostgreSQL's image: the two databases and their users (`init.sh`), and the daily dump (`backup.sh`) |
-| `keycloak/` | Keycloak's image: the realm `myself` and the theme |
+| `keycloak/` | Keycloak's image: the realm `myself-manager` and the theme |
 | `resources/db/migration/` | The database's schema (Flyway) |
 
 What the app and the server send each other is in `:sharelink`, which both use.

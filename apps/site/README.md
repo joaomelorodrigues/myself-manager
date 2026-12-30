@@ -1,10 +1,10 @@
 # Site
 
-The Myself landing page: one static page in `public/`, served by nginx in a Docker container. It runs as the `website` of the [Myself platform](../../platform/README.md), at `SITE_URL`.
+The Myself Manager landing page: one static page in `public/`, served by nginx in a Docker container. It runs as the `website` of the [Myself Manager platform](../../platform/README.md), at `SITE_URL`.
 
 | File | What |
 | --- | --- |
-| `public/` | The page: `index.html`, the icon, the font and the screens |
+| `public/` | The page: `index.html`, the privacy policy, the icon, the font and the screens |
 | `Dockerfile` | nginx with `public/` |
 | `nginx.conf` | Caching, gzip, security headers, HTTP → HTTPS behind the proxy |
 

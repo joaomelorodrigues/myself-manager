@@ -1,4 +1,4 @@
 // Network: people and contacts.
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }

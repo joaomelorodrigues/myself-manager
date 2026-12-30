@@ -16,7 +16,7 @@ dependencies {
 gradlePlugin {
     plugins {
         register("module") {
-            id = "myself.module"
+            id = "myselfmanager.module"
             implementationClass = "ModulePlugin"
         }
     }

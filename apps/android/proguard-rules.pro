@@ -4,18 +4,18 @@
 
 # --- App entry points the system looks up by class name ---
 
--keep class com.myself.app.HealthSyncApp { *; }
--keep class com.myself.app.MainActivity { *; }
--keep class com.myself.app.PermissionsRationaleActivity { *; }
+-keep class com.myselfmanager.app.HealthSyncApp { *; }
+-keep class com.myselfmanager.app.MainActivity { *; }
+-keep class com.myselfmanager.app.PermissionsRationaleActivity { *; }
 
 # WorkManager instantiates this worker from the class name stored with the job.
 # The library's own rule only keepnames subclasses that survive shrinking;
 # keep the worker outright so the 6-hour and 06:00 jobs still resolve.
--keep class com.myself.app.sync.SyncWorker { *; }
--keep class com.myself.app.sync.HistoryBackfillWorker { *; }
--keep class com.myself.app.notify.ReminderReceiver { *; }
--keep class com.myself.app.notify.BootReceiver { *; }
--keep class com.myself.app.watch.PhoneWearService { *; }
+-keep class com.myselfmanager.app.sync.SyncWorker { *; }
+-keep class com.myselfmanager.app.sync.HistoryBackfillWorker { *; }
+-keep class com.myselfmanager.app.notify.ReminderReceiver { *; }
+-keep class com.myselfmanager.app.notify.BootReceiver { *; }
+-keep class com.myselfmanager.app.watch.PhoneWearService { *; }
 -keep class androidx.work.WorkerParameters
 -keepnames class * extends androidx.work.ListenableWorker
 -keepclassmembers public class * extends androidx.work.ListenableWorker {
@@ -48,8 +48,8 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
--keep,includedescriptorclasses class com.myself.app.**$$serializer { *; }
--keepclassmembers class com.myself.app.export.** {
+-keep,includedescriptorclasses class com.myselfmanager.app.**$$serializer { *; }
+-keepclassmembers class com.myselfmanager.app.export.** {
     *** Companion;
 }
 -dontnote kotlinx.serialization.**

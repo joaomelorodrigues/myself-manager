@@ -1,6 +1,6 @@
 // Mind: today's session and exercises. Its people come from Network.
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }
 
 kotlin {

@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.myself.wear.workout"
+    namespace = "com.myselfmanager.wear.workout"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

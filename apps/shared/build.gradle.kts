@@ -1,8 +1,8 @@
 // The whole app: the modules on top of :core, the iOS framework (Shared) and the app's own tests. Built
-// like a module (myself.module); it has no resources of its own, and the Compose plugin puts :core's and
+// like a module (myselfmanager.module); it has no resources of its own, and the Compose plugin puts :core's and
 // each module's in the iOS framework.
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }
 
 kotlin {

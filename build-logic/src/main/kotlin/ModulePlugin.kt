@@ -11,10 +11,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
- * One of the app's modules (`modules/<name>`, plugin id `myself.module`): a Kotlin Multiplatform
+ * One of the app's modules (`modules/<name>`, plugin id `myselfmanager.module`): a Kotlin Multiplatform
  * library for Android and iOS on top of `:core`, built the way `:core` is. Its Android namespace is
- * `com.myself.app.<name>`. Its own resources (the icons and files only it uses) are in its
- * `src/commonMain/composeResources`, read through its `Res` (`com.myself.app.<name>.resources`); the
+ * `com.myselfmanager.app.<name>`. Its own resources (the icons and files only it uses) are in its
+ * `src/commonMain/composeResources`, read through its `Res` (`com.myselfmanager.app.<name>.resources`); the
  * rest are `:core`'s. Its tests are
  * its own: `commonTest` runs on the JVM and in the iOS simulator, `androidHostTest` holds the
  * Robolectric and Roborazzi ones, and both use the fakes of `:testing`. Its own build file adds
@@ -35,7 +35,7 @@ class ModulePlugin : Plugin<Project> {
 
         extensions.configure<KotlinMultiplatformExtension> {
             extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
-                namespace = "com.myself.app.${project.name}"
+                namespace = "com.myselfmanager.app.${project.name}"
                 compileSdk {
                     version = release(37) {
                         minorApiLevel = 2
@@ -100,7 +100,7 @@ class ModulePlugin : Plugin<Project> {
         }
 
         extensions.getByType<ComposeExtension>().extensions.configure<ResourcesExtension>("resources") {
-            packageOfResClass = "com.myself.app.${project.name}.resources"
+            packageOfResClass = "com.myselfmanager.app.${project.name}.resources"
             val hasResources = file("src/commonMain/composeResources").isDirectory
             generateResClass = if (hasResources) ResourcesExtension.ResourceClassGeneration.Always else ResourcesExtension.ResourceClassGeneration.Never
         }

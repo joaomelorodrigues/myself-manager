@@ -1,4 +1,4 @@
-# The Myself platform: the website, the Myself Server (its api), Keycloak (sign-in), PostgreSQL and
+# The Myself Manager platform: the website, the Myself Manager Server (its api), Keycloak (sign-in), PostgreSQL and
 # MinIO (the files), with a daily dump. Anyone can run it on a machine with Docker: see README.md.
 #
 #   cp .env.example .env                      then set the addresses and the secrets
@@ -7,7 +7,7 @@
 # HTTPS is in front of it: Caddy, in this stack (COMPOSE_PROFILES=caddy), or a proxy you already run,
 # reaching the services on BIND_ADDRESS (127.0.0.1) and the *_PORT variables, or on its Docker network
 # (docker-compose.proxy-network.yml). The variables are in .env.example.
-name: myself
+name: myself-manager
 
 x-logging: &logging
   driver: json-file
@@ -18,8 +18,8 @@ x-logging: &logging
 services:
   website:
     build: ../apps/site
-    image: myself-website
-    container_name: myself-website
+    image: myself-manager-website
+    container_name: myself-manager-website
     restart: unless-stopped
     mem_limit: 64m
     logging: *logging
@@ -29,14 +29,14 @@ services:
 
   db:
     build: ../apps/server/db
-    image: myself-db
-    container_name: myself-db
+    image: myself-manager-db
+    container_name: myself-manager-db
     restart: unless-stopped
     logging: *logging
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      MYSELF_DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
+      MYSELF_MANAGER_DB_PASSWORD: ${MYSELF_MANAGER_DB_PASSWORD:?}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
     volumes:
       - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql
@@ -51,7 +51,7 @@ services:
   # Only the api reaches it; the api copies its files to DATA_DIR/backups every night.
   minio:
     image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z
-    container_name: myself-minio
+    container_name: myself-manager-minio
     restart: unless-stopped
     logging: *logging
     command: ["server", "/data"]
@@ -70,8 +70,8 @@ services:
   # DATA_DIR/backups belongs to APP_UID, who the api and the dumps run as: Docker makes it as root.
   folders:
     build: ../apps/server/db
-    image: myself-db
-    container_name: myself-folders
+    image: myself-manager-db
+    container_name: myself-manager-folders
     restart: "no"
     entrypoint: ["/bin/sh", "-c", "chown ${APP_UID:-1000}:${APP_GID:-1000} /backups && chmod 750 /backups"]
     volumes:
@@ -79,26 +79,39 @@ services:
 
   keycloak:
     build: ../apps/server/keycloak
-    image: myself-keycloak
-    container_name: myself-keycloak
+    image: myself-manager-keycloak
+    container_name: myself-manager-keycloak
     restart: unless-stopped
     logging: *logging
     depends_on:
       db:
         condition: service_healthy
     environment:
-      KC_DB_URL: jdbc:postgresql://myself-db:5432/keycloak
+      KC_DB_URL: jdbc:postgresql://myself-manager-db:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
       # Where phones and browsers reach Keycloak: the tokens' issuer is built from it.
       KC_HOSTNAME: ${AUTH_URL:?}
-      # The api reads the keys inside the stack, at http://myself-keycloak:8080.
+      # The api reads the keys inside the stack, at http://myself-manager-keycloak:8080.
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       # Plain HTTP behind the proxy, which ends HTTPS and says so in X-Forwarded-*.
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      # For the realm (myself-manager-realm.json), read the first time it starts only.
+      SITE_URL: ${SITE_URL:?}
+      KEYCLOAK_API_SECRET: ${KEYCLOAK_API_SECRET:?}
+      # With an SMTP server, an email is confirmed at sign-up and a forgotten password can be changed.
+      MAIL_ON: ${SMTP_HOST:+true}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@example.com}
+      SMTP_AUTH: ${SMTP_USER:+true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
       JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25"
     mem_limit: 1g
     ports:
@@ -106,7 +119,7 @@ services:
     healthcheck:
       # Ready once the realm answers: /health/ready says UP before the start-up is done. The image has
       # no curl or wget, so bash's /dev/tcp asks.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/myself HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/myself-manager HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '^HTTP/1.1 200' <&3"]
       interval: 15s
       timeout: 5s
       retries: 20
@@ -117,8 +130,8 @@ services:
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
-    image: myself-server
-    container_name: myself-api
+    image: myself-manager-server
+    container_name: myself-manager-api
     restart: unless-stopped
     logging: *logging
     user: '${APP_UID:-1000}:${APP_GID:-1000}'
@@ -131,13 +144,16 @@ services:
         condition: service_completed_successfully
     environment:
       PUBLIC_URL: ${API_URL:?}
-      OIDC_ISSUER: ${AUTH_URL:?}/realms/myself
-      OIDC_JWKS_URL: http://myself-keycloak:8080/realms/myself/protocol/openid-connect/certs
-      DB_URL: jdbc:postgresql://myself-db:5432/myself
-      DB_USER: myself
-      DB_PASSWORD: ${MYSELF_DB_PASSWORD:?}
-      S3_ENDPOINT: http://myself-minio:9000
-      S3_BUCKET: myself-media
+      OIDC_ISSUER: ${AUTH_URL:?}/realms/myself-manager
+      OIDC_JWKS_URL: http://myself-manager-keycloak:8080/realms/myself-manager/protocol/openid-connect/certs
+      # To delete the sign-in of someone who deletes their account.
+      KEYCLOAK_REALM_URL: http://myself-manager-keycloak:8080/realms/myself-manager
+      KEYCLOAK_API_SECRET: ${KEYCLOAK_API_SECRET:?}
+      DB_URL: jdbc:postgresql://myself-manager-db:5432/myself_manager
+      DB_USER: myself_manager
+      DB_PASSWORD: ${MYSELF_MANAGER_DB_PASSWORD:?}
+      S3_ENDPOINT: http://myself-manager-minio:9000
+      S3_BUCKET: myself-manager-media
       S3_ACCESS_KEY: ${MINIO_ROOT_USER:?}
       S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
       # The files' copy beside the dumps (DATA_DIR/backups/media), kept as long as they are.
@@ -152,8 +168,8 @@ services:
 
   backup:
     build: ../apps/server/db
-    image: myself-db
-    container_name: myself-backup
+    image: myself-manager-db
+    container_name: myself-manager-backup
     restart: unless-stopped
     logging: *logging
     user: '${APP_UID:-1000}:${APP_GID:-1000}'
@@ -162,13 +178,19 @@ services:
         condition: service_healthy
       folders:
         condition: service_completed_successfully
-    entrypoint: ["/bin/sh", "/usr/local/bin/myself-backup.sh"]
+    entrypoint: ["/bin/sh", "/usr/local/bin/myself-manager-backup.sh"]
     environment:
-      PGHOST: myself-db
+      PGHOST: myself-manager-db
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       TZ: ${TZ:-Europe/Lisbon}
       KEEP_DAYS: ${KEEP_DAYS:-14}
+      # The encrypted copy somewhere else (restic), when there is a place for it.
+      RESTIC_REPOSITORY: ${OFFSITE_REPOSITORY:-}
+      RESTIC_PASSWORD: ${OFFSITE_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${OFFSITE_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${OFFSITE_SECRET_KEY:-}
+      RESTIC_CACHE_DIR: /tmp/restic
     volumes:
       - ${DATA_DIR:-./data}/backups:/backups
 
@@ -177,7 +199,7 @@ services:
   # are open to the internet.
   caddy:
     image: caddy:2.11.9-alpine
-    container_name: myself-caddy
+    container_name: myself-manager-caddy
     profiles: [caddy]
     restart: unless-stopped
     logging: *logging

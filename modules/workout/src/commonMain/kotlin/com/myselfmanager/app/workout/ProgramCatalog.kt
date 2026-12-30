@@ -1,0 +1,208 @@
+package com.myselfmanager.app.workout
+
+import com.myselfmanager.app.migration.englishPlanId
+import com.myselfmanager.app.platform.isBefore
+import com.myselfmanager.app.platform.minusDays
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
+
+data class ProgramDay(
+    val id: String,
+    val label: String,
+    /** The weekday the retired library plans trained this session on. Plans of yours have none. */
+    val weekdayName: String = "",
+    /** The session in the first phase (stage 0). */
+    val exercises: List<PlanExercise>,
+    /**
+     * Harder versions of the same session for later phases: stage 1 is `stages[0]`, and so on.
+     * Each list keeps the order of [exercises], with some exercises swapped for a progression.
+     */
+    val stages: List<List<PlanExercise>> = emptyList(),
+    /** Easy cardio (zone 2): left out of the card's session length. */
+    val zone2: Boolean = false,
+)
+
+/**
+ * Weeks up to [untilWeek] use the doses of [key]. [stage] picks the day's exercise list (0 = [ProgramDay.exercises]).
+ * [about] says in one or two sentences what the phase asks for; the plan page shows it under the phase chips.
+ */
+data class PhaseBand(
+    val untilWeek: Int,
+    val key: String,
+    val name: String,
+    val stage: Int = 0,
+    val about: String = "",
+)
+
+/**
+ * Doses for plans outside the gym tables: phase key → role → sets, reps, effort and rest.
+ * [timed] holds the doses for exercises done against the clock, with seconds in place of reps.
+ */
+data class Dosing(
+    val reps: Map<String, Map<Role, Prescription>>,
+    val timed: Map<String, Map<Role, Prescription>>,
+)
+
+data class TrainingProgram(
+    val id: String,
+    val name: String,
+    val goal: String,
+    val level: String,
+    val daysPerWeek: Int,
+    val weeks: Int,
+    val sessionMinutes: Int,
+    val summary: String,
+    val recommended: Boolean = false,
+    val reason: String? = null,
+    val days: List<ProgramDay>,
+    /**
+     * The retired library plans' usual week, Monday-first (-1 rest, otherwise an index into [days]).
+     * Kept with their data only: no plan is tied to weekdays any more, you pick each workout.
+     */
+    val pattern: List<Int> = emptyList(),
+    val altPattern: List<Int>? = null,
+    val phases: List<PhaseBand>,
+    val linear: Boolean = false,
+    /** Done at home with the body's weight and, at most, a chair, a wall, a step or a towel. */
+    val home: Boolean = false,
+    /** Its own dose tables. Null for the first gym plans, which use the shared phase tables. */
+    val dosing: Dosing? = null,
+    /** What the card says about the week, when "N days" is not enough ("3 days + cardio"). */
+    val rhythmLabel: String? = null,
+    /** A plan you built ("Create my plan"): each exercise carries its own dose. */
+    val custom: Boolean = false,
+)
+
+const val GYM_PLAN_ID = "gym-12"
+const val HOME_PLAN_ID = "home-12"
+
+/** The first 12-week plan; workouts saved before plans had ids were all this one. */
+const val FULL_BODY_PLAN_ID = "full-body-12"
+
+/**
+ * The ready-made gym and home plans (`GymPlan.kt`, `HomePrograms.kt`). They left the app: only plans
+ * of yours can be trained. They stay here so workouts saved with them keep their exercises and doses.
+ */
+val PROGRAMS: List<TrainingProgram> by lazy { listOf(GYM_PLAN, HOME_PLAN) }
+
+/** The library and every plan that left it, so sessions saved with an old plan still find their exercises. */
+val ALL_PROGRAMS: List<TrainingProgram> by lazy { PROGRAMS + LEGACY_PROGRAMS }
+
+/**
+ * A plan by id: the library, the retired plans, then your own (CustomPlanRegistry, deleted ones
+ * included so their sessions keep their days). An id the app does not know reads as the plan
+ * that replaces it. That is for saved sessions: the active plan is looked up with [findProgram]
+ * (`ActivePlan.program()`), so an unknown one is no plan, not the gym plan.
+ */
+fun programById(id: String): TrainingProgram =
+    findProgram(id) ?: PROGRAMS.first { it.id == currentPlanId(id) }
+
+/** A plan the app knows by this exact id, or null. Never falls back to another plan. */
+fun findProgram(id: String): TrainingProgram? = englishPlanId(id).let { known ->
+    ALL_PROGRAMS.firstOrNull { it.id == known } ?: CustomPlanRegistry.program(known)
+}
+
+/**
+ * The library plan for [id]: itself while it is in the library or is one of your plans, otherwise
+ * the new plan of the same kind. Every old gym plan becomes the gym plan, every old at-home plan
+ * the home plan; a plan of yours that was deleted becomes the gym plan.
+ */
+fun currentPlanId(savedId: String): String {
+    val id = englishPlanId(savedId)
+    if (PROGRAMS.any { it.id == id }) return id
+    if (CustomPlanRegistry.isLive(id)) return id
+    val home = LEGACY_PROGRAMS.firstOrNull { it.id == id }?.home ?: id.startsWith("home")
+    return if (home) HOME_PLAN_ID else GYM_PLAN_ID
+}
+
+/** What the card shows about the week. */
+fun TrainingProgram.rhythm(): String = rhythmLabel ?: if (daysPerWeek == 1) "1 day" else "$daysPerWeek days"
+
+/** The animation that stands for a session: its first real exercise, not the warm-up. */
+fun heroGif(exercises: List<PlanExercise>): String? =
+    (exercises.firstOrNull { it.fixed == null } ?: exercises.firstOrNull())?.gif
+
+/**
+ * The same dose in every phase, against the clock: warm-up, cool-down and steady cardio ("5 min",
+ * "30 s per side"). No rest after it.
+ */
+internal fun PlanExercise.always(reps: String, rpe: String, sets: Int = 1): PlanExercise =
+    copy(role = Role.A, timed = true, repNote = null, fixed = Prescription(sets, reps, rpe, "—"))
+
+fun phaseFor(program: TrainingProgram, week: Int): Phase {
+    val band = program.phases.firstOrNull { week <= it.untilWeek } ?: program.phases.last()
+    return Phase(band.key, band.name)
+}
+
+/** The dose of [exercise] in [week]: the plan's, as it is written. */
+fun prescriptionFor(program: TrainingProgram, week: Int, exercise: PlanExercise): Prescription {
+    // Warm-up, cool-down and steady cardio keep their dose in every phase.
+    exercise.fixed?.let { return it }
+    // A plan of your own: the dose you wrote.
+    exercise.dose?.let { return it }
+    if (program.linear) {
+        val heavy = phaseFor(program, week).key != "DL"
+        val sets = if (exercise.id == "0032") 1 else if (heavy) 5 else 3
+        val rpe = if (heavy) "8" else "6"
+        return Prescription(sets, "5", rpe, "3 min")
+    }
+    program.dosing?.let { dosing ->
+        val table = if (exercise.timed) dosing.timed else dosing.reps
+        val base = table.getValue(phaseFor(program, week).key).getValue(exercise.role)
+        return shapeDose(base, exercise)
+    }
+    return phasePrescription(phaseFor(program, week).key, exercise, zone2 = exercise.id == "3666")
+}
+
+/** Exercise list of the phase [week] falls in. */
+fun TrainingProgram.stageFor(week: Int): Int =
+    (phases.firstOrNull { week <= it.untilWeek } ?: phases.last()).stage
+
+/** The day's exercises at [stage]; a stage the day does not define falls back to the nearest earlier one. */
+fun ProgramDay.exercisesAt(stage: Int): List<PlanExercise> =
+    if (stage <= 0 || stages.isEmpty()) exercises else stages[minOf(stage, stages.size) - 1]
+
+/** Every exercise this day uses in any phase, once each. Saved sessions are matched against these. */
+fun ProgramDay.allExercises(): List<PlanExercise> =
+    (exercises + stages.flatten()).distinctBy { it.id }
+
+/** The session [dayId] in [week], with the exercises of that week's phase. */
+fun exercisesFor(program: TrainingProgram, dayId: String, week: Int): List<PlanExercise> =
+    program.days.firstOrNull { it.id == dayId }?.exercisesAt(program.stageFor(week)).orEmpty()
+
+/** True when later phases swap exercises for harder versions. */
+val TrainingProgram.staged: Boolean get() = days.any { it.stages.isNotEmpty() }
+
+/** Each phase with its weeks, in order: the plan page has one chip per phase. */
+fun phaseWeeks(program: TrainingProgram): List<Pair<PhaseBand, IntRange>> {
+    var from = 1
+    return program.phases.map { band ->
+        val weeks = from..band.untilWeek
+        from = band.untilWeek + 1
+        band to weeks
+    }
+}
+
+fun weekOf(start: LocalDate, date: LocalDate, weeks: Int): Int {
+    if (date.isBefore(start)) return 1
+    val count = start.daysUntil(date) / 7 + 1
+    return count.coerceIn(1, weeks)
+}
+
+/**
+ * The workout to suggest: the one after the last you finished with this plan, in the plan's order
+ * (A, B, C, A…), or the first while there is none. Only a suggestion: you pick the workout.
+ */
+fun suggestedDay(program: TrainingProgram, finished: List<WorkoutSession>): String? {
+    val ids = program.days.map { it.id }
+    if (ids.isEmpty()) return null
+    val last = finished
+        .filter { it.finishedAt != null && it.planId == program.id && it.day in ids }
+        .maxWithOrNull(compareBy<WorkoutSession>({ it.date }, { it.finishedAt }))
+        ?: return ids.first()
+    return ids[(ids.indexOf(last.day) + 1) % ids.size]
+}
+
+/** Monday of the ISO week holding this date (java `with(DayOfWeek.MONDAY)`). */
+internal fun LocalDate.mondayOfWeek(): LocalDate = minusDays(dayOfWeek.isoDayNumber - 1)

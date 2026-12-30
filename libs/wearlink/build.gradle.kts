@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myself.app.wearlink"
+        namespace = "com.myselfmanager.app.wearlink"
         compileSdk {
             version = release(37) {
                 minorApiLevel = 2

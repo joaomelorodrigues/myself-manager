@@ -1,5 +1,5 @@
 pluginManagement {
-    // How the modules are built (the myself.module plugin).
+    // How the modules are built (the myselfmanager.module plugin).
     includeBuild("build-logic")
     repositories {
         google()
@@ -16,7 +16,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "myself"
+rootProject.name = "myself-manager"
 
 // The apps, and the libraries they share. Their Gradle names stay short (:app, :core),
 // so only these lines know which folder each one is in.

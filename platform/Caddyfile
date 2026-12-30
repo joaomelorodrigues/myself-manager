@@ -1,15 +1,15 @@
-# HTTPS in front of the Myself platform, for the "caddy" profile of docker-compose.yml. Each address
+# HTTPS in front of the Myself Manager platform, for the "caddy" profile of docker-compose.yml. Each address
 # is a variable of .env; Caddy gets its certificate from Let's Encrypt by itself and passes the
 # requests on with X-Forwarded-*, which Keycloak trusts (KC_PROXY_HEADERS).
 
 {$SITE_URL} {
-	reverse_proxy myself-website:80
+	reverse_proxy myself-manager-website:80
 }
 
 {$API_URL} {
-	reverse_proxy myself-api:8080
+	reverse_proxy myself-manager-api:8080
 }
 
 {$AUTH_URL} {
-	reverse_proxy myself-keycloak:8080
+	reverse_proxy myself-manager-keycloak:8080
 }

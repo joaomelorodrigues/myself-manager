@@ -1,6 +1,6 @@
 import java.util.Properties
 
-// Myself on the Galaxy Watch (Wear OS): the app the skeleton (:wear:core) and the modules with a
+// Myself Manager on the Galaxy Watch (Wear OS): the app the skeleton (:wear:core) and the modules with a
 // side on the watch (Workout: :modules:workout:wear) are installed in, as :app is the phone's.
 plugins {
     alias(libs.plugins.android.application)
@@ -15,7 +15,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.myself.wear"
+    namespace = "com.myselfmanager.wear"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -25,7 +25,7 @@ android {
     defaultConfig {
         // The same id and the same signing key as the phone app: the Data Layer only connects an
         // app to itself. A debug phone build pairs with a debug watch build, release with release.
-        applicationId = "com.myself.app"
+        applicationId = "com.myselfmanager.app"
         minSdk = 30
         targetSdk = 37
         versionCode = 1

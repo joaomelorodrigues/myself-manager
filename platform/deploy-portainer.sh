@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Deploys the Myself platform to a Docker host through Portainer's API, as the stack "myself": builds
+# Deploys the Myself Manager platform to a Docker host through Portainer's API, as the stack "myself-manager": builds
 # the images there (so the computer's CPU doesn't matter), then creates or updates the stack.
 #
 #   platform/deploy-portainer.sh             everything
@@ -17,7 +17,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-STACK=myself
+STACK=myself-manager
 SERVICES="${*:-website db keycloak api}"
 
 if [[ -r "$HERE/deploy.env" ]]; then
@@ -94,10 +94,10 @@ build() {
 }
 for service in $SERVICES; do
   case "$service" in
-    website) build myself-website apps/site Dockerfile . ;;
-    db) build myself-db apps/server/db Dockerfile . ;;
-    keycloak) build myself-keycloak apps/server/keycloak Dockerfile . ;;
-    api) build myself-server . apps/server/Dockerfile gradlew gradle libs/sharelink/src/commonMain apps/server ;;
+    website) build myself-manager-website apps/site Dockerfile . ;;
+    db) build myself-manager-db apps/server/db Dockerfile . ;;
+    keycloak) build myself-manager-keycloak apps/server/keycloak Dockerfile . ;;
+    api) build myself-manager-server . apps/server/Dockerfile gradlew gradle libs/sharelink/src/commonMain apps/server ;;
     *) echo "No image to build for '${service}': website, db, keycloak, api" >&2; exit 1 ;;
   esac
 done
@@ -105,7 +105,7 @@ done
 echo "→ Making the data's folders in ${DATA_DIR}"
 # Not every Docker makes the folder of a bind mount (Synology's doesn't).
 MAKER="$(jq -n --arg parent "$(dirname "$DATA_DIR")" --arg name "$(basename "$DATA_DIR")" '{
-    Image: "myself-db:latest", Entrypoint: ["mkdir", "-p", "/host/\($name)/postgres", "/host/\($name)/minio", "/host/\($name)/backups"], Cmd: [],
+    Image: "myself-manager-db:latest", Entrypoint: ["mkdir", "-p", "/host/\($name)/postgres", "/host/\($name)/minio", "/host/\($name)/backups"], Cmd: [],
     HostConfig: {Binds: ["\($parent):/host"], NetworkMode: "none"}
   }' | api -X POST -H 'Content-Type: application/json' -d @- "$DOCKER/containers/create" | jq -r .Id)"
 api -X POST "$DOCKER/containers/$MAKER/start"
@@ -148,7 +148,7 @@ while :; do
   sleep 5
 done
 for service in $SERVICES; do
-  image="myself-${service/api/server}:latest"
+  image="myself-manager-${service/api/server}:latest"
   newest="$(api "$DOCKER/images/$image/json" | jq -r .Id)"
   jq -e --arg name "$service" --arg id "$newest" 'any(.[]; .name == $name and .id == $id)' "$TMP/now.json" >/dev/null \
     || { echo "${service} still runs its old image: recreate it in Portainer." >&2; exit 1; }
@@ -163,6 +163,6 @@ while read -r url expected; do
 done <<EOF
 $(setting SITE_URL)/ <title>
 $(setting API_URL)/health {"status":"ok"}
-$(setting AUTH_URL)/realms/myself/.well-known/openid-configuration "issuer":"$(setting AUTH_URL)/realms/myself"
+$(setting AUTH_URL)/realms/myself-manager/.well-known/openid-configuration "issuer":"$(setting AUTH_URL)/realms/myself-manager"
 EOF
 echo "✓ The platform is deployed"

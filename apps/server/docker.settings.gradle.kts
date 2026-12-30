@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "myself"
+rootProject.name = "myself-manager"
 
 include(":server")
 project(":server").projectDir = file("apps/server")

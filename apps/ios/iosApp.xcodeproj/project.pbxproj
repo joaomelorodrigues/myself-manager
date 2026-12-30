@@ -333,8 +333,8 @@
 					"-framework",
 					Shared,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.myself.app;
-				PRODUCT_NAME = Myself;
+				PRODUCT_BUNDLE_IDENTIFIER = com.myselfmanager.app;
+				PRODUCT_NAME = "Myself Manager";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -363,8 +363,8 @@
 					"-framework",
 					Shared,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.myself.app;
-				PRODUCT_NAME = Myself;
+				PRODUCT_BUNDLE_IDENTIFIER = com.myselfmanager.app;
+				PRODUCT_NAME = "Myself Manager";
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 			};

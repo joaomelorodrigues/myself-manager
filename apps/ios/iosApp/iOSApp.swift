@@ -15,7 +15,7 @@ struct iOSApp: App {
             ComposeView()
                 // Compose draws edge to edge and handles insets and the keyboard itself.
                 .ignoresSafeArea()
-                // An invite's link (myself://join?…), from a message or a QR code.
+                // An invite's link (myselfmanager://join?…), from a message or a QR code.
                 .onOpenURL { url in IosApp.shared.open(url: url.absoluteString) }
         }
     }

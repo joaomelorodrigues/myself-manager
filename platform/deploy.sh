@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Deploys the Myself platform to a Linux server with Docker, over SSH: sends what the images are built
+# Deploys the Myself Manager platform to a Linux server with Docker, over SSH: sends what the images are built
 # from, builds them there (so the computer's CPU doesn't matter) and starts the stack.
 #
 #   platform/deploy.sh             everything
@@ -8,7 +8,7 @@
 #   CHECK_ONLY=1 platform/deploy.sh   checks the settings and the server; changes nothing
 #
 # It reads two files beside it, neither in git:
-#   deploy.env        where to: DEPLOY_HOST, DEPLOY_USER (ubuntu), DEPLOY_SSH_KEY, REMOTE_DIR (myself)
+#   deploy.env        where to: DEPLOY_HOST, DEPLOY_USER (ubuntu), DEPLOY_SSH_KEY, REMOTE_DIR (myself-manager)
 #   .env.production   the platform's settings on the server (see .env.example), sent there as its .env
 #
 # On the server everything goes in ~/REMOTE_DIR, which the script empties first but for
@@ -27,7 +27,7 @@ fi
 : "${DEPLOY_HOST:?Set DEPLOY_HOST in platform/deploy.env}"
 : "${DEPLOY_USER:=ubuntu}"
 : "${DEPLOY_SSH_KEY:?Set DEPLOY_SSH_KEY in platform/deploy.env}"
-: "${REMOTE_DIR:=myself}"
+: "${REMOTE_DIR:=myself-manager}"
 if [[ ! "$REMOTE_DIR" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
   echo "REMOTE_DIR must be one folder name, not '${REMOTE_DIR}'" >&2
   exit 1
@@ -53,7 +53,7 @@ set -euo pipefail
 dir="$HOME/$1"
 # Never empty a folder that isn't this platform's (another project's, say).
 if [ -e "$dir" ] && [ ! -f "$dir/platform/docker-compose.yml" ]; then
-  echo "~/$1 exists and is not the Myself platform: choose another REMOTE_DIR." >&2
+  echo "~/$1 exists and is not the Myself Manager platform: choose another REMOTE_DIR." >&2
   exit 1
 fi
 docker compose version >/dev/null
@@ -81,16 +81,16 @@ REMOTE
 "${SSH[@]}" "umask 077 && cat > ${REMOTE_DIR}/platform/.env" < "$ENV_FILE"
 
 echo "→ Building and starting the platform${SERVICES:+ (${SERVICES})}"
-"${SSH[@]}" "cd ${REMOTE_DIR}/platform && docker compose build --pull ${SERVICES} && docker compose up -d --wait --remove-orphans ${SERVICES} && docker image prune -f --filter label=com.docker.compose.project=myself >/dev/null"
+"${SSH[@]}" "cd ${REMOTE_DIR}/platform && docker compose build --pull ${SERVICES} && docker compose up -d --wait --remove-orphans ${SERVICES} && docker image prune -f --filter label=com.docker.compose.project=myself-manager >/dev/null"
 
 echo "→ Checking it on the server"
 "${SSH[@]}" bash -s -- "$SITE_PORT" "$API_PORT" "$AUTH_PORT" "$AUTH_URL" <<'REMOTE'
 set -u
 site="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$1/")"
 api="$(curl -s "http://127.0.0.1:$2/health")"
-issuer="$(curl -s -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$3/realms/myself/.well-known/openid-configuration" | sed -n 's/.*"issuer":"\([^"]*\)".*/\1/p')"
+issuer="$(curl -s -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$3/realms/myself-manager/.well-known/openid-configuration" | sed -n 's/.*"issuer":"\([^"]*\)".*/\1/p')"
 echo "  website ${site}, api ${api}, Keycloak's issuer ${issuer:-none}"
-[ "$site" = 200 ] && [ "$api" = '{"status":"ok"}' ] && [ "$issuer" = "$4/realms/myself" ]
+[ "$site" = 200 ] && [ "$api" = '{"status":"ok"}' ] && [ "$issuer" = "$4/realms/myself-manager" ]
 REMOTE
 
 echo "→ Checking it from here"

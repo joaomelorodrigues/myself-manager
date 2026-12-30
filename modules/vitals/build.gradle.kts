@@ -1,6 +1,6 @@
 // Health: sleep, activity, heart and body, from Health Connect or Apple Health. Reads the workouts for its days.
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }
 
 kotlin {

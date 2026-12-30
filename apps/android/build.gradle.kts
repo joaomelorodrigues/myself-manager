@@ -13,7 +13,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.myself.app"
+    namespace = "com.myselfmanager.app"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.myself.app"
+        applicationId = "com.myselfmanager.app"
         minSdk = 28
         targetSdk = 37
         versionCode = 25

@@ -1,6 +1,6 @@
 // Workout: your plan, sessions and progress, and the link that takes the plan to the watch and brings workouts back (`watch`).
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }
 
 kotlin {

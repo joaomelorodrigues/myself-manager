@@ -4,8 +4,8 @@
 
     <application>
         <!--
-            The Myself Server's sign-in comes back here from the browser, at myself://auth/…
-            only: myself://join (an invite) is the app's own, for MainActivity.
+            The Myself Manager Server's sign-in comes back here from the browser, at myselfmanager://auth/…
+            only: myselfmanager://join (an invite) is the app's own, for MainActivity.
         -->
         <activity
             android:name="org.publicvalue.multiplatform.oidc.appsupport.HandleRedirectActivity"
@@ -16,7 +16,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="myself" android:host="auth" />
+                <data android:scheme="myselfmanager" android:host="auth" />
             </intent-filter>
         </activity>
     </application>

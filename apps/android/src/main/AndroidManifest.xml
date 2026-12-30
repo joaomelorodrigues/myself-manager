@@ -62,18 +62,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Share → Myself": a link or text from another app goes into a list. -->
+            <!-- "Share → Myself Manager": a link or text from another app goes into a list. -->
             <intent-filter android:label="Save to a list">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- An invite to something shared on the Myself Server (myself://join?server=…&code=…). -->
+            <!-- An invite to something shared on the Myself Manager Server (myselfmanager://join?server=…&code=…). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="myself" android:host="join" />
+                <data android:scheme="myselfmanager" android:host="join" />
             </intent-filter>
         </activity>
 
@@ -114,27 +114,27 @@
 
         <!-- The Galaxy Watch app (:wear) asks which modules are on, for its main list. -->
         <service
-            android:name="com.myself.app.modules.WatchModulesService"
+            android:name="com.myselfmanager.app.modules.WatchModulesService"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data
                     android:host="*"
-                    android:pathPrefix="/myself/modules"
+                    android:pathPrefix="/myself-manager/modules"
                     android:scheme="wear" />
             </intent-filter>
         </service>
 
         <!-- Workout on the watch (:modules:workout:wear) sends finished workouts and asks for the plan. -->
         <service
-            android:name="com.myself.app.watch.PhoneWearService"
+            android:name="com.myselfmanager.app.watch.PhoneWearService"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data
                     android:host="*"
-                    android:pathPrefix="/myself/workout"
+                    android:pathPrefix="/myself-manager/workout"
                     android:scheme="wear" />
                 <!-- The paths of an older watch app, so a workout it queued still arrives. -->
                 <data android:pathPrefix="/myself/treino" />

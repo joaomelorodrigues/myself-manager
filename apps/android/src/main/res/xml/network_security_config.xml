@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- The certificate authorities Android ships with, and no others: the Myself Server is on
+    <!-- The certificate authorities Android ships with, and no others: the Myself Manager Server is on
          HTTPS with a public certificate (normalizeServerUrl refuses one that isn't, but on this
          device). Plain HTTP stays allowed for web pages the app reads, such as a recipe's. -->
     <base-config cleartextTrafficPermitted="true">

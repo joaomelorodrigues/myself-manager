@@ -1,5 +1,5 @@
 /*
- * The skeleton every module is installed in: the platform, the Myself Server and its syncs, settings,
+ * The skeleton every module is installed in: the platform, the Myself Manager Server and its syncs, settings,
  * the backup, reminders, the app shell and its theme and resources. It imports no module.
  */
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -14,7 +14,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myself.app.core"
+        namespace = "com.myselfmanager.app.core"
         compileSdk {
             version = release(37) {
                 minorApiLevel = 2
@@ -69,7 +69,7 @@ kotlin {
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
-            // The Myself Server: its protocol, and the sign-in in the system browser.
+            // The Myself Manager Server: its protocol, and the sign-in in the system browser.
             api(project(":sharelink"))
             implementation(libs.oidc.appsupport)
             implementation(libs.qrose)
@@ -113,7 +113,7 @@ kotlin {
 }
 
 compose.resources {
-    packageOfResClass = "com.myself.app.resources"
+    packageOfResClass = "com.myselfmanager.app.resources"
     publicResClass = true
     generateResClass = always
 }

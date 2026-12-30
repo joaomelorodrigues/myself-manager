@@ -1,5 +1,5 @@
-# The Myself landing page: static files served by nginx.
-# The build context is this folder:  docker build -t myself-website:latest apps/site
+# The Myself Manager landing page: static files served by nginx.
+# The build context is this folder:  docker build -t myself-manager-website:latest apps/site
 # The platform builds it as the service "website" (platform/docker-compose.yml).
 
 FROM nginx:stable-alpine

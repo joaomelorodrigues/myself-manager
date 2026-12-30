@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// The Myself Server: the modules' data in spaces, with people and roles, behind OpenID Connect
+// The Myself Manager Server: the modules' data in spaces, with people and roles, behind OpenID Connect
 // (Keycloak). A plain JVM app (Ktor, PostgreSQL), packed by `installDist` into apps/server/Dockerfile.
 //
 // It builds on its own too, with no Android SDK: apps/server/Dockerfile does, with
@@ -30,8 +30,8 @@ sourceSets {
 }
 
 application {
-    mainClass.set("com.myself.server.MainKt")
-    applicationName = "myself-server"
+    mainClass.set("com.myselfmanager.server.MainKt")
+    applicationName = "myself-manager-server"
 }
 
 dependencies {

@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// What the app and the Myself Server say to each other: plain serializable classes, no Android.
+// What the app and the Myself Manager Server say to each other: plain serializable classes, no Android.
 // The app uses them from :core (Android and iOS); the server (:server) on the JVM.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myself.app.sharelink"
+        namespace = "com.myselfmanager.app.sharelink"
         compileSdk {
             version = release(37) {
                 minorApiLevel = 2

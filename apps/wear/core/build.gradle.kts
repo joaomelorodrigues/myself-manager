@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.myself.wear.core"
+    namespace = "com.myselfmanager.wear.core"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

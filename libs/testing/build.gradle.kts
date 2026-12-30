@@ -1,7 +1,7 @@
-// What the tests of :core and of every module share: a fake Myself Server, an in-memory file
+// What the tests of :core and of every module share: a fake Myself Manager Server, an in-memory file
 // system, a health store, and stand-in modules for the skeleton's tests.
 plugins {
-    id("myself.module")
+    id("myselfmanager.module")
 }
 
 kotlin {

@@ -1,0 +1,122 @@
+package com.myselfmanager.app.sync
+
+import androidx.test.core.app.ApplicationProvider
+import com.myselfmanager.app.modules.ModuleSync
+import com.myselfmanager.app.modules.moduleSwitches
+import com.myselfmanager.app.modules.modulesOn
+import com.myselfmanager.app.platform.PlatformContext
+import com.myselfmanager.app.platform.filesPath
+import com.myselfmanager.app.store.LocalHealthStore
+import com.myselfmanager.app.vitals.HealthServer
+import com.myselfmanager.app.vitals.VitalsModule
+import com.myselfmanager.app.workout.WorkoutServer
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * A sync is each module's part: a module that is off has none, and a run that no module logged
+ * (Health off) still writes its line, so the log shows what happened.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], application = com.myselfmanager.app.TestApp::class)
+class ModuleSyncTest {
+    private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    @After
+    fun tearDown() {
+        app.moduleSwitches().set(VitalsModule.id, on = true)
+    }
+
+    private fun part(module: String = "Workout", outcome: () -> SyncOutcome?) = SyncPart(
+        module,
+        object : ModuleSync {
+            override val alerts = ""
+            override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?) = outcome()
+        },
+    )
+
+    @Test
+    fun aModulesSendNowIsItsPartAloneAndSaysWhenItHadNothingNew() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        var synced = 0
+        var sent = 0
+        val mind = object : ModuleSync {
+            override val alerts = ""
+
+            override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? {
+                synced += 1
+                return null
+            }
+
+            override suspend fun sendNow(context: PlatformContext): SyncOutcome? {
+                sent += 1
+                return null
+            }
+        }
+        val outcome = SyncRunner(app, only = "mind", parts = { listOf(SyncPart("Mind", mind, "mind")) }).run("manual", null)
+        assertEquals(0, synced)
+        assertEquals(1, sent)
+        assertTrue(outcome.success)
+        assertEquals(NOTHING_NEW, outcome.message)
+        assertEquals("Mind", store.log().first().module)
+        assertEquals(NOTHING_NEW, store.log().first().message)
+    }
+
+    @Test
+    fun healthTurnedOffHasNoPartInASync() {
+        assertTrue(HealthServer in app.modulesOn().mapNotNull { it.server })
+        app.moduleSwitches().set(VitalsModule.id, on = false)
+        val parts = app.modulesOn().mapNotNull { it.server }
+        assertFalse(HealthServer in parts)
+        assertTrue(WorkoutServer in parts)
+    }
+
+    @Test
+    fun eachPartNoModuleLoggedHasItsOwnLineNamedAfterItsModule() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        val outcome = SyncRunner(
+            app,
+            parts = {
+                listOf(
+                    part("Workout") { SyncOutcome(true, false, "Workouts uploaded: 2.") },
+                    part("Mind") { null },
+                )
+            },
+        ).run("manual", null)
+        assertTrue(outcome.success)
+        assertEquals("Workouts uploaded: 2.", store.log().first().message)
+        assertEquals("Workout", store.log().first().module)
+    }
+
+    @Test
+    fun aModulesFailureIsItsLineNotTheConnectionsError() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        val failed = SyncRunner(app, parts = { listOf(part { throw IllegalStateException("Permission denied") }) }).run("manual", null)
+        assertFalse(failed.success)
+        assertFalse(store.log().first().success)
+        assertEquals("Workout", store.log().first().module)
+    }
+
+    @Test
+    fun aRunWithNothingToDoSaysSo() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        SyncRunner(app, parts = { listOf(part { null }) }).run("manual", null)
+        assertEquals(NOTHING_TO_SYNC, store.log().first().message)
+        assertEquals(null, store.log().first().module)
+    }
+
+    @Test
+    fun aLoggedPartIsNotLoggedTwice() = runBlocking {
+        val store = LocalHealthStore(app.filesPath)
+        val before = store.log().size
+        SyncRunner(app, parts = { listOf(part { SyncOutcome(true, false, "Nothing to upload.", logged = true) }) }).run("manual", null)
+        assertEquals(before, store.log().size)
+    }
+}

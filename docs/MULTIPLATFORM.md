@@ -1,21 +1,21 @@
 # Multiplatform code guide
 
-Myself is one Kotlin Multiplatform project with a Compose Multiplatform UI for Android and iOS, and a Wear OS app for the watch. This page covers where code goes, how modules plug in, and what replaces Android-only APIs in common code.
+Myself Manager is one Kotlin Multiplatform project with a Compose Multiplatform UI for Android and iOS, and a Wear OS app for the watch. This page covers where code goes, how modules plug in, and what replaces Android-only APIs in common code.
 
 ## Layout and dependencies
 
 | Path | What lives there |
 | --- | --- |
-| `libs/core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the syncs and the Myself Server's client, settings and the backup, reminders, reading web pages and keeping their pictures (`web/`), the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myself.app.resources`) holds the font and the icons shared by several modules. |
-| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myself.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
+| `libs/core/` | The skeleton: the app shell (Today, Settings, onboarding), the theme, the syncs and the Myself Manager Server's client, settings and the backup, reminders, reading web pages and keeping their pictures (`web/`), the module interface and old names (`migration/`). Android parts are in `androidMain` (Health Connect, WorkManager, AlarmManager), iOS parts in `iosMain` (HealthKit, BGTaskScheduler, Keychain). Its `Res` (`com.myselfmanager.app.resources`) holds the font and the icons shared by several modules. |
+| `modules/<name>/` | One Gradle module per module: `vitals` (Health), `workout`, `meals` (Meal Planner), `mind`, `tasks`, `lists`, `network`. Code is in `com.myselfmanager.app.<name>`, old names in `migration/`, and its own icons and files in `composeResources/` with its own `Res`. `workout/wear/` is Workout's side on the watch. |
 | `apps/shared/` | `appModules` (`AppModules.kt`), the one place that names the modules. Also the iOS entry point (`MainViewController`, `IosApp`) and the tests of the whole app. |
 | `apps/wear/` | The watch app (`MainActivity` installs the watch modules). `apps/wear/core/` is its skeleton. |
 | `libs/wearlink/` | What the phone and the watch exchange, used by both. |
 | `libs/sharelink/` | What the app and the server exchange, used by both. |
 | `apps/android/`, `apps/ios/` | The Android app and the Xcode project. |
-| `apps/server/`, `apps/site/` | The Myself Server and the landing page. `platform/` runs both in Docker. |
-| `build-logic/` | The `myself.module` plugin: how each module, `:shared` and `:testing` are built and tested. |
-| `libs/testing/` | Test helpers: a fake Myself Server, an in-memory file system, a health store, `FakeModule`. |
+| `apps/server/`, `apps/site/` | The Myself Manager Server and the landing page. `platform/` runs both in Docker. |
+| `build-logic/` | The `myselfmanager.module` plugin: how each module, `:shared` and `:testing` are built and tested. |
+| `libs/testing/` | Test helpers: a fake Myself Manager Server, an in-memory file system, a health store, `FakeModule`. |
 
 The compiler enforces the dependency rules:
 
@@ -30,7 +30,7 @@ Shared UI pieces live in `:core`, so a module never has to import another: `ui/t
 
 **A new module** needs four things:
 
-- a folder under `modules/` whose build file applies `myself.module`
+- a folder under `modules/` whose build file applies `myselfmanager.module`
 - an `include` in `settings.gradle.kts`
 - a dependency in `:shared`
 - its object in `appModules`
@@ -39,11 +39,11 @@ The onboarding and Settings → Modules pick it up by themselves.
 
 After moving or deleting a resource, run `./gradlew clean` once. The copy tasks leave the old file in `build/`, where it still ships.
 
-Package names stay `com.myself.app.*`, so WorkManager jobs, receivers, preference files and files on disk carry over.
+Package names stay `com.myselfmanager.app.*`, so WorkManager jobs, receivers, preference files and files on disk carry over.
 
 ## Modules
 
-A module implements `AppModule` (`com.myself.app.modules`). `installModules()` puts `appModules` into `Modules.all` as the app starts (`HealthSyncApp.onCreate`, `IosApp.onLaunch`, or a test's `TestApp`). Reading `Modules.all` before that is an error. The shell, Settings and the backup only go through the interface:
+A module implements `AppModule` (`com.myselfmanager.app.modules`). `installModules()` puts `appModules` into `Modules.all` as the app starts (`HealthSyncApp.onCreate`, `IosApp.onLaunch`, or a test's `TestApp`). Reading `Modules.all` before that is an error. The shell, Settings and the backup only go through the interface:
 
 | Member | Used for |
 | --- | --- |
@@ -68,7 +68,7 @@ A module implements `AppModule` (`com.myself.app.modules`). `installModules()` p
 - `SyncRunner` runs `ModuleSync.sync` for each module that is on and keeps its data on the server, and merges the outcomes.
 - `SyncRunner(context, only = id)` is a module's **Send now**.
 
-**A module on the Myself Server** has a `server` (`libs/core/.../server/`). A document module (Lists, Tasks, Meal Planner) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it (`mergeById`). What a finger orders keeps a place of its own (`ranked`, in `Ranks.kt`), so a drag sends one change. A module that keeps records (Mind, Workout, Health) uses `RecordServer`: `record` puts a record in its `RecordQueue` (a file each, in `server/<module>/queue/`), a sync sends what waits, and a phone with none gets them back (`restoreRecords`). Health reads its days into the queue itself (`HealthDays`), brings the food down after each send (`RecordServer`'s `after`, with the entries feed asked for one collection), and its page reads a missing day with `ServerClient.entry`. Meal Planner keeps a household's file beside the person's own and shows whichever is in use (`MealsStore.active`); its `ModuleSharing` takes one household at a time (`cantJoin`).
+**A module on the Myself Manager Server** has a `server` (`libs/core/.../server/`). A document module (Lists, Tasks, Meal Planner) uses `DocumentServer`: an `EntrySource` per space says what the phone has as entries and takes what the server sends, and `EntrySync` keeps the two the same, entry by entry. A module that shares gives it a `ModuleSharing` (the kind of space, what the phone keeps, what goes when a space does); `SharePage` and `JoinDialog` are the same for every module. A save calls `ServerSyncs.saved`, and the page puts only its own changes onto the file as a sync left it (`mergeById`). What a finger orders keeps a place of its own (`ranked`, in `Ranks.kt`), so a drag sends one change. A module that keeps records (Mind, Workout, Health) uses `RecordServer`: `record` puts a record in its `RecordQueue` (a file each, in `server/<module>/queue/`), a sync sends what waits, and a phone with none gets them back (`restoreRecords`). Health reads its days into the queue itself (`HealthDays`), brings the food down after each send (`RecordServer`'s `after`, with the entries feed asked for one collection), and its page reads a missing day with `ServerClient.entry`. Meal Planner keeps a household's file beside the person's own and shows whichever is in use (`MealsStore.active`); its `ModuleSharing` takes one household at a time (`cantJoin`).
 
 **What an assistant may write** through the server's MCP is in `EntrySchemas` (`:sharelink`): a JSON Schema per module and collection. Each module's `*SchemaTest` checks that its own entries fit it with every field, so a field added to a module goes into its schema too.
 
@@ -93,7 +93,7 @@ A module's side on the watch is a Gradle module inside the module's folder (`:mo
 | `AppEffects(nav)` | What it does while the app is open. |
 | `init(context)` | Its setup when the app starts. |
 
-The phone's shell publishes the ids of the modules that are on (`WatchModulesLink`, the data item `/myself/modules`). `WatchModulesService` answers when the watch asks. The watch lists the modules it has, in the phone's order.
+The phone's shell publishes the ids of the modules that are on (`WatchModulesLink`, the data item `/myself-manager/modules`). `WatchModulesService` answers when the watch asks. The watch lists the modules it has, in the phone's order.
 
 Use `watchViewModel()` for a module's view model: it is shared by the module's screens and its row on the main list.
 
@@ -110,7 +110,7 @@ Use `watchViewModel()` for a module's view model: it is shared by the module's s
 
 ## Replacing Android and JVM APIs
 
-The helpers are in `com.myself.app.platform`.
+The helpers are in `com.myselfmanager.app.platform`.
 
 | Android / JVM | Common code |
 | --- | --- |
@@ -133,7 +133,7 @@ The helpers are in `com.myself.app.platform`.
 | `Normalizer`, `"%.1f"`, `"%02d"` | `stripAccents`, `formatFixed(x, 1)`, `pad2(n)` |
 | `HealthConnectGateway` | `healthGateway(context)` |
 | a GIF through Coil | `AnimatedGif("files/gifs/x.gif")`, `AnimatedGifFile(path)` |
-| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The Myself Server uses `ServerHttp`, one client per server, and `normalizeServerUrl`, which takes only HTTPS (plain HTTP only for `localhost`); never use `plainHttpClient` for it. |
+| `HttpClient(OkHttp)` for a public URL | `plainHttpClient { }`. The Myself Manager Server uses `ServerHttp`, one client per server, and `normalizeServerUrl`, which takes only HTTPS (plain HTTP only for `localhost`); never use `plainHttpClient` for it. |
 
 `java.time` becomes `kotlinx-datetime` and `kotlin.time`:
 
