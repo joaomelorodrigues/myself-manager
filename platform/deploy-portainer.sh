@@ -134,12 +134,14 @@ STACK_ID="$(jq -r .Id "$TMP/stack.json")"
 echo "→ Waiting for it to be ready"
 deadline=$((SECONDS + 600))
 while :; do
-  error="$(api "$PORTAINER_URL/api/stacks/$STACK_ID" | jq -r 'select(.Status == 4) | .DeploymentStatus[-1].Message // "no reason given"')"
+  api "$PORTAINER_URL/api/stacks/$STACK_ID" > "$TMP/state.json"
+  error="$(jq -r 'select(.Status == 4) | .DeploymentStatus[-1].Message // "no reason given"' "$TMP/state.json")"
   [[ -z "$error" ]] || { echo "Portainer couldn't start the stack: ${error}" >&2; exit 1; }
   containers | jq -c --arg stack "$STACK" '[.[] | select(.Labels["com.docker.compose.project"] == $stack) | {name: .Labels["com.docker.compose.service"], image: .Image, id: .ImageID, state: .State, status: .Status}]' > "$TMP/now.json"
   # Each is healthy (the backup, which has no check, is running), and "folders" did its work.
   waiting="$(jq -r '.[] | select((.status | test("\\(healthy\\)|^Exited \\(0\\)")) or (.name == "backup" and .state == "running") | not) | "\(.name): \(.status)"' "$TMP/now.json")"
-  if [[ -z "$waiting" ]] && (( $(jq length "$TMP/now.json") >= 7 )); then break; fi
+  # Until Portainer is done (1), these are still the containers from before.
+  if [[ -z "$waiting" ]] && jq -e '.Status == 1' "$TMP/state.json" >/dev/null && (( $(jq length "$TMP/now.json") >= 7 )); then break; fi
   if (( SECONDS > deadline )); then
     echo "Not ready after 10 minutes. See their logs in Portainer:" >&2
     echo "${waiting:-$(cat "$TMP/now.json")}" >&2
