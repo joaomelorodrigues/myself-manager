@@ -18,6 +18,16 @@ cwebp -q 80 -crop 0 0 780 1688 modules/<module>/build/outputs/roborazzi/<name>.p
 
 The crop keeps the top of a screenshot taller than a phone screen.
 
+## Motion
+
+Each section moves like what it shows, in plain CSS with a short script and no library. It is all in the "Motion" block of `public/index.html`:
+
+- **On sight:** an `.io` element waits on its animations' first frame until the script adds `.in`. A new section needs the class and its animations in that block.
+- **With the scroll:** scroll timelines open the bands, straighten the fan and pile up the modules. The pile needs a window of 1100 × 720 or more; the cards must stay under 600 px tall there.
+- **A new module:** give it an `.at` anchor with the next `--n`, and add its `--m` timeline.
+
+With reduced motion the page is whole and still.
+
 ## On your computer
 
 Open `public/index.html` in a browser, or run the platform ([platform/README.md](../../platform/README.md#on-your-computer)): the site is at `http://localhost:4012`. After a change:

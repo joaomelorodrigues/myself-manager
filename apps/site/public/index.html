@@ -7,21 +7,26 @@
 <meta name="description" content="Myself is one open-source app for workouts, meals, mind, health, tasks, lists and people, on Android, iPhone and Galaxy Watch. Your data stays on your phone and on a server you choose, where you can share lists and the meal plan.">
 <meta name="theme-color" content="#0D0D0C">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>document.documentElement.className = 'js'</script>
 <style>
 /* VOICE  occasion: a product landing page, calm and confident, in the app's own voice
    IDEA   the app's own Today screen: black ground, orange and apricot, flat outlined cards, module tiles
    PICTURE a fan of real phone screens in a lit tray, then each module's screens, the watch faces in their bezels
    COLOUR the app's tokens: night #0D0D0C, surfaces #121211 to #262524, orange #FF7A1A, apricot #FFB178, one tint per module
    TYPE   Plus Jakarta Sans, the app's own font, bold and tight for titles
-   LAYOUT nav, centred title with inline module tiles, two buttons, the screen tray; then bands; stacks below 600px */
+   LAYOUT nav, centred title with inline module tiles, two buttons, the screen tray; then bands; stacks below 600px
+   MOTION each section moves like what it shows: reps, dealt cards, breath, heartbeat, ticks, a shelf, links; see "Motion" below */
 @font-face{font-family:"Jakarta";src:url(fonts/plus-jakarta-sans.ttf) format("truetype");font-weight:200 800;font-display:swap}
+@property --glow{syntax:"<color>";inherits:true;initial-value:#FF7A1A}
+@property --a{syntax:"<angle>";inherits:false;initial-value:360deg}
 :root{color-scheme:dark;--bg:#0D0D0C;--lift:#121211;--s1:#151514;--s2:#1C1B1A;--s3:#262524;--orange:#FF7A1A;--apricot:#FFB178;--ink:#14110F;--t1:#F7F6F4;--t2:#BDBAB6;--t3:#8C8984;--line:rgba(255,255,255,.08);--c1:#FFB178;--c2:#FF7A1A}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:24px;background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--t1);font:17px/1.55 "Jakarta","Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body{margin:0;color:var(--t1);font:17px/1.55 "Jakarta","Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 img{max-width:100%}
 :focus-visible{outline:3px solid var(--apricot);outline-offset:3px;border-radius:10px}
+main{overflow-x:clip}
 .wrap{width:min(1240px,100% - 32px);margin-inline:auto}
 .c-workout{--c1:#FFB178;--c2:#FF7A1A}
 .c-meals{--c1:#FFE08A;--c2:#F6C445}
@@ -42,11 +47,12 @@ img{max-width:100%}
 .right .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--t1)}
 .right .icon svg{width:26px;height:26px;fill:currentColor}
 .sep{width:1px;height:34px;background:var(--line)}
-.hero{text-align:center;padding-top:clamp(40px,8vw,128px)}
-h1{margin:0;font-size:clamp(46px,8.4vw,118px);line-height:1.04;letter-spacing:-.045em;font-weight:780}
-h1 .tile{width:.92em;height:.92em;border-radius:.25em;vertical-align:-.13em;margin-inline:.04em}
-.sub{margin:clamp(24px,3vw,40px) auto 0;max-width:35em;font-size:clamp(18px,1.8vw,22px);line-height:1.5;color:var(--t3);text-wrap:balance}
-.ctas{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:clamp(32px,4vw,48px)}
+.hero{text-align:center;padding-top:clamp(32px,min(8vw,7vh),128px)}
+h1{margin:0;font-size:clamp(46px,min(8.4vw,11.5vh),118px);line-height:1.04;letter-spacing:-.045em;font-weight:780}
+h1 .tile{width:.92em;height:.92em;border-radius:.25em;vertical-align:middle;position:relative;top:-.08em;margin-inline:.04em}
+h1 .ln{display:block}
+.sub{margin:clamp(20px,min(3vw,3vh),40px) auto 0;max-width:35em;font-size:clamp(18px,1.8vw,22px);line-height:1.5;color:var(--t3);text-wrap:balance}
+.ctas{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:clamp(24px,min(4vw,4vh),48px)}
 .btn{display:inline-flex;align-items:center;gap:10px;min-height:60px;padding:0 28px;border-radius:999px;font:650 19px/1 inherit;border:0;cursor:pointer;transition:background .15s,transform .15s}
 .btn svg{width:22px;height:22px}
 .btn:active{transform:scale(.98)}
@@ -56,19 +62,18 @@ h1 .tile{width:.92em;height:.92em;border-radius:.25em;vertical-align:-.13em;marg
 .soft{background:var(--s2);color:var(--t1)}
 .soft:hover{background:var(--s3)}
 .soft svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.stage{position:relative;margin-top:clamp(56px,7vw,96px);height:clamp(400px,50vw,640px);border-radius:clamp(28px,4vw,56px);overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding-top:clamp(28px,4.5vw,60px);background:radial-gradient(55% 75% at 50% 0%,rgba(255,122,26,.18),transparent 70%),radial-gradient(40% 60% at 85% 100%,rgba(255,177,120,.10),transparent 70%),linear-gradient(#151514,var(--bg) 92%);border:1px solid var(--line)}
+.stage{position:relative;margin-top:clamp(40px,min(7vw,6vh),96px);height:clamp(400px,50vw,640px);border-radius:clamp(28px,4vw,56px);overflow:hidden;display:flex;justify-content:center;align-items:flex-start;padding-top:clamp(28px,4.5vw,60px);background:radial-gradient(55% 75% at 50% 0%,rgba(255,122,26,.18),transparent 70%),radial-gradient(40% 60% at 85% 100%,rgba(255,177,120,.10),transparent 70%),linear-gradient(#151514,var(--bg) 92%);border:1px solid var(--line)}
 .ph{margin:0;position:relative;aspect-ratio:780/1688;border-radius:14%/6.5%;background:#050505;box-shadow:0 0 0 1px rgba(255,255,255,.1),0 28px 50px -28px rgba(0,0,0,.9)}
 .ph img,.face img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;background:var(--bg);cursor:zoom-in}
 .ph img{position:absolute;top:1.1%;left:2.4%;width:95.2%;height:97.8%;border-radius:12%/5.6%;padding-top:9%}
 .ph::after{content:"";position:absolute;left:50%;top:0;width:3.4%;aspect-ratio:1;margin-top:5.4%;translate:-50% 0;border-radius:50%;background:#000;box-shadow:0 0 0 1.5px #232220}
-.stage .ph{flex:none;width:22%;margin-inline:-2%;transform-origin:50% 90%;transform:translateY(var(--y)) rotate(var(--r));animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+.stage .ph{flex:none;width:22%;margin-inline:-2%;transform-origin:50% 90%;transform:translateY(var(--y)) rotate(var(--r))}
 .p1{--y:20%;--r:-7deg;z-index:1}
-.p2{--y:7%;--r:-3.5deg;z-index:2;animation-delay:.08s!important}
+.p2{--y:7%;--r:-3.5deg;z-index:2}
 .p3{--y:0%;--r:0deg;z-index:3;width:25%!important}
-.p4{--y:7%;--r:3.5deg;z-index:2;animation-delay:.08s!important}
+.p4{--y:7%;--r:3.5deg;z-index:2}
 .p5{--y:20%;--r:7deg;z-index:1}
-.stage .p1,.stage .p5{width:20%;animation-delay:.16s}
-@keyframes rise{from{opacity:0;transform:translateY(calc(var(--y) + 14%)) rotate(0deg)}}
+.stage .p1,.stage .p5{width:20%}
 .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;padding-block:clamp(48px,6vw,88px);border-bottom:1px solid var(--line)}
 .facts b{display:block;font-size:clamp(46px,5vw,68px);line-height:1;letter-spacing:-.04em;color:var(--orange);font-weight:780}
 .facts span{display:block;margin-top:12px;color:var(--t2);max-width:14em}
@@ -79,25 +84,30 @@ h2{margin:0;font-size:clamp(34px,4.4vw,58px);line-height:1.05;letter-spacing:-.0
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:36px}
 .chips a{display:inline-flex;align-items:center;gap:12px;min-height:52px;padding:8px 20px 8px 8px;border-radius:999px;background:var(--s1);border:1px solid var(--line);font-weight:620;transition:background .15s}
 .chips a:hover{background:var(--s2)}
+.chips a.on{background:color-mix(in srgb,var(--c2) 20%,var(--s1));border-color:color-mix(in srgb,var(--c2) 55%,transparent)}
 .chips .tile{width:36px;height:36px;border-radius:11px}
-.mods{display:grid;gap:24px;margin-top:clamp(40px,5vw,64px)}
-.mod{--pad:clamp(24px,4vw,56px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center;padding:var(--pad);border-radius:clamp(28px,3vw,44px);background:radial-gradient(70% 90% at 100% 0%,color-mix(in srgb,var(--c2) 14%,transparent),transparent 70%),var(--lift);border:1px solid var(--line)}
-.mod:nth-child(even){grid-template-columns:minmax(0,7fr) minmax(0,5fr);background:radial-gradient(70% 90% at 0% 0%,color-mix(in srgb,var(--c2) 14%,transparent),transparent 70%),var(--lift)}
-.mod:nth-child(even) .txt{order:2}
+.mods{margin-top:clamp(40px,5vw,64px)}
+.at{display:block;scroll-margin-top:24px}
+.mod{position:relative;margin-bottom:24px;--pad:clamp(24px,4vw,56px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center;padding:var(--pad);border-radius:clamp(28px,3vw,44px);background:radial-gradient(70% 90% at 100% 0%,color-mix(in srgb,var(--c2) 14%,transparent),transparent 70%),var(--lift);border:1px solid var(--line)}
+.mod:nth-of-type(even){grid-template-columns:minmax(0,7fr) minmax(0,5fr);background:radial-gradient(70% 90% at 0% 0%,color-mix(in srgb,var(--c2) 14%,transparent),transparent 70%),var(--lift)}
+.mod:nth-of-type(even) .txt{order:2}
 .txt>.tile{width:60px;height:60px;border-radius:18px}
 h3{margin:22px 0 0;font-size:clamp(28px,3vw,40px);line-height:1.1;letter-spacing:-.03em;font-weight:760}
 .lead{margin:12px 0 0;font-size:19px;line-height:1.45}
 .pts{list-style:none;padding:0;margin:24px 0 0;display:grid;gap:12px;color:var(--t2)}
 .pts li{position:relative;padding-left:24px}
 .pts li::before{content:"";position:absolute;left:2px;top:.6em;width:9px;height:9px;border-radius:50%;background:var(--c2)}
-.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,18px)}
+.c-tasks .pts li{padding-left:30px}
+.c-tasks .pts li::before{left:0;top:.2em;width:18px;height:18px;background:var(--c2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314110F' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.5 3.5L17 9'/%3E%3C/svg%3E") center/100%}
+.shots{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.4vw,18px)}
 .band{background:radial-gradient(45% 70% at 78% 50%,rgba(255,122,26,.10),transparent 70%),var(--lift);border-block:1px solid var(--line)}
 .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(36px,6vw,96px);align-items:center}
 .watches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,44px) clamp(16px,2.6vw,36px);padding-bottom:9%}
 .watches figure{margin:0}
 .watches figure:nth-child(even){translate:0 18%}
-.face{display:block;aspect-ratio:1;border-radius:50%;padding:7%;background:repeating-conic-gradient(#5a5652 0deg .9deg,#1e1d1b .9deg 6deg);box-shadow:0 0 0 3px #2a2927,inset 0 0 0 1px rgba(255,255,255,.08),0 30px 50px -30px rgba(0,0,0,.9)}
-.face img{border-radius:50%;box-shadow:0 0 0 4px #000;background:#000}
+.face{display:block;position:relative;isolation:isolate;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #2a2927,inset 0 0 0 1px rgba(255,255,255,.08),0 30px 50px -30px rgba(0,0,0,.9)}
+.face::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:repeating-conic-gradient(#5a5652 0deg .9deg,#1e1d1b .9deg 6deg)}
+.face img{position:absolute;inset:7%;width:86%;height:86%;border-radius:50%;box-shadow:0 0 0 4px #000;background:#000}
 figcaption{margin-top:14px;text-align:center;color:var(--t3);font-size:15px}
 .data{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px);align-items:start}
 .data .ph{width:min(100%,380px);justify-self:center}
@@ -111,7 +121,7 @@ figcaption{margin-top:14px;text-align:center;color:var(--t3);font-size:15px}
 .tree-top .tile{width:44px;height:44px;border-radius:13px}
 .tree-top b{display:block;font-weight:700}
 .tree-top span{color:var(--t3);font-size:15px}
-.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.row{position:relative;overflow:clip;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0;padding-bottom:0}
 .row svg{width:22px;height:22px;fill:var(--orange);grid-row:span 2}
 .row b{font-weight:650}
@@ -129,7 +139,8 @@ pre i{font-style:normal;color:var(--t3)}
 .code p{margin:0;padding:18px 24px;border-top:1px solid var(--line);color:var(--t3);font-size:15px}
 .code p a{color:var(--t1);text-decoration:underline;text-underline-offset:3px}
 .end{text-align:center;padding-block:clamp(88px,11vw,170px)}
-.end img{width:clamp(80px,9vw,112px);border-radius:28%;box-shadow:0 0 0 1px var(--line),0 0 90px rgba(255,122,26,.24)}
+.end{position:relative}
+.end>svg{width:clamp(80px,9vw,112px);height:auto;border-radius:28%;box-shadow:0 0 0 1px var(--line),0 0 90px rgba(255,122,26,.24)}
 .end h2{margin-top:32px;font-size:clamp(40px,6vw,80px)}
 .end p{margin:18px auto 0;color:var(--t3);font-size:clamp(18px,1.8vw,21px);max-width:30em}
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:20px 40px;padding-block:36px;border-top:1px solid var(--line)}
@@ -142,20 +153,171 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 #lb-img{display:block;max-height:86vh;max-width:min(92vw,560px);border-radius:28px}
 #lb .btn{margin:16px auto 0;display:flex}
 @media(max-width:1000px){.split,.data{grid-template-columns:minmax(0,1fr)}.data .ph{width:min(70%,300px)}}
-@media(max-width:900px){.mod,.mod:nth-child(even){grid-template-columns:minmax(0,1fr)}.mod:nth-child(even) .txt{order:0}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.mod,.mod:nth-of-type(even){grid-template-columns:minmax(0,1fr)}.mod:nth-of-type(even) .txt{order:0}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.links,.sep{display:none}.nav{height:76px}}
 @media(max-width:600px){
 .stage{height:96vw;min-height:0}
 .stage .p1,.stage .p5{display:none}
 .stage .ph{width:34%;margin-inline:-3%}
 .p3{width:44%!important}
-.shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad);scroll-padding-inline:var(--pad);padding-bottom:6px;scrollbar-width:none}
+.shots{display:flex;overflow:auto hidden;scroll-snap-type:x mandatory;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad);scroll-padding-inline:var(--pad);padding-bottom:6px;scrollbar-width:none}
 .shots .ph{flex:0 0 64%;scroll-snap-align:start}
 .cards,.techs{grid-template-columns:minmax(0,1fr)}
 .btn{min-height:56px;font-size:18px;padding:0 24px}
 .lead,.head p,.txt>p{font-size:18px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* Motion. All of it is in this block: without it (reduced motion, print) the page is whole and still.
+   .io waits, paused on its first frame, until the script sees it and adds .in.
+   The scrubbed parts need scroll timelines; a browser without them only misses those. */
+.fx{display:none}
+@media screen and (prefers-reduced-motion:no-preference){
+:root{--ease:cubic-bezier(.2,.7,.2,1);--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}
+.js .io:not(.in,.mod),.js .io:not(.in) *,.js .io:not(.in) ::before,.js .io:not(.in) ::after{animation-play-state:paused!important}
+@keyframes up{from{opacity:0;transform:translateY(34px)}}
+@keyframes pop{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
+@keyframes word{from{opacity:0;transform:translateY(.7em) rotate(4deg);filter:blur(8px)}}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 50% at 50% 108%,color-mix(in srgb,var(--glow) 22%,transparent),transparent 75%);transition:--glow 1.1s}
+.btn svg,.ph img{transition:translate .3s var(--ease)}
+.btn:hover svg:last-child:not(:first-child){translate:5px 0}
+.shots .ph{transition:translate .35s var(--ease)}
+.shots .ph:hover{translate:0 -10px}
+
+/* Hero: the title lands, the phones open from one deck; scrolling straightens the fan into a row */
+h1 .ln{animation:word 1s var(--ease) calc(var(--i)*.12s) both}
+h1 .tile{animation:pop 1.1s var(--spring) calc(.35s + var(--i)*.14s) both}
+.sub{animation:up .9s var(--ease) .45s both}
+.hero .ctas{animation:up .9s var(--ease) .55s both}
+.stage{view-timeline-name:--stage}
+.p1{--dx:165%;--tx:-3%;--ty:-17%}.p2{--dx:84%;--tx:-1%;--ty:-6%}.p3{--dx:0%;--tx:0%;--ty:0%}.p4{--dx:-84%;--tx:1%;--ty:-6%}.p5{--dx:-165%;--tx:3%;--ty:-17%}
+.stage .ph{animation:fan 1.5s var(--ease) .5s both}
+@keyframes fan{0%{opacity:0;transform:translate(var(--dx),45%) scale(.86)}45%{opacity:1;transform:translate(var(--dx),4%) scale(.96)}}
+
+/* Numbers roll like a counter (the script makes the strip) */
+.facts b{height:1em;overflow:clip}
+.facts i{display:block;font-style:normal;animation:roll 1.5s cubic-bezier(.3,0,.1,1) calc(var(--i)*.12s) both}
+.facts i>span{display:block;margin:0;color:inherit;max-width:none}
+.facts div>span{animation:up .8s var(--ease) calc(.2s + var(--i)*.12s) both}
+@keyframes roll{to{transform:translateY(calc(-100% + 1em))}}
+
+/* Text shared by every section */
+h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) both}
+.io.head p,.io.txt>p,.io.txt>.pts li,.mod h3,.mod .lead,.mod .pts li,.techs div,.end p,.end .ctas{animation:up .8s var(--ease) calc(.12s + var(--i,1)*.08s) both}
+.pts li:nth-child(1){--i:3}.pts li:nth-child(2){--i:4}.pts li:nth-child(3){--i:5}.pts li:nth-child(4){--i:6}
+.techs div:nth-child(2){--i:3}.techs div:nth-child(3){--i:5}.techs div:nth-child(4){--i:7}
+.end .ctas{--i:4}
+.mod .txt>.tile{animation:pop 1s var(--spring) both}
+.shots .ph{--i:0;animation:var(--in) var(--d,.9s) var(--e,var(--ease)) calc(.15s + var(--i)*var(--gap,.12s)) both}
+.shots .ph:nth-of-type(2){--i:1}.shots .ph:nth-of-type(3){--i:2}
+
+/* Workout: three heavy reps */
+.c-workout{--in:press;--d:1.15s;--gap:.24s;--e:ease-in-out}
+@keyframes press{0%{opacity:0;transform:translateY(46%)}38%{opacity:1;transform:translateY(-7%)}60%{transform:translateY(3.5%)}80%{transform:translateY(-1.5%)}}
+/* Meal Planner: dealt from the middle of the table */
+.c-meals{--in:deal;--d:1.1s;--gap:.09s}
+@keyframes deal{0%{opacity:0;transform:translate(calc((1 - var(--i))*108%),40%) rotate(0deg) scale(.86)}40%{opacity:1;transform:translate(calc((1 - var(--i))*104%),0) rotate(calc((var(--i) - 1)*9deg)) scale(.94)}}
+/* Mind: comes into focus over a light that breathes, 4 s in and 4 s out */
+.c-mind{--in:focus;--d:1.8s;--gap:.3s}
+@keyframes focus{from{opacity:0;filter:blur(20px);transform:scale(.9)}}
+.c-mind .shots::before{content:"";position:absolute;inset:-14% 8%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,177,120,.5),rgba(255,122,26,.16) 60%,transparent);animation:breathe 4s ease-in-out infinite alternate}
+@keyframes breathe{from{opacity:.35;transform:scale(.72)}to{opacity:1;transform:scale(1.12)}}
+/* Health: a trace crosses the screens and each one beats as it passes */
+.c-health{--in:beat;--d:1.1s;--gap:.42s}
+@keyframes beat{0%{opacity:0;transform:scale(.88)}30%{opacity:1;transform:scale(1.045)}45%{transform:scale(.985)}60%{transform:scale(1.025)}}
+/* Tasks: a card moved across the board, and the points tick off */
+.c-tasks{--in:column;--d:1s;--gap:.14s;--e:cubic-bezier(.3,1.3,.5,1)}
+@keyframes column{from{opacity:0;transform:translateX(-85%) rotate(-5deg)}}
+.c-tasks .pts li::before{animation:pop .9s var(--spring) calc(.1s + var(--i)*.15s) both}
+/* Lists: covers turned to face you on a shelf */
+.c-lists{--in:shelf;--d:1.2s;--gap:.16s}
+.c-lists .ph{transform-origin:0 50%}
+@keyframes shelf{from{opacity:0;transform:perspective(1100px) rotateY(-82deg)}}
+/* Network: you first, then the people around you */
+.c-network{--in:meet;--d:1.2s;--gap:.35s;--e:var(--spring)}
+.c-network .shots .ph{--i:1}.c-network .shots .ph:nth-of-type(2){--i:0}
+@keyframes meet{from{opacity:0;transform:scale(.45)}}
+@media(min-width:601px){
+.fx{display:block;position:absolute;inset:0;z-index:3;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:var(--c1);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 7px var(--c2))}
+.fx path{stroke-dasharray:1;animation:trace 2.1s ease-in-out .15s both}
+.fx circle{fill:var(--c1);stroke:none;transform-box:fill-box;transform-origin:center;animation:node 1.9s var(--ease) calc(.2s + var(--i)*.16s) both}
+}
+@keyframes trace{0%{stroke-dashoffset:1;opacity:0}8%{opacity:1}65%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes node{0%{opacity:0;transform:scale(0)}25%{opacity:1;transform:scale(1.5)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(0)}}
+
+/* Watch: four watches out of one, and the rings wind up */
+.watches figure{animation:split 1.3s var(--ease) both}
+.watches figure:nth-child(1){--x:55%;--y:45%}.watches figure:nth-child(2){--x:-55%;--y:35%}.watches figure:nth-child(3){--x:55%;--y:-55%}.watches figure:nth-child(4){--x:-55%;--y:-65%}
+@keyframes split{from{opacity:0;transform:translate(var(--x),var(--y)) scale(.5)}}
+.face::after{content:"";position:absolute;inset:7%;border-radius:50%;pointer-events:none;background:conic-gradient(transparent var(--a),#000 0);mask:radial-gradient(closest-side,transparent 91%,#000 91.5%);animation:wind 2.2s cubic-bezier(.4,0,.2,1) .7s both}
+@keyframes wind{from{--a:0deg}}
+
+/* Your data: each row arrives from the phone and is stored */
+.data>.ph{animation:arrive 1.1s var(--ease) both}
+@keyframes arrive{from{opacity:0;transform:translateX(26%) rotate(6deg)}}
+.tree{animation:up .8s var(--ease) both}
+.row{animation:store .8s var(--ease) calc(.35s + var(--i)*.2s) both}
+.row:nth-child(2){--i:0}.row:nth-child(3){--i:1}.row:nth-child(4){--i:2}.row:nth-child(5){--i:3}
+@keyframes store{from{opacity:0;transform:translateX(70px)}}
+.row::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:linear-gradient(90deg,transparent,var(--apricot),var(--orange),transparent);animation:sync 1.1s ease-in-out calc(.45s + var(--i)*.2s) both}
+@keyframes sync{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
+.row svg{animation:stored .7s var(--spring) calc(1.1s + var(--i)*.2s) both}
+@keyframes stored{from{fill:var(--t3);transform:scale(.6)}}
+.cards .card{animation:up .8s var(--ease) calc(var(--i)*.1s) both}
+.card:nth-child(1){--i:0}.card:nth-child(2){--i:1}.card:nth-child(3){--i:2}.card:nth-child(4){--i:3}
+
+/* Open source: the commands type themselves */
+.code{animation:up .9s var(--ease) both}
+.code .l{display:inline-block;animation:type .55s steps(32) calc(.4s + var(--i)*.42s) both}
+@keyframes type{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+
+/* End: the icon draws itself */
+.end .m{stroke-dasharray:1;animation:draw 1.2s cubic-bezier(.6,0,.2,1) .2s both}
+@keyframes draw{0%{stroke-dashoffset:1;opacity:0}6%{opacity:1}}
+.end .dot{animation:drop 1.1s var(--spring) 1.05s both}
+@keyframes drop{from{opacity:0;transform:translateY(-300px)}}
+.end::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(50% 50% at 50% 50%,rgba(255,122,26,.2),transparent)}
+
+/* A wide screen: the modules pile up under their own menu */
+@media(min-width:1100px) and (min-height:720px){
+.chips{position:sticky;top:12px;z-index:5;width:fit-content;gap:6px;padding:6px;border-radius:999px;background:rgba(21,21,20,.78);backdrop-filter:blur(16px);border:1px solid var(--line)}
+.chips a{min-height:44px;padding:5px 16px 5px 5px;border-color:transparent;background:none;transition:background .4s,border-color .4s}
+.chips .tile{width:34px;height:34px}
+.mod{position:sticky;top:calc(84px + var(--n)*6px);min-height:590px;margin-bottom:0}
+/* the space goes before a card: a margin after it would unstick it early */
+.at:not(:first-child){margin-top:22vh}
+.at{scroll-margin-top:calc(60px + var(--n)*6px)}
+}
+@supports(animation-timeline:view()){
+.hero h1{animation:leave linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+@keyframes leave{to{opacity:0;scale:.9;translate:0 30%}}
+.stage .ph{animation:fan 1.5s var(--ease) .5s both,row linear both;animation-timeline:auto,--stage;animation-range:normal,contain 0% exit 45%}
+@keyframes row{to{translate:var(--tx) var(--ty);rotate:calc(var(--r)*-1)}}
+.band{animation:open linear both;animation-timeline:view();animation-range:entry 0% entry 70%}
+@keyframes open{from{clip-path:inset(0 7% round 72px)}to{clip-path:inset(0 0% round 0px)}}
+.face::before{animation:turn linear both;animation-timeline:view()}
+@keyframes turn{from{transform:rotate(-120deg)}to{transform:rotate(120deg)}}
+.end::before{animation:dawn linear both;animation-timeline:view();animation-range:entry 0% contain 50%}
+@keyframes dawn{from{opacity:0;transform:translateY(40%) scale(.5)}}
+@media(min-width:1100px) and (min-height:720px){
+.mods{timeline-scope:--m1,--m2,--m3,--m4,--m5,--m6,--m7}
+.at{height:1px;margin-bottom:-1px}
+.mod{transform-origin:50% 0;animation:tilt linear both,under linear both;animation-range:cover 0% cover 60%,cover 15% cover 90%}
+@keyframes tilt{from{transform:perspective(1600px) rotateX(-16deg) scale(.93)}}
+@keyframes under{to{scale:.93}}
+.mod::after{content:"";position:absolute;inset:-1px;z-index:4;border-radius:inherit;background:var(--bg);pointer-events:none;animation:dim linear both;animation-range:cover 15% cover 90%}
+@keyframes dim{from{opacity:0}to{opacity:.7}}
+#workout{view-timeline-name:--m1}#workout+.mod{animation-timeline:--m1,--m2}#workout+.mod::after{animation-timeline:--m2}
+#meals{view-timeline-name:--m2}#meals+.mod{animation-timeline:--m2,--m3}#meals+.mod::after{animation-timeline:--m3}
+#mind{view-timeline-name:--m3}#mind+.mod{animation-timeline:--m3,--m4}#mind+.mod::after{animation-timeline:--m4}
+#health{view-timeline-name:--m4}#health+.mod{animation-timeline:--m4,--m5}#health+.mod::after{animation-timeline:--m5}
+#tasks{view-timeline-name:--m5}#tasks+.mod{animation-timeline:--m5,--m6}#tasks+.mod::after{animation-timeline:--m6}
+#lists{view-timeline-name:--m6}#lists+.mod{animation-timeline:--m6,--m7}#lists+.mod::after{animation-timeline:--m7}
+#network{view-timeline-name:--m7}#network+.mod{animation:tilt linear both;animation-timeline:--m7;animation-range:cover 0% cover 60%}#network+.mod::after{display:none}
+}
+}
+/* A screen grows out of its place and goes back to it */
+::view-transition-group(shot){animation-duration:.42s;animation-timing-function:cubic-bezier(.2,.7,.2,1)}
+}
 </style>
 </head>
 <body>
@@ -184,7 +346,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 
 <main>
 <section class="hero wrap" id="top">
-  <h1 aria-label="Your body, your mind, your days.">Your <span class="tile c-workout" aria-hidden="true"><svg><use href="#i-fitness"/></svg></span> body,<br>your <span class="tile c-mind" aria-hidden="true"><svg><use href="#i-mind"/></svg></span> mind,<br>your <span class="tile c-tasks" aria-hidden="true"><svg><use href="#i-tasks"/></svg></span> days.</h1>
+  <h1 aria-label="Your body, your mind, your days."><span class="ln" style="--i:0">Your <span class="tile c-workout" aria-hidden="true"><svg><use href="#i-fitness"/></svg></span> body,</span><span class="ln" style="--i:1">your <span class="tile c-mind" aria-hidden="true"><svg><use href="#i-mind"/></svg></span> mind,</span><span class="ln" style="--i:2">your <span class="tile c-tasks" aria-hidden="true"><svg><use href="#i-tasks"/></svg></span> days.</span></h1>
   <p class="sub">Myself is one free, open-source app for workouts, meals, mind, health, tasks, lists and people. It runs on Android, iPhone and Galaxy Watch, and keeps your data on your phone and on a Myself Server, your own or one you're invited to.</p>
   <div class="ctas">
     <a class="btn orange" href="https://github.com/joaomelorodrigues/Myself"><svg viewBox="0 0 16 16"><use href="#i-gh"/></svg>Get the code</a>
@@ -199,7 +361,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
   </div>
 </section>
 
-<section class="wrap facts" aria-label="Myself in numbers">
+<section class="wrap facts io" aria-label="Myself in numbers">
   <div><b>7</b><span>modules you turn on and off</span></div>
   <div><b>3</b><span>devices: Android, iPhone and Galaxy Watch</span></div>
   <div><b>1</b><span>server, which you can run yourself</span></div>
@@ -207,7 +369,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 </section>
 
 <section class="wrap sec" id="modules">
-  <div class="head">
+  <div class="head io">
     <h2>Seven modules. Keep the ones you want.</h2>
     <p>Each part of Myself is a module. One that's on gets a card on Today, its own page, its reminders and its own server. Turn it off and its card goes, but nothing is deleted.</p>
   </div>
@@ -222,7 +384,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
   </nav>
 
   <div class="mods">
-    <article class="mod c-workout" id="workout">
+    <span class="at" id="workout" style="--n:0"></span>
+    <article class="mod io c-workout" style="--n:0">
       <div class="txt">
         <span class="tile"><svg><use href="#i-fitness"/></svg></span>
         <h3>Workout</h3>
@@ -241,7 +404,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-meals" id="meals">
+    <span class="at" id="meals" style="--n:1"></span>
+    <article class="mod io c-meals" style="--n:1">
       <div class="txt">
         <span class="tile"><svg><use href="#i-meals"/></svg></span>
         <h3>Meal Planner</h3>
@@ -260,7 +424,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-mind" id="mind">
+    <span class="at" id="mind" style="--n:2"></span>
+    <article class="mod io c-mind" style="--n:2">
       <div class="txt">
         <span class="tile"><svg><use href="#i-mind"/></svg></span>
         <h3>Mind</h3>
@@ -279,7 +444,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-health" id="health">
+    <span class="at" id="health" style="--n:3"></span>
+    <article class="mod io c-health" style="--n:3">
       <div class="txt">
         <span class="tile"><svg><use href="#i-health"/></svg></span>
         <h3>Health</h3>
@@ -292,13 +458,15 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
         </ul>
       </div>
       <div class="shots">
+        <svg class="fx" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M-30 210H70l12-22 12 22h16l14-120 20 200 14-80h42l14-20 14 20h64l12-22 12 22h16l14-120 20 200 14-80h42l14-20 14 20h34l12-22 12 22h16l14-120 20 200 14-80h52"/></svg>
         <figure class="ph"><img loading="lazy" src="screens/health-sleep.webp" alt="Sleep: 7h37 with its stages and a week of hours against a 7-hour target" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/health-heart.webp" alt="Heart: resting 56 bpm, HRV and SpO2, and a week of resting heart rate" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/health-food.webp" alt="Food: 2,410 kcal over the day's meals, and a week of calories and protein" width="780" height="1688"></figure>
       </div>
     </article>
 
-    <article class="mod c-tasks" id="tasks">
+    <span class="at" id="tasks" style="--n:4"></span>
+    <article class="mod io c-tasks" style="--n:4">
       <div class="txt">
         <span class="tile"><svg><use href="#i-tasks"/></svg></span>
         <h3>Tasks</h3>
@@ -317,7 +485,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-lists" id="lists">
+    <span class="at" id="lists" style="--n:5"></span>
+    <article class="mod io c-lists" style="--n:5">
       <div class="txt">
         <span class="tile"><svg><use href="#i-lists"/></svg></span>
         <h3>Lists</h3>
@@ -336,7 +505,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
       </div>
     </article>
 
-    <article class="mod c-network" id="network">
+    <span class="at" id="network" style="--n:6"></span>
+    <article class="mod io c-network" style="--n:6">
       <div class="txt">
         <span class="tile"><svg><use href="#i-network"/></svg></span>
         <h3>Network</h3>
@@ -349,6 +519,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
         </ul>
       </div>
       <div class="shots">
+        <svg class="fx" viewBox="0 0 600 420" aria-hidden="true"><path pathLength="1" d="M300 210L92 90"/><path pathLength="1" d="M300 210L78 300"/><path pathLength="1" d="M300 210L506 110"/><path pathLength="1" d="M300 210L520 330"/><path pathLength="1" d="M300 210L506 110L520 330"/><circle cx="300" cy="210" r="13" style="--i:0"/><circle cx="92" cy="90" r="8" style="--i:3"/><circle cx="78" cy="300" r="8" style="--i:4"/><circle cx="506" cy="110" r="8" style="--i:5"/><circle cx="520" cy="330" r="8" style="--i:6"/></svg>
         <figure class="ph"><img loading="lazy" src="screens/network-list.webp" alt="Network: people with where they work and when you last spoke" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/network-map.webp" alt="Network map: you at the centre, linked to friends and colleagues" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/network-person.webp" alt="A person: call, WhatsApp or email, phone, how you met and notes" width="780" height="1688"></figure>
@@ -359,7 +530,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 
 <section class="band sec" id="watch">
   <div class="wrap split">
-    <div class="txt c-workout">
+    <div class="txt c-workout io">
       <h2>Leave the phone in the locker.</h2>
       <p>The Galaxy Watch gets your plan and every exercise animation from the phone. At the gym it needs neither the phone nor the internet.</p>
       <ul class="pts">
@@ -369,7 +540,7 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
         <li>A finished workout goes back to the phone when they're close, and on to your server.</li>
       </ul>
     </div>
-    <div class="watches">
+    <div class="watches io">
       <figure><span class="face"><img loading="lazy" src="screens/wear-day.webp" alt="Watch: Workout A, three exercises in about 55 minutes, with Start" width="431" height="431"></span><figcaption>Your plan, without the phone</figcaption></figure>
       <figure><span class="face"><img loading="lazy" src="screens/wear-set.webp" alt="Watch: the workout's exercises, bench press done and a bent-over dumbbell row one set in" width="431" height="431"></span><figcaption>Set by set</figcaption></figure>
       <figure><span class="face"><img loading="lazy" src="screens/wear-rest.webp" alt="Watch: 1:24 of rest, with the next set of bench press" width="431" height="431"></span><figcaption>Rest, then what's next</figcaption></figure>
@@ -379,33 +550,33 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 </section>
 
 <section class="wrap sec" id="data">
-  <div class="head">
+  <div class="head io">
     <h2>Your data stays with you.</h2>
     <p>Nothing in Myself goes to a server you didn't choose. Each module keeps its data on the phone and on a Myself Server: your own, or the one you were invited to.</p>
   </div>
   <div class="data">
     <div>
-      <div class="tree">
+      <div class="tree io">
         <div class="tree-top"><span class="tile c-workout"><svg><use href="#i-server"/></svg></span><div><b>Your Myself Server</b><span>api.example.com</span></div></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Lists</b><span>Each list and item, shared with the people you invite</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Meal Planner</b><span>Recipes, meals and groceries, yours or your household's</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Workout</b><span>Each session, from the phone or the watch</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Health</b><span>Every record of each day, with its unit and source</span></div>
       </div>
-      <div class="cards">
+      <div class="cards io">
         <div class="card"><h3>Shared with your people</h3><p>Invite someone to a list or to the meal plan as an editor or a viewer. The link opens Myself, and changes show up live.</p></div>
         <div class="card"><h3>Syncs that wait</h3><p>As the app opens, after each change and every 6 hours. Offline, what changed waits on the phone.</p></div>
         <div class="card"><h3>Host it yourself</h3><p>The website, the server and its sign-in run in one Docker Compose stack, with HTTPS from Let's Encrypt. <a href="https://github.com/joaomelorodrigues/Myself/tree/main/platform#readme">How</a></p></div>
         <div class="card"><h3>No one in between</h3><p>No ads, no analytics. One sign-in serves every module, and the backup covers them all, on or off.</p></div>
       </div>
     </div>
-    <figure class="ph"><img loading="lazy" src="screens/settings-workout.webp" alt="Workout settings: its reminders, and its own Myself Server's address" width="780" height="1688"></figure>
+    <figure class="ph io"><img loading="lazy" src="screens/settings-workout.webp" alt="Workout settings: its reminders, and its own Myself Server's address" width="780" height="1688"></figure>
   </div>
 </section>
 
 <section class="band sec" id="open-source">
   <div class="wrap split">
-    <div class="txt">
+    <div class="txt io">
       <h2>Open source, every line of it.</h2>
       <p>Read it, fork it, change it: the code is under the MIT licence. Myself is in no store: Android installs the APK, and the iPhone installs from Xcode.</p>
       <div class="techs">
@@ -415,21 +586,32 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
         <div><b>Screens from the tests</b><span>UI tests screenshot every screen. Those on this page come from them, with sample data.</span></div>
       </div>
     </div>
-    <div class="code" id="install">
+    <div class="code io" id="install">
       <div class="code-top"><span>Build it for your Android phone</span><button class="btn soft" id="copy" type="button">Copy</button></div>
-<pre><code id="cmds"><i># JDK 17+ and the Android SDK</i>
-git clone https://github.com/joaomelorodrigues/Myself.git
-cd Myself
-echo "sdk.dir=$HOME/Library/Android/sdk" &gt; local.properties
-./gradlew :app:assembleDebug
-adb install -r apps/android/build/outputs/apk/debug/app-debug.apk</code></pre>
+<pre><code id="cmds"><span class="l" style="--i:0"><i># JDK 17+ and the Android SDK</i></span>
+<span class="l" style="--i:1">git clone https://github.com/joaomelorodrigues/Myself.git</span>
+<span class="l" style="--i:2">cd Myself</span>
+<span class="l" style="--i:3">echo "sdk.dir=$HOME/Library/Android/sdk" &gt; local.properties</span>
+<span class="l" style="--i:4">./gradlew :app:assembleDebug</span>
+<span class="l" style="--i:5">adb install -r apps/android/build/outputs/apk/debug/app-debug.apk</span></code></pre>
       <p>The iPhone, the watch and the release key are in the <a href="https://github.com/joaomelorodrigues/Myself#install">README</a>.</p>
     </div>
   </div>
 </section>
 
-<section class="wrap end">
-  <img src="favicon.svg" alt="Myself" width="112" height="112">
+<section class="wrap end io">
+  <svg viewBox="0 0 1024 1024" width="112" height="112" role="img" aria-label="Myself">
+<defs>
+<linearGradient id="e-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1C1A"/><stop offset="1" stop-color="#0C0B0A"/></linearGradient>
+<radialGradient id="e-glow" cx="0.5" cy="0.44" r="0.55"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.20"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></radialGradient>
+<linearGradient id="e-m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF9A45"/><stop offset="1" stop-color="#F2620A"/></linearGradient>
+<linearGradient id="e-dot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE4D0"/><stop offset="1" stop-color="#FFB178"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#e-bg)"/>
+<rect width="1024" height="1024" fill="url(#e-glow)"/>
+<path class="m" pathLength="1" d="M300 724 V376 L512 616 L724 376 V724" fill="none" stroke="url(#e-m)" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"/>
+<circle class="dot" cx="512" cy="318" r="64" fill="url(#e-dot)"/>
+  </svg>
   <h2>Make it yours.</h2>
   <p>Clone it, keep the modules you want, and add your own.</p>
   <div class="ctas">
@@ -451,14 +633,71 @@ adb install -r apps/android/build/outputs/apk/debug/app-debug.apk</code></pre>
 {
   const lb = document.getElementById('lb');
   const lbImg = document.getElementById('lb-img');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let shot;
+  // The thumbnail and the big screen share a name, so the browser moves one into the other.
+  const morph = (from, to, change) => {
+    if (still.matches || !document.startViewTransition) return change();
+    from.style.viewTransitionName = 'shot';
+    document.startViewTransition(() => {
+      from.style.viewTransitionName = '';
+      change();
+      to.style.viewTransitionName = 'shot';
+    }).finished.finally(() => { to.style.viewTransitionName = ''; });
+  };
   document.addEventListener('click', e => {
     const im = e.target.closest('.ph img, .face img');
     if (!im || !lb.showModal) return;
+    shot = im;
     lbImg.src = im.src;
     lbImg.alt = im.alt;
-    lb.showModal();
+    morph(im, lbImg, () => lb.showModal());
   });
-  lb.addEventListener('click', () => lb.close());
+  const shut = e => { e.preventDefault(); if (lb.open) morph(lbImg, shot, () => lb.close()); };
+  lb.addEventListener('click', shut);
+  lb.addEventListener('cancel', shut);
+
+  // Each word of a title, and each number, moves on its own.
+  for (const h of document.querySelectorAll('h2')) {
+    h.innerHTML = h.textContent.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${w}</span>`).join(' ');
+  }
+  if (!still.matches) document.querySelectorAll('.facts b').forEach((b, i) => {
+    const n = +b.textContent;
+    b.parentElement.style.setProperty('--i', i);
+    b.innerHTML = `<i>${[7, 6, 5, 4, 3, 2, 1, 0].map(k => `<span${k ? ' aria-hidden="true"' : ''}>${(n + k) % 10}</span>`).join('')}</i>`;
+    b.addEventListener('animationend', () => { b.textContent = n; });
+  });
+
+  const seen = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    seen.unobserve(e.target);
+  }), { rootMargin: '0px 0px -20% 0px' });
+  document.querySelectorAll('.io').forEach(el => seen.observe(el));
+  // Tabbing to a link must never land on something still hidden.
+  document.addEventListener('focusin', e => e.target.closest('.io')?.classList.add('in'));
+
+  // The module on screen lights its name in the menu and colours the page.
+  const chips = [...document.querySelectorAll('.chips a')];
+  const marks = chips.map(a => document.querySelector(a.hash));
+  const mods = document.querySelector('.mods');
+  let on, queued;
+  const mark = () => {
+    queued = false;
+    const mid = innerHeight / 2;
+    const now = mods.getBoundingClientRect().bottom < mid ? undefined
+      : chips[marks.findLastIndex(m => m.getBoundingClientRect().top < mid)];
+    if (now === on) return;
+    on?.classList.remove('on');
+    on?.removeAttribute('aria-current');
+    now?.classList.add('on');
+    now?.setAttribute('aria-current', 'true');
+    document.body.style.setProperty('--glow', now ? getComputedStyle(now).getPropertyValue('--c2') : '');
+    on = now;
+  };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
+  mark();
+
   const btn = document.getElementById('copy');
   const cmds = document.getElementById('cmds');
   btn.addEventListener('click', async () => {
