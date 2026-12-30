@@ -145,6 +145,37 @@ class ListsShots {
         ),
     )
 
+    /** Typed in a list that lacks them: results kept in another list, and a very long title. */
+    @Test
+    fun searchingInAnotherList() {
+        val file = sampleLists()
+        val top = UserList("top", "Top 3 anime of all time, ever", kind = "anime", color = 1)
+        val long = "That Time I Got Reincarnated as a Slime the Movie: Scarlet Bond and the Tears of the Azure Sea"
+        shot(
+            "lists-search-other",
+            sampleListsUi(
+                file.copy(
+                    lists = file.lists.map { if (it.id == "anime") it.copy(name = "Anime I watched with Rita and Ana") else it } + top,
+                    items = file.items + (1..5).map { Item("t$it", "top", "Mob film $it", status = STATE_DONE) } +
+                        Item("t6", "top", long, status = STATE_ONGOING, record = SiteRecord(SOURCE_ANILIST, "9", originalTitle = "Mob")),
+                ),
+            ).copy(
+                stack = listOf(ListsPage.OpenList("top")),
+                searchUi = SearchUi(
+                    query = "mob",
+                    results = listOf(
+                        Hit("Mob Psycho 100", SiteRecord(SOURCE_ANILIST, "21507", image = cover("a2"), year = 2016, subtitle = "Series · BONES")),
+                        Hit(long, SiteRecord(SOURCE_ANILIST, "9", image = cover("r2"), year = 2022, subtitle = "Film · 8bit")),
+                    ),
+                    answered = "mob",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun itemWatched() = shot("lists-item-watched", sampleListsUi().copy(stack = listOf(ListsPage.OpenList("anime"), ListsPage.OpenItem("a2"))))
+
     @Test
     fun searchingOffline() = shot(
         "lists-search-error",

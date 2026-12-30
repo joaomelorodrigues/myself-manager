@@ -14,6 +14,9 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.myselfmanager.app.ui.theme.HealthSyncTheme
 import com.myselfmanager.app.web.LocalWebImages
@@ -165,6 +168,31 @@ class MealsShots {
     fun plan() = shot("meals-plan", sampleUi(MealsSection.PLAN))
 
     @Test
+    fun planWithEmptyDays() = shot("meals-plan-empty-days", sampleUi(MealsSection.PLAN).copy(today = LocalDate(2026, 12, 3)), tap = "earlier-days")
+
+    @Test
+    fun planOfAnotherWeek() = shot("meals-plan-next-week", sampleUi(MealsSection.PLAN).copy(week = LocalDate(2026, 12, 7)))
+
+    @Test
+    fun headerMenu() {
+        rule.setContent { Screen(sampleUi()) }
+        rule.onNodeWithTag("meals-household-menu").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("meals-settings").assertExists()
+        rule.onNode(isPopup()).captureRoboImage(File(dir, "meals-menu.png"))
+    }
+
+    @Test
+    fun groceriesEmpty() = shot("meals-groceries-empty", MealsUi(today = today, section = MealsSection.GROCERIES))
+
+    @Test
+    fun editorNew() = shot("meals-editor-new", sampleUi().copy(stack = listOf(MealsPage.EditRecipe(null))))
+
+    @Test
+    fun planTwiceTheRecipe() =
+        shot("meals-plan-recipe-2x", sampleUi().copy(stack = listOf(MealsPage.OpenRecipe("curry")), planning = PlanRequest(recipeId = "curry", slot = MealSlot.LUNCH, scale = 2.0)))
+
+    @Test
     fun groceries() = shot("meals-groceries", sampleUi(MealsSection.GROCERIES))
 
     @Test
@@ -184,11 +212,15 @@ class MealsShots {
     @Test
     fun planFromRecipe() = shot("meals-plan-recipe", sampleUi().copy(stack = listOf(MealsPage.OpenRecipe("curry")), planning = PlanRequest(recipeId = "curry")))
 
-    private fun shot(name: String, state: MealsUi, scrollTo: String? = null) {
+    private fun shot(name: String, state: MealsUi, scrollTo: String? = null, tap: String? = null) {
         rule.setContent { Screen(state) }
         rule.waitForIdle()
         if (scrollTo != null) {
             rule.onNode(hasTestTag(scrollTo)).performScrollTo()
+            rule.waitForIdle()
+        }
+        if (tap != null) {
+            rule.onNodeWithTag(tap).performClick()
             rule.waitForIdle()
         }
         // A dialog is a window of its own: it is taken alone.

@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.myselfmanager.app.ui.theme.FoodEnd
 import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.AppAccent
+import com.myselfmanager.app.ui.theme.Background
 import com.myselfmanager.app.ui.theme.Orange
 import com.myselfmanager.app.ui.theme.TextPrimary
 import com.myselfmanager.app.ui.theme.AccentSoft
@@ -118,6 +121,7 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
     Box(
         modifier
             .fillMaxSize()
+            .testTag("network-map")
             .pointerInput(layout) {
                 val slop = with(density) { 18.dp.toPx() }
                 awaitEachGesture {
@@ -179,72 +183,70 @@ fun NetworkMap(people: List<Person>, onOpen: (String) -> Unit, modifier: Modifie
                 val radius = if (node.kind == NODE_ME) 28.dp.toPx() else 16.dp.toPx()
                 drawCircle(node.color, radius, center)
                 if (node.kind == NODE_ME) {
-                    drawLabel(measurer, "Me", center.x, center.y + 5.dp.toPx(), LabelAlign.CENTER, Color.White, 13.dp)
+                    drawLabel(label(measurer, "Me", Color.White, 13.dp, behind = Color.Unspecified), center.x, center.y + 5.dp.toPx(), LabelAlign.CENTER)
                 } else {
-                    val label = if (node.title.length > 18) node.title.take(17) + "…" else node.title
+                    val name = label(measurer, node.title, TextPrimary, 13.dp)
+                    val caption = label(measurer, node.caption, node.color, 11.dp)
                     val gap = radius + 8.dp.toPx()
-                    val align: LabelAlign
-                    val nameX: Float
-                    val nameY: Float
-                    when {
-                        node.x > 0.18f -> {
-                            align = LabelAlign.LEFT
-                            nameX = center.x + gap
-                            nameY = center.y + 4.dp.toPx()
-                        }
-                        node.x < -0.18f -> {
-                            align = LabelAlign.RIGHT
-                            nameX = center.x - gap
-                            nameY = center.y + 4.dp.toPx()
-                        }
-                        node.y < 0f -> {
-                            align = LabelAlign.CENTER
-                            nameX = center.x
-                            nameY = center.y - gap - 4.dp.toPx()
-                        }
-                        else -> {
-                            align = LabelAlign.CENTER
-                            nameX = center.x
-                            nameY = center.y + gap + 14.dp.toPx()
-                        }
+                    val align = labelAlign(node.x, center.x, gap, maxOf(name.size.width, caption.size.width).toFloat(), size.width)
+                    val above = align == LabelAlign.CENTER && node.y < 0f
+                    val x = when (align) {
+                        LabelAlign.LEFT -> center.x + gap
+                        LabelAlign.CENTER -> center.x
+                        LabelAlign.RIGHT -> center.x - gap
                     }
-                    drawLabel(measurer, label, nameX, nameY, align, TextPrimary, 13.dp)
-                    if (node.caption.isNotBlank()) {
-                        val captionY = if (node.y < 0f && node.x in -0.18f..0.18f) nameY - 14.dp.toPx() else nameY + 14.dp.toPx()
-                        drawLabel(measurer, node.caption, nameX, captionY, align, node.color, 11.dp)
+                    val y = when {
+                        align != LabelAlign.CENTER -> center.y + 4.dp.toPx()
+                        above -> center.y - gap - 4.dp.toPx()
+                        else -> center.y + gap + 14.dp.toPx()
                     }
+                    drawLabel(name, x, y, align)
+                    drawLabel(caption, x, if (above) y - 14.dp.toPx() else y + 14.dp.toPx(), align)
                 }
             }
         }
     }
 }
 
-private enum class LabelAlign { LEFT, CENTER, RIGHT }
+internal enum class LabelAlign { LEFT, CENTER, RIGHT }
 
 /**
- * One line of text placed like `android.graphics.Paint.drawText`: [y] is the baseline and
- * [x] is the left edge, centre or right edge depending on [align]. [size] is in dp so the
- * labels keep their size whatever the system font scale.
+ * Where a person's label goes: outside the circle ([nodeX] is the side they sit on), or over or
+ * under it when there it would leave the [canvas]. Someone moved off the canvas keeps the side.
  */
-private fun DrawScope.drawLabel(
-    measurer: TextMeasurer,
-    text: String,
-    x: Float,
-    y: Float,
-    align: LabelAlign,
-    color: Color,
-    size: Dp,
-) {
-    val layout = measurer.measure(
-        text,
-        style = TextStyle(color = color, fontSize = size.toSp()),
-        softWrap = false,
-        maxLines = 1,
-    )
+internal fun labelAlign(nodeX: Float, centerX: Float, gap: Float, width: Float, canvas: Float): LabelAlign {
+    val away = centerX !in 0f..canvas
+    return when {
+        nodeX > 0.18f && (away || centerX + gap + width <= canvas) -> LabelAlign.LEFT
+        nodeX < -0.18f && (away || centerX - gap - width >= 0f) -> LabelAlign.RIGHT
+        else -> LabelAlign.CENTER
+    }
+}
+
+/** The left edge of a label centred on [centerX], moved inside the [canvas] while its person is there. */
+internal fun centredLeft(centerX: Float, width: Float, canvas: Float): Float {
+    val left = centerX - width / 2f
+    return if (centerX in 0f..canvas) left.coerceIn(0f, (canvas - width).coerceAtLeast(0f)) else left
+}
+
+/** One short line, with the page's colour [behind] it so a link never runs through the text. [size] is in dp so the labels keep their size whatever the system font scale. */
+private fun DrawScope.label(measurer: TextMeasurer, text: String, color: Color, size: Dp, behind: Color = Background): TextLayoutResult = measurer.measure(
+    if (text.length > 18) text.take(17) + "…" else text,
+    style = TextStyle(color = color, fontSize = size.toSp(), background = behind),
+    softWrap = false,
+    maxLines = 1,
+)
+
+/**
+ * A line of text placed like `android.graphics.Paint.drawText`: [y] is the baseline and
+ * [x] is the left edge, centre or right edge depending on [align].
+ */
+private fun DrawScope.drawLabel(text: TextLayoutResult, x: Float, y: Float, align: LabelAlign) {
+    val width = text.size.width.toFloat()
     val left = when (align) {
         LabelAlign.LEFT -> x
-        LabelAlign.CENTER -> x - layout.size.width / 2f
-        LabelAlign.RIGHT -> x - layout.size.width
+        LabelAlign.CENTER -> centredLeft(x, width, size.width)
+        LabelAlign.RIGHT -> x - width
     }
-    drawText(layout, topLeft = Offset(left, y - layout.firstBaseline))
+    drawText(text, topLeft = Offset(left, y - text.firstBaseline))
 }

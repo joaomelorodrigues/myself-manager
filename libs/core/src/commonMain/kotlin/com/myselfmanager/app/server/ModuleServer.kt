@@ -20,7 +20,7 @@ import kotlin.time.Clock
 /**
  * What a module keeps on the Myself Manager Server and does in a sync. Its data is in spaces there: the
  * person's own (one per module), and, for a module that shares ([sharing]), each part shared with
- * others (a list, a household). Its server and the sign-in are in its settings' Server group
+ * others (a list, a household). Its server and the sign-in are in its settings' Sync group
  * ([ModuleServerSettings]); a module with no server keeps everything on the phone.
  */
 interface ModuleServer : ModuleSync {

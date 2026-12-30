@@ -207,6 +207,37 @@ class ListsTest {
         assertNull(findDuplicate(file, "f", "Dune: Part Two", SiteRecord(SOURCE_WIKIPEDIA, "en:9", year = 1984)))
         // A title is only compared within lists of the same kind.
         assertNull(findDuplicate(file, "a", "Dune: Part Two", null))
+        // Once in both lists, the one here is the one found.
+        val both = file.copy(items = file.items + Item("3", "f", "Dune: Part Two"))
+        assertEquals("3", findDuplicate(both, "f", "Dune: Part Two", SiteRecord(SOURCE_WIKIPEDIA, "pt:1", year = 2024))?.item?.id)
+    }
+
+    @Test
+    fun aCollectionIsSearchedByEitherTitleWithoutAccentsOrCase() {
+        val items = listOf(
+            Item("1", "a", "The Tale of Pokémon"),
+            Item("2", "a", "Frieren: Beyond Journey’s End", record = SiteRecord(SOURCE_ANILIST, "1", originalTitle = "Sousou no Frieren")),
+            Item("3", "a", "POKEMON"),
+            Item("4", "f", "Pokémon: The Movie"),
+        )
+        // What starts with the words first; another list's never.
+        assertEquals(listOf("3", "1"), findInList(items, "a", "pokemon").map { it.id })
+        assertEquals(listOf("2"), findInList(items, "a", "sousou NO").map { it.id })
+        assertEquals(emptyList(), findInList(items, "a", "dune"))
+        assertEquals(emptyList(), findInList(items, "a", " … "))
+    }
+
+    @Test
+    fun somethingSharedGoesFirstToItsKindThenToTheLastUsed() {
+        val file = ListsFile(
+            lists = listOf(films, anime, shopping, UserList("new", "New", createdOn = "2026-12-03")),
+            items = listOf(
+                Item("1", "a", "Frieren", addedOn = "2026-12-01"),
+                Item("2", "c", "Milk", done = true, addedOn = "2026-11-01", doneOn = "2026-12-02"),
+            ),
+        )
+        assertEquals(listOf("new", "c", "a", "f"), shareTargets(file, null).map { it.id })
+        assertEquals(listOf("f", "new", "c", "a"), shareTargets(file, ListKind.FILMS).map { it.id })
     }
 
     @Test

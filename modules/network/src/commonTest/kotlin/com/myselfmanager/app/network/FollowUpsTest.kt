@@ -24,11 +24,40 @@ class FollowUpsTest {
 
     @Test
     fun labels() {
-        assertEquals("1 day ago", sinceLabel(1))
-        assertEquals("30 days ago", sinceLabel(30))
-        assertEquals("59 days ago", sinceLabel(59))
+        assertEquals("today", sinceLabel(0))
+        assertEquals("yesterday", sinceLabel(1))
+        assertEquals("13 days ago", sinceLabel(13))
+        assertEquals("3 weeks ago", sinceLabel(21))
+        assertEquals("8 weeks ago", sinceLabel(59))
+        assertEquals("2 months ago", sinceLabel(60))
         assertEquals("6 months ago", sinceLabel(184))
         assertEquals("1 year ago", sinceLabel(400))
         assertEquals("3 years ago", sinceLabel(1100))
+    }
+
+    @Test
+    fun aDayStillToComeIsShownAsADate() {
+        assertEquals("Yesterday", contactLabel(LocalDate(2026, 11, 11), today))
+        assertEquals("20 Nov 2026", contactLabel(LocalDate(2026, 11, 20), today))
+    }
+
+    @Test
+    fun thoseDueComeFirstAndTheRestByName() {
+        val people = listOf(
+            Person("z", "Zoe"),
+            Person("a", "Ana", lastContact = "2026-10-01"),
+            Person("b", "bruno", lastContact = "2026-11-01"),
+            Person("c", "Carla", lastContact = "2026-05-12"),
+        )
+        val (due, others) = splitDue(people, today)
+        assertEquals(listOf("Carla", "Ana"), due.map { it.name })
+        assertEquals(listOf("bruno", "Zoe"), others.map { it.name })
+    }
+
+    @Test
+    fun moreDetailsOpenOnlyForWhoHasThem() {
+        assertEquals(false, PersonDraft(id = "a", name = "Ana", phone = "1").hasMore())
+        assertEquals(true, PersonDraft(id = "a", name = "Ana", email = "ana@example.com").hasMore())
+        assertEquals(true, PersonDraft(id = "a", name = "Ana", lastContact = "2026-11-01").hasMore())
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -315,17 +316,14 @@ private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
             }
             if (list.listKind != null) {
                 val latest = collection(items, list.copy(sort = null), null).take(3)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(3) { index ->
-                        val item = latest.getOrNull(index)
-                        if (item != null) {
+                if (latest.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        latest.forEach { item ->
                             Cover(item.record, item.title, color, RoundedCornerShape(10.dp), Modifier.weight(1f).aspectRatio(2f / 3f))
-                        } else {
-                            Box(
-                                Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(SurfaceHigh.copy(alpha = 0.6f)),
-                            )
                         }
+                        repeat(3 - latest.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    Text(listSummary(list, items), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                 }
             } else {
                 val (open, done) = simpleList(items, list.id)
@@ -353,9 +351,6 @@ private fun ListCard(list: UserList, items: List<Item>, onClick: () -> Unit) {
                         Text("${done.size} done", color = TextTertiary, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
-            }
-            if (list.listKind != null || items.none { it.listId == list.id }) {
-                Text(listSummary(list, items), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2)
             }
         }
     }
@@ -421,13 +416,13 @@ private fun NewListSheet(colorHint: Int, onDismiss: () -> Unit, onCreate: (Strin
 
 /**
  * Something shared from another app: which list it goes into. Lists of the kind the link looks like
- * come first; a new list of that kind is offered too.
+ * come first, then the last used; a new list of that kind is offered too.
  */
 @Composable
 private fun ShareSheet(state: ListsUi, text: String, on: ListsActions) {
     val url = firstUrl(text)
     val guess = url?.let { kindOfLink(it) }
-    val ordered = state.lists.filter { it.canEdit }.sortedByDescending { guess != null && it.listKind == guess }
+    val ordered = shareTargets(state.file, guess)
     BottomSheet(on::dismissShared, Modifier.testTag("share-sheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

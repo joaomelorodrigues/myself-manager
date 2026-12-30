@@ -39,9 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -58,7 +60,6 @@ import com.myselfmanager.app.resources.ic_arrow_back
 import com.myselfmanager.app.resources.ic_check
 import com.myselfmanager.app.resources.ic_close
 import com.myselfmanager.app.resources.ic_add
-import com.myselfmanager.app.resources.ic_edit
 import com.myselfmanager.app.resources.ic_more
 import com.myselfmanager.app.resources.ic_pause
 import com.myselfmanager.app.resources.ic_play
@@ -264,10 +265,6 @@ private fun UserList(
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            // An icon like the others beside it, so the title keeps one line on a narrow phone.
-            androidx.compose.material3.IconButton(onClick = onEditPlan, modifier = Modifier.size(48.dp).testTag("workout-edit")) {
-                Icon(painterResource(Res.drawable.ic_edit), contentDescription = "Edit plan", tint = AccentSoft)
-            }
             WorkoutExits(onProgress, onSettings, onClose)
         }
         // Any of the plan's workouts, whichever you feel like: the suggestion is only where it starts.
@@ -324,7 +321,18 @@ private fun UserList(
                 Text("A walk does more for you today.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        com.myselfmanager.app.ui.theme.SectionLabel("Exercises")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Exercises",
+                color = com.myselfmanager.app.ui.theme.TextTertiary,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f).padding(start = 4.dp),
+            )
+            TextButton(
+                onClick = onEditPlan,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("workout-edit").semantics { contentDescription = "Edit plan" },
+            ) { Text("Edit", color = AccentSoft) }
+        }
         com.myselfmanager.app.ui.theme.AppCard(modifier = Modifier.fillMaxWidth()) {
             dayExercises.forEachIndexed { index, exercise ->
                 val rx = prescriptionFor(program, state.week, exercise)
@@ -385,7 +393,7 @@ private fun WorkoutChips(days: List<ProgramDay>, selected: String, onPick: (Stri
     }
 }
 
-/** Beside Workout's title (after Edit plan, when there is a plan): Progress, its settings, then the X. */
+/** Beside Workout's title: Progress, its settings, then the X. */
 @Composable
 private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, onClose: (() -> Unit)?) {
     if (onProgress != null) {
@@ -400,8 +408,9 @@ private fun WorkoutExits(onProgress: (() -> Unit)?, onSettings: (() -> Unit)?, o
 /**
  * One exercise of the workout under way, as on the watch: its animation, then one set at a time.
  * "Set 2 of 3" with its kg and reps, and Done; then the rest counting down, and Skip rest; a timed
- * set counts down with Start, Pause and Continue. Under the main button, Undo last set (one set back
- * each time, as far as the first) and Cancel exercise (left out, after asking). When its last set is
+ * set counts down with Start, Pause and Continue. Under the main button, once a set is done,
+ * Undo last set (one set back each time, as far as the first). In More, how to do it, one more set,
+ * the notes and Cancel exercise (left out, after asking). When its last set is
  * done, or it is left out, the workout goes back to its list of exercises; so do the arrow and back,
  * to pick another.
  */
@@ -559,7 +568,7 @@ private fun SessionPage(
                 )
             }
         }
-        // Fixed at the bottom, as on the watch: the main button, and under it what is seldom wanted.
+        // Fixed at the bottom, as on the watch: the main button, and under it Undo.
         Column(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -574,28 +583,20 @@ private fun SessionPage(
                 }
                 next != null -> MainAction("Done", Res.drawable.ic_check) { onToggle(current, next) }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryAction(
-                    text = "Undo last set",
-                    icon = WorkoutRes.drawable.ic_undo,
-                    enabled = header.sets.any { it.done } && state.session.finishedAt == null,
-                    onClick = onUndoSet,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!over) {
-                    SecondaryAction(
-                        text = "Cancel exercise",
-                        icon = Res.drawable.ic_close,
-                        onClick = { confirmLeaveOut = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            // With no set to undo it is not seen, but keeps its place: the main button never moves.
+            val canUndo = header.sets.any { it.done } && state.session.finishedAt == null
+            SecondaryAction(
+                text = "Undo last set",
+                icon = WorkoutRes.drawable.ic_undo,
+                enabled = canUndo,
+                onClick = onUndoSet,
+                modifier = Modifier.fillMaxWidth().then(if (canUndo) Modifier else Modifier.alpha(0f).clearAndSetSemantics {}),
+            )
         }
         if (moreActions) {
             com.myselfmanager.app.ui.theme.DismissDialog(onDismiss = { moreActions = false }, title = header.name) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ExerciseInfo(cue, dose, chipColor = com.myselfmanager.app.ui.theme.SurfaceHigh)
+                    ExerciseInfo(cue, dose)
                     Spacer(Modifier.height(8.dp))
                     ActionRow("Add set") { onAddSet(current) }
                     var notes by rememberSaveable { mutableStateOf(state.session.notes) }
@@ -605,6 +606,13 @@ private fun SessionPage(
                         label = { Text("Workout notes") },
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     )
+                    if (!over) {
+                        ActionRow("Cancel exercise", color = HeartStart) {
+                            moreActions = false
+                            confirmLeaveOut = true
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
             }
         }
@@ -824,7 +832,7 @@ private fun MainAction(text: String, icon: org.jetbrains.compose.resources.Drawa
     }
 }
 
-/** A button under the main one: Undo last set, Cancel exercise; and in the card, Resume and 1 set. */
+/** A button under the main one: Undo last set; and in the card, Resume and 1 set. */
 @Composable
 private fun SecondaryAction(
     text: String,
@@ -854,7 +862,7 @@ private fun SecondaryAction(
 }
 
 @Composable
-private fun ActionRow(label: String, onClick: () -> Unit) {
+private fun ActionRow(label: String, color: Color = MaterialTheme.colorScheme.onBackground, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -862,7 +870,7 @@ private fun ActionRow(label: String, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-            Text(label, color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleSmall)
+            Text(label, color = color, style = MaterialTheme.typography.titleSmall)
         }
     }
 }
@@ -1004,23 +1012,33 @@ private fun SummaryPage(state: WorkoutUi, onBack: () -> Unit) {
                 else -> StatTile(formatClock(homeSummary.seconds), "of work", Modifier.weight(1f))
             }
             StatTile("${summary.setsDone}/${summary.setsPlanned}", "sets", Modifier.weight(1f))
-            StatTile("${records.size}", if (records.size == 1) "record" else "records", Modifier.weight(1f))
+            if (records.isNotEmpty()) StatTile("${records.size}", if (records.size == 1) "record" else "records", Modifier.weight(1f))
         }
-        AppCard(modifier = Modifier.fillMaxWidth()) {
-            Text("Records", style = MaterialTheme.typography.titleMedium)
-            if (records.isEmpty()) {
-                Text("No new records. Consistency counts for more.", color = Muted)
-            } else {
-                records.forEach { pr ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(AccentSoft))
-                        Text(pr, style = MaterialTheme.typography.bodyMedium)
-                    }
+        if (records.isNotEmpty()) {
+            var all by rememberSaveable { mutableStateOf(false) }
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Records", style = MaterialTheme.typography.titleMedium)
+                records.take(TOP_RECORDS).forEach { RecordRow(it) }
+                val more = records.drop(TOP_RECORDS)
+                if (more.isNotEmpty()) {
+                    com.myselfmanager.app.ui.theme.FoldRow("and ${more.size} more", all, { all = !all }, tag = "more-records")
+                    if (all) more.forEach { RecordRow(it) }
                 }
             }
         }
         state.banner?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
         GlowButton(onClick = onBack, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Back to workout") }
+    }
+}
+
+/** Records the summary shows before "and 7 more". */
+private const val TOP_RECORDS = 3
+
+@Composable
+private fun RecordRow(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(AccentSoft))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

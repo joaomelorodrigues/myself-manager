@@ -10,6 +10,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,6 +42,7 @@ import com.myselfmanager.app.modules.remindersOff
 import com.myselfmanager.app.platform.filesPath
 import com.myselfmanager.app.tasks.Task
 import com.myselfmanager.app.tasks.TasksFile
+import com.myselfmanager.app.tasks.TasksModule
 import com.myselfmanager.app.tasks.TasksStore
 import com.myselfmanager.app.ui.theme.HealthSyncTheme
 import org.junit.After
@@ -147,13 +150,15 @@ class ModulesFlowTest {
 
     @Test
     fun listsTurnedOffLeaveHomeAndSharesSayWhereToTurnThemOn() {
+        // Tasks takes shares too: off from the start.
+        app.moduleSwitches().set(TasksModule.id, on = false)
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithTag("home-lists").assertExists()
 
         switchModule(ListsModule.title)
         assertFalse(app.moduleSwitches().isOn(ListsModule.id))
-        rule.onNodeWithText("Off: Lists").assertExists()
+        rule.onNodeWithText("Off: Tasks, Lists").assertExists()
         shot("settings-modules-lists-off")
         rule.onNodeWithContentDescription("Close").tap()
         rule.onNodeWithTag("home-lists").assertDoesNotExist()
@@ -168,14 +173,44 @@ class ModulesFlowTest {
         AppEvents.shared.value = "https://letterboxd.com/film/dune-part-two/"
         settle()
         assertNull(AppEvents.shared.value)
-        rule.onNodeWithText("Turn on Meal Planner or Lists in Settings → Modules to keep what you share.").assertExists()
+        rule.onNodeWithText("Turn on Meal Planner, Tasks or Lists in Settings → Modules to keep what you share.").assertExists()
         rule.onNodeWithTag("lists").assertDoesNotExist()
         rule.onNodeWithTag("meals").assertDoesNotExist()
     }
 
     @Test
-    fun withListsOffASharedRecipeGoesStraightToMealPlanner() {
+    fun thePlusOnHomeKeepsATaskAndAGroceryWithoutLeavingHome() {
+        rule.setContent { Shell() }
+        settle()
+        rule.onNodeWithTag("home-add").tap()
+        rule.onNodeWithTag("add-to-tasks").assertIsNotEnabled()
+        shot("home-add")
+        rule.onNodeWithTag("add-field").performTextInput("Buy paint tomorrow")
+        settle()
+        shot("home-add-written")
+        rule.onNodeWithTag("add-to-tasks").tap()
+        rule.onNodeWithTag("add-sheet").assertDoesNotExist()
+        rule.onNodeWithText("Task added: Buy paint · Tomorrow").assertExists()
+        rule.onNodeWithText("1 task to do").assertExists()
+        shot("home-added")
+
+        rule.onNodeWithTag("home-add").tap()
+        rule.onNodeWithTag("add-field").performTextInput("2 lemons")
+        rule.onNodeWithTag("add-to-meals").tap()
+        rule.onNodeWithText("“2 lemons” added to Groceries.").assertExists()
+        rule.onNodeWithText("1 to buy").assertExists()
+
+        // A list has to be picked: Lists opens and asks which.
+        rule.onNodeWithTag("home-add").tap()
+        rule.onNodeWithTag("add-field").performTextInput("Frieren")
+        rule.onNodeWithTag("add-to-lists").tap()
+        rule.onNodeWithTag("lists").assertExists()
+    }
+
+    @Test
+    fun withListsAndTasksOffASharedRecipeGoesStraightToMealPlanner() {
         app.moduleSwitches().set(ListsModule.id, on = false)
+        app.moduleSwitches().set(TasksModule.id, on = false)
         rule.setContent { Shell() }
         settle()
 
@@ -220,7 +255,7 @@ class ModulesFlowTest {
         rule.onNodeWithTag("home-lists").assertDoesNotExist()
         rule.onNodeWithTag("home-mind").assertDoesNotExist()
         // Last on Home, with the modules that are off.
-        assertTrue(top("home-add-module") > top("home-vitals"))
+        assertTrue(place("home-add-module") > place("home-vitals"))
         rule.onNodeWithText("Lists, Mind").assertExists()
         rule.onNodeWithTag("home-add-module").tap()
         rule.onNodeWithTag("add-module").assertExists()
@@ -256,7 +291,7 @@ class ModulesFlowTest {
     fun changeOrderInSettingsMovesACardOnHome() {
         rule.setContent { Shell() }
         settle()
-        assertTrue(top("home-tasks") < top("home-lists"))
+        assertTrue(place("home-tasks") < place("home-lists"))
         rule.onNodeWithContentDescription("Settings").tap()
         rule.onNodeWithContentDescription("Modules, closed").tap()
         rule.onNodeWithText("Change order").tap()
@@ -296,8 +331,10 @@ class ModulesFlowTest {
 
         rule.onNodeWithText("Done").tap()
         rule.onNodeWithContentDescription("Close").tap()
-        assertTrue(top("home-lists") < top("home-tasks"))
-        assertTrue(top("home-tasks") < top("home-mind"))
+        assertTrue(place("home-lists") < place("home-tasks"))
+        assertTrue(place("home-tasks") < place("home-network"))
+        // Mind has something for today, so it is above the ones that have nothing.
+        assertTrue(place("home-mind") < place("home-lists"))
     }
 
     private fun hasCustomAction(label: String) = SemanticsMatcher("has the action \"$label\"") { node ->
@@ -309,7 +346,8 @@ class ModulesFlowTest {
         rule.runOnIdle { action.action() }
     }
 
-    private fun top(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+    /** Where a card comes on Home: the quiet ones are two to a row. */
+    private fun place(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.let { it.y * 10 + it.x }
 
     @Test
     fun mindTurnedOffLeavesHomeAndItsReminders() {
@@ -375,7 +413,7 @@ class ModulesFlowTest {
         rule.onNodeWithText("Next meal").assertDoesNotExist()
         rule.onNodeWithText("Bedtime").assertDoesNotExist()
         // Its Server group: without a server, it says Workout stays on the phone.
-        rule.onNodeWithText("No server for Workout: it stays only on this phone.", substring = true).assertExists()
+        rule.onNodeWithText("Workout is only on this phone.", substring = true).assertExists()
         shot("settings-workout-from-its-page")
         // Its X (and back) go to Workout's page, Workout's X Home.
         rule.onNodeWithContentDescription("Close").tap()
@@ -463,7 +501,6 @@ class ModulesFlowTest {
         rule.setContent { Shell() }
         settle()
         rule.onNodeWithTag("home-workout").assertExists()
-        rule.onNodeWithText("Your day").assertExists()
 
         switchModule(WorkoutModule.title)
         assertFalse(app.moduleSwitches().isOn(WorkoutModule.id))
@@ -472,11 +509,10 @@ class ModulesFlowTest {
         listOf(WorkoutReminders.ACTION_TRAIN, WorkoutReminders.ACTION_MORNING).forEach { assertTrue(it, it in off) }
         assertFalse(VitalsReminders.ACTION_BED in off)
 
-        // Its settings (reminders, server and its alerts) go with it; the others' stay. Notifications
+        // Its settings (reminders, server and its alerts) go with it; the others' stay. Settings
         // only says what the system does: the server alerts are each module's.
         rule.onNodeWithContentDescription("Workout settings").assertDoesNotExist()
         rule.onNodeWithContentDescription("Mind settings").assertExists()
-        rule.onNodeWithContentDescription("Notifications, closed").tap()
         rule.onNodeWithContentDescription("Server alerts").assertDoesNotExist()
         rule.onNodeWithText("Training day reminder").assertDoesNotExist()
 

@@ -116,6 +116,26 @@ class ListsFlowTest {
     }
 
     @Test
+    fun aFilmInAnotherListIsAddedHereTooOnceAndFresh() {
+        val model = model()
+        val hit = Hit("Dune", SiteRecord("tmdb", sourceId = "1"))
+        model.addFound(hit)
+        val first = model.ui.value.items.single().id
+        model.status(first, STATE_DONE)
+        model.rating(first, 5)
+        model.note(first, "With Rita")
+
+        model.createList("Top 3", ListKind.FILMS, color = 1)
+        model.search("dune")
+        model.addFound(hit)
+        model.addFound(hit)
+        val added = model.ui.value.items.single { it.id != first }
+        assertEquals(model.ui.value.currentList?.id, added.listId)
+        assertEquals(listOf(STATE_WANTED, null, ""), listOf(added.status, added.rating, added.note))
+        assertEquals(5, model.ui.value.items.first { it.id == first }.rating)
+    }
+
+    @Test
     fun aLinkAddedFromItsResultClosesTheSearch() {
         val model = model()
         model.search("https://letterboxd.com/film/dune-part-two/")

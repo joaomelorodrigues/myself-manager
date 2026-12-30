@@ -19,6 +19,10 @@ import com.myselfmanager.app.meals.MealsHomeCard
 import com.myselfmanager.app.ui.theme.AccentPalette
 import com.myselfmanager.app.ui.theme.AppAccent
 import com.myselfmanager.app.ui.theme.HealthSyncTheme
+import com.myselfmanager.app.tasks.TasksCard
+import com.myselfmanager.app.tasks.TasksHomeCard
+import com.myselfmanager.app.ui.theme.HomeIcon
+import com.myselfmanager.app.ui.theme.HomeItem
 import com.myselfmanager.app.vitals.TodayVitals
 import com.myselfmanager.app.vitals.VitalsHomeCard
 import java.io.File
@@ -52,6 +56,7 @@ class UiShots {
             greeting = "Good morning",
             dateLabel = "Monday, 9 November",
             onSettings = {},
+            onAdd = {},
             dayRows = listOf(
                 DayRow("Workout", false),
                 DayRow("Lunch", true),
@@ -70,6 +75,8 @@ class UiShots {
             )
             MindHomeCard {}
             VitalsHomeCard(TodayVitals(sleep = "7h12", steps = "8,420", protein = "142 g")) {}
+            HomeItem("Lists", "5 lists", null, onClick = {}, leading = { HomeIcon(com.myselfmanager.app.lists.ListsModule.icon, com.myselfmanager.app.lists.ListsModule.tint) }, quiet = true)
+            TasksHomeCard(TasksCard(emptyList(), open = 4), onTasks = {}, onTask = {}, onDone = {})
         }
     }
 
@@ -80,23 +87,26 @@ class UiShots {
             greeting = "Good afternoon, Ana",
             dateLabel = "Thursday, 12 November",
             onSettings = {},
+            onAdd = {},
             dayRows = listOf(DayRow("Lunch", true), DayRow("Snack", false), DayRow("Dinner", false)),
         ) {
-            MealsHomeCard("Meal Planner", "Nothing planned today", "6 recipes") {}
-        }
-    }
-
-    @Test
-    @Config(sdk = [33], qualifiers = "w390dp-h1500dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
-    fun settingsNotifications() = shot("settings-notifications") {
-        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 48.dp)) {
-            NotificationSettings()
+            MealsHomeCard("Meal Planner", "Nothing planned", "6 recipes", quiet = true) {}
         }
     }
 
     @Test
     fun settings() = shot("settings") {
         SettingsScreen()
+    }
+
+    @Test
+    fun settingsAccount() {
+        // As on a phone where nothing holds the reminders back.
+        org.robolectric.shadows.ShadowAlarmManager.setCanScheduleExactAlarms(true)
+        rule.setContent { HealthSyncTheme { SettingsScreen() } }
+        rule.onNodeWithContentDescription("Account, closed").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage(File(dir, "settings-account.png"))
     }
 
     /** Settings → Colour, teal picked: the card, the switches and the icons follow at once. */

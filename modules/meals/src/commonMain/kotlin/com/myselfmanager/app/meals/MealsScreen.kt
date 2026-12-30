@@ -46,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myselfmanager.app.meals.resources.Res as MealsRes
 import com.myselfmanager.app.meals.resources.ic_heart
+import com.myselfmanager.app.meals.resources.ic_link
 import com.myselfmanager.app.meals.resources.ic_meals
 import com.myselfmanager.app.meals.resources.ic_star
 import com.myselfmanager.app.meals.resources.ic_timer
@@ -65,10 +68,14 @@ import com.myselfmanager.app.resources.Res
 import com.myselfmanager.app.resources.ic_check
 import com.myselfmanager.app.resources.ic_close
 import com.myselfmanager.app.resources.ic_group
+import com.myselfmanager.app.resources.ic_more
 import com.myselfmanager.app.resources.ic_search
+import com.myselfmanager.app.resources.ic_settings
 import com.myselfmanager.app.resources.ic_tune
+import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.AddFab
 import com.myselfmanager.app.ui.theme.AppMenu
+import com.myselfmanager.app.ui.theme.AppMenuDivider
 import com.myselfmanager.app.ui.theme.AppMenuItem
 import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.DismissDialog
@@ -76,7 +83,6 @@ import com.myselfmanager.app.ui.theme.EmptyState
 import com.myselfmanager.app.ui.theme.Ink
 import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.ui.theme.SegmentedTabs
-import com.myselfmanager.app.ui.theme.SettingsButton
 import com.myselfmanager.app.ui.theme.Surface as CardColor
 import com.myselfmanager.app.ui.theme.SurfaceHigh
 import com.myselfmanager.app.ui.theme.TextPrimary
@@ -96,7 +102,7 @@ fun MealsTab(model: MealsViewModel, onClose: () -> Unit, onSettings: () -> Unit)
 }
 
 /**
- * The four sections (Recipes, Plan, Groceries, Pantry) with a recipe or the editor open above
+ * The three tabs (Recipes, Plan, Groceries with what is at home) with a recipe or the editor open above
  * them. One page is drawn at a time; the ones underneath keep their scroll positions.
  */
 @Composable
@@ -148,8 +154,7 @@ private fun Sections(state: MealsUi, on: MealsActions, onClose: (() -> Unit)?, o
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Meal Planner", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            HouseholdMenu(state, on)
-            if (onSettings != null) SettingsButton(onClick = onSettings, contentDescription = "Meal Planner settings")
+            HeaderMenu(state, on, onSettings)
             if (onClose != null) CloseButton(onClick = onClose)
         }
         state.household?.let { household ->
@@ -169,20 +174,39 @@ private fun Sections(state: MealsUi, on: MealsActions, onClose: (() -> Unit)?, o
             }
         }
         SegmentedTabs(
-            items = MealsSection.entries.map { it.label },
-            selected = state.section.ordinal,
-            onSelect = { on.section(MealsSection.entries[it]) },
-            accent = MealsTint,
+            items = TABS.map { it.label },
+            selected = TABS.indexOf(if (state.section == MealsSection.PANTRY) MealsSection.GROCERIES else state.section),
+            onSelect = { on.section(TABS[it]) },
             modifier = Modifier.padding(top = 4.dp).testTag("meals-sections"),
         )
         Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
             when (state.section) {
                 MealsSection.RECIPES -> RecipesSection(state, on)
                 MealsSection.PLAN -> PlanSection(state, on)
-                MealsSection.GROCERIES -> GroceriesSection(state, on)
-                MealsSection.PANTRY -> PantrySection(state, on)
+                MealsSection.GROCERIES, MealsSection.PANTRY -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GroceryHalves(state, on)
+                    if (state.section == MealsSection.GROCERIES) GroceriesSection(state, on) else PantrySection(state, on)
+                }
             }
         }
+    }
+}
+
+private val TABS = MealsSection.entries - MealsSection.PANTRY
+
+/** The two halves of Groceries: what is to buy and what is at home, each with how many. */
+@Composable
+private fun GroceryHalves(state: MealsUi, on: MealsActions) {
+    @Composable
+    fun half(label: String, count: Int, section: MealsSection) = PickChip(
+        if (count > 0) "$label $count" else label,
+        onClick = { on.section(section) },
+        active = state.section == section,
+        modifier = Modifier.semantics { selected = state.section == section }.testTag("half-${section.name.lowercase()}"),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        half("To buy", state.file.groceries.count { !it.done }, MealsSection.GROCERIES)
+        half("At home", state.file.pantry.size, MealsSection.PANTRY)
     }
 }
 
@@ -236,20 +260,20 @@ private fun RecipesSection(state: MealsUi, on: MealsActions) {
     }
 }
 
-// ---------------------------------------------------------------- The household
+// ---------------------------------------------------------------- The header's menu
 
 /**
  * Sharing Meal Planner with the people one cooks and shops with: made a household's, or joined;
- * in one, who is in it and the person's own recipes brought in.
+ * in one, who is in it and the person's own recipes brought in. Under it, the settings.
  */
 @Composable
-private fun HouseholdMenu(state: MealsUi, on: MealsActions) {
+private fun HeaderMenu(state: MealsUi, on: MealsActions, onSettings: (() -> Unit)?) {
     var menu by remember { mutableStateOf(false) }
     var naming by remember { mutableStateOf(false) }
     var joining by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp).testTag("meals-household-menu")) {
-            Icon(painterResource(Res.drawable.ic_group), contentDescription = "Household", tint = TextPrimary)
+            Icon(painterResource(Res.drawable.ic_more), contentDescription = "Meal Planner settings", tint = TextPrimary)
         }
         AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
             val household = state.household
@@ -266,6 +290,7 @@ private fun HouseholdMenu(state: MealsUi, on: MealsActions) {
                 )
                 AppMenuItem(
                     "Join a household",
+                    icon = MealsRes.drawable.ic_link,
                     detail = "With the link or code you were sent",
                     onClick = {
                         menu = false
@@ -287,6 +312,7 @@ private fun HouseholdMenu(state: MealsUi, on: MealsActions) {
                 if (state.bringable > 0) {
                     AppMenuItem(
                         "Bring my recipes",
+                        icon = MealsRes.drawable.ic_meals,
                         detail = if (state.bringable == 1) "1 of yours isn't in it yet" else "${state.bringable} of yours aren't in it yet",
                         onClick = {
                             menu = false
@@ -295,6 +321,18 @@ private fun HouseholdMenu(state: MealsUi, on: MealsActions) {
                         modifier = Modifier.testTag("meals-bring"),
                     )
                 }
+            }
+            if (onSettings != null) {
+                AppMenuDivider()
+                AppMenuItem(
+                    "Settings",
+                    icon = Res.drawable.ic_settings,
+                    onClick = {
+                        menu = false
+                        onSettings()
+                    },
+                    modifier = Modifier.testTag("meals-settings"),
+                )
             }
         }
     }
@@ -324,7 +362,7 @@ private fun ShareDialog(busy: Boolean, onShare: (String) -> Unit, onDismiss: () 
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Your recipes, plan, groceries and pantry become a household's. The people you invite " +
+                "Your recipes, plan, groceries and what's at home become a household's. The people you invite " +
                     "see and change them with you; your own come back if you stop sharing.",
                 color = TextSecondary,
                 style = MaterialTheme.typography.bodyMedium,
@@ -462,12 +500,12 @@ private fun TimerBar(timers: List<CookTimer>, on: MealsActions) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = SurfaceHigh,
-                border = BorderStroke(1.dp, MealsTint.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, Accent.copy(alpha = 0.4f)),
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth().testTag("timer-${timer.id}"),
             ) {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(MealsRes.drawable.ic_timer), contentDescription = null, tint = MealsTint, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(MealsRes.drawable.ic_timer), contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
                     Text(
                         timer.label,
                         color = TextSecondary,

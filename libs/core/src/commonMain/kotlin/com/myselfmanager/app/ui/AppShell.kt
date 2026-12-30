@@ -135,6 +135,8 @@ fun AppShell(
     // With more than one on (Lists, Meal Planner), the person picks which one keeps it first.
     val shared by AppEvents.shared.collectAsStateWithLifecycle()
     var sharing by rememberSaveable { mutableStateOf<String?>(null) }
+    /** Home's "+" is open. */
+    var writing by rememberSaveable { mutableStateOf(false) }
     val takers = modules.filter { it.takesShares }
     val shareTo = { module: AppModule, text: String ->
         sharing = null
@@ -148,7 +150,7 @@ fun AppShell(
         if (AppEvents.open(text)) return@LaunchedEffect
         when (takers.size) {
             0 -> shellNote = Modules.all.filter { it.takesShares }.takeIf { it.isNotEmpty() }
-                ?.let { all -> "Turn on ${all.joinToString(" or ") { it.title }} in Settings → Modules to keep what you share." }
+                ?.let { all -> "Turn on ${all.map { it.title }.reduceRight { a, b -> if (b == all.last().title) "$a or $b" else "$a, $b" }} in Settings → Modules to keep what you share." }
             1 -> shareTo(takers.single(), text)
             else -> sharing = text
         }
@@ -219,7 +221,8 @@ fun AppShell(
                         greeting = greetingFor(profileName),
                         dateLabel = longDate(LisbonTime.today()),
                         onSettings = { settings = true },
-                        dayRows = parts.filterNotNull().takeIf { it.isNotEmpty() }?.flatten(),
+                        dayRows = parts.filterNotNull().flatten(),
+                        onAdd = if (takers.isEmpty()) null else ({ writing = true }),
                         cards = {
                             modules.forEach { module ->
                                 key(module.id) { module.HomeCard(open = { openPage(module.id) }) }
@@ -229,6 +232,7 @@ fun AppShell(
                     )
                 }
             }
+            val onHome = !askingAboutYou && settingsOf == null && !settings && openModule == null && !addingOpen
             // A module's note (the workout's "plan changed") shows on Home and on its own page.
             val noteFrom = when {
                 settingsOf != null || settings || addingOpen -> emptyList()
@@ -247,8 +251,20 @@ fun AppShell(
                     else -> dismissModuleNote
                 },
                 error = healthNote != null && health.bannerError,
-                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+                // On Home it goes above the "+".
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = if (onHome && takers.isNotEmpty()) 72.dp else 0.dp),
             )
+            if (writing && onHome) {
+                AddSheet(
+                    takers,
+                    onKeep = { module, text ->
+                        writing = false
+                        val kept = controllers[module.id]?.keep(text)
+                        if (kept != null) shellNote = kept else shareTo(module, text)
+                    },
+                    onDismiss = { writing = false },
+                )
+            }
         }
     }
     sharing?.let { text ->

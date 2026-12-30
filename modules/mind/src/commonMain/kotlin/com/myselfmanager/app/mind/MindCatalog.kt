@@ -342,6 +342,19 @@ fun sessionPlan(date: LocalDate): List<String> {
     return listOf("breathe", "visual-field") + core + memory
 }
 
+/**
+ * Whether [date]'s session is done: each of its exercises has a result logged that day. An empty deck and
+ * a palace without places log nothing when they are passed over, so they are not waited for.
+ */
+fun sessionDone(file: MindFile, date: LocalDate): Boolean {
+    val logged = file.attempts.filter { attemptDay(it.at) == date.toString() }.map { it.exercise }.toSet()
+    return sessionPlan(date).all { id ->
+        id in logged ||
+            (id == "recall" && dueCards(file.cards, date).isEmpty()) ||
+            (id == "loci" && file.places.size < 3)
+    }
+}
+
 fun breathMinutes(date: LocalDate): Int {
     val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
     return if (weekend) 10 else 3

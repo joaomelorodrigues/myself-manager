@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A module's history with the server, in its Server group: its lines of the sync log, newest first (what
+ * A module's history with the server, in its Sync group: its lines of the sync log, newest first (what
  * it sent, what failed and why, a tap for the technical detail), closed until tapped. **Clear**
  * drops only its lines.
  */

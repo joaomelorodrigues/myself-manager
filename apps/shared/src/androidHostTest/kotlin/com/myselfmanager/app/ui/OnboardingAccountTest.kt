@@ -1,5 +1,7 @@
 package com.myselfmanager.app.ui
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -100,7 +102,8 @@ class OnboardingAccountTest {
         tap("Create account")
         waitFor("Signed in as Alex")
         assertEquals(listOf(true), asked)
-        waitFor("Continue")
+        // The account is there a moment before the button wakes up.
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Continue") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         tap("Continue")
         assertFalse(done)
         skipTheQuestions()

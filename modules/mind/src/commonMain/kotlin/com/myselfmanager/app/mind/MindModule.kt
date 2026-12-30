@@ -1,7 +1,11 @@
 package com.myselfmanager.app.mind
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.myselfmanager.app.export.LisbonTime
 import com.myselfmanager.app.migration.LegacyBackupFields
 import com.myselfmanager.app.migration.inEnglish
 import com.myselfmanager.app.modules.AppModule
@@ -45,7 +49,12 @@ object MindModule : AppModule {
     override fun Settings() = MindSettings()
 
     @Composable
-    override fun HomeCard(open: () -> Unit) = MindHomeCard(onClick = open, problem = moduleProblem(this))
+    override fun HomeCard(open: () -> Unit) {
+        val ui by mindModel().ui.collectAsStateWithLifecycle()
+        val today = LisbonTime.today()
+        val done = remember(ui.file, today) { sessionDone(ui.file, today) }
+        MindHomeCard(onClick = open, problem = moduleProblem(this), done = done)
+    }
 }
 
 /** The Mind model: one for the whole app, so an import reaches the page Mind shows. */
@@ -66,16 +75,17 @@ val MindBackup = BackupSection(
     describe = { file -> if (file.attempts.size == 1) "1 Mind entry" else "${file.attempts.size} Mind entries" },
 )
 
-/** Mind on Home; [problem] is its last problem with the server (a day that didn't go up). */
+/** Mind on Home, a small tile once today's session is [done]; [problem] is its last problem with the server (a day that didn't go up). */
 @Composable
-fun MindHomeCard(problem: String? = null, onClick: () -> Unit) {
+fun MindHomeCard(problem: String? = null, done: Boolean = false, onClick: () -> Unit) {
     HomeItem(
         label = "Mind",
-        title = "Today's session",
-        detail = "about 10 min",
+        title = if (done) "Done today" else "Today's session",
+        detail = if (done) null else "about 10 min",
         onClick = onClick,
         modifier = Modifier.testTag("home-mind"),
         leading = { HomeIcon(Res.drawable.ic_mind, AccentSoft) },
         problem = problem,
+        quiet = done,
     )
 }

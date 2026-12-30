@@ -39,5 +39,14 @@ class NetworkMapTest {
         assertEquals(listOf("Sam Ortiz"), store.list().map { it.name })
     }
 
+    @Test
+    fun labelsStayInsideTheCanvas() {
+        assertEquals(LabelAlign.LEFT, labelAlign(nodeX = 0.7f, centerX = 200f, gap = 20f, width = 100f, canvas = 360f))
+        assertEquals(LabelAlign.CENTER, labelAlign(nodeX = 0.7f, centerX = 300f, gap = 20f, width = 100f, canvas = 360f))
+        assertEquals(LabelAlign.CENTER, labelAlign(nodeX = -0.7f, centerX = 60f, gap = 20f, width = 100f, canvas = 360f))
+        assertEquals(260f, centredLeft(centerX = 340f, width = 100f, canvas = 360f))
+        assertEquals(0f, centredLeft(centerX = 20f, width = 100f, canvas = 360f))
+    }
+
     private fun distance(a: MapNode, b: MapNode) = hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble())
 }

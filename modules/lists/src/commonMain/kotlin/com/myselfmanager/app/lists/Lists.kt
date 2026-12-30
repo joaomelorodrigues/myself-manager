@@ -392,12 +392,37 @@ fun listSummary(list: UserList, items: List<Item>): String {
 fun normalizeTitle(text: String): String =
     stripAccents(text).lowercase().filter { it.isLetterOrDigit() }
 
-/** An item already kept, with its list: shown next to a search result so it is not added twice. */
+/**
+ * The items of a collection whose title, or title in its own language, has [query] in it, whatever
+ * the accents, case or punctuation. Those that start with it come first.
+ */
+fun findInList(items: List<Item>, listId: String, query: String): List<Item> {
+    val key = normalizeTitle(query)
+    if (key.isEmpty()) return emptyList()
+    fun titles(item: Item) = listOfNotNull(item.title, item.record?.originalTitle).map(::normalizeTitle)
+    return items.filter { it.listId == listId && titles(it).any { title -> key in title } }
+        .sortedByDescending { titles(it).any { title -> title.startsWith(key) } }
+}
+
+/**
+ * The lists something shared may go into: those of the kind it looks like ([guess]) first, then the
+ * last used (the latest day something was added or finished in them, or they were made).
+ */
+fun shareTargets(file: ListsFile, guess: ListKind?): List<UserList> {
+    val used = file.items.groupBy { it.listId }.mapValues { (_, items) -> items.maxOf { maxOf(it.addedOn, it.doneOn.orEmpty()) } }
+    return file.lists.filter { it.canEdit }.sortedWith(
+        compareByDescending<UserList> { guess != null && it.listKind == guess }
+            .thenByDescending { maxOf(used[it.id].orEmpty(), it.createdOn) },
+    )
+}
+
+/** An item already kept, with its list: shown next to a search result. Only one in the same list stops it being added. */
 data class Duplicate(val item: Item, val list: UserList)
 
 /**
  * The item that is already [record] (same site and id) or, failing that, has the same title (and
- * year, when both have one) in a list of the same kind. Items of [listId] come first.
+ * year, when both have one) in a list of the same kind. One in [listId] always wins over one in
+ * another list, where the same thing may be kept too.
  */
 fun findDuplicate(file: ListsFile, listId: String, title: String, record: SiteRecord?): Duplicate? {
     val lists = file.lists.associateBy { it.id }

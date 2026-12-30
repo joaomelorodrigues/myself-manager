@@ -18,6 +18,7 @@ fun sessionVolume(session: WorkoutSession): Double =
         exercise.sets.filter { it.done }.sumOf { set -> (set.kg ?: 0.0) * (set.reps ?: 0) }
     }
 
+/** Exercises done heavier than ever before, the biggest gain first. The first time sets no record: there is nothing to beat. */
 fun personalRecords(session: WorkoutSession, earlier: List<WorkoutSession>): List<String> =
     session.exercises.mapNotNull { exercise ->
         val best = exercise.sets.filter { it.done }.mapNotNull { it.kg }.maxOrNull() ?: return@mapNotNull null
@@ -26,13 +27,9 @@ fun personalRecords(session: WorkoutSession, earlier: List<WorkoutSession>): Lis
             .filter { it.id == exercise.id }
             .flatMap { it.sets }
             .mapNotNull { it.kg }
-            .maxOrNull()
-        if (previousBest == null || best > previousBest) {
-            "${exercise.name} · ${formatKg(best)} kg"
-        } else {
-            null
-        }
-    }
+            .maxOrNull() ?: return@mapNotNull null
+        if (best > previousBest) "${exercise.name} · ${formatKg(best)} kg" to best / previousBest else null
+    }.sortedByDescending { it.second }.map { it.first }
 
 fun recap(session: WorkoutSession, earlier: List<WorkoutSession>): SessionRecap = SessionRecap(
     volumeKg = sessionVolume(session),

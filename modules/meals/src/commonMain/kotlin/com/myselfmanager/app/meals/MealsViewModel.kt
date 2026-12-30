@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /** A page above the sections. */
 sealed interface MealsPage {
@@ -59,8 +61,8 @@ const val FAVOURITES = "\u0000favourites"
 /** "Add recipe": the address typed or pasted, and how reading it went. */
 data class ImportUi(val url: String = "", val loading: Boolean = false, val error: String? = null)
 
-/** "Add to plan", from a recipe ([recipeId]) or from a day of the plan ([day]). */
-data class PlanRequest(val day: LocalDate? = null, val recipeId: String? = null)
+/** "Add to plan", from a recipe ([recipeId], at the [scale] it shows) or from a day of the plan ([day]); [slot] is the meal picked at first. */
+data class PlanRequest(val day: LocalDate? = null, val recipeId: String? = null, val slot: MealSlot = MealSlot.DINNER, val scale: Double = 1.0)
 
 data class MealsUi(
     val file: MealsFile = MealsFile(),
@@ -559,12 +561,14 @@ class MealsViewModel(
     // ------------------------------------------------------------------ The plan
 
     override fun planRecipe(recipeId: String) {
-        if (editable()) _ui.update { it.copy(planning = PlanRequest(recipeId = recipeId)) }
+        if (editable()) _ui.update { it.copy(planning = PlanRequest(recipeId = recipeId, slot = slotNow(), scale = it.scale)) }
     }
 
     override fun planDay(day: LocalDate) {
-        if (editable()) _ui.update { it.copy(planning = PlanRequest(day = day)) }
+        if (editable()) _ui.update { it.copy(planning = PlanRequest(day = day, slot = slotNow())) }
     }
+
+    private fun slotNow(): MealSlot = MealSlot.at(Instant.fromEpochMilliseconds(now()).toLocalDateTime(LisbonTime.zone).hour)
 
     override fun cancelPlanning() = _ui.update { it.copy(planning = null) }
 
@@ -669,7 +673,7 @@ class MealsViewModel(
         val count = _ui.value.file.groceries.count { it.done }
         if (count == 0 || !editable()) return
         change { it.boughtToPantry(newId) }
-        note(if (count == 1) "1 item moved to the pantry." else "$count items moved to the pantry.")
+        note(if (count == 1) "1 item is now under At home." else "$count items are now under At home.")
     }
 
     override fun clearGroceries() = change { it.copy(groceries = emptyList()) }
@@ -681,7 +685,7 @@ class MealsViewModel(
         if (name.isEmpty() || !editable()) return
         val file = _ui.value.file
         if (file.pantry.any { matchKey(it.name) == matchKey(name) }) {
-            note("“$name” is already in the pantry.")
+            note("“$name” is already at home.")
             return
         }
         change { it.copy(pantry = it.pantry + PantryItem(newId(), name.replaceFirstChar { ch -> ch.uppercase() }, it.aisleFor(name).key)) }
@@ -783,7 +787,15 @@ class MealsViewModel(
 
     // ------------------------------------------------------------------ Shared from another app
 
-    /** A recipe page shared from the browser is read at once; other text starts a new recipe. */
+    /** One line of words with no link, from Home's "+" or a share: a grocery. Null for anything else, or when only viewing. */
+    override fun keep(text: String): String? {
+        val line = text.trim()
+        if (line.isEmpty() || line.lines().size > 1 || firstUrl(line) != null || isLink(line) || !_ui.value.canEdit) return null
+        addGrocery(line)
+        return "“$line” added to Groceries."
+    }
+
+    /** A recipe page shared from the browser is read at once; one line of words ("2 lemons") is a grocery; longer text starts a new recipe. */
     override fun receiveShared(text: String) {
         if (text.isBlank()) return
         if (!_ui.value.canEdit) {
@@ -796,6 +808,10 @@ class MealsViewModel(
             _ui.update { it.copy(importing = ImportUi(url = url)) }
             runImport()
         } else {
+            keep(text)?.let { said ->
+                _ui.update { it.copy(section = MealsSection.GROCERIES, importing = null, note = said) }
+                return
+            }
             val lines = text.trim().lines().map { it.trim() }.filter { it.isNotEmpty() }
             _ui.update {
                 it.copy(

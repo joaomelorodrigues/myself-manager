@@ -20,12 +20,8 @@ import org.jetbrains.compose.resources.painterResource
 
 /** A fact about an exercise. Not a button: nothing happens on tap, so it is not announced as one. */
 @Composable
-internal fun MetaChip(
-    icon: DrawableResource,
-    label: String,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
-) {
-    Surface(shape = RoundedCornerShape(50), color = color) {
+internal fun MetaChip(icon: DrawableResource, label: String) {
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -40,6 +36,11 @@ internal fun MetaChip(
 /** "3 × 8–12 · rest 90 s", without the rest when there is none. [reps] is how the place shows them. */
 internal fun Prescription.doseLine(reps: String = this.reps): String =
     listOfNotNull("$sets × $reps", restSeconds(rest)?.let { "rest $rest" }).joinToString(" · ")
+
+/** "Barbell · effort 6–7 of 10", with only what there is of the two; empty without either. */
+internal fun kitLine(equip: String, rpe: String): String =
+    listOfNotNull(equip.ifBlank { null }, rpe.trim().ifEmpty { null }?.let { "effort $it of 10" })
+        .joinToString(" · ").replaceFirstChar { it.uppercaseChar() }
 
 /** "8–12 per leg" fits a row as "8–12/leg"; "30 s per side" as "30 s/side". Other doses stay as they are. */
 internal fun compactReps(reps: String): String =

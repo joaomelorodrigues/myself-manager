@@ -162,6 +162,24 @@ class CustomPlanShots {
         }
     }
 
+    /** The choices of one filter, open over the catalogue; nothing picked yet. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w360dp-h800dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
+    fun catalogFilterMenu() {
+        CustomPlanFixtures.installGifs(app, online = false)
+        val plan = saved()
+        val model = PlanBuilderViewModel(app)
+        model.editPlan()
+        model.openPicker(plan.days[0].id)
+        rule.setContent { HealthSyncTheme { PlanEditor(model, onClose = {}, onSaved = {}) } }
+        rule.waitForIdle()
+        rule.onNodeWithTag("filter-equipment").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("Kettlebell").assertExists()
+        captureScreenRoboImage(File(dir, "catalog-filter-menu.png"))
+    }
+
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1100dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
     fun catalogSearch() {

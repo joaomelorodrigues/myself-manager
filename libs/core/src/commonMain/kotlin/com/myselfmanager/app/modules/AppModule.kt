@@ -30,6 +30,9 @@ interface AppModule {
     /** Takes text and links shared from another app ("Share → Myself Manager"). */
     val takesShares: Boolean
 
+    /** What it makes of [text] written in Home's "+" ("Task"): its button there, when it [takesShares]. */
+    fun keepsAs(text: String): String = title
+
     /** Its field in the backup, or null when it keeps nothing worth a backup. */
     val backup: BackupSection<*>?
 
@@ -103,6 +106,12 @@ interface AppModule {
 interface ModuleController {
     /** Text or a link shared from another app. Only called on a module that [AppModule.takesShares]. */
     fun receiveShared(text: String) {}
+
+    /**
+     * Words written in Home's "+", kept at once: what to say about it. Null when something has to be
+     * asked first (which list); its page then opens with [receiveShared].
+     */
+    fun keep(text: String): String? = null
 
     /** Its data changed from outside (a backup was imported): read it again. */
     fun reload() {}

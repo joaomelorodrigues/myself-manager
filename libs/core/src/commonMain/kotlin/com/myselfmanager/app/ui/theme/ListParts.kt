@@ -196,6 +196,22 @@ fun GroupHeader(
     }
 }
 
+/** A row that opens what is less often needed under it. */
+@Composable
+fun FoldRow(title: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, tag: String? = null) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = if (open) "Close" else "Open", role = Role.Button, onClick = onToggle)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, color = TextSecondary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text("›", color = TextTertiary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.rotate(if (open) -90f else 90f))
+    }
+}
+
 /** The orange pill that adds something, bottom-right of a list. */
 @Composable
 fun AddFab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

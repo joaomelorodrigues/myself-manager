@@ -66,8 +66,8 @@ class ExercisePreviewTest {
         rule.onNodeWithContentDescription("Animation of Barbell bench press").assertExists()
         rule.onNodeWithText("How to do it").assertExists()
         planExercise(DayKey.A, "0025")!!.steps.forEach { step -> rule.onNodeWithText(step).assertExists() }
-        rule.onNodeWithText("3 × 8–10").assertExists()
-        rule.onNodeWithText("Rest 2 min").assertExists()
+        rule.onNodeWithText("3 × 8–10 · rest 2 min").assertExists()
+        rule.onNodeWithText("Barbell · effort 6–7 of 10").assertExists()
 
         rule.onNodeWithContentDescription("Go to Dead bug").tap()
         rule.onNodeWithText("Exercise 6 of 6").assertExists()

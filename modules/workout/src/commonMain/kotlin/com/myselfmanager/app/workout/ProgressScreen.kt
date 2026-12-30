@@ -91,11 +91,12 @@ fun ProgressScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ProgressTitle(onClose)
+        val streak = currentStreak(finished, today)
         if (program == null) {
             // No plan: what was done, without plan weeks or days to miss.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("${finished.size}", if (finished.size == 1) "workout" else "workouts", Modifier.weight(1f), highlight = true)
-                Metric("${currentStreak(finished, today)}", "streak", Modifier.weight(1f))
+                if (streak > 0) Metric("$streak", "streak", Modifier.weight(1f))
             }
             BestLifts(finished)
             BestReps(finished)
@@ -114,19 +115,23 @@ fun ProgressScreen(
             val shown = volume.take((lastWeek + 2).coerceIn(4, cap)).takeLast(PLAN_WEEKS)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Metric("${finished.size}", if (finished.size == 1) "workout" else "workouts", Modifier.weight(1f), highlight = true)
-                Metric("${currentStreak(finished, today)}", "streak", Modifier.weight(1f))
-                if (home) {
-                    Metric("${(volume.getOrNull(lastWeek)?.second ?: 0.0).toInt()}", "sets/week", Modifier.weight(1f))
-                } else {
-                    Metric(formatKg(volume.getOrNull(lastWeek)?.second ?: 0.0), "kg this week", Modifier.weight(1f))
+                if (streak > 0) Metric("$streak", "streak", Modifier.weight(1f))
+                volume.getOrNull(lastWeek)?.let { (_, amount) ->
+                    if (home) {
+                        Metric("${amount.toInt()}", "sets/week", Modifier.weight(1f))
+                    } else {
+                        Metric(formatKg(amount), "kg this week", Modifier.weight(1f))
+                    }
                 }
             }
-            if (home) {
-                VolumeChart(shown, title = "Sets per week", description = "Chart of sets per week", unit = { if (it.toInt() == 1) "1 set" else "${it.toInt()} sets" })
-                BestReps(finished)
-            } else {
-                VolumeChart(shown)
+            if (lastWeek >= 0) {
+                if (home) {
+                    VolumeChart(shown, title = "Sets per week", description = "Chart of sets per week", unit = { if (it.toInt() == 1) "1 set" else "${it.toInt()} sets" })
+                } else {
+                    VolumeChart(shown)
+                }
             }
+            if (home) BestReps(finished)
             BestLifts(finished)
             MonthCard(trainedCalendar(finished).toSet(), today)
             Spacer(Modifier.height(8.dp))
@@ -270,10 +275,11 @@ private fun BestReps(history: List<WorkoutSession>) {
     }
 }
 
-/** The month, with the days [trained] marked. */
+/** The month, with the days [trained] marked; nothing when none of them is in it. */
 @Composable
 private fun MonthCard(trained: Set<LocalDate>, today: LocalDate) {
     val first = today.withDayOfMonth(1)
+    if (trained.none { it.withDayOfMonth(1) == first }) return
     val lead = first.dayOfWeek.isoDayNumber - 1
     val length = today.lengthOfMonth()
     val headers = listOf("M", "T", "W", "T", "F", "S", "S")

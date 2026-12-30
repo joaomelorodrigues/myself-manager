@@ -11,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -213,15 +212,21 @@ class PlayerTest {
         }
         val sets = state.session.exercises.first().sets.size
         rule.onNodeWithText("Set 2 of $sets").assertExists()
+        val mainAt = rule.onNodeWithTag("main-action").fetchSemanticsNode().positionInRoot
         rule.onNodeWithText("Undo last set").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()
         assertEquals(1, undone)
         rule.onNodeWithText("Set 1 of $sets").assertExists()
-        // Nothing left to take back.
-        rule.onNodeWithText("Undo last set").assertIsNotEnabled()
+        // Nothing left to take back; the main button stays where it was.
+        rule.onNodeWithText("Undo last set").assertDoesNotExist()
+        assertEquals(mainAt, rule.onNodeWithTag("main-action").fetchSemanticsNode().positionInRoot)
 
-        // Cancel asks first.
+        // Cancel is in More, and asks first.
+        rule.onNodeWithText("Cancel exercise").assertDoesNotExist()
+        rule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
         rule.onNodeWithText("Cancel exercise").performSemanticsAction(SemanticsActions.OnClick)
         Snapshot.sendApplyNotifications()
         rule.waitForIdle()

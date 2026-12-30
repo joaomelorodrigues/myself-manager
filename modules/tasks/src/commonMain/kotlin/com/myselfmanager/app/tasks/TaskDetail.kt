@@ -3,10 +3,10 @@ package com.myselfmanager.app.tasks
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +26,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.myselfmanager.app.resources.Res
 import com.myselfmanager.app.resources.ic_add
@@ -72,6 +72,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 import com.myselfmanager.app.ui.theme.swatchColor
 import com.myselfmanager.app.ui.theme.CheckCircle
+import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.platform.isoDateOrNull
 
 @Composable
@@ -83,8 +84,8 @@ internal fun NotFound(message: String, onBack: () -> Unit) {
 }
 
 /**
- * One task: "Mark as complete" at the top, the name, then its due day, project, section and
- * priority, the description and the subtasks. There is no "Save": every change is kept as it is made.
+ * One task: "Mark as complete" at the top, the name, then what is set on it ([TaskFields]), the
+ * description and the subtasks. There is no "Save": every change is kept as it is made.
  */
 @Composable
 internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: TasksActions, onBack: () -> Unit) {
@@ -98,7 +99,6 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
     var picking by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    val project = state.projects.firstOrNull { it.id == task.projectId }
     val due = task.dueDate()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp).testTag("task-detail"),
@@ -131,62 +131,17 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
             color = if (task.done) TextSecondary else TextPrimary,
             modifier = Modifier.fillMaxWidth().testTag("task-name"),
         )
-        Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                FieldRow(
-                    label = "Due",
-                    value = due?.let { dueLabel(it, today) } ?: "No due date",
-                    valueColor = due?.let { dueColor(it, today, task.done) } ?: TextTertiary,
-                    onClick = { picking = true },
-                )
-                if (due != null) {
-                    FieldLine()
-                    FieldRow(label = "Repeat", value = repeatLabel(task.repeat), valueColor = if (task.repeat == null) TextTertiary else TextPrimary) { close ->
-                        MenuChoices("Never", REPEATS, close) { on.repeat(task.id, it) }
-                    }
-                }
-                FieldLine()
-                FieldRow(
-                    label = "Project",
-                    value = project?.name ?: "No project",
-                    valueColor = if (project == null) TextTertiary else TextPrimary,
-                    dot = project?.let { swatchColor(it.color) },
-                ) { close ->
-                    MenuChoices("No project", state.projects.map { it.id to it.name }, close) { on.project(task.id, it) }
-                }
-                if (project != null) {
-                    val current = sectionOf(task, project)
-                    FieldLine()
-                    FieldRow(label = "Section", value = project.sections.firstOrNull { it.id == current }?.name.orEmpty()) { close ->
-                        project.sections.forEach { section ->
-                            AppMenuItem(section.name, onClick = {
-                                close()
-                                on.section(task.id, section.id)
-                            })
-                        }
-                    }
-                }
-                FieldLine()
-                FieldRow(
-                    label = "Priority",
-                    value = priorityLabel(task.priority) ?: "None",
-                    valueColor = if (task.priority == null) TextTertiary else priorityColor(task.priority),
-                ) { close ->
-                    MenuChoices("None", PRIORITIES, close) { on.priority(task.id, it) }
-                }
-            }
-        }
-        OutlinedTextField(
+        TaskFields(task, state.projects, today, on, onDue = { picking = true })
+        PlainField(
             value = notes,
             onValueChange = {
                 notes = it
                 on.notes(task.id, it)
             },
-            label = { Text("Description") },
-            minLines = 3,
-            shape = RoundedCornerShape(20.dp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            modifier = Modifier.fillMaxWidth().testTag("task-notes"),
+            placeholder = "Description",
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (task.done) TextSecondary else TextPrimary,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp).testTag("task-notes"),
         )
         Subtasks(task, on)
         Text(
@@ -214,6 +169,81 @@ internal fun TaskDetail(state: TasksUi, task: Task?, today: LocalDate, on: Tasks
             deleting = false
             on.delete(task.id)
             onBack()
+        }
+    }
+}
+
+/**
+ * What is set on the task, a row each: its due day, how it repeats, its project and section, its
+ * priority. What is not set is offered by a chip under them, with the same choices.
+ */
+@Composable
+private fun TaskFields(task: Task, projects: List<Project>, today: LocalDate, on: TasksActions, onDue: () -> Unit) {
+    val due = task.dueDate()
+    val project = projects.firstOrNull { it.id == task.projectId }
+    val priority = priorityLabel(task.priority)
+    val repeats: @Composable (close: () -> Unit) -> Unit = { close -> MenuChoices("Never", REPEATS, close) { on.repeat(task.id, it) } }
+    val projectChoices: @Composable (close: () -> Unit) -> Unit = { close ->
+        MenuChoices("No project", projects.map { it.id to it.name }, close) { on.project(task.id, it) }
+    }
+    val priorities: @Composable (close: () -> Unit) -> Unit = { close -> MenuChoices("None", PRIORITIES, close) { on.priority(task.id, it) } }
+    val rows = buildList<@Composable () -> Unit> {
+        if (due != null) {
+            add { FieldRow("Due", dueLabel(due, today), valueColor = dueColor(due, today, task.done), onClick = onDue) }
+            if (task.repeat != null) add { FieldRow("Repeat", repeatLabel(task.repeat), menu = repeats) }
+        }
+        if (project != null) {
+            add { FieldRow("Project", project.name, dot = swatchColor(project.color), menu = projectChoices) }
+            add {
+                val current = sectionOf(task, project)
+                FieldRow("Section", project.sections.firstOrNull { it.id == current }?.name.orEmpty()) { close ->
+                    project.sections.forEach { section ->
+                        AppMenuItem(section.name, onClick = {
+                            close()
+                            on.section(task.id, section.id)
+                        })
+                    }
+                }
+            }
+        }
+        if (priority != null) add { FieldRow("Priority", priority, valueColor = priorityColor(task.priority), menu = priorities) }
+    }
+    if (rows.isNotEmpty()) {
+        Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
+            Column {
+                rows.forEachIndexed { index, row ->
+                    if (index > 0) FieldLine()
+                    row()
+                }
+            }
+        }
+    }
+    // A task repeats from its due day, and a project is offered once there is one.
+    val canRepeat = due != null && task.repeat == null
+    val canJoin = project == null && projects.isNotEmpty()
+    if (due == null || canRepeat || canJoin || priority == null) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (due == null) AddChip("Due date", onClick = onDue)
+            if (canRepeat) AddChip("Repeat", menu = repeats)
+            if (canJoin) AddChip("Project", menu = projectChoices)
+            if (priority == null) AddChip("Priority", menu = priorities)
+        }
+    }
+}
+
+/** Something not set yet: a tap runs [onClick] or, when [menu] is given, opens those choices. */
+@Composable
+private fun AddChip(label: String, onClick: () -> Unit = {}, menu: (@Composable (close: () -> Unit) -> Unit)? = null) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PickChip(
+            label,
+            onClick = { if (menu != null) open = true else onClick() },
+            icon = Res.drawable.ic_add,
+            modifier = Modifier.testTag("add-${label.lowercase()}"),
+        )
+        if (menu != null) {
+            AppMenu(expanded = open, onDismissRequest = { open = false }, offset = DpOffset(0.dp, 4.dp)) { menu { open = false } }
         }
     }
 }
@@ -341,7 +371,7 @@ private fun PlainField(
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
         modifier = modifier.semantics { contentDescription = placeholder },
         decorationBox = { inner ->
-            Box(Modifier.padding(vertical = 4.dp)) {
+            Box(Modifier.padding(vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(placeholder, color = TextTertiary, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 inner()
             }
@@ -360,7 +390,7 @@ private fun FieldRow(
     valueColor: Color = TextPrimary,
     dot: Color? = null,
     onClick: (() -> Unit)? = null,
-    menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    menu: (@Composable (close: () -> Unit) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Row(

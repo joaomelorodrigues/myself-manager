@@ -26,14 +26,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.myselfmanager.app.ui.theme.CloseButton
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.theme.GlowButton
 import com.myselfmanager.app.ui.theme.Ink
 import com.myselfmanager.app.ui.theme.TextPrimary
 import com.myselfmanager.app.ui.theme.TextTertiary
 
 /**
- * A recipe to type in or change: one field per part, the ingredients one per line and the steps
- * one per line. A line ending in ":" heads the ones under it. Nothing is kept until Save.
+ * A recipe to type in or change: its name, the ingredients one per line and the steps one per
+ * line; the rest is under Details. A line ending in ":" heads the ones under it. Nothing is kept until Save.
  */
 @Composable
 internal fun RecipeEditor(start: Recipe?, isNew: Boolean, on: MealsActions) {
@@ -53,6 +54,9 @@ internal fun RecipeEditor(start: Recipe?, isNew: Boolean, on: MealsActions) {
     var source by rememberSaveable(key) { mutableStateOf(from.source) }
     var sourceUrl by rememberSaveable(key) { mutableStateOf(from.sourceUrl.orEmpty()) }
     var image by rememberSaveable(key) { mutableStateOf(from.image.orEmpty()) }
+    var details by rememberSaveable(key) {
+        mutableStateOf(listOf(servings, prep, cook, total, categories, description, notes, nutrition, source, sourceUrl, image).any { it.isNotBlank() })
+    }
 
     val save = {
         on.save(
@@ -84,22 +88,25 @@ internal fun RecipeEditor(start: Recipe?, isNew: Boolean, on: MealsActions) {
             CloseButton(onClick = on::back)
         }
         Field(name, { name = it }, "Name", Modifier.testTag("edit-name"), single = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(prep, { prep = it.filter(Char::isDigit).take(4) }, "Prep (min)", Modifier.weight(1f), single = true, number = true)
-            Field(cook, { cook = it.filter(Char::isDigit).take(4) }, "Cook (min)", Modifier.weight(1f), single = true, number = true)
-            Field(total, { total = it.filter(Char::isDigit).take(4) }, "Total (min)", Modifier.weight(1f), single = true, number = true)
-        }
-        Field(servings, { servings = it }, "Makes", single = true, hint = "4 servings")
-        Field(categories, { categories = it }, "Categories", single = true, hint = "Dinner, Italian, Quick")
         Label("One per line. End a line with “:” to head the lines under it.")
         Field(ingredients, { ingredients = it }, "Ingredients", Modifier.testTag("edit-ingredients"), lines = 6, hint = "2 cups flour\n1 tsp salt")
         Field(directions, { directions = it }, "Directions", Modifier.testTag("edit-directions"), lines = 6, hint = "One step per line")
-        Field(description, { description = it }, "Description", lines = 2)
-        Field(notes, { notes = it }, "Notes", lines = 2, hint = "What you'd change next time")
-        Field(nutrition, { nutrition = it }, "Nutrition per serving", lines = 2, hint = "Calories: 420 kcal")
-        Field(source, { source = it }, "Source", single = true, hint = "Site or book")
-        Field(sourceUrl, { sourceUrl = it }, "Source address", single = true, url = true)
-        Field(image, { image = it }, "Photo address", single = true, url = true)
+        FoldRow("Details", details, onToggle = { details = !details }, tag = "edit-details")
+        if (details) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(prep, { prep = it.filter(Char::isDigit).take(4) }, "Prep (min)", Modifier.weight(1f), single = true, number = true)
+                Field(cook, { cook = it.filter(Char::isDigit).take(4) }, "Cook (min)", Modifier.weight(1f), single = true, number = true)
+                Field(total, { total = it.filter(Char::isDigit).take(4) }, "Total (min)", Modifier.weight(1f), single = true, number = true)
+            }
+            Field(servings, { servings = it }, "Makes", single = true, hint = "4 servings")
+            Field(categories, { categories = it }, "Categories", single = true, hint = "Dinner, Italian, Quick")
+            Field(description, { description = it }, "Description", lines = 2)
+            Field(notes, { notes = it }, "Notes", lines = 2, hint = "What you'd change next time")
+            Field(nutrition, { nutrition = it }, "Nutrition per serving", lines = 2, hint = "Calories: 420 kcal")
+            Field(source, { source = it }, "Source", single = true, hint = "Site or book")
+            Field(sourceUrl, { sourceUrl = it }, "Source address", single = true, url = true)
+            Field(image, { image = it }, "Photo address", single = true, url = true)
+        }
         GlowButton(onClick = save, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("Save", color = Ink, style = MaterialTheme.typography.labelLarge)
         }

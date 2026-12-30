@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -27,8 +29,6 @@ import com.myselfmanager.app.modules.moduleProblems
 import com.myselfmanager.app.notify.ReminderPrefs
 import com.myselfmanager.app.platform.LocalPlatformContext
 import com.myselfmanager.app.platform.appContext
-import com.myselfmanager.app.platform.isIos
-import com.myselfmanager.app.platform.openHealthInstall
 import com.myselfmanager.app.platform.openHealthSettings
 import com.myselfmanager.app.server.ModuleServerSettings
 import com.myselfmanager.app.server.ServerSyncs
@@ -40,6 +40,7 @@ import com.myselfmanager.app.ui.ReminderNotices
 import com.myselfmanager.app.ui.UiState
 import com.myselfmanager.app.ui.historyAccessMessage
 import com.myselfmanager.app.ui.rememberReminderAccess
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.theme.TextPrimary
 import com.myselfmanager.app.ui.theme.TextSecondary
 
@@ -62,7 +63,6 @@ fun HealthSettings() {
 }
 
 /** [HealthSettings] for a given [state]: [onPastDays] sends that many days, [onAllHistory] everything. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HealthSettingsContent(
     state: UiState,
@@ -72,58 +72,60 @@ fun HealthSettingsContent(
 ) {
     val context = LocalPlatformContext.current
     val access = rememberReminderAccess()
+    var permissions by rememberSaveable { mutableStateOf(false) }
     var bed by rememberSaveable { mutableStateOf(ReminderPrefs.bedtimeEnabled(context)) }
 
-    NoticeGroup(state.healthStore) {
-        Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(state.healthStatus, color = TextPrimary)
-            Text(permissionsLabel(state.grantedCount, state.requiredCount), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            if (!state.healthAvailable) {
-                // iOS has nothing to install: Health is part of the system.
-                if (!isIos) {
-                    Button(onClick = { openHealthInstall(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (state.healthNeedsUpdate) "Update Health Connect" else "Install Health Connect")
+    NoticeGroup("Data source") {
+        val step = state.nextStep()
+        Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                when {
+                    !state.healthAvailable -> state.healthStatus
+                    step == HealthStep.ACCESS -> "Allow what Health may read from ${state.healthStore}."
+                    step == HealthStep.HISTORY -> "${state.healthStore} shows only about 30 days until you allow past data."
+                    else -> "${state.healthStore}: ready"
+                },
+                color = TextPrimary,
+            )
+            if (step != null) {
+                Button(onClick = { step.start(context, onRequestAccess) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(step.action) }
+            }
+        }
+        if (state.healthAvailable) {
+            FoldRow("Permissions and past data", permissions, onToggle = { permissions = !permissions })
+            if (permissions) {
+                Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(permissionsLabel(state.grantedCount, state.requiredCount), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    if (!state.historyFeatureAvailable) {
+                        Text(historyAccessMessage(false), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     }
-                }
-            } else {
-                Button(onClick = onRequestAccess, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Review permissions") }
-                OutlinedButton(onClick = { openHealthSettings(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Open ${state.healthStore}")
-                }
-                if (!state.historyGranted || !state.historyFeatureAvailable) {
-                    Text(historyAccessMessage(state.historyFeatureAvailable), color = MaterialTheme.colorScheme.error)
+                    if (step != HealthStep.ACCESS) {
+                        OutlinedButton(onClick = onRequestAccess, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(HealthStep.ACCESS.action) }
+                    }
                     OutlinedButton(onClick = { openHealthSettings(context) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text("Allow past data")
+                        Text("Open ${state.healthStore}")
                     }
                 }
             }
+        } else {
+            Spacer(Modifier.height(12.dp))
         }
     }
     // Past days go to the server, so they are in its group.
     ModuleServerSettings(VitalsModule) {
         var consent by remember { mutableStateOf(HealthConsent.given(context)) }
-        NoticeRow(
-            "Send my health data",
-            "Every record of each day, such as sleep, heart rate and weight, and the measurements and goal in your profile go to this server, " +
-                "which keeps them until you delete your account. " +
-                "Off, no more is sent.",
-            consent,
-            {
+        SendHealthData(
+            state = state,
+            consent = consent,
+            onConsent = {
                 HealthConsent.set(context, it)
                 consent = it
                 context.moduleProblems().clear(VitalsModule.id)
                 ServerSyncs.sync(context, VitalsModule)
             },
+            onPastDays = onPastDays,
+            onAllHistory = onAllHistory,
         )
-        if (!consent) return@ModuleServerSettings
-        Text("Send past days. Days without data aren't sent.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(7, 30, 90, 365).forEach { days ->
-                FilterChip(selected = false, onClick = { onPastDays(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
-            }
-            FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
-        }
-        historyProgress(state.history)?.let { Text(it, color = TextPrimary) }
     }
     ReminderNotices(access)
     NoticeGroup("Reminders") {
@@ -131,6 +133,42 @@ fun HealthSettingsContent(
             bed = it
             access.arm(it) { on -> ReminderPrefs.setBedtime(context, on) }
         })
+    }
+}
+
+/** The person's yes to their health data going to the server and, once given, the past days to send, folded. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SendHealthData(
+    state: UiState,
+    consent: Boolean,
+    onConsent: (Boolean) -> Unit,
+    onPastDays: (Int) -> Unit,
+    onAllHistory: () -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column {
+        NoticeRow(
+            "Send my health data",
+            "Every record of each day, such as sleep, heart rate and weight, and your profile's measurements and goal go to this server, " +
+                "which keeps them until you delete your account. " +
+                "Off, no more is sent.",
+            consent,
+            onConsent,
+        )
+        if (!consent) return@Column
+        FoldRow("Send past days", open, onToggle = { open = !open })
+        if (open) {
+            Text("Days without data aren't sent.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(7, 30, 90, 365).forEach { days ->
+                    FilterChip(selected = false, onClick = { onPastDays(days) }, enabled = !state.syncRunning, label = { Text("$days days") })
+                }
+                FilterChip(selected = false, onClick = onAllHistory, enabled = !state.syncRunning, label = { Text("All") })
+            }
+        }
+        // Under way it shows folded too.
+        if (open || state.history.running) historyProgress(state.history)?.let { Text(it, color = TextPrimary) }
     }
 }
 

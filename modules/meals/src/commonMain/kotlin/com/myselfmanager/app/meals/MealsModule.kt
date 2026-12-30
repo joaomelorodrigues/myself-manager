@@ -44,6 +44,8 @@ object MealsModule : AppModule {
     override val server = MealsServer
     override val hasSettings = true
 
+    override fun keepsAs(text: String) = if (firstUrl(text) != null) "Recipe" else "Grocery"
+
     @Composable
     override fun controller(): ModuleController = mealsModel()
 
@@ -70,21 +72,24 @@ object MealsModule : AppModule {
         val toBuy = file.groceries.count { !it.done }
         val detail = listOfNotNull(
             today.filter { !it.done }.drop(1).firstOrNull()?.let { "Then ${MealSlot.of(it.slot).label.lowercase()}: ${file.mealTitle(it)}" },
-            toBuy.takeIf { it > 0 }?.let { "$it to buy" },
+            // With nothing planned the title says it already.
+            toBuy.takeIf { it > 0 && today.isNotEmpty() }?.let { "$it to buy" },
             recipeCount(file.recipes.size).takeIf { next == null },
         ).joinToString(" · ").ifEmpty { summary }
         MealsHomeCard(
             label = if (next != null) "${MealSlot.of(next.slot).label} today" else title,
-            title = next?.let { file.mealTitle(it) } ?: if (today.isNotEmpty()) "Today's meals are done" else "Nothing planned today",
+            title = next?.let { file.mealTitle(it) } ?: if (today.isNotEmpty()) "Today's meals are done" else if (toBuy > 0) "$toBuy to buy" else "Nothing planned",
             detail = detail,
             image = recipe?.image,
             problem = moduleProblem(this),
+            quiet = next == null,
         ) {
             when {
                 recipe != null -> {
                     model.openStart()
                     model.open(recipe.id)
                 }
+                today.isEmpty() && toBuy > 0 -> model.openStart(MealsSection.GROCERIES)
                 file.plan.isNotEmpty() -> model.openStart(MealsSection.PLAN)
                 else -> model.openStart()
             }
@@ -158,7 +163,7 @@ val MealsBackup = BackupSection(
  * recipe's photo (the module's icon without one), [problem] its last problem with the server.
  */
 @Composable
-fun MealsHomeCard(label: String, title: String, detail: String, image: String? = null, problem: String? = null, onClick: () -> Unit) {
+fun MealsHomeCard(label: String, title: String, detail: String, image: String? = null, problem: String? = null, quiet: Boolean = false, onClick: () -> Unit) {
     HomeItem(
         label = label,
         title = title,
@@ -169,5 +174,6 @@ fun MealsHomeCard(label: String, title: String, detail: String, image: String? =
             if (image != null) RecipePhoto(image, Modifier.fillMaxSize()) else HomeIcon(MealsModule.icon, MealsModule.tint)
         },
         problem = problem,
+        quiet = quiet,
     )
 }

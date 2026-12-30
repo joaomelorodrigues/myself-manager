@@ -32,6 +32,8 @@ object ListsModule : AppModule {
     override val server = ListsServer
     override val hasSettings = true
 
+    override fun keepsAs(text: String) = "List item"
+
     @Composable
     override fun controller(): ModuleController = listsModel()
 
@@ -56,6 +58,8 @@ object ListsModule : AppModule {
             },
             modifier = Modifier.testTag("home-lists"),
             leading = { HomeIcon(icon, tint) },
+            // A way in, with nothing for a given day.
+            quiet = true,
         )
     }
 }

@@ -94,10 +94,25 @@ class TasksShots {
     @Test
     fun quickAddEmpty() = shot("tasks-new-empty", sampleUi().copy(quickAdd = QuickAdd()))
 
+    /** The day read from the name's last words, and a description that came with something shared. */
+    @Test
+    fun quickAddSaid() = shot("tasks-new-said", sampleUi().copy(quickAdd = sharedTask("Buy paint tomorrow\nWarm white, 5 litres\nhttps://paint.test/warm-white")))
+
+    /** Nothing set but its name. */
+    @Test
+    fun taskDetailBare() = shot("tasks-detail-bare", sampleUi().copy(stack = listOf(TasksPage.OpenTask("t9"))))
+
+    /** Everything set. */
+    @Test
+    fun taskDetailFull() {
+        val file = sampleTasks().let { file -> TaskEdits.update(file, "t2") { it.copy(repeat = "weekly", priority = "high") } }
+        shot("tasks-detail-full", sampleUi(file).copy(stack = listOf(TasksPage.OpenTask("t2"))))
+    }
+
     @Test
     fun search() = shot("tasks-search", sampleUi().copy(stack = listOf(TasksPage.Search), query = "a"))
 
-    /** Its settings page, with its Server group. */
+    /** Its settings page, with its Sync group. */
     @Test
     fun settings() {
         rule.setContent {

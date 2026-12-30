@@ -821,7 +821,7 @@ internal fun AccountPage(signedInAs: String?, returning: Boolean, begun: Boolean
         Spacer(Modifier.height(12.dp))
         QuestionHeader(
             if (signedInAs == null) "Want an *account*?" else "You're *in*!",
-            if (signedInAs == null) "It's optional. Without one, everything stays on this phone, and you can add one later in a module's settings."
+            if (signedInAs == null) "It's optional. Without one, everything stays on this phone, and you can add one later in Settings."
             else if (returning) "Welcome back, $signedInAs. What you keep on the server is on its way to this phone."
             else "Signed in as $signedInAs. A few quick questions, and it's ready.",
         )

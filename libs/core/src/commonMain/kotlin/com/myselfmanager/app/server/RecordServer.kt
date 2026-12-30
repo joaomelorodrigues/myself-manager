@@ -39,7 +39,7 @@ class RecordServer(
     private val restore: (suspend (PlatformContext, List<Entry>) -> Int)?,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
     private val after: suspend (PlatformContext, ServerSession, String) -> String? = { _, _, _ -> null },
-    /** What its alerts are about, in its Server group. */
+    /** What its alerts are about, in its Sync group. */
     override val alerts: String = "When syncing with the server needs you",
 ) : ModuleServer {
     /** What waits on the phone to go up. */

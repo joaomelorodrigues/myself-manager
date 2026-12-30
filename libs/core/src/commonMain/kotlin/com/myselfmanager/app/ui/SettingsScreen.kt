@@ -36,7 +36,9 @@ import com.myselfmanager.app.platform.pad2
 import com.myselfmanager.app.platform.rememberDocumentOpener
 import com.myselfmanager.app.platform.rememberDocumentSaver
 import com.myselfmanager.app.resources.Res
-import com.myselfmanager.app.resources.ic_bell
+import com.myselfmanager.app.resources.ic_cloud
+import com.myselfmanager.app.server.AccountSettings
+import com.myselfmanager.app.server.rememberAppAccount
 import com.myselfmanager.app.resources.ic_check
 import com.myselfmanager.app.resources.ic_palette
 import com.myselfmanager.app.resources.ic_layers
@@ -108,13 +110,12 @@ fun SettingsScreen(
             Text("Settings", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             if (onBack != null) CloseButton(onClick = onBack)
         }
+        // Only when the system holds the reminders back: each module's own are on its settings page.
+        ReminderNotices(rememberReminderAccess(), late = "reminders and the end of rest")
+        AccountCard()
         ProfileCard()
         ModulesCard(modules, modulesOff, onModule, onMoveModule, onModuleSettings)
         ColourCard()
-        // Each module's reminders, server and server alerts are on its own settings page; here, what the system does.
-        SettingsCard("Notifications", detail = "Allowed by the system", icon = Res.drawable.ic_bell) {
-            NotificationSettings()
-        }
         BackupCard(onImported)
         androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
     }
@@ -165,6 +166,15 @@ internal fun formatWhen(iso: String): String = runCatching {
     val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     "${time.day} ${months[time.month.number - 1]}, ${pad2(time.hour)}:${pad2(time.minute)}"
 }.getOrDefault(iso)
+
+/** The one account the whole app syncs with. */
+@Composable
+private fun AccountCard() {
+    val account = rememberAppAccount()
+    SettingsCard("Account", detail = account?.takeIf { it.signedIn }?.label ?: "Keep your phones in step", icon = Res.drawable.ic_cloud) {
+        AccountSettings()
+    }
+}
 
 @Composable
 private fun ProfileCard() {

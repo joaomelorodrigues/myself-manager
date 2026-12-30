@@ -40,12 +40,13 @@ import com.myselfmanager.app.ui.theme.TextSecondary
 @Composable
 internal fun AddModuleItem(off: List<AppModule>, onClick: () -> Unit) {
     HomeItem(
-        label = "Modules",
-        title = "Add module",
-        detail = off.joinToString(", ") { it.title },
+        label = "Add module",
+        title = off.joinToString(", ") { it.title },
+        detail = null,
         onClick = onClick,
         modifier = Modifier.testTag("home-add-module"),
         leading = { HomeIcon(Res.drawable.ic_add, Accent) },
+        quiet = true,
     )
 }
 

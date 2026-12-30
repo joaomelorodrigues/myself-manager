@@ -21,6 +21,22 @@ class MindPlanTest {
     }
 
     @Test
+    fun theSessionIsDoneOnceAllItSavesIsLoggedThatDay() {
+        val monday = LocalDate.parse("2026-11-09")
+        fun logged(vararg ids: String, day: String = "2026-11-09") = ids.map { MindAttempt(it, "${day}T10:00:00Z", 1.0, "", 1) }
+        val core = logged("breathe", "visual-field", "nback")
+        // No cards due and no palace: neither logs anything when passed over.
+        assertEquals(true, sessionDone(MindFile(attempts = core), monday))
+        assertFalse(sessionDone(MindFile(attempts = core.dropLast(1)), monday))
+        assertFalse(sessionDone(MindFile(attempts = logged("breathe", "visual-field", "nback", day = "2026-11-08")), monday))
+        // With a card due and a palace, both count.
+        val full = MindFile(attempts = core, places = listOf("a", "b", "c"), cards = listOf(RecallCard("1", "Capital", "Lisbon", 0, "2026-11-09")))
+        assertFalse(sessionDone(full, monday))
+        assertFalse(sessionDone(full.copy(attempts = core + logged("recall")), monday))
+        assertEquals(true, sessionDone(full.copy(attempts = core + logged("recall", "loci")), monday))
+    }
+
+    @Test
     fun breathIsLongerAtTheWeekend() {
         assertEquals(3, breathMinutes(LocalDate.parse("2026-11-11")))
         assertEquals(3, breathMinutes(LocalDate.parse("2026-11-13")))

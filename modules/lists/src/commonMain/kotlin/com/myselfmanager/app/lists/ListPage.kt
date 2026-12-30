@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -98,8 +99,8 @@ import com.myselfmanager.app.ui.theme.swatchColor
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * One list. On top, the one field: in a collection it searches the list's sites (a tap on a result
- * adds it with its cover); in a simple list Enter adds the line. In both, a link is looked up.
+ * One list. On top, the one field: in a collection it finds what the list already has and searches
+ * its sites (a tap on a result adds it with its cover); in a simple list Enter adds the line. In both, a link is looked up.
  */
 @Composable
 internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack: () -> Unit) {
@@ -117,7 +118,9 @@ internal fun ListPage(state: ListsUi, list: UserList?, on: ListsActions, onBack:
             ListTile(list, size = 44.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(list.name, color = TextPrimary, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listSummary(list, state.items), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (count > 0) {
+                    Text(listSummary(list, state.items), color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 if (list.shared) SharedBadge(list.role, Modifier.padding(top = 4.dp))
             }
             Box {
@@ -426,9 +429,10 @@ internal fun Stars(rating: Int, size: Int = 14) {
 // ---------------------------------------------------------------- Search results
 
 /**
- * What the sites found. A result already kept says where (and opens it); the others add with one
- * tap. In a collection the state new items get sits on top; at the end the words can be added as
- * they are. [forItem]: the results give that item its record instead of adding.
+ * What the list already has with these words (at once, even offline), then what the sites found. A
+ * result already in this list opens; any other adds with one tap, also when another list has it.
+ * In a collection the state new items get sits above the results; at the end the words can be added
+ * as they are. [forItem]: the results give that item its record instead of adding.
  */
 @Composable
 internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, forItem: Item? = null, modifier: Modifier = Modifier) {
@@ -437,26 +441,33 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
     val kind = list.listKind
     val link = isLink(query)
     val tint = swatchColor(list.color)
+    // Found once per query: a result just added shows its tick where it is, and nothing moves under the finger.
+    val foundIds = remember(query, list.id) { findInList(state.items, list.id, query).map { it.id } }
     LazyColumn(
         modifier.fillMaxSize().testTag("results"),
         contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (kind != null && forItem == null) {
-            item(key = "add-as") {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Add as", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
-                    kind.states.filter { it.key != STATE_DROPPED }.forEach { itemState ->
-                        PickChip(
-                            itemState.label,
-                            onClick = { on.addAs(list.id, itemState.key) },
-                            active = list.newItemState() == itemState.key,
-                            modifier = Modifier.testTag("add-as-${itemState.key}"),
-                        )
+            // One item for both: with its own key, a match that appears while typing would stay scrolled off the top.
+            item(key = "top") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val found = foundIds.mapNotNull { id -> state.items.firstOrNull { it.id == id } }
+                    if (found.isNotEmpty()) InThisList(found, kind, tint, query, onOpen = on::openItem)
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Add as", color = TextSecondary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp))
+                        kind.states.filter { it.key != STATE_DROPPED }.forEach { itemState ->
+                            PickChip(
+                                itemState.label,
+                                onClick = { on.addAs(list.id, itemState.key) },
+                                active = list.newItemState() == itemState.key,
+                                modifier = Modifier.testTag("add-as-${itemState.key}"),
+                            )
+                        }
                     }
                 }
             }
@@ -465,13 +476,17 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
             item(key = "loading") { LoadingCard(lines = 2) }
         }
         val file = state.file
-        itemsIndexed(searchUi.results, key = { index, it -> "${it.record.source}-${it.record.sourceId}-$index" }) { _, hit ->
+        // What "In this list" shows above is not said twice.
+        val results = if (kind == null || forItem != null) searchUi.results else searchUi.results.filterNot { findDuplicate(file, list.id, it.title, it.record)?.item?.id in foundIds }
+        itemsIndexed(results, key = { index, it -> "${it.record.source}-${it.record.sourceId}-$index" }) { _, hit ->
             val kept = if (forItem == null) findDuplicate(file, list.id, hit.title, hit.record) else null
+            val here = kept?.list?.id == list.id
             ResultRow(
                 hit = hit,
                 tint = tint,
                 kept = kept,
-                onClick = { if (kept != null) on.openItem(kept.item.id) else on.addFound(hit) },
+                here = here,
+                onClick = { if (kept != null && here) on.openItem(kept.item.id) else on.addFound(hit) },
             )
         }
         val finished = !searchUi.loading && searchUi.answered == query
@@ -517,26 +532,68 @@ internal fun SearchResults(state: ListsUi, list: UserList, on: ListsActions, for
     }
 }
 
+/** How many of the list's own matches show before "Show all". */
+private const val FOUND_SHOWN = 3
+
+/** "In this list": the items it already has with the words typed, the first few until asked for all. */
 @Composable
-private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Unit) {
+private fun InThisList(found: List<Item>, kind: ListKind, tint: Color, query: String, onOpen: (String) -> Unit) {
+    var all by remember(query) { mutableStateOf(false) }
+    val shown = if (all) found else found.take(FOUND_SHOWN)
+    val rows = if (shown.size < found.size) shown.size + 1 else shown.size
+    Column(Modifier.testTag("in-this-list")) {
+        Text("In this list", color = TextSecondary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        shown.forEachIndexed { index, item ->
+            GroupSlice(index, rows) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClickLabel = "Open") { onOpen(item.id) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .testTag("found-${item.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(item.record, item.title, tint, RoundedCornerShape(8.dp), Modifier.width(32.dp).aspectRatio(2f / 3f))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(item.title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+                        val line = listOfNotNull(kind.itemState(item.status)?.label, item.record?.year?.toString()).joinToString(" · ")
+                        if (line.isNotEmpty()) Text(line, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
+        if (rows > shown.size) {
+            GroupSlice(rows - 1, rows) {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { all = true }.testTag("found-all"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Show all ${found.size}", color = Accent, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+/** One result, and where it is already kept: with a tick in this list ([here]), still with a + in another. */
+@Composable
+private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, here: Boolean, onClick: () -> Unit) {
     val record = hit.record
     Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = CardColor, modifier = Modifier.fillMaxWidth().testTag("result")) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(record, hit.title, tint, RoundedCornerShape(10.dp), Modifier.width(56.dp).aspectRatio(2f / 3f))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(hit.title, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(hit.title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
                 val line = listOfNotNull(record.year?.toString(), record.subtitle).joinToString(" · ")
                 if (line.isNotEmpty()) {
                     Text(line, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (kept != null) {
-                    val where = kept.list.listKind?.itemState(kept.item.status)?.label ?: if (kept.item.done) "done" else null
+                    val where = kept.list.listKind?.itemState(kept.item.status)?.label ?: if (kept.item.done) "Done" else null
                     Text(
-                        listOfNotNull("Already in ${kept.list.name}", where).joinToString(" · "),
-                        color = Accent,
+                        listOfNotNull(if (here) "Already here" else "Also in ${kept.list.name}", where).joinToString(" · "),
+                        color = if (here) Accent else TextSecondary,
                         style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 } else {
                     record.originalTitle?.let {
@@ -545,13 +602,13 @@ private fun ResultRow(hit: Hit, tint: Color, kept: Duplicate?, onClick: () -> Un
                 }
             }
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(if (kept != null) Accent.copy(alpha = 0.16f) else Accent),
+                Modifier.size(36.dp).clip(CircleShape).background(if (here) Accent.copy(alpha = 0.16f) else Accent),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(if (kept != null) Res.drawable.ic_check else Res.drawable.ic_add),
-                    contentDescription = if (kept != null) "Open" else "Add",
-                    tint = if (kept != null) Accent else Ink,
+                    painterResource(if (here) Res.drawable.ic_check else Res.drawable.ic_add),
+                    contentDescription = if (here) "Open" else "Add",
+                    tint = if (here) Accent else Ink,
                     modifier = Modifier.size(20.dp),
                 )
             }

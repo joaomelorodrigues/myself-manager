@@ -32,7 +32,8 @@ class NetworkDatePickTest {
                 NetworkScreen(NetworkUi(page = "edit", draft = draft), {}, {}, {}, {}, { draft = it; last = it.lastContact }, {}, {}, {}, {}, {}, {})
             }
         }
-        rule.onNodeWithText(if (initial == null) "Choose a date" else "Last contact").performClick()
+        if (initial == null) rule.onNodeWithText("More details").performClick()
+        rule.onNodeWithText("Last contact", substring = true).performClick()
         rule.waitForIdle()
         rule.onNodeWithText("OK").performClick()
         rule.waitForIdle()
@@ -58,7 +59,8 @@ class NetworkDatePickTest {
                 NetworkScreen(NetworkUi(page = "edit"), {}, {}, {}, {}, { last = it.lastContact }, {}, {}, {}, {}, {}, {})
             }
         }
-        rule.onNodeWithText("Choose a date").performClick()
+        rule.onNodeWithText("More details").performClick()
+        rule.onNodeWithText("Last contact").performClick()
         rule.onNodeWithText("Cancel").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Cancel").assertDoesNotExist()

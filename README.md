@@ -6,7 +6,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 
 ## Modules
 
-**Today** shows a card for each module that is on, and a card opens its module. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Manager Server, its **Server** group. **Settings** holds only what belongs to the whole app: the profile, the modules, the colour (five accents; the watch follows), notifications and the backup.
+**Today** shows a card for each module that is on, and a card opens its module. The ones with nothing for today are small tiles under the others. **+**, bottom right, keeps something without opening its module first: a task ("Call Rita tomorrow" sets the date), a grocery, a recipe page, a list item. **Settings → Modules** turns modules on or off and orders them. A module's ⚙ (on its page, or beside its switch) opens its own settings: its reminders and, if it keeps its data on the Myself Manager Server, its **Sync** group. **Settings** holds only what belongs to the whole app: the account, the profile, the modules, the colour (five accents; the watch follows) and the backup.
 
 | Module | What it does | On the [Myself Manager Server](#myself-manager-server) |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ It is one Kotlin Multiplatform project. Android and iOS share a Compose Multipla
 | Lists | Checklists, and collections (films, series, anime, books, games, albums) with records from public sites. Android shares into it (**Share → Myself Manager**). A list can be shared with other people | Each list and item |
 | Network | People and contacts | — (only on the phone) |
 
-A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Lists, Meal Planner), **Share → Myself Manager** asks which one keeps it.
+A module that is off loses its card, page, reminders and syncs, but nothing is deleted. What a module keeps stays in the backup, on or off. When more than one module that takes shares is on (Tasks, Lists, Meal Planner), **Share → Myself Manager** asks which one keeps it.
 
 Meal Planner reads a recipe page the way search engines do: its schema.org JSON-LD (what WordPress's recipe plugins, the BBC, NYT Cooking and most Portuguese sites publish), else its microdata. A page with neither opens the editor with its title and photo. Ingredient lines are read in English and Portuguese ("1½ cups flour", "200 g de farinha") so a recipe scales and the same thing from two recipes adds up on the grocery list.
 
@@ -28,17 +28,17 @@ Each Health day has every record of that Lisbon day, with its unit and source ap
 
 The Myself Manager Server is the app's own server: Ktor, PostgreSQL, Keycloak and MinIO (the files, over S3) in Docker ([apps/server/README.md](apps/server/README.md)). Every module that keeps data is on it: Lists, Tasks, Meal Planner, Mind, Workout and Health. It runs in the Myself Manager platform, one Docker Compose stack with the website, which anyone can run on their own server ([platform/README.md](platform/README.md)).
 
-- **Each module has its server** in its **Server** group: the address, and **Sign in**, which opens Keycloak in the system browser (where someone new can also register). One sign-in serves every module on that server.
+- **One account for the app** in **Settings → Account**: **Create account** or **Sign in** opens Keycloak in the system browser, on Myself Manager Cloud or on another server, and puts every module there. A module can still have a server of its own: its settings → **Sync** → **More**.
 - **HTTPS only:** the app signs in and syncs only on HTTPS, with the certificates the phone already trusts. Plain HTTP is allowed only for `localhost` and an emulator's `10.0.2.2`, for development.
 - **What it keeps:** each list and each item, each project and each task, each recipe, planned meal, grocery and pantry item, is an entry of its own. Two phones (or two people) that change different ones never undo each other; for the same one, the later change stays. A drag sends only the thing dragged: its place is its own.
 - **When it syncs:** as the app comes to the front, 2 seconds after a change, live while the app is open, as it goes to the back, with the 6-hourly runs, and with **Sync now**. Offline, what changed waits on the phone, without an alert.
 - **Records:** a module that keeps records (Mind's days, Workout's sessions, from the phone or the watch) sends each once, to the person's own space; offline it waits on the phone. The first time, everything the phone has goes up, and it gets back what it lacks; so does a phone with none (reset). After that, each time it sends, it first takes what another phone sent, so a day of Mind done on two phones keeps both.
-- **Health:** every sync sends today and yesterday from Health Connect or Apple Health, and brings the food an assistant logged since the last time. Its Server group can also send past days (7, 30, 90, 365 or all of them), leaving out the days sent already. On Android, **All** runs as a foreground job that picks up again after it is killed, and sends as it goes. Health's page asks the server for the days the phone no longer has.
-- **Health asks first:** nothing of Health goes to the server until **Send my health data** is on in its Server group, for that server and that account.
-- **Deleting the account:** **Delete account** in a module's Server group deletes the sign-in and everything only that person had on the server. What they shared stays with the others, and what is on the phone stays on it.
+- **Health:** every sync sends today and yesterday from Health Connect or Apple Health, and brings the food an assistant logged since the last time. Its Sync group can also send past days (7, 30, 90, 365 or all of them), leaving out the days sent already. On Android, **All** runs as a foreground job that picks up again after it is killed, and sends as it goes. Health's page asks the server for the days the phone no longer has.
+- **Health asks first:** nothing of Health goes to the server until **Send my health data** is on in its Sync group, for that server and that account.
+- **Deleting the account:** **Delete account** in **Settings → Account** deletes the sign-in and everything only that person had on the server. What they shared stays with the others, and what is on the phone stays on it.
 - **An assistant:** Claude, ChatGPT, Cursor or any other MCP client reaches Myself Manager through the server's MCP, `/mcp`. It reads and searches every module, and adds tasks, list items and recipes. It logs the day's food in Health and changes entries in the shape each module writes them. It signs in as you in the browser and has your roles. To add it, see [apps/server/README.md](apps/server/README.md#the-mcp).
 - **Sharing a list:** **Share…** in the list's menu puts it in a space of its own on the server. An invite is a link, with its QR code, for an **Editor** (changes it) or a **Viewer** (only sees it). The link opens Myself Manager; **Join a shared list** in Lists' menu takes it pasted. An owner changes roles and removes people, and **Stop sharing** leaves the list theirs alone. Anyone else can **Leave**, with a copy of their own or without.
-- **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its people menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
+- **Sharing Meal Planner:** as with a family in Paprika, all of Meal Planner can be a household's. **Share Meal Planner…** in its **…** menu puts what you have into a household on the server, and the people you invite plan, shop and cook from it with you. You are in one household at a time. Someone who joins sets their own Meal Planner aside, and **Bring my recipes** copies theirs in. Leaving brings their own back, with a copy of the household's recipes if they like; **Stop sharing** leaves the owner with what the household had. What you tick while cooking stays on your phone.
 
 ## Galaxy Watch
 
@@ -64,7 +64,7 @@ The phone and the watch talk through the Wearable Data Layer:
 
 3. Open Myself Manager. The first run offers an account, then asks for your name and your modules, and, with Health on, for what its protein and calorie targets need (they are asked for when Health is turned on later, too). The account is optional: on Myself Manager Cloud, or on another server (the platform's `API_URL`, such as `https://api.example.com`). Signed in there, every module goes on it, and an account already in use skips the questions. Skipped, a module's settings have it under **Server**.
 4. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
-5. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
+5. Tap **Let it sync in the background** in **Settings → Account**, so Android doesn't hold the syncs back.
 
 Keep the same signing key for every update. A new key means uninstalling, which deletes whatever is still waiting on the phone.
 
@@ -97,7 +97,7 @@ To install:
 1. Open `apps/ios/iosApp.xcodeproj`. It is generated from `apps/ios/project.yml` (`cd apps/ios && xcodegen generate`).
 2. Pick your team under **Signing & Capabilities**. A free Apple ID gives a 7-day install; the paid developer program gives a year.
 3. Choose the iPhone and **Run**.
-4. In the app, go to Health's settings → **Apple Health** → **Review permissions** and allow every type.
+4. In the app, go to Health's settings → **Permissions and past data** → **Review permissions** and allow every type.
 
 What differs from Android:
 

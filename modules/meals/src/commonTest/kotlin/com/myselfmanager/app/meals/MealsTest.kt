@@ -384,6 +384,20 @@ class MealsTest {
     }
 
     @Test
+    fun aRecipesFactsInOneLine() {
+        val recipe = Recipe("r", "Pie", prepMinutes = 15, cookMinutes = 40, totalMinutes = 55, servings = "4 servings")
+        assertEquals("15 min prep · 40 min cook · 4 servings", factsText(recipe))
+        assertEquals("15 min prep · 40 min cook · 2 h total · Makes 12", factsText(recipe.copy(totalMinutes = 120, servings = "Makes 12")))
+        assertEquals("30 min total · 4 servings", factsText(Recipe("r", "Pie", totalMinutes = 30, servings = "4")))
+        assertEquals("", factsText(Recipe("r", "Pie")))
+    }
+
+    @Test
+    fun theMealOfTheHour() {
+        assertEquals(listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.LUNCH, MealSlot.DINNER), listOf(10, 11, 15, 16).map { MealSlot.at(it) })
+    }
+
+    @Test
     fun weeksStartOnMonday() {
         assertEquals(LocalDate(2026, 11, 30), weekStart(LocalDate(2026, 12, 5)))
         assertEquals(LocalDate(2026, 11, 30), weekStart(LocalDate(2026, 11, 30)))

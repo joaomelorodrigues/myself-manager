@@ -70,6 +70,13 @@ enum class MealSlot(val key: String, val label: String) {
 
     companion object {
         fun of(key: String): MealSlot = entries.firstOrNull { it.key == key } ?: DINNER
+
+        /** The meal one is likely planning at [hour] of the day. */
+        fun at(hour: Int): MealSlot = when {
+            hour < 11 -> BREAKFAST
+            hour < 16 -> LUNCH
+            else -> DINNER
+        }
     }
 }
 
@@ -111,8 +118,8 @@ data class PantryItem(
     val expires: String? = null,
 )
 
-/** The page sections of Meal Planner. */
-enum class MealsSection(val label: String) { RECIPES("Recipes"), PLAN("Plan"), GROCERIES("Groceries"), PANTRY("Pantry") }
+/** The page sections of Meal Planner, each a tab but PANTRY: what is at home is the other half of Groceries. */
+enum class MealsSection(val label: String) { RECIPES("Recipes"), PLAN("Plan"), GROCERIES("Groceries"), PANTRY("At home") }
 
 // ---------------------------------------------------------------- Changes to the file
 
@@ -184,6 +191,23 @@ fun minutesText(minutes: Int?): String? {
         rest == 0 -> "$hours h"
         else -> "$hours h $rest min"
     }
+}
+
+/** "15 min prep · 40 min cook · 4 servings": what is known, without a total that is only the sum. */
+fun factsText(recipe: Recipe): String {
+    val total = recipe.totalMinutes?.takeIf { it != (recipe.prepMinutes ?: 0) + (recipe.cookMinutes ?: 0) }
+    val makes = recipe.servings.trim()
+    return listOfNotNull(
+        minutesText(recipe.prepMinutes)?.let { "$it prep" },
+        minutesText(recipe.cookMinutes)?.let { "$it cook" },
+        minutesText(total)?.let { "$it total" },
+        when {
+            makes.isEmpty() -> null
+            makes == "1" -> "1 serving"
+            makes.all { it.isDigit() } -> "$makes servings"
+            else -> makes
+        },
+    ).joinToString(" · ")
 }
 
 /** "1 recipe", "12 recipes"; null with none. */

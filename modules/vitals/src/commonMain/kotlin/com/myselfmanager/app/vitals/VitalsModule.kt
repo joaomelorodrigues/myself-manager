@@ -86,13 +86,15 @@ data class TodayVitals(val sleep: String, val steps: String, val protein: String
 
 @Composable
 fun VitalsHomeCard(today: TodayVitals, problem: String? = null, onClick: () -> Unit) {
+    val nothing = today.sleep == "—" && today.steps == "—"
     HomeItem(
         label = "Health",
-        title = if (today.sleep == "—" && today.steps == "—") "No data today" else "Sleep ${today.sleep} · ${today.steps} steps",
+        title = if (nothing) "No data today" else "Sleep ${today.sleep} · ${today.steps} steps",
         detail = if (today.protein == "—") "Sleep, steps, heart and body" else "Protein ${today.protein}",
         onClick = onClick,
         modifier = Modifier.testTag("home-vitals"),
         leading = { HomeIcon(Res.drawable.ic_health, HeartStart) },
         problem = problem,
+        quiet = nothing,
     )
 }

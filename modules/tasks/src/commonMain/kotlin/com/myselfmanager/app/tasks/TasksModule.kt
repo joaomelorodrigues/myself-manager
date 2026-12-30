@@ -27,10 +27,12 @@ object TasksModule : AppModule {
     override val summary = "Projects, deadlines and what's to do"
     override val icon = Res.drawable.ic_tasks
     override val tint = TaskStart
-    override val takesShares = false
+    override val takesShares = true
     override val backup = TasksBackup
     override val server = TasksServer
     override val hasSettings = true
+
+    override fun keepsAs(text: String) = "Task"
 
     @Composable
     override fun controller(): ModuleController = tasksModel()
@@ -91,16 +93,16 @@ fun TasksHomeCard(card: TasksCard, onTasks: () -> Unit, onTask: (String) -> Unit
             first.late -> "Tasks · overdue"
             else -> "Tasks · for today"
         },
-        title = first?.let { it.name.ifBlank { "Untitled" } } ?: if (card.open == 0) "Nothing to do" else "Nothing for today",
-        detail = when {
-            first != null && others > 0 -> "$others more for today"
-            card.open == 0 -> TasksModule.summary
-            card.open == 1 -> "1 task to do"
+        title = first?.let { it.name.ifBlank { "Untitled" } } ?: when (card.open) {
+            0 -> "Nothing to do"
+            1 -> "1 task to do"
             else -> "${card.open} tasks to do"
         },
+        detail = if (others > 0) "$others more for today" else null,
         onClick = { if (first != null) onTask(first.id) else onTasks() },
         modifier = Modifier.testTag("home-tasks"),
         leading = { HomeIcon(Res.drawable.ic_tasks, TaskStart) },
+        quiet = first == null,
         trailing = first?.let { task -> { HomeTick("Complete ${task.name}", TaskStart) { onDone(task.id) } } },
     )
 }

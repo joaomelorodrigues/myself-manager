@@ -145,6 +145,31 @@ class MealsFlowTest {
     }
 
     @Test
+    fun oneSharedLineIsAGrocery() {
+        val model = model()
+        model.receiveShared(" 2 lemons\n")
+        assertEquals(MealsSection.GROCERIES, model.ui.value.section)
+        assertNull(model.ui.value.page)
+        assertEquals("“2 lemons” added to Groceries.", model.ui.value.note)
+        val item = model.ui.value.file.groceries.single()
+        assertEquals("Lemons", item.name)
+        assertEquals(2.0, item.quantity!!, 0.0)
+        assertTrue(model.ui.value.file.recipes.isEmpty())
+    }
+
+    @Test
+    fun aPlannedRecipeStartsAtTheTimeOfDayAndTheAmountsShown() {
+        val model = model()
+        model.save(Recipe("", "Soup"))
+        model.scale(2.0)
+        // 5 December 2026, 13:00 in Lisbon.
+        clock = 1_796_475_600_000L
+        val recipe = model.ui.value.file.recipes.single()
+        model.planRecipe(recipe.id)
+        assertEquals(PlanRequest(recipeId = recipe.id, slot = MealSlot.LUNCH, scale = 2.0), model.ui.value.planning)
+    }
+
+    @Test
     fun aTimerRingsWhenItEnds() {
         val model = model()
         model.startTimer("Step 1 · 1 min", 60)

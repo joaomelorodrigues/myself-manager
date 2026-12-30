@@ -40,14 +40,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.myselfmanager.app.platform.plusDays
 import com.myselfmanager.app.resources.Res
+import com.myselfmanager.app.resources.ic_close
 import com.myselfmanager.app.resources.ic_event
 import com.myselfmanager.app.resources.ic_layers
 import com.myselfmanager.app.ui.theme.AppMenu
@@ -203,11 +208,14 @@ internal fun ProjectTile(color: Int, modifier: Modifier = Modifier, size: Dp = 4
 @Composable
 internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: LocalDate, on: TasksActions) {
     // The field shows what is typed at once; the model follows.
-    var name by remember { mutableStateOf(draft.name) }
+    // Something shared while the sheet is open starts it again.
+    var name by remember(draft.start, draft.notes) { mutableStateOf(TextFieldValue(draft.name, TextRange(draft.name.length))) }
     var picking by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
+    val typed = draft.copy(name = name.text)
     val due = isoDateOrNull(draft.due)
+    val said = typed.said(today)
     val project = projects.firstOrNull { it.id == draft.projectId }
     val section = project?.sections?.firstOrNull { it.id == draft.sectionId }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -248,7 +256,7 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                     value = name,
                     onValueChange = {
                         name = it
-                        on.editAdd(draft.copy(name = it))
+                        on.editAdd(draft.copy(name = it.text))
                     },
                     placeholder = { Text("What needs doing?") },
                     singleLine = true,
@@ -257,21 +265,44 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                     keyboardActions = KeyboardActions(onDone = { on.confirmAdd() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("quick-add-name"),
                 )
+                if (draft.notes.isNotEmpty()) {
+                    Text(
+                        draft.notes,
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 4.dp).testTag("quick-add-notes"),
+                    )
+                }
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PickChip(
-                        text = due?.let { dueLabel(it, today) } ?: "Due date",
-                        onClick = { picking = true },
-                        active = due != null,
-                        icon = Res.drawable.ic_event,
-                        modifier = Modifier.testTag("quick-add-due"),
-                    )
-                    if (due == null) {
-                        PickChip("Today", onClick = { on.editAdd(draft.copy(name = name, due = today.toString())) })
-                        PickChip("Tomorrow", onClick = { on.editAdd(draft.copy(name = name, due = today.plusDays(1).toString())) })
+                    if (said != null) {
+                        // Read from the name: a tap leaves the words there and the day out.
+                        PickChip(
+                            text = dueLabel(said.due, today),
+                            onClick = { on.editAdd(typed.copy(keptWords = said.words)) },
+                            active = true,
+                            icon = Res.drawable.ic_close,
+                            modifier = Modifier.testTag("quick-add-said").semantics {
+                                onClick(label = "Keep \"${said.words}\" in the name", action = null)
+                            },
+                        )
+                    } else {
+                        PickChip(
+                            text = due?.let { dueLabel(it, today) } ?: "Due date",
+                            onClick = { picking = true },
+                            active = due != null,
+                            icon = Res.drawable.ic_event,
+                            modifier = Modifier.testTag("quick-add-due"),
+                        )
+                        if (due == null) {
+                            PickChip("Today", onClick = { on.editAdd(typed.copy(due = today.toString())) })
+                            PickChip("Tomorrow", onClick = { on.editAdd(typed.copy(due = today.plusDays(1).toString())) })
+                        }
                     }
                     Box {
                         PickChip(
@@ -284,14 +315,14 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
                         )
                         AppMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, offset = DpOffset(0.dp, 4.dp)) {
                             MenuChoices("No project", projects.map { it.id to it.name }, close = { projectMenu = false }) {
-                                on.editAdd(draft.copy(name = name, projectId = it))
+                                on.editAdd(typed.copy(projectId = it))
                             }
                         }
                     }
                 }
                 GlowButton(
                     onClick = on::confirmAdd,
-                    enabled = name.isNotBlank(),
+                    enabled = name.text.isNotBlank(),
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("quick-add-create"),
                 ) {
                     Text("Create task", style = MaterialTheme.typography.titleMedium)
@@ -303,10 +334,10 @@ internal fun QuickAddSheet(draft: QuickAdd, projects: List<Project>, today: Loca
         DateDialog(
             initial = due,
             title = "Due date",
-            onPick = { on.editAdd(draft.copy(name = name, due = it.toString())) },
+            onPick = { on.editAdd(typed.copy(due = it.toString())) },
             onDismiss = { picking = false },
             shownMonth = today,
-            onClear = if (due != null) ({ on.editAdd(draft.copy(name = name, due = null)) }) else null,
+            onClear = if (due != null) ({ on.editAdd(typed.copy(due = null)) }) else null,
         )
     }
 }

@@ -3,8 +3,6 @@ package com.myselfmanager.app.server
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,9 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,7 +29,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.myselfmanager.app.modules.AppModule
 import com.myselfmanager.app.modules.Modules
 import com.myselfmanager.app.modules.SyncHistory
@@ -44,13 +39,11 @@ import com.myselfmanager.app.notify.ReminderPrefs
 import com.myselfmanager.app.platform.LocalPlatformContext
 import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.appContext
-import com.myselfmanager.app.platform.batteryUnrestricted
-import com.myselfmanager.app.platform.hasBatteryOptimization
-import com.myselfmanager.app.platform.openBatteryOptimizationSettings
 import com.myselfmanager.app.sync.NOTHING_NEW
 import com.myselfmanager.app.sync.SyncRunner
 import com.myselfmanager.app.ui.NoticeGroup
 import com.myselfmanager.app.ui.NoticeRow
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.formatWhen
 import com.myselfmanager.app.ui.rememberReminderAccess
 import com.myselfmanager.app.ui.theme.DismissDialog
@@ -78,18 +71,16 @@ internal val AddressKeyboard = KeyboardOptions(
 )
 
 /**
- * A module's Server group on its settings page: its Myself Manager Server (the address, "Same as …", the
- * certificate), who is signed in there (Sign in in the browser, Sign out), when it last synced or
- * what is wrong, "Sync now", its alerts and its history. [more] goes above the alerts, while it
- * is signed in.
+ * A module's Sync group on its settings page: when it last synced, or what is wrong, and "Sync now".
+ * Without the app's account ([AccountSettings]) it offers it. [more] goes under that, while it is
+ * signed in. Its server, its alerts and its history are behind "More".
  */
 @Composable
 fun ModuleServerSettings(module: AppModule, more: @Composable ColumnScope.() -> Unit = {}) {
     val server = module.server ?: return
     val context = LocalPlatformContext.current
     val settings = rememberServerSettings(module)
-    val accountsTick by ServerAccounts.changes.collectAsState()
-    val account = remember(settings.address, accountsTick) { settings.address.takeIf { settings.isSet }?.let { context.serverAccounts().account(it) } }
+    val account = rememberServerAccount(settings.address)
     val tick by ModuleProblems.changes.collectAsState()
     val problems = remember(context) { context.moduleProblems() }
     val problem = remember(tick, module.id) { problems.of(module.id) }
@@ -98,46 +89,46 @@ fun ModuleServerSettings(module: AppModule, more: @Composable ColumnScope.() -> 
     val sending = sends[module.id] == ModuleSends.SENDING
     val access = rememberReminderAccess()
     var alerts by remember(module.id) { mutableStateOf(ReminderPrefs.serverAlertsOn(context, module.id)) }
-    var background by remember(context) { mutableStateOf(context.batteryUnrestricted()) }
-    LifecycleResumeEffect(context) {
-        // Back from the system's battery screen.
-        background = context.batteryUnrestricted()
-        onPauseOrDispose { }
-    }
-    NoticeGroup("Server") {
-        ServerConnection(module, settings)
-        if (!settings.isSet) return@NoticeGroup
-        ServerAccountRow(module, settings, account)
-        if (account?.signedIn != true) return@NoticeGroup
+    var open by rememberSaveable(module.id) { mutableStateOf(false) }
+    val signedIn = settings.isSet && account?.signedIn == true
+    NoticeGroup("Sync") {
         Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (problem != null) {
-                Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("module-server-problem"))
+            if (signedIn) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        if (problem != null) {
+                            Text(problem, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("module-server-problem"))
+                        } else {
+                            Text(synced?.let { "Synced ${formatWhen(it)}" } ?: "Not synced yet", color = TextPrimary)
+                        }
+                        sends[module.id]?.takeIf { !sending }?.let {
+                            Text(ModuleSends.asSync(it), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    TextButton(
+                        onClick = { ModuleSends.send(context.appContext, module) },
+                        enabled = !sending,
+                        modifier = Modifier.height(48.dp),
+                    ) { Text(if (sending) "Syncing…" else "Sync now") }
+                }
+                more()
             } else {
-                Text(synced?.let { "Last synced: ${formatWhen(it)}" } ?: "Not synced yet.", color = TextPrimary)
+                Text(
+                    when {
+                        account != null -> "${account.label} was signed out. Sign in again to keep ${module.title} in sync."
+                        module.server?.sharing != null -> "${module.title} is only on this phone. With an account it is on your other phones too, and you can share it."
+                        else -> "${module.title} is only on this phone. With an account it is on your other phones too."
+                    },
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                SignInButtons(settings.address.ifEmpty { context.appServer() }, again = account != null)
             }
-            OutlinedButton(
-                onClick = { ModuleSends.send(context.appContext, module) },
-                enabled = !sending,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) { Text(if (sending) "Syncing…" else "Sync now") }
-            sends[module.id]?.takeIf { !sending }?.let {
-                Text(ModuleSends.asSync(it), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                "What changes here goes up a moment later, and what others change shows while the app is open. " +
-                    "Offline, it waits on the phone.",
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            // Its syncs every 6 hours and around 06:00 run in the background.
-            if (hasBatteryOptimization && !background) {
-                OutlinedButton(
-                    onClick = { openBatteryOptimizationSettings(context) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Allow in the background") }
-            }
-            more()
         }
+        FoldRow("More", open, onToggle = { open = !open }, tag = "module-server-more")
+        if (!open) return@NoticeGroup
+        ServerConnection(module, settings)
+        if (!signedIn) return@NoticeGroup
         NoticeRow("Server alerts", server.alerts, alerts, { on ->
             alerts = on
             access.arm(on) { ReminderPrefs.setServerAlerts(context, module.id, it) }
@@ -154,61 +145,33 @@ fun rememberServerSettings(module: AppModule): ServerSettings {
     return remember(context, module.id, tick) { context.serverSettings().get(module.id) }
 }
 
-/**
- * What [module] is on, and a way to change it; the form while it has none. "Same as …" takes
- * another module's server, so they share the sign-in.
- */
-@OptIn(ExperimentalLayoutApi::class)
+/** The server [module] is on, for who keeps one apart from the others. */
 @Composable
 private fun ServerConnection(module: AppModule, settings: ServerSettings) {
-    val context = LocalPlatformContext.current
     var open by rememberSaveable(module.id) { mutableStateOf(false) }
-    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (settings.isSet) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(serverLabel(settings.address), color = TextPrimary, modifier = Modifier.weight(1f).testTag("server-address"))
-                TextButton(onClick = { open = !open }, modifier = Modifier.height(48.dp)) { Text(if (open) "Close" else "Change") }
+    Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Server", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    if (settings.isSet) serverName(settings.address) else "None",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("server-address"),
+                )
             }
-        } else {
-            Text(
-                "No server for ${module.title}: it stays only on this phone. Set one up to keep it there" +
-                    (if (module.server?.sharing != null) " and share it." else "."),
-                color = TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            TextButton(onClick = { open = !open }, modifier = Modifier.height(48.dp)) { Text(if (open) "Close" else "Change") }
         }
-        if (open || !settings.isSet) ServerForm(module, settings, onSaved = { open = false })
+        if (open) ServerForm(module, settings, onSaved = { open = false })
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () -> Unit) {
     val context = LocalPlatformContext.current
     var address by rememberSaveable(module.id) { mutableStateOf(settings.address) }
     var error by rememberSaveable(module.id) { mutableStateOf<String?>(null) }
-    val tick by ServerSettingsStore.changes.collectAsState()
-    // Another module's server to start from: the ones set up, other than what is typed here.
-    val others = remember(module.id, tick) {
-        val all = context.serverSettings().of(Modules.all.map { it.id } - module.id)
-        Modules.all.mapNotNull { other -> all[other.id]?.let { other to it } }
-            .distinctBy { it.second.address }
-    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        val copies = others.filter { (_, other) -> other.address != address }
-        val cloud = address != CLOUD_ADDRESS && copies.none { (_, other) -> other.address == CLOUD_ADDRESS }
-        if (copies.isNotEmpty() || cloud) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (cloud) FilterChip(selected = false, onClick = { address = CLOUD_ADDRESS }, label = { Text(CLOUD_NAME) })
-                copies.forEach { (other, server) ->
-                    FilterChip(
-                        selected = false,
-                        onClick = { address = server.address },
-                        label = { Text("Same as ${other.title}") },
-                    )
-                }
-            }
-        }
         OutlinedTextField(
             address,
             { address = it },
@@ -230,67 +193,9 @@ private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () 
     }
 }
 
-/** Who is signed in on the server, with Sign in (the browser) or Sign out. */
-@Composable
-private fun ServerAccountRow(module: AppModule, settings: ServerSettings, account: ServerAccount?) {
-    val context = LocalPlatformContext.current
-    val notes by ServerSignIns.notes.collectAsState()
-    val note = notes[settings.address]
-    val busy = note?.text in ServerSignIns.BUSY
-    var deleting by rememberSaveable(settings.address) { mutableStateOf(false) }
-    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        when {
-            account?.signedIn == true -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Signed in as ${account.label}", color = TextPrimary, modifier = Modifier.testTag("server-account"))
-                    Text(account.username, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                }
-                TextButton(
-                    onClick = { ServerSignIns.signOut(context.appContext, settings) },
-                    enabled = !busy,
-                    modifier = Modifier.height(48.dp),
-                ) { Text("Sign out") }
-            }
-            else -> {
-                Text(
-                    if (account != null) "${account.label} was signed out. Sign in again to keep ${module.title} in sync."
-                    else "Sign in, or create an account, in the browser. One sign-in serves every module on this server.",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Button(
-                    onClick = { ServerSignIns.signIn(context.appContext, settings) },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("server-sign-in"),
-                ) { Text(if (note?.text == ServerSignIns.SIGNING_IN) ServerSignIns.SIGNING_IN else "Sign in") }
-            }
-        }
-        if (account?.signedIn == true) {
-            TextButton(
-                onClick = { deleting = true },
-                enabled = !busy,
-                modifier = Modifier.height(48.dp).testTag("server-delete-account"),
-            ) { Text(if (note?.text == ServerSignIns.DELETING) ServerSignIns.DELETING else "Delete account", color = MaterialTheme.colorScheme.error) }
-        }
-        note?.takeIf { !busy }?.let {
-            Text(it.text, color = if (it.error) MaterialTheme.colorScheme.error else TextSecondary, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    if (deleting) {
-        DeleteAccountDialog(
-            settings.address,
-            onDismiss = { deleting = false },
-            onDelete = {
-                deleting = false
-                ServerSignIns.deleteAccount(context.appContext, settings)
-            },
-        )
-    }
-}
-
 /** What goes and what stays, before the account on [address] is deleted. */
 @Composable
-private fun DeleteAccountDialog(address: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
+internal fun DeleteAccountDialog(address: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     DismissDialog(
         onDismiss = onDismiss,
         title = "Delete your account?",
@@ -328,7 +233,7 @@ fun saveModuleServer(context: PlatformContext, moduleId: String, address: String
 
 /**
  * Puts every module that keeps data on [address], but those that have a server already, and syncs
- * the ones that are on: the end of an onboarding that signed in.
+ * the ones that are on: the end of an onboarding that signed in, and of a sign-in in Settings.
  */
 internal fun useServerEverywhere(context: PlatformContext, address: String) {
     val servers = context.serverSettings()
@@ -355,18 +260,21 @@ internal object ServerSignIns {
     private val _notes = MutableStateFlow<Map<String, Note>>(emptyMap())
     val notes: StateFlow<Map<String, Note>> = _notes.asStateFlow()
 
-    fun signIn(context: PlatformContext, settings: ServerSettings, create: Boolean = false) {
+    /** [everywhere]: once signed in, every module that has no server goes on this one. */
+    fun signIn(context: PlatformContext, settings: ServerSettings, create: Boolean = false, everywhere: Boolean = false) {
         val address = settings.address
         if (_notes.value[address]?.text == SIGNING_IN) return
         _notes.update { it + (address to Note(SIGNING_IN)) }
         scope.launch {
             val note = try {
-                val account = context.serverAccounts().signIn(address, create)
+                context.serverAccounts().signIn(address, create)
+                if (everywhere) useServerEverywhere(context, address)
                 val modules = onServer(context, address)
                 context.moduleProblems().connectionWorks(modules.map { it.id })
                 modules.forEach { ServerSyncs.sync(context, it) }
                 ServerSyncs.listenAgain(context)
-                Note("Signed in as ${account.label}.")
+                // Nothing to say: the settings show who is signed in.
+                null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: SignInCancelled) {

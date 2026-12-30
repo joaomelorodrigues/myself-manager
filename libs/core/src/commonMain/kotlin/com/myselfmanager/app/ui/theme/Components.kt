@@ -481,16 +481,12 @@ fun SegmentedTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = Accent,
-    track: Color = SurfaceLow,
-    selectedText: Color = Ink,
-    text: Color = TextSecondary,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .clip(ChipShape)
-            .background(track)
+            .background(SurfaceLow)
             .border(1.dp, Hairline, ChipShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -502,14 +498,14 @@ fun SegmentedTabs(
                     .weight(1f)
                     .heightIn(min = 44.dp)
                     .clip(ChipShape)
-                    .background(if (on) accent else Color.Transparent)
+                    .background(if (on) Accent else Color.Transparent)
                     .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onSelect(index) }
                     .androidx_selected(on),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    color = if (on) selectedText else text,
+                    color = if (on) Ink else TextSecondary,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

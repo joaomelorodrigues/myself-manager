@@ -1,7 +1,6 @@
 package com.myselfmanager.app.lists
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,7 +73,6 @@ import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.DeleteDialog
 import com.myselfmanager.app.ui.theme.DismissDialog
 import com.myselfmanager.app.ui.theme.FoodStart
-import com.myselfmanager.app.ui.theme.GlowButton
 import com.myselfmanager.app.ui.theme.Ink
 import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.PickChip
@@ -159,7 +157,6 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
         Header(item, list, tint, onOpen = { url -> openUri(context, url) }, on = on)
         if (kind != null) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Label("Status")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     kind.states.forEach { itemState ->
                         PickChip(
@@ -177,16 +174,19 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Label("Your rating")
+            // Stars once there is something to rate; before that, one chip away.
+            var rate by remember(item.id) { mutableStateOf(false) }
+            if (item.rating != null || canEdit && (item.status == STATE_DONE || rate)) {
                 RatingRow(item.rating) { on.rating(item.id, it) }
+            } else if (canEdit && item.status != STATE_WANTED) {
+                PickChip("Rate", onClick = { rate = true }, icon = ListsRes.drawable.ic_star_outline, modifier = Modifier.testTag("rate"))
             }
             kind.unit?.let { unit -> ProgressRow(unit, item, onChange = { on.progress(item.id, it) }) }
         } else {
             DoneButton(item.done) { on.toggle(item.id) }
         }
         var note by remember(item.id) { mutableStateOf(item.note) }
-        OutlinedTextField(
+        if (canEdit || note.isNotEmpty()) OutlinedTextField(
             value = note,
             onValueChange = {
                 note = it
@@ -195,27 +195,11 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
             label = { Text("Notes") },
             readOnly = !canEdit,
             placeholder = { Text(if (kind != null) "What you thought, who you watched it with…" else "Quantity, brand, where to buy…") },
-            minLines = 2,
             shape = RoundedCornerShape(20.dp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth().testTag("item-notes"),
         )
         record?.synopsis?.let { Synopsis(it) }
-        if (kind != null && record == null && canEdit) {
-            Surface(shape = RoundedCornerShape(24.dp), color = CardColor, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("No details", color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Search for “${item.title}” to add the cover, year and synopsis.",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    GlowButton(onClick = { on.findRecord(item.id) }, modifier = Modifier.testTag("find-record")) {
-                        Text("Find details")
-                    }
-                }
-            }
-        }
         Text(
             listOfNotNull(
                 isoDateOrNull(item.addedOn)?.let { "Added on ${shortDate(it)}" },
@@ -245,8 +229,7 @@ internal fun ItemPage(state: ListsUi, item: Item?, list: UserList?, on: ListsAct
     }
 }
 
-/** The cover beside the title, the year and who made it, the genres and the way to the site. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The cover beside the title, the year and who made it, the genres and the way to the site (or to find all that). */
 @Composable
 private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> Unit, on: ListsActions) {
     val record = item.record
@@ -287,49 +270,31 @@ private fun Header(item: Item, list: UserList, tint: Color, onOpen: (String) -> 
             record?.originalTitle?.let { Text(it, color = TextTertiary, style = MaterialTheme.typography.bodySmall) }
             val line = listOfNotNull(record?.year?.toString(), record?.subtitle).joinToString(" · ")
             if (line.isNotEmpty()) Text(line, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-            record?.total?.let { total ->
-                list.listKind?.let { kind ->
-                    val word = when (kind) {
-                        ListKind.SERIES, ListKind.ANIME -> if (total == 1) "episode" else "episodes"
-                        ListKind.BOOKS -> if (total == 1) "page" else "pages"
-                        ListKind.MUSIC -> if (total == 1) "track" else "tracks"
-                        else -> null
-                    }
-                    if (word != null) Text("$total $word", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
-                }
+            // Episodes and pages are in the progress ("19 of 28").
+            record?.total?.takeIf { list.listKind == ListKind.MUSIC }?.let { total ->
+                Text(if (total == 1) "1 track" else "$total tracks", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
             }
             if (record != null && record.genres.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    record.genres.take(3).forEach { genre ->
-                        Text(
-                            genre,
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.clip(ChipShape).background(SurfaceHigh).padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                }
+                Text(record.genres.take(3).joinToString(" · "), color = TextTertiary, style = MaterialTheme.typography.bodySmall)
             }
             record?.url?.let { url ->
-                Surface(
-                    onClick = { onOpen(url) },
-                    shape = ChipShape,
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                    modifier = Modifier.heightIn(min = 40.dp).testTag("open-site"),
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(ChipShape).clickable(role = Role.Button) { onOpen(url) }.testTag("open-site"),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (record.source == SOURCE_LINK) hostOf(url) else "Open on ${sourceLabel(record.source)}",
-                            color = TextPrimary,
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(painterResource(ListsRes.drawable.ic_open), contentDescription = null, tint = TextSecondary, modifier = Modifier.padding(start = 6.dp).size(16.dp))
-                    }
+                    Text(
+                        if (record.source == SOURCE_LINK) hostOf(url) else "Open on ${sourceLabel(record.source)}",
+                        color = TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(painterResource(ListsRes.drawable.ic_open), contentDescription = null, tint = TextTertiary, modifier = Modifier.padding(start = 6.dp).size(16.dp))
                 }
+            }
+            if (collection && record == null && list.canEdit) {
+                PickChip("Find details", onClick = { on.findRecord(item.id) }, icon = Res.drawable.ic_search, modifier = Modifier.testTag("find-record"))
             }
         }
     }
@@ -343,12 +308,12 @@ private fun Label(text: String) {
 /** Five stars: a tap gives that many, a tap on the last one given takes them away. */
 @Composable
 private fun RatingRow(rating: Int?, onRate: (Int?) -> Unit) {
-    Row(Modifier.testTag("rating")) {
+    Row(Modifier.testTag("rating").semantics { contentDescription = if (rating == null) "Your rating" else "Your rating: $rating of 5" }) {
         (1..5).forEach { star ->
             val lit = rating != null && star <= rating
             Box(
                 Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button) { onRate(if (rating == star) null else star) }
                     .semantics { contentDescription = if (star == 1) "1 star" else "$star stars" },
@@ -438,12 +403,13 @@ private fun DoneButton(done: Boolean, onToggle: () -> Unit) {
     }
 }
 
-/** The synopsis: six lines, all of it on a tap. */
+/** The synopsis: four lines, all of it on a tap when there is more. */
 @Composable
 private fun Synopsis(text: String) {
     var open by remember(text) { mutableStateOf(false) }
+    var long by remember(text) { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = if (open) "Show less" else "Show all") { open = !open },
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = long, role = Role.Button) { open = !open },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Label("Synopsis")
@@ -451,10 +417,12 @@ private fun Synopsis(text: String) {
             text,
             color = TextSecondary,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = if (open) Int.MAX_VALUE else 6,
+            maxLines = if (open) Int.MAX_VALUE else 4,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!open) long = it.hasVisualOverflow },
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        if (long) Text(if (open) "Less" else "More", color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 

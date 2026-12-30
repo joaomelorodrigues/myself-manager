@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -48,6 +52,9 @@ fun HomeIcon(icon: DrawableResource, tint: Color) {
  * The one kind of row the home list uses: a picture or icon on the left, a small label,
  * a title and one line of detail, and a chip, button or chevron on the right. A module's
  * [problem] with the server (from [com.myselfmanager.app.modules.moduleProblem]) shows under it, in red.
+ *
+ * [quiet]: it has nothing for today. It is then a small tile, two to a row under the others
+ * ([HomeCards]), with the module's name and [title]. A problem keeps it a whole card.
  */
 @Composable
 fun HomeItem(
@@ -60,7 +67,9 @@ fun HomeItem(
     trailing: (@Composable () -> Unit)? = null,
     below: (@Composable () -> Unit)? = null,
     problem: String? = null,
+    quiet: Boolean = false,
 ) {
+    if (quiet && problem == null) return QuietTile(label, title, onClick, modifier, leading)
     AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = HOME_ITEM_LEADING),
@@ -95,6 +104,55 @@ fun HomeItem(
             }
         }
         below?.invoke()
+    }
+}
+
+@Composable
+private fun QuietTile(label: String, title: String, onClick: () -> Unit, modifier: Modifier, leading: @Composable () -> Unit) {
+    Surface(onClick = onClick, shape = CardShape, color = com.myselfmanager.app.ui.theme.Surface, border = CardEdge, modifier = modifier.layoutId(QUIET)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) { leading() }
+            Column(Modifier.weight(1f)) {
+                Text(label, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+private const val QUIET = "quiet"
+
+/**
+ * The cards of Home, in their order: the ones with something for today on top, whole, and the
+ * quiet ones ([HomeItem]) under them, two to a row.
+ */
+@Composable
+fun HomeCards(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = 12.dp.roundToPx()
+        val (quiet, whole) = measurables.partition { it.layoutId == QUIET }
+        val half = (constraints.maxWidth - gap) / 2
+        val cards = whole.map { it.measure(constraints.copy(minWidth = constraints.maxWidth, minHeight = 0)) }
+        val tiles = quiet.chunked(2).map { row ->
+            val height = row.maxOf { it.maxIntrinsicHeight(half) }
+            row.map { it.measure(Constraints.fixed(half, height)) }
+        }
+        val heights = cards.map { it.height } + tiles.map { row -> row.first().height }
+        layout(constraints.maxWidth, heights.sum() + gap * (heights.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            cards.forEach {
+                it.placeRelative(0, y)
+                y += it.height + gap
+            }
+            tiles.forEach { row ->
+                row.forEachIndexed { column, tile -> tile.placeRelative(column * (half + gap), y) }
+                y += row.first().height + gap
+            }
+        }
     }
 }
 

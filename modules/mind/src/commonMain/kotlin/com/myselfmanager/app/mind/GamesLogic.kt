@@ -34,7 +34,7 @@ data class Game(
 val GAMES: List<Game> = listOf(
     Game(
         "game-tone", "True colour",
-        "Memorise a colour and make it again from memory.",
+        "Make a colour again from memory.",
         "Study the colour while it is on screen. Then match it with the sliders: the closer you get, the more points.",
         lives = null, rounds = 5,
     ),
@@ -46,19 +46,19 @@ val GAMES: List<Game> = listOf(
     ),
     Game(
         "game-rain", "Dot rain",
-        "Dots fall one by one. How many were there?",
+        "Count the dots as they fall.",
         "Count the dots as they fall and pick the total. Each level is faster and the options get closer together.",
         lives = 3, rounds = null,
     ),
     Game(
         "game-echo", "Echo",
-        "The keys light up in order. Repeat them.",
+        "Repeat the keys in order.",
         "Watch the keys light up and tap them in the same order. Each success adds one more to the chain.",
         lives = 3, rounds = null,
     ),
     Game(
         "game-clock-hand", "Clock hand",
-        "Memorise a tilt and set it again from memory.",
+        "Set a tilt again from memory.",
         "You see a tilted hand for a few seconds. Then turn it to the same angle.",
         lives = null, rounds = 5,
     ),

@@ -2,12 +2,18 @@ package com.myselfmanager.app.workout
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.myselfmanager.app.ui.ModuleSettingsPage
 import com.myselfmanager.app.ui.theme.HealthSyncTheme
 import java.io.File
@@ -172,7 +178,7 @@ class WorkoutShots {
         )
     }
 
-    /** The plan's page on a narrow phone, with everything beside its title: Edit plan, Progress, settings and the X. */
+    /** The plan's page on a narrow phone, with everything beside its title: Progress, settings and the X. */
     @Test
     @Config(sdk = [33], qualifiers = "w360dp-h800dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
     fun workoutHeader() = shot("workout-header") {
@@ -260,8 +266,8 @@ class WorkoutShots {
         ProgressScreen(history = history, program = programById(GYM_PLAN_ID), start = LocalDate.parse("2026-11-09"))
     }
 
-    @Test
-    fun workoutSummary() = shot("workout-summary") {
+    @androidx.compose.runtime.Composable
+    private fun summary(earlierKg: Double?) {
         val program = programById(GYM_PLAN_ID)
         val start = LocalDate.parse("2026-11-09")
         val session = blankSession(start, 1, "GA", program).let { s ->
@@ -271,18 +277,54 @@ class WorkoutShots {
                 exercises = s.exercises.map { e -> e.copy(sets = e.sets.map { set -> set.copy(done = true, kg = 40.0, reps = 8) }) },
             )
         }
+        val history = listOfNotNull(
+            earlierKg?.let { kg ->
+                session.copy(date = "2026-11-02", exercises = session.exercises.map { e -> e.copy(sets = e.sets.map { it.copy(kg = kg) }) })
+            },
+        )
         WorkoutScreen(
-            state = WorkoutUi(planId = program.id, planName = program.name, startDate = start, date = start, page = "summary", showSummary = true, session = session),
+            state = WorkoutUi(planId = program.id, planName = program.name, startDate = start, date = start, page = "summary", showSummary = true, session = session, history = history),
             onStart = {}, onFocus = {}, onToggle = { _, _ -> }, onBumpKg = { _, _, _ -> }, onBumpReps = { _, _, _ -> },
             onStopRest = {}, onFinish = {}, onBackToList = {},
         )
+    }
+
+    /** Three records, and the rest a tap away. */
+    @Test
+    fun workoutSummary() {
+        shot("workout-summary") { summary(earlierKg = 35.0) }
+        rule.onAllNodesWithText("· 40 kg", substring = true).assertCountEquals(3)
+        rule.onNodeWithText("and 7 more").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.waitForIdle()
+        rule.onAllNodesWithText("· 40 kg", substring = true).assertCountEquals(10)
+    }
+
+    /** The first session ever: nothing to beat, so no word about records. */
+    @Test
+    fun workoutSummaryFirst() {
+        shot("workout-summary-first") { summary(earlierKg = null) }
+        rule.onNodeWithText("record", substring = true, ignoreCase = true).assertDoesNotExist()
+    }
+
+    /** The player's "More": how to do it, one more set, the notes and Cancel exercise. */
+    @Test
+    @Config(sdk = [33], qualifiers = "w390dp-h844dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
+    fun workoutPlayerMore() {
+        rule.setContent { HealthSyncTheme { playerShot(done = false) } }
+        // The notes field's cursor never lets the clock rest: it is moved by hand.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("More").performSemanticsAction(SemanticsActions.OnClick)
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(600)
+        captureScreenRoboImage(File(dir, "workout-player-more.png"))
     }
 
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h1200dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
     fun settingsWorkout() = shot("settings-workout") { ModuleSettingsPage(WorkoutModule, onClose = {}) }
 
-    /** Workout's Server group, before anyone signed in there. */
+    /** Workout's Sync group, before anyone signed in there. */
     @Test
     @Config(sdk = [33], qualifiers = "w390dp-h700dp-xhdpi", application = com.myselfmanager.app.TestApp::class)
     fun settingsWorkoutServer() {

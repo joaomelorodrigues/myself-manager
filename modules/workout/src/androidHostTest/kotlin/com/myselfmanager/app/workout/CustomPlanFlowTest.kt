@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -132,9 +132,10 @@ class CustomPlanFlowTest {
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-to-Workout A"))
         rule.onNodeWithTag("add-to-Workout A").tap()
         rule.onNodeWithTag("exercise-picker").assertExists()
-        rule.onNodeWithTag("filter-body").performScrollToNode(hasText("Chest"))
-        rule.onNode(hasText("Chest") and hasAnyAncestor(hasTestTag("filter-body"))).tap()
-        rule.onNodeWithTag("filter-equipment").performScrollToNode(hasText("Barbell"))
+        rule.onNodeWithTag("add-selected").assertIsNotEnabled()
+        rule.onNodeWithTag("filter-body").tap()
+        rule.onNodeWithText("Chest").tap()
+        rule.onNodeWithTag("filter-equipment").tap()
         rule.onNodeWithText("Barbell").tap()
         val chestWithBar = Catalog.peek()!!.search(CatalogFilter(bodyPart = "Chest", equipment = "Barbell"))
         rule.onNodeWithText("${chestWithBar.size} of 1,324 exercises").assertExists()

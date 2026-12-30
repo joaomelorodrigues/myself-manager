@@ -28,8 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -50,14 +50,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.myselfmanager.app.platform.PlatformBackHandler
 import com.myselfmanager.app.resources.Res
 import com.myselfmanager.app.resources.ic_check
+import com.myselfmanager.app.resources.ic_close
 import com.myselfmanager.app.resources.ic_fitness
 import com.myselfmanager.app.resources.ic_layers
 import com.myselfmanager.app.resources.ic_search
 import com.myselfmanager.app.resources.ic_target
+import com.myselfmanager.app.ui.theme.AppMenu
+import com.myselfmanager.app.ui.theme.AppMenuItem
 import com.myselfmanager.app.ui.theme.Background
 import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.GlowButton
@@ -65,13 +69,14 @@ import com.myselfmanager.app.ui.theme.Ink
 import com.myselfmanager.app.ui.theme.AccentSoft
 import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.Muted
+import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.ui.theme.TextTertiary
 import org.jetbrains.compose.resources.painterResource
 
 /**
  * The whole catalogue, to add exercises to [day]: a search box (names, body parts, equipment and
- * muscles), chips for body part, equipment and target muscle, and a lazy list
- * with each exercise's thumbnail. Tick several and add them at once, or open one to see it move.
+ * muscles), one row of filters (area, equipment, muscle) and a lazy list with each exercise's
+ * thumbnail. Tick several and add them at once, or open one to see it move.
  */
 @Composable
 fun ExercisePicker(
@@ -101,11 +106,13 @@ fun ExercisePicker(
         OutlinedTextField(
             value = picker.filter.query,
             onValueChange = model::setQuery,
-            placeholder = { Text("Search: squat, chest, dumbbells…") },
+            placeholder = { Text("Search: squat, chest, dumbbells…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
             trailingIcon = {
                 if (picker.filter.query.isNotEmpty()) {
-                    TextButton(onClick = { model.setQuery("") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
+                    IconButton(onClick = { model.setQuery("") }) {
+                        Icon(painterResource(Res.drawable.ic_close), contentDescription = "Clear search", modifier = Modifier.size(20.dp))
+                    }
                 }
             },
             singleLine = true,
@@ -113,17 +120,28 @@ fun ExercisePicker(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("catalog-search"),
         )
         if (catalog != null) {
-            // Each row offers only what the other choices leave, so no chip leads to an empty list.
+            // Each filter offers only what the other choices leave, so no choice leads to an empty list.
             val bodies = remember(catalog, picker.filter) { catalog.bodyPartOptions(picker.filter) }
             val equipment = remember(catalog, picker.filter) { catalog.equipmentOptions(picker.filter) }
             val targets = remember(catalog, picker.filter) { catalog.targetOptions(picker.filter) }
-            FilterRow("Area", bodies, picker.filter.bodyPart, model::setBodyPart, "filter-body")
-            FilterRow("Equipment", equipment, picker.filter.equipment, model::setEquipment, "filter-equipment")
-            FilterRow("Muscle", targets, picker.filter.target, model::setTarget, "filter-muscle")
-        }
-        if (picker.filter.active) {
-            TextButton(onClick = model::clearFilters, modifier = Modifier.padding(start = 8.dp).heightIn(min = 48.dp)) {
-                Text("Clear search and filters", color = AccentSoft)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterPick("Area", bodies, picker.filter.bodyPart, model::setBodyPart, "filter-body")
+                FilterPick("Equipment", equipment, picker.filter.equipment, model::setEquipment, "filter-equipment")
+                FilterPick("Muscle", targets, picker.filter.target, model::setTarget, "filter-muscle")
+                if (listOfNotNull(picker.filter.bodyPart, picker.filter.equipment, picker.filter.target).size > 1) {
+                    TextButton(
+                        onClick = {
+                            model.setBodyPart(null)
+                            model.setEquipment(null)
+                            model.setTarget(null)
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("filter-clear"),
+                    ) { Text("Clear", color = AccentSoft) }
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -159,33 +177,38 @@ fun ExercisePicker(
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GifCreditLine(Modifier.testTag("picker-credit"))
-            if (picker.selected.isNotEmpty()) {
-                val count = picker.selected.size
-                GlowButton(onClick = model::addSelected, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("add-selected")) {
-                    Text("Add $count to ${day.label}", style = MaterialTheme.typography.titleMedium)
-                }
+            val count = picker.selected.size
+            GlowButton(onClick = model::addSelected, enabled = count > 0, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("add-selected")) {
+                Text(
+                    if (count == 0) "None picked yet" else "Add $count to ${day.label}",
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
+/** One filter: a tap opens its choices, "Any" among them once one is picked. */
 @Composable
-private fun FilterRow(title: String, options: List<FilterOption>, selected: String?, onSelect: (String?) -> Unit, tag: String) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp).testTag(tag),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = TextTertiary, modifier = Modifier.padding(end = 2.dp))
-        options.forEach { option ->
-            val on = option.label == selected
-            FilterChip(
-                selected = on,
-                onClick = { onSelect(if (on) null else option.label) },
-                label = { Text(option.label) },
-                shape = RoundedCornerShape(20.dp),
-                colors = chipColors(),
-            )
+private fun FilterPick(title: String, options: List<FilterOption>, selected: String?, onSelect: (String?) -> Unit, tag: String) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PickChip(
+            text = selected ?: title,
+            active = selected != null,
+            onClick = { open = true },
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag(tag)
+                .semantics { contentDescription = if (selected == null) "Filter by ${title.lowercase()}" else "$title: $selected. Change filter" },
+        )
+        AppMenu(expanded = open, onDismissRequest = { open = false }, offset = DpOffset(0.dp, 4.dp)) {
+            if (selected != null) AppMenuItem("Any ${title.lowercase()}", onClick = { open = false; onSelect(null) })
+            options.forEach { option ->
+                AppMenuItem(option.label, icon = if (option.label == selected) Res.drawable.ic_check else null, onClick = { open = false; onSelect(option.label) })
+            }
         }
     }
 }

@@ -282,21 +282,8 @@ private fun ProjectList(
                 }
             }
         }
-        item(key = "new-section") {
-            NewSectionButton(asks.newSection, Modifier.padding(top = 16.dp).fillMaxWidth())
-        }
         if (done > 0) {
             item(key = "done") { ShowDoneButton(state.showDone, done, on) }
-        }
-        if (sections.any { it.tasks.isNotEmpty() }) {
-            item(key = "tip") {
-                Text(
-                    "Hold a task to drag it into place, or let go for more.",
-                    color = TextTertiary,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-                )
-            }
         }
     }
 }

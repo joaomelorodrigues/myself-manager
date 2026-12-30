@@ -396,8 +396,8 @@ class ListsViewModel(
             return
         }
         val list = state.currentList ?: return
-        // A second tap before the result shows as added.
-        if (findDuplicate(state.file, list.id, hit.title, hit.record) != null) return
+        // A second tap before the result shows as added. In another list, it may be kept here too.
+        if (findDuplicate(state.file, list.id, hit.title, hit.record)?.list?.id == list.id) return
         val item = newItem(newId(), list, hit.title, hit.record, today())
         change { it.copy(items = it.items + item) }
         if (isLink(state.searchUi.query)) clearSearch()

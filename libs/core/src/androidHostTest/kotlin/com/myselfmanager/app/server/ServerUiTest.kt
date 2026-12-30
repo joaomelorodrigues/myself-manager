@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.test.core.app.ApplicationProvider
 import com.myselfmanager.app.modules.Modules
@@ -42,7 +43,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * A module's Server group (its server, who is signed in there, "Sync now") and an invite opened
+ * A module's Sync group (its server, who is signed in there, "Sync now") and an invite opened
  * from its link, with the app's own parts on a fake server.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -111,7 +112,8 @@ class ServerUiTest {
     @Test
     fun aModuleWithNoServerTakesOneThenAsksToSignIn() {
         rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
-        rule.onNodeWithText("No server for Lists", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Lists is only on this phone.", substring = true).assertIsDisplayed()
+        changeServer()
         rule.onNodeWithText("Address").performTextInput("server.test")
         rule.onNodeWithText("Save").performClick()
         settle()
@@ -120,9 +122,30 @@ class ServerUiTest {
         rule.onNodeWithTag("server-sign-in").assertIsDisplayed()
     }
 
+    /** A module's own server is behind "More". */
+    private fun changeServer() {
+        rule.onNodeWithTag("module-server-more").performClick()
+        rule.onNodeWithText("Change").performClick()
+    }
+
+    @Test
+    fun signingInOnceInSettingsPutsEveryModuleOnTheServer() {
+        val other = FakeModule("tasks", server = DocumentServer({ module }, { nothing }))
+        Modules.install(listOf(module, other))
+        rule.setContent { HealthSyncTheme { Column { AccountSettings() } } }
+        rule.onNodeWithText("Use another server").performClick()
+        rule.onNodeWithText("Server address").performTextInput(FAKE_SERVER_URL)
+        rule.onNodeWithTag("server-sign-in").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Signed in as Alex").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(FAKE_SERVER_URL, app.serverSettings().get(module.id).address)
+        assertEquals(FAKE_SERVER_URL, app.serverSettings().get(other.id).address)
+        app.serverSettings().save(other.id, ServerSettings())
+    }
+
     @Test
     fun aServerWithoutHttpsIsNotTaken() {
         rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
+        changeServer()
         rule.onNodeWithText("Address").performTextInput("http://192.168.1.10:4010")
         rule.onNodeWithText("Save").performClick()
         settle()
@@ -141,7 +164,7 @@ class ServerUiTest {
     fun signedInItSaysWhoAndOffersSyncNow() {
         app.serverSettings().save(module.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL) }
-        rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
+        rule.setContent { HealthSyncTheme { Column { AccountSettings() } } }
         rule.onNodeWithText("Signed in as Alex").assertIsDisplayed()
         rule.onNodeWithText("Sync now").assertIsDisplayed()
     }
@@ -151,7 +174,7 @@ class ServerUiTest {
         app.serverSettings().save(module.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         server.personal("alex", module.id)
-        rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
+        rule.setContent { HealthSyncTheme { Column { AccountSettings() } } }
         rule.onNodeWithTag("server-delete-account").performClick()
         assertTrue(server.requests.none { it.startsWith("DELETE") })
         rule.onNodeWithTag("server-delete-confirm").performClick()
@@ -165,7 +188,7 @@ class ServerUiTest {
         app.serverSettings().save(module.id, ServerSettings(FAKE_SERVER_URL))
         runBlocking { accounts.signIn(FAKE_SERVER_URL) }
         server.offline = true
-        rule.setContent { HealthSyncTheme { ModuleServerSettings(module) } }
+        rule.setContent { HealthSyncTheme { Column { AccountSettings() } } }
         rule.onNodeWithTag("server-delete-account").performClick()
         rule.onNodeWithTag("server-delete-confirm").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Your account wasn't deleted.", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -205,7 +228,7 @@ class ServerUiTest {
     }
 
     /**
-     * A module's history in its Server group: only its own lines (not another module's), a
+     * A module's history in its Sync group: only its own lines (not another module's), a
      * failure's technical detail behind a tap, and **Clear** dropping only its lines.
      */
     @Test

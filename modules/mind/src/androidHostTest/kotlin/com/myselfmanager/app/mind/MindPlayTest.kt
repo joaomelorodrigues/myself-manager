@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -222,6 +223,28 @@ class MindPlayTest {
         click("2")
         (1..9).forEach { click("$it") }
         assertTrue(finished.get()!!.detail.contains("1 error"))
+    }
+
+    /** 520dp is what a 640dp tall phone leaves under the system's bars and the exercise's own. */
+    @Test
+    @Config(qualifiers = "w360dp-h520dp")
+    fun theAnswersFitASmallScreen() {
+        val id = mutableStateOf("nback")
+        show { androidx.compose.runtime.key(id.value) { MindGame(id.value, 3, emptyList(), emptyList(), 3, {}, {}, { finished.set(it) }) } }
+        val bottom = rule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        listOf("nback" to "Same", "stroop" to "Yellow", "gono" to null, "task-switch" to "Odd", "rotation" to "Mirror", "span" to "True", "arithmetic" to "OK", "faces" to "Next", "reasoning" to null, "schulte" to "36")
+            .forEach { (game, last) ->
+                rule.runOnUiThread {
+                    id.value = game
+                    androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                }
+                repeat(3) { frame() }
+                val buttons = rule.onAllNodes(hasClickAction(), useUnmergedTree = true).fetchSemanticsNodes()
+                assertTrue(game, buttons.isNotEmpty())
+                // Unclipped: what is under the fold still says where it is.
+                assertTrue(game, buttons.all { it.positionInRoot.y + it.size.height <= bottom })
+                if (last != null) assertTrue("$game $last", rule.onAllNodesWithTag(last, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+            }
     }
 
     @Test

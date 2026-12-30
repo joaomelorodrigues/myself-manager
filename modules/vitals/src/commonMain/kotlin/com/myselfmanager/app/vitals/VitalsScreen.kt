@@ -38,17 +38,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.myselfmanager.app.platform.LocalPlatformContext
 import com.myselfmanager.app.platform.PlatformBackHandler
 import com.myselfmanager.app.platform.appContext
-import com.myselfmanager.app.ui.weekdayName
+import com.myselfmanager.app.health.LocalRequestHealthAccess
+import com.myselfmanager.app.resources.Res
+import com.myselfmanager.app.resources.ic_health
 import com.myselfmanager.app.ui.theme.CloseButton
+import com.myselfmanager.app.ui.theme.EmptyState
 import com.myselfmanager.app.ui.theme.ActivityEnd
 import com.myselfmanager.app.ui.theme.ActivityStart
 import com.myselfmanager.app.ui.theme.AppCard
-import com.myselfmanager.app.ui.theme.AreaChart
 import com.myselfmanager.app.ui.theme.BodyEnd
 import com.myselfmanager.app.ui.theme.BodyStart
 import com.myselfmanager.app.ui.theme.FoodEnd
 import com.myselfmanager.app.ui.theme.FoodStart
-import com.myselfmanager.app.ui.theme.GradientBars
 import com.myselfmanager.app.ui.theme.HeartEnd
 import com.myselfmanager.app.ui.theme.HeartStart
 import com.myselfmanager.app.ui.theme.MetricRing
@@ -58,7 +59,6 @@ import com.myselfmanager.app.ui.theme.SleepStart
 import com.myselfmanager.app.ui.theme.TextPrimary
 import com.myselfmanager.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.isoDayNumber
 import kotlin.math.roundToInt
 import com.myselfmanager.app.export.LisbonTime
 import androidx.compose.ui.platform.testTag
@@ -81,6 +81,8 @@ fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
         model.shown()
         onPauseOrDispose {}
     }
+    // Access was just answered: the days can be read now.
+    LaunchedEffect(model) { AppEvents.refresh.collect { model.refresh() } }
     val context = LocalPlatformContext.current
     val saves by ProfileStore.changes.collectAsStateWithLifecycle()
     val profile = remember(saves) { ProfileStore(context.filesPath).read() }
@@ -88,7 +90,13 @@ fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     val topic = state.detail
     PlatformBackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {
-        VitalsScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose, onSettings, targets, onAboutYou = { AppEvents.aboutYou.value = true }.takeIf { !profile.knowsYou })
+        val requestAccess = LocalRequestHealthAccess.current
+        VitalsScreen(
+            state.days, state.selected, state.loading, state.note, model::select, model::open, onClose, onSettings, targets,
+            onAboutYou = { AppEvents.aboutYou.value = true }.takeIf { !profile.knowsYou },
+            step = state.step,
+            onStep = { it.start(context, requestAccess) },
+        )
     } else {
         VitalsDetail(
             topic = topic,
@@ -115,6 +123,9 @@ fun VitalsScreen(
     targets: HealthTargets? = null,
     /** Asks for what the person's own targets need; null when it is known. */
     onAboutYou: (() -> Unit)? = null,
+    /** What keeps the phone's days from being read, offered on a day with nothing. */
+    step: HealthStep? = null,
+    onStep: (HealthStep) -> Unit = {},
 ) {
     val protein = targets?.proteinG ?: PROTEIN_MIN_G
     val recent = days.takeLast(7).ifEmpty { listOf(VitalsDay.empty(selected)) }
@@ -150,16 +161,20 @@ fun VitalsScreen(
             if (onSettings != null) com.myselfmanager.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Health settings")
             if (onClose != null) com.myselfmanager.app.ui.theme.CloseButton(onClick = onClose)
         }
-        note?.let {
+        note?.takeIf { !day.blank }?.let {
             AppCard(accent = HeartStart, modifier = Modifier.fillMaxWidth()) {
                 Text("Couldn't read everything", color = HeartEnd, style = MaterialTheme.typography.titleSmall)
                 Text(it, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         DayPills(recent.map { it.date }, selected, onSelect)
-        if (loading && days.isEmpty()) {
-            com.myselfmanager.app.ui.theme.LoadingCard()
-            com.myselfmanager.app.ui.theme.LoadingCard(lines = 4)
+        if (day.blank) {
+            if (loading) {
+                com.myselfmanager.app.ui.theme.LoadingCard()
+                com.myselfmanager.app.ui.theme.LoadingCard(lines = 4)
+            } else {
+                BlankDay(step, note, onStep, onSettings)
+            }
             return@Column
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -173,55 +188,66 @@ fun VitalsScreen(
                 Text("Five quick questions, for your protein and calories.", color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        TrendCard(
-            title = "Heart",
-            value = formatBpm(day.heart.restingBpm),
-            caption = listOfNotNull("resting", day.heart.hrvMs?.let { "HRV ${it.roundToInt()} ms" }).joinToString(" · "),
-            values = week.map { (it.heart.restingBpm ?: 0).toFloat() },
-            labels = weekLabels(week),
-            start = HeartStart,
-            end = HeartEnd,
-            onClick = { onOpen(VitalsTopic.HEART) },
-            valueText = { "${it.roundToInt()} bpm" },
-        )
-        TrendCard(
-            title = "Body",
-            value = formatKg(day.body.weightKg),
-            caption = "${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle",
-            values = week.map { (it.body.weightKg ?: 0.0).toFloat() },
-            labels = weekLabels(week),
-            start = BodyStart,
-            end = BodyEnd,
-            onClick = { onOpen(VitalsTopic.BODY) },
-            valueText = { formatKg(it.toDouble()) },
-        )
-        Text("Swipe sideways to change day.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
+        TopicCard(VitalsTopic.HEART, formatBpm(day.heart.restingBpm), "resting", days, day, HeartStart, HeartEnd, onOpen)
+        TopicCard(VitalsTopic.BODY, formatKg(day.body.weightKg), null, days, day, BodyStart, BodyEnd, onOpen)
+        TopicCard(VitalsTopic.SLEEP, formatHours(day.sleep.hours), null, days, day, SleepStart, SleepEnd, onOpen)
+        TopicCard(VitalsTopic.ACTIVITY, formatSteps(day.activity.steps), "steps", days, day, ActivityStart, ActivityEnd, onOpen)
+        TopicCard(VitalsTopic.FOOD, formatKcal(day.food.kcal), null, days, day, FoodStart, FoodEnd, onOpen)
     }
 }
 
+/** A day with nothing recorded: why, when that is known, and the button that fixes it. */
 @Composable
-private fun TrendCard(
-    title: String,
+private fun BlankDay(step: HealthStep?, note: String?, onStep: (HealthStep) -> Unit, onSettings: (() -> Unit)?) {
+    when {
+        step == HealthStep.ACCESS ->
+            EmptyState("No data yet", "Health shows your sleep, steps, heart and weight once you allow it.", icon = Res.drawable.ic_health, action = "Allow access", onAction = { onStep(step) })
+        step != null ->
+            EmptyState("No data yet", "Health reads your days from Health Connect.", icon = Res.drawable.ic_health, action = step.action, onAction = { onStep(step) })
+        note != null ->
+            EmptyState("Nothing on this day", note, icon = Res.drawable.ic_health, action = "Health settings".takeIf { onSettings != null }, onAction = { onSettings?.invoke() })
+        else -> EmptyState("Nothing on this day", "What your phone or watch records shows here.", icon = Res.drawable.ic_health)
+    }
+}
+
+/**
+ * A topic at a glance: its number ([unit] says of what), how it compares with the person's week, and
+ * the week's line. Not there for who has never recorded it.
+ */
+@Composable
+private fun TopicCard(
+    topic: VitalsTopic,
     value: String,
-    caption: String,
-    values: List<Float>,
-    labels: List<String>,
+    unit: String?,
+    days: List<VitalsDay>,
+    day: VitalsDay,
     start: Color,
     end: Color,
-    onClick: () -> Unit,
-    valueText: (Float) -> String,
+    onOpen: (VitalsTopic) -> Unit,
 ) {
-    AppCard(onClick = onClick, accent = start, modifier = Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(8.dp).background(start, CircleShape))
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary, modifier = Modifier.weight(1f))
+    if (days.none { topic.valueOn(it) != null }) return
+    val week = windowEnding(days, day.date, 7)
+    AppCard(onClick = { onOpen(topic) }, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(8.dp).background(start, CircleShape))
+                    Text(topic.title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                }
+                if (topic.valueOn(day) == null) {
+                    Text("No record on this day", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(value, style = MaterialTheme.typography.headlineSmall, color = TextPrimary, modifier = Modifier.alignByBaseline())
+                        if (unit != null) Text(unit, style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.alignByBaseline())
+                    }
+                    weekLine(topic, days, day.date, LisbonTime.today())?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            TrendLine(topic, week.map { (topic.valueOn(it) ?: 0.0).toFloat() }, start, end, Modifier.size(width = 112.dp, height = 48.dp))
             Text("›", style = MaterialTheme.typography.titleLarge, color = TextTertiary)
         }
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = TextPrimary)
-        Text(caption, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        AreaChart(values, labels, start, end, valueText = valueText)
     }
-
 }
 
 @Composable
@@ -235,7 +261,8 @@ fun VitalsDetail(
     targets: HealthTargets? = null,
 ) {
     val protein = targets?.proteinG ?: PROTEIN_MIN_G
-    val series = windowEnding(days, selected, range)
+    val series = remember(days, selected, range) { windowEnding(days, selected, range) }
+    val compared = weekLine(topic, days, selected, LisbonTime.today())
     Column(
         Modifier
             .fillMaxSize()
@@ -248,43 +275,61 @@ fun VitalsDetail(
             Text(topic.title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
+        val day = series.last()
+        val value = topic.valueOn(day)
+        when (topic) {
+            VitalsTopic.SLEEP -> Headline(formatHours(value), "No sleep recorded", value, compared)
+            VitalsTopic.ACTIVITY -> Headline("${formatSteps(day.activity.steps)} steps", "No steps recorded", value, compared)
+            VitalsTopic.HEART -> Headline("${formatBpm(day.heart.restingBpm)} resting", "No resting heart rate", value, compared)
+            VitalsTopic.BODY -> Headline(formatKg(value), "No weight recorded", value, compared)
+            VitalsTopic.FOOD -> Headline(formatKcal(day.food.kcal), if (day.food.logged) "No calories logged" else "No food logged", value, compared)
+        }
         com.myselfmanager.app.ui.theme.SegmentedTabs(
             items = listOf("7 days", "30 days"),
             selected = if (range == 30) 1 else 0,
             onSelect = { onRange(if (it == 1) 30 else 7) },
         )
+        val values = series.map { (topic.valueOn(it) ?: 0.0).toFloat() }
         when (topic) {
             VitalsTopic.SLEEP -> {
-                val day = series.last()
-                Headline(formatHours(day.sleep.hours), bedtimeNote(day.sleep.bedtime))
+                BarsCard("Hours of sleep", series, values, SleepStart, SleepEnd, SLEEP_TARGET_HOURS.toFloat(), "target 7 h") { formatHours(it.toDouble()) }
                 Stages(day.sleep)
-                ChartCard("Hours of sleep", series.map { (it.sleep.hours ?: 0.0).toFloat() }, series, SleepStart, SleepEnd, SLEEP_TARGET_HOURS.toFloat(), "target 7h") { formatHours(it.toDouble()) }
+                Facts("Bedtime" to day.sleep.bedtime?.let(::bedtimeNote))
             }
             VitalsTopic.ACTIVITY -> {
-                val day = series.last()
-                Headline(formatSteps(day.activity.steps), "${formatKcal(day.activity.activeKcal?.roundToInt())} · ${formatKm(day.activity.distanceKm)}")
-                ChartCard("Steps", series.map { (it.activity.steps ?: 0L).toFloat() }, series, ActivityStart, ActivityEnd, STEP_TARGET.toFloat(), "target 9,000") { formatSteps(it.toLong()) }
+                BarsCard("Steps", series, values, ActivityStart, ActivityEnd, STEP_TARGET.toFloat(), "target 9,000") { formatSteps(it.toLong()) }
+                Facts(
+                    "Active calories" to day.activity.activeKcal?.let { formatKcal(it.roundToInt()) },
+                    "Distance" to day.activity.distanceKm?.let(::formatKm),
+                )
             }
             VitalsTopic.HEART -> {
-                val day = series.last()
-                Headline(formatBpm(day.heart.restingBpm), heartLine(day.heart))
-                ChartCard("Resting HR", series.map { (it.heart.restingBpm ?: 0).toFloat() }, series, HeartStart, HeartEnd) { "${it.roundToInt()} bpm" }
+                BarsCard("Resting heart rate", series, values, HeartStart, HeartEnd) { "${it.roundToInt()} bpm" }
+                val heart = day.heart
+                Facts(
+                    "Asleep" to heart.sleepBpm?.let(::formatBpm),
+                    "Lowest to highest" to heart.minBpm?.let { low -> heart.maxBpm?.let { "$low–$it bpm" } },
+                    "Blood oxygen (SpO2)" to heart.spo2?.let(::formatPercent),
+                    "Heart rate variability" to heart.hrvMs?.let { "${it.roundToInt()} ms${if (heart.hrvManual) " (manual)" else ""}" },
+                )
             }
             VitalsTopic.BODY -> {
-                val day = series.last()
-                Headline(formatKg(day.body.weightKg), "${formatPercent(day.body.fatPercent)} fat · ${formatKg(day.body.muscleKg)} muscle")
-                ChartCard("Weight", series.map { (it.body.weightKg ?: 0.0).toFloat() }, series, BodyStart, BodyEnd, line = true) { formatKg(it.toDouble()) }
+                AppCard(Modifier.fillMaxWidth()) {
+                    Text("Weight", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                    if (values.count { it > 0f } < 2) {
+                        Text("Too few records for a line.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        TrendLine(topic, values, BodyStart, BodyEnd, Modifier.fillMaxWidth().height(132.dp))
+                        DayLabels(series)
+                    }
+                }
+                Facts("Body fat" to day.body.fatPercent?.let(::formatPercent), "Muscle" to day.body.muscleKg?.let(::formatKg))
             }
             VitalsTopic.FOOD -> {
-                val day = series.last()
-                Headline(formatKcal(day.food.kcal), listOfNotNull(targets?.kcal?.let { "target ${formatKcal(it)}" }, "protein ${formatGrams(day.food.proteinG)} of $protein g").joinToString(" · "))
-                if (!day.food.logged) {
-                    EmptyLine("No food logged on this day.")
-                } else {
-                    day.food.meals.forEach { MealRow(it) }
-                }
-                ChartCard("kcal", series.map { (it.food.kcal ?: 0).toFloat() }, series, FoodStart, FoodEnd, targets?.kcal?.toFloat(), targets?.kcal?.let { "target ${formatKcal(it)}" }) { "${it.roundToInt()} kcal" }
-                ChartCard("Protein (g)", series.map { (it.food.proteinG ?: 0.0).toFloat() }, series, FoodStart, FoodEnd, protein.toFloat(), "target $protein g") { "${it.roundToInt()} g" }
+                BarsCard("Calories", series, values, FoodStart, FoodEnd, targets?.kcal?.toFloat(), targets?.kcal?.let { "target ${formatKcal(it)}" }, ::kcalText)
+                day.food.meals.forEach { MealRow(it) }
+                Facts("Protein" to day.food.proteinG?.let { "${formatGrams(it)} of $protein g" })
+                BarsCard("Protein", series, series.map { (it.food.proteinG ?: 0.0).toFloat() }, FoodStart, FoodEnd, protein.toFloat(), "target $protein g") { "${it.roundToInt()} g" }
                 if (targets != null) Text("Targets are estimates from your profile, not medical advice.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -351,54 +396,32 @@ private fun MealRow(meal: MealView) {
             Text("${meal.meal}${meal.time?.let { " · $it" } ?: ""}", color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             meal.description?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        Text(meal.kcal?.let { "$it kcal" } ?: "—", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        meal.kcal?.let { Text(formatKcal(it), color = Color.White, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
+/** The page's number and how it compares with the week; without a [value], only that there is [none]. */
 @Composable
-private fun ChartCard(
-    title: String,
-    values: List<Float>,
-    series: List<VitalsDay>,
-    start: Color,
-    end: Color,
-    target: Float? = null,
-    targetLabel: String? = null,
-    line: Boolean = false,
-    valueText: (Float) -> String = { it.roundToInt().toString() },
-) {
-    AppCard(accent = start, modifier = Modifier.fillMaxWidth()) {
-        Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        if (line) {
-            AreaChart(values, weekLabels(series), start, end, valueText = valueText)
+private fun Headline(text: String, none: String, value: Double?, compared: String?) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (value == null) {
+            Text(none, style = MaterialTheme.typography.titleLarge, color = Muted)
         } else {
-            GradientBars(values, weekLabels(series), start, end, target = target, targetLabel = targetLabel, valueText = valueText)
+            Text(text, style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+            if (compared != null) Text(compared, color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
 
-private fun weekLabels(days: List<VitalsDay>): List<String> =
-    if (days.size > 10) days.map { if (it.date.day == 1 || it.date.dayOfWeek.isoDayNumber == 1) shortWeekday(it.date) else "" }
-    else days.map { shortWeekday(it.date) }
-
-/** "Mon". */
-private fun shortWeekday(date: LocalDate): String = weekdayName(date).take(3)
-
+/** What else the day has, a line each; what it hasn't is left out. */
 @Composable
-private fun Headline(value: String, caption: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(value, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        Text(caption, color = Muted, style = MaterialTheme.typography.bodyMedium)
+private fun Facts(vararg facts: Pair<String, String?>) {
+    facts.forEach { (name, value) ->
+        if (value != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(name, color = Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text(value, color = TextPrimary, style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
-}
-
-@Composable
-private fun EmptyLine(text: String) {
-    Text(text, color = Muted, style = MaterialTheme.typography.bodyLarge)
-}
-
-private fun heartLine(heart: HeartView): String {
-    val range = if (heart.minBpm != null && heart.maxBpm != null) "${heart.minBpm}–${heart.maxBpm} bpm" else "no range"
-    val hrv = heart.hrvMs?.let { "${it.roundToInt()} ms${if (heart.hrvManual) " manual" else ""}" } ?: "no HRV"
-    return "Resting ${formatBpm(heart.restingBpm)} · sleep ${formatBpm(heart.sleepBpm)} · $range · SpO2 ${formatPercent(heart.spo2)} · HRV $hrv"
 }

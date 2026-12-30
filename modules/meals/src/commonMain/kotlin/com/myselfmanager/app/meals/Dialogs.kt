@@ -1,6 +1,7 @@
 package com.myselfmanager.app.meals
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,8 +39,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.CheckCircle
 import com.myselfmanager.app.ui.theme.DismissDialog
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.theme.HeartStart
 import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.ui.theme.TextPrimary
@@ -78,7 +82,7 @@ internal fun ImportDialog(state: ImportUi, on: MealsActions) {
             )
             when {
                 state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = MealsTint)
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
                     Text("Reading the page…", color = TextSecondary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                 }
                 state.error != null -> Text(state.error, color = HeartStart, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("import-error"))
@@ -106,13 +110,13 @@ internal fun PicksDialog(picks: List<GroceryPick>, on: MealsActions) {
         dismiss = { TextButton(onClick = on::cancelPicks) { Text("Cancel") } },
     ) {
         Column {
-            Text("What's in the pantry is left unticked.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
+            Text("What's at home is left unticked.", color = TextTertiary, style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp).testTag("picks")) {
                 itemsIndexed(picks) { index, pick ->
                     if (several && (index == 0 || picks[index - 1].recipe != pick.recipe)) {
                         Text(
                             pick.recipe + if (pick.scale != 1.0) " · ${formatQuantity(pick.scale)}×" else "",
-                            color = MealsTint,
+                            color = Accent,
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(top = if (index == 0) 0.dp else 12.dp, bottom = 2.dp),
                         )
@@ -132,9 +136,6 @@ internal fun PicksDialog(picks: List<GroceryPick>, on: MealsActions) {
     }
 }
 
-/** The amounts a planned meal can be made at. */
-private val PLAN_SCALES = listOf(0.5 to "½×", 1.0 to "1×", 2.0 to "2×", 3.0 to "3×")
-
 /**
  * "Add to plan". From a recipe: which day, which meal and how much. From a day: which meal, and a
  * recipe from the box or a few words ("Leftovers").
@@ -144,8 +145,9 @@ private val PLAN_SCALES = listOf(0.5 to "½×", 1.0 to "1×", 2.0 to "2×", 3.0 
 internal fun PlanDialog(request: PlanRequest, state: MealsUi, on: MealsActions) {
     val recipe = state.file.recipe(request.recipeId)
     var day by rememberSaveable { mutableStateOf((request.day ?: state.today).toString()) }
-    var slot by rememberSaveable { mutableStateOf(MealSlot.DINNER.key) }
-    var scale by rememberSaveable { mutableDoubleStateOf(1.0) }
+    var slot by rememberSaveable { mutableStateOf(request.slot.key) }
+    var scale by rememberSaveable { mutableDoubleStateOf(request.scale) }
+    var amounts by rememberSaveable { mutableStateOf(request.scale != 1.0) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
     val picked = recipe ?: state.file.recipe(chosen)
@@ -166,7 +168,7 @@ internal fun PlanDialog(request: PlanRequest, state: MealsUi, on: MealsActions) 
             if (recipe != null) {
                 Text(recipe.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Label("Day")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     dayChoices(state.today, state.today).forEach { choice ->
                         PickChip(dayChip(choice, state.today), onClick = { day = choice.toString() }, active = choice == date)
                     }
@@ -179,9 +181,9 @@ internal fun PlanDialog(request: PlanRequest, state: MealsUi, on: MealsActions) 
                 }
             }
             if (picked != null) {
-                Label("How much")
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PLAN_SCALES.forEach { (factor, label) -> PickChip(label, onClick = { scale = factor }, active = scale == factor) }
+                FoldRow(if (scale == 1.0) "How much" else "How much · ${formatQuantity(scale)}×", amounts, onToggle = { amounts = !amounts }, tag = "plan-amounts")
+                if (amounts) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SCALES.forEach { (factor, label) -> PickChip(label, onClick = { scale = factor }, active = scale == factor) }
                 }
             }
             if (recipe == null) {
@@ -236,13 +238,13 @@ private fun RecipeChooser(recipes: List<Recipe>, chosen: String?, onChoose: (Str
                     RecipePhoto(recipe.image, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)), iconSize = 16.dp)
                     Text(
                         recipe.name,
-                        color = if (on) MealsTint else TextPrimary,
+                        color = if (on) Accent else TextPrimary,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 10.dp),
                     )
-                    if (on) Text("✓", color = MealsTint, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
+                    if (on) Text("✓", color = Accent, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 8.dp))
                 }
             }
         }

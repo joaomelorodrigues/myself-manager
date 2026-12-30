@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,10 +52,12 @@ import com.myselfmanager.app.resources.ic_delete
 import com.myselfmanager.app.resources.ic_event
 import com.myselfmanager.app.resources.ic_more
 import com.myselfmanager.app.ui.monthTitle
+import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.AppMenu
 import com.myselfmanager.app.ui.theme.AppMenuItem
 import com.myselfmanager.app.ui.theme.CheckCircle
 import com.myselfmanager.app.ui.theme.DismissDialog
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.theme.Hairline
 import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.ui.theme.Surface as CardColor
@@ -66,30 +69,47 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 /**
- * The week, a card a day from Monday: what is planned for each part of the day, ticked once
- * cooked. A day's + plans a recipe or just a few words; the week's recipes go to Groceries at once.
+ * The week: today first, then the days to come; the ones gone by are folded under them. A day with
+ * meals is a card, each meal ticked once cooked; one without is a line. A day's + plans a recipe or
+ * just a few words; the week's recipes go to Groceries at once.
  */
 @Composable
 internal fun PlanSection(state: MealsUi, on: MealsActions) {
     var moving by remember { mutableStateOf<PlannedMeal?>(null) }
-    val days = (0 until 7).map { state.week.plusDays(it) }
+    var showEarlier by rememberSaveable { mutableStateOf(false) }
+    // Only this week has days gone by to fold: another week shows whole.
+    val (earlier, days) = (0 until 7).map { state.week.plusDays(it) }
+        .partition { state.week == weekStart(state.today) && it < state.today }
+    val toShop = (earlier + days).any { day -> state.file.mealsOn(day).any { !it.done && state.file.recipe(it.recipeId) != null } }
     LazyColumn(
         Modifier.fillMaxSize().testTag("plan"),
         contentPadding = PaddingValues(bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { WeekHeader(state, on) }
         items(days, key = { it.toString() }) { day -> DayCard(day, state, on, onMove = { moving = it }) }
-        item {
+        if (earlier.isNotEmpty()) {
+            item(key = "earlier") {
+                val meals = earlier.sumOf { state.file.mealsOn(it).size }
+                val count = when (meals) {
+                    0 -> ""
+                    1 -> " · 1 meal"
+                    else -> " · $meals meals"
+                }
+                FoldRow("Earlier this week$count", showEarlier, onToggle = { showEarlier = !showEarlier }, Modifier.padding(horizontal = 16.dp), tag = "earlier-days")
+            }
+            if (showEarlier) items(earlier, key = { it.toString() }) { day -> DayCard(day, state, on, onMove = { moving = it }) }
+        }
+        if (toShop) item {
             Surface(
                 onClick = on::groceriesForWeek,
                 shape = RoundedCornerShape(24.dp),
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, MealsTint.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, Accent.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("week-groceries"),
             ) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Icon(painterResource(MealsRes.drawable.ic_cart), contentDescription = null, tint = MealsTint, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(MealsRes.drawable.ic_cart), contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
                     Text("The week's ingredients to Groceries", color = TextPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 10.dp))
                 }
             }
@@ -148,32 +168,34 @@ internal fun weekText(start: LocalDate, end: LocalDate): String =
 /** "Mon 8": a day in a few letters. */
 internal fun shortDay(day: LocalDate): String = "${weekdayName(day).take(3)} ${day.day}"
 
+/** A day of the plan: a card with its meals, or only its name and + with none. Today is always a card, and lit. */
 @Composable
 private fun DayCard(day: LocalDate, state: MealsUi, on: MealsActions, onMove: (PlannedMeal) -> Unit) {
     val meals = state.file.mealsOn(day)
     val today = day == state.today
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = CardColor,
-        border = if (today) BorderStroke(1.dp, MealsTint.copy(alpha = 0.5f)) else null,
+        color = if (today || meals.isNotEmpty()) CardColor else Color.Transparent,
+        border = if (today) BorderStroke(1.dp, Accent.copy(alpha = 0.5f)) else null,
         modifier = Modifier.fillMaxWidth().testTag("day-$day"),
     ) {
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = if (today || meals.isNotEmpty()) 6.dp else 0.dp)) {
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                    Text(weekdayName(day), color = if (today) MealsTint else TextPrimary, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        if (today) "  ${day.day} ${SHORT_MONTHS[day.month.ordinal]} · today" else "  ${day.day} ${SHORT_MONTHS[day.month.ordinal]}",
+                        if (today) "Today" else weekdayName(day),
+                        color = if (today) Accent else if (meals.isEmpty()) TextSecondary else TextPrimary,
+                        style = if (today) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        (if (today) "  ${weekdayName(day)}" else "") + "  ${day.day} ${SHORT_MONTHS[day.month.ordinal]}",
                         color = TextTertiary,
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
                 IconButton(onClick = { on.planDay(day) }, modifier = Modifier.size(48.dp).testTag("plan-$day")) {
-                    Icon(painterResource(Res.drawable.ic_add), contentDescription = "Plan a meal on ${weekdayName(day)}", tint = MealsTint)
+                    Icon(painterResource(Res.drawable.ic_add), contentDescription = "Plan a meal on ${weekdayName(day)}", tint = Accent)
                 }
-            }
-            if (meals.isEmpty()) {
-                Text("Nothing planned", color = TextTertiary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp, bottom = 8.dp))
             }
             meals.forEachIndexed { index, meal ->
                 if (index > 0) Box(Modifier.fillMaxWidth().padding(start = 52.dp, end = 12.dp).height(1.dp).background(Hairline))

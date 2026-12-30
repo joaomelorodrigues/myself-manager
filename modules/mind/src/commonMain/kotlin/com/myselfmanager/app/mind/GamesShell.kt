@@ -105,8 +105,6 @@ import com.myselfmanager.app.platform.LocalPlatformContext
 import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.playPcm
 import com.myselfmanager.app.platform.vibrate
-import com.myselfmanager.app.resources.Res
-import com.myselfmanager.app.resources.ic_play
 import com.myselfmanager.app.ui.theme.AccentCard
 import com.myselfmanager.app.ui.theme.BodyStart
 import com.myselfmanager.app.ui.theme.ChipShape
@@ -956,26 +954,18 @@ internal fun DrawScope.drawTilt(degrees: Float, color: Color, width: Float, half
 // Game cards (the Mind hub lists them next to the other exercises)
 // ---------------------------------------------------------------------------------------------
 
+/** An arcade game on the Mind list. Its record takes the place of what it is about, once there is one. */
 @Composable
 internal fun GameCard(game: Game, best: GameBest?, onClick: () -> Unit) {
     val accent = gameAccent(game.id)
     MindListCard(
+        title = game.title,
+        line = if (best != null && best.plays > 0) "Record ${formatPoints(best.points)} · streak ${best.streak}" else game.tagline,
         accent = accent,
         onClick = onClick,
         modifier = Modifier.testTag(game.title),
-        icon = { GameEmblem(game.id, Modifier.size(48.dp), fg = accent, onAccent = false) },
-        action = {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
-                Icon(painterResource(Res.drawable.ic_play), contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
-            }
-        },
-    ) {
-        Text(game.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        Text(game.tagline, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (best != null && best.plays > 0) {
-            Text("Record ${formatPoints(best.points)} · streak ${best.streak}", color = accent, style = MaterialTheme.typography.labelMedium)
-        }
-    }
+        icon = { GameEmblem(game.id, Modifier.size(28.dp), fg = accent, onAccent = false) },
+    )
 }
 
 /** True colour's emblem: a ring through the hues. */

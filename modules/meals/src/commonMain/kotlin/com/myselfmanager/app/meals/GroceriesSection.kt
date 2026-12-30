@@ -51,6 +51,7 @@ import com.myselfmanager.app.resources.ic_add
 import com.myselfmanager.app.resources.ic_delete
 import com.myselfmanager.app.resources.ic_more
 import com.myselfmanager.app.ui.shortDate
+import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.AppMenu
 import com.myselfmanager.app.ui.theme.AppMenuDivider
 import com.myselfmanager.app.ui.theme.AppMenuItem
@@ -86,15 +87,15 @@ internal fun GroceriesSection(state: MealsUi, on: MealsActions) {
     Column(Modifier.fillMaxSize()) {
         AddRow("Add: “2 lemons”, “milk”", on::addGrocery, Modifier.testTag("add-grocery")) {
             var menu by remember { mutableStateOf(false) }
-            Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp), enabled = items.isNotEmpty()) {
-                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Grocery options", tint = if (items.isNotEmpty()) TextPrimary else TextTertiary)
+            if (items.isNotEmpty()) Box {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(painterResource(Res.drawable.ic_more), contentDescription = "Grocery options", tint = TextPrimary)
                 }
                 AppMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     AppMenuItem(
-                        "Bought into the pantry",
+                        "Put away what's ticked",
                         icon = MealsRes.drawable.ic_pantry,
-                        detail = "What's ticked goes on the pantry's list",
+                        detail = "It goes from the list to At home",
                         enabled = bought.isNotEmpty(),
                         onClick = {
                             menu = false
@@ -117,7 +118,7 @@ internal fun GroceriesSection(state: MealsUi, on: MealsActions) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     "Nothing to buy",
-                    "Add a recipe's ingredients from its page, or the whole week's from the plan. What's in the pantry is left out.",
+                    "Add a recipe's ingredients from its page, or the whole week's from the plan. What's at home is left out.",
                     icon = MealsRes.drawable.ic_cart,
                 )
             }
@@ -187,7 +188,7 @@ private fun LazyListScope.groceryGroup(
                         )
                         val amount = amountText(item.quantity, item.unit)
                         if (amount.isNotEmpty()) {
-                            Text("  $amount", color = if (item.done) TextTertiary else MealsTint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Text("  $amount", color = if (item.done) TextTertiary else TextSecondary, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         }
                     }
                     val more = listOfNotNull(item.note.takeIf { it.isNotBlank() }, item.recipes.takeIf { it.isNotEmpty() }?.let { "for " + it.joinToString(", ") })
@@ -268,7 +269,7 @@ private fun AddRow(hint: String, onAdd: (String) -> Unit, modifier: Modifier = M
     }
 }
 
-// ---------------------------------------------------------------- Pantry
+// ---------------------------------------------------------------- At home (the pantry)
 
 /**
  * What is at home, by aisle. Its ingredients stay unticked when a recipe goes to Groceries; one
@@ -284,8 +285,8 @@ internal fun PantrySection(state: MealsUi, on: MealsActions) {
         if (items.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 EmptyState(
-                    "The pantry is empty",
-                    "What you have at home. When a recipe's ingredients go to Groceries, what's here stays unticked.",
+                    "Nothing at home yet",
+                    "When a recipe's ingredients go to Groceries, what's here stays unticked.",
                     icon = MealsRes.drawable.ic_pantry,
                 )
             }
@@ -334,7 +335,7 @@ private fun PantryRow(item: PantryItem, today: LocalDate, on: MealsActions, onEd
             }
         }
         IconButton(onClick = { on.pantryToGroceries(item.id) }, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(MealsRes.drawable.ic_cart), contentDescription = "Add ${item.name} to Groceries", tint = MealsTint, modifier = Modifier.size(20.dp))
+            Icon(painterResource(MealsRes.drawable.ic_cart), contentDescription = "Add ${item.name} to Groceries", tint = Accent, modifier = Modifier.size(20.dp))
         }
     }
 }

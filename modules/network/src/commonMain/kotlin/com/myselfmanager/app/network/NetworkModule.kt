@@ -60,6 +60,7 @@ object NetworkModule : AppModule {
                 onClick = toList,
                 modifier = Modifier.testTag("home-network"),
                 leading = { HomeIcon(icon, AccentSoft) },
+                quiet = true,
             )
             return
         }
@@ -106,6 +107,7 @@ fun NetworkHomeCard(due: List<FollowUp>, onNetwork: () -> Unit, onPerson: (Strin
         onClick = { if (first != null) onPerson(first.personId) else onNetwork() },
         modifier = Modifier.testTag("home-network"),
         leading = { HomeIcon(Res.drawable.ic_network, AccentSoft) },
+        quiet = first == null,
         trailing = first?.let { person -> { HomeTick("Talked to ${person.name} today", AccentSoft) { onContacted(person.personId) } } },
     )
 }

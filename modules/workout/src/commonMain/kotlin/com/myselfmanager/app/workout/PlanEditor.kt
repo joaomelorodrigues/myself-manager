@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -52,9 +53,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -256,11 +260,11 @@ private fun EditorBody(
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Text(
-                            if (ui.dirty && ui.stored) "Unsaved changes" else "Your workouts. Pick which one to do when it's time.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (ui.dirty && ui.stored) AccentSoft else Muted,
-                        )
+                        if (ui.dirty && ui.stored) {
+                            Text("Unsaved changes", style = MaterialTheme.typography.bodyMedium, color = AccentSoft)
+                        } else if (draft.days.all { it.items.isEmpty() }) {
+                            Text("Add your workouts and pick one when it's time.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                        }
                     }
                     CloseButton(onClick = onLeave)
                 }
@@ -350,17 +354,31 @@ private fun DayCard(
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // The name is written right here, like the plan's.
-                OutlinedTextField(
+                // The name is the card's title, written right here.
+                val style = MaterialTheme.typography.titleLarge
+                BasicTextField(
                     value = day.label,
                     onValueChange = onRename,
-                    label = { Text("Workout name") },
-                    placeholder = { Text("E.g. Legs, Workout A") },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.titleMedium,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.weight(1f).padding(top = 4.dp).testTag("day-name-${day.id}"),
+                    textStyle = style.copy(color = MaterialTheme.colorScheme.onBackground),
+                    cursorBrush = SolidColor(Accent),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Workout name" }.testTag("day-name-${day.id}"),
+                    decorationBox = { field ->
+                        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                            if (day.label.isEmpty()) Text("Workout name", color = TextTertiary, style = style, maxLines = 1)
+                            field()
+                        }
+                    },
                 )
+                if (day.items.isNotEmpty()) {
+                    Text(
+                        durationLabel(seconds),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Muted,
+                        modifier = Modifier.padding(start = 12.dp).testTag("day-duration-${day.label}"),
+                    )
+                }
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(Res.drawable.ic_more), contentDescription = "Options for ${day.label}", tint = MaterialTheme.colorScheme.onBackground)
@@ -389,41 +407,35 @@ private fun DayCard(
                 }
             }
             if (day.items.isNotEmpty()) {
-                Text(
-                    durationLabel(seconds),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Muted,
-                    modifier = Modifier.testTag("day-duration-${day.label}"),
-                )
+                // Hold an exercise, or take it by its handle, and drag it into place.
+                ReorderableColumn(
+                    items = day.items,
+                    key = { it.exerciseId },
+                    label = { it.name },
+                    onMove = { from, to -> onMove(from, to - from) },
+                ) { item, _, handle ->
+                    ItemRow(
+                        item = item,
+                        handle = handle,
+                        onClick = { onEditItem(day.items.indexOfFirst { it.exerciseId == item.exerciseId }) },
+                    )
+                }
             }
-            if (day.items.isEmpty()) {
-                Text(
-                    "No exercises yet. Add them from the catalogue: search by name or filter by area, equipment and muscle.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-            }
-            // Hold an exercise, or take it by its handle, and drag it into place.
-            ReorderableColumn(
-                items = day.items,
-                key = { it.exerciseId },
-                label = { it.name },
-                onMove = { from, to -> onMove(from, to - from) },
-            ) { item, _, handle ->
-                ItemRow(
-                    item = item,
-                    handle = handle,
-                    onClick = { onEditItem(day.items.indexOfFirst { it.exerciseId == item.exerciseId }) },
-                )
-            }
-            OutlinedButton(
-                onClick = onAdd,
-                modifier = Modifier.padding(end = 12.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("add-to-${day.label}"),
+            // The + stands under the exercises' pictures, the words under their names.
+            Row(
+                Modifier
+                    .padding(end = 12.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClick = onAdd)
+                    .testTag("add-to-${day.label}"),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(Res.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Add exercises")
+                Box(Modifier.width(if (day.items.isEmpty()) 20.dp else 56.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(Res.drawable.ic_add), contentDescription = null, tint = AccentSoft, modifier = Modifier.size(20.dp))
+                }
+                Text("Add exercises", color = AccentSoft, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 12.dp))
             }
         }
     }

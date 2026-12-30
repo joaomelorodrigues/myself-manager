@@ -39,6 +39,10 @@ fun Person.toDraft() = PersonDraft(
     notes = notes,
 )
 
+/** Something is filled in beyond the name and the phone. */
+fun PersonDraft.hasMore(): Boolean =
+    lastContact != null || listOf(role, email, met, tags, notes).any { it.isNotBlank() }
+
 fun parseTags(text: String): List<String> =
     text.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 

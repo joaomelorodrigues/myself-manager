@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
+import com.myselfmanager.app.export.LisbonTime
 import com.myselfmanager.app.modules.moduleProblems
 import com.myselfmanager.app.platform.MemoryPrefs
 import com.myselfmanager.app.platform.deleteRecursively
 import com.myselfmanager.app.platform.filesPath
+import com.myselfmanager.app.platform.plusDays
 import com.myselfmanager.app.server.ServerAccounts
 import com.myselfmanager.app.server.ServerSettings
 import com.myselfmanager.app.server.ServerWiring
@@ -130,6 +132,25 @@ class TasksServerTest {
         waitUntil { store().read().tasks.first { it.id == "paint" }.name == "Paint the hall" }
         assertEquals("Shelves for books", store().read().tasks.first { it.id == "shelves" }.name)
         assertEquals("Tasks: 1 change sent.", sync()?.message)
+    }
+
+    @Test
+    fun aDaySaidInTheNameIsTheDueDayUnlessTheWordsAreKept() {
+        val model = model()
+        val tomorrow = LisbonTime.today().plusDays(1)
+        model.openTask("lamp")
+        model.receiveShared("Buy paint tomorrow\nWarm white\nhttps://paint.test/1")
+        assertEquals(emptyList<TasksPage>(), model.ui.value.stack)
+        model.confirmAdd()
+        val bought = store().read().tasks.last()
+        assertEquals(listOf("Buy paint", tomorrow.toString(), "Warm white\nhttps://paint.test/1"), listOf(bought.name, bought.due, bought.notes))
+
+        model.startAdd()
+        model.editAdd(QuickAdd(name = "Watch the film Tomorrow", keptWords = "Tomorrow"))
+        model.confirmAdd()
+        val kept = store().read().tasks.last()
+        assertEquals("Watch the film Tomorrow", kept.name)
+        assertNull(kept.due)
     }
 
     /** Lets the model's coroutines run on the main looper until [done], or fails after ~4 s. */

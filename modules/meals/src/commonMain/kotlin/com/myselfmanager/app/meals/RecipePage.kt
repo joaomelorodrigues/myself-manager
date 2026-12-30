@@ -59,6 +59,7 @@ import com.myselfmanager.app.resources.ic_event
 import com.myselfmanager.app.resources.ic_more
 import com.myselfmanager.app.resources.ic_pause
 import com.myselfmanager.app.resources.ic_play
+import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.AppCard
 import com.myselfmanager.app.ui.theme.AppMenu
 import com.myselfmanager.app.ui.theme.AppMenuDivider
@@ -66,6 +67,7 @@ import com.myselfmanager.app.ui.theme.AppMenuItem
 import com.myselfmanager.app.ui.theme.CheckCircle
 import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.DeleteDialog
+import com.myselfmanager.app.ui.theme.GlowButton
 import com.myselfmanager.app.ui.theme.Ink
 import com.myselfmanager.app.ui.theme.PickChip
 import com.myselfmanager.app.ui.theme.Surface as CardColor
@@ -76,7 +78,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 
 /** The amounts a recipe can be scaled to. */
-private val SCALES = listOf(0.5 to "½×", 1.0 to "1×", 1.5 to "1½×", 2.0 to "2×", 3.0 to "3×")
+internal val SCALES = listOf(0.5 to "½×", 1.0 to "1×", 1.5 to "1½×", 2.0 to "2×", 3.0 to "3×")
 
 /**
  * One recipe: its photo, your stars, its times, its ingredients (scaled, ticked off as they go in)
@@ -148,8 +150,8 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
                         .padding(vertical = 4.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(MealsRes.drawable.ic_link), contentDescription = null, tint = MealsTint, modifier = Modifier.size(16.dp))
-                    Text(recipe.source, color = MealsTint, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
+                    Icon(painterResource(MealsRes.drawable.ic_link), contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+                    Text(recipe.source, color = Accent, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
@@ -164,27 +166,19 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
                 )
             }
         }
-        val facts = listOfNotNull(
-            minutesText(recipe.prepMinutes)?.let { "Prep" to it },
-            minutesText(recipe.cookMinutes)?.let { "Cook" to it },
-            minutesText(recipe.minutes)?.takeIf { recipe.totalMinutes != null || (recipe.prepMinutes != null && recipe.cookMinutes != null) }
-                ?.let { "Total" to it },
-            recipe.servings.takeIf { it.isNotBlank() }?.let { "Makes" to it },
-        )
+        val facts = factsText(recipe)
         if (facts.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                facts.forEach { (label, value) -> Fact(label, value) }
-            }
+            Text(facts, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 4.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action("Plan", Res.drawable.ic_event, Modifier.weight(1f).testTag("plan-recipe")) { on.planRecipe(recipe.id) }
-            Action("Groceries", MealsRes.drawable.ic_cart, Modifier.weight(1f).testTag("recipe-groceries")) { on.groceriesFor(recipe.id) }
-            Action(
-                if (cooking) "Cooking" else "Cook",
-                if (cooking) Res.drawable.ic_pause else Res.drawable.ic_play,
-                Modifier.weight(1f).testTag("cook"),
-                lit = cooking,
-            ) { on.cook(!cooking) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GlowButton(onClick = { on.cook(!cooking) }, modifier = Modifier.fillMaxWidth().testTag("cook")) {
+                Icon(painterResource(if (cooking) Res.drawable.ic_pause else Res.drawable.ic_play), contentDescription = null, tint = Ink, modifier = Modifier.size(20.dp))
+                Text(if (cooking) "Stop cooking" else "Cook", modifier = Modifier.padding(start = 8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Action("Plan", Res.drawable.ic_event, Modifier.weight(1f).testTag("plan-recipe")) { on.planRecipe(recipe.id) }
+                Action("Groceries", MealsRes.drawable.ic_cart, Modifier.weight(1f).testTag("recipe-groceries")) { on.groceriesFor(recipe.id) }
+            }
         }
         if (cooking) {
             Text(
@@ -198,9 +192,7 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
         }
         if (recipe.ingredients.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ingredients", color = TextPrimary, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                }
+                Text("Ingredients", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
                     SCALES.forEach { (factor, label) ->
                         PickChip(label, onClick = { on.scale(factor) }, active = state.scale == factor, modifier = Modifier.testTag("scale-$label"))
@@ -208,7 +200,7 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
                 }
                 recipe.ingredients.forEachIndexed { index, line ->
                     if (isHeading(line)) {
-                        Text(line.trimEnd(':'), color = MealsTint, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+                        Text(line.trimEnd(':'), color = TextSecondary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                     } else {
                         val done = index in state.ticked
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 44.dp)) {
@@ -231,7 +223,7 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
                 var number = 0
                 recipe.directions.forEachIndexed { index, line ->
                     if (isHeading(line)) {
-                        Text(line.trimEnd(':'), color = MealsTint, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+                        Text(line.trimEnd(':'), color = TextSecondary, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                     } else {
                         number += 1
                         Step(number, line, lit = state.step == index, large = cooking, onClick = { on.step(index) }, onTimer = { time ->
@@ -242,14 +234,14 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
             }
         }
         if (recipe.notes.isNotBlank()) {
-            AppCard(accent = MealsTint, modifier = Modifier.fillMaxWidth()) {
-                Text("Notes", color = MealsTint, style = MaterialTheme.typography.labelLarge)
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Notes", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 Text(recipe.notes, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (recipe.nutrition.isNotBlank()) {
-            AppCard(accent = MealsTint, modifier = Modifier.fillMaxWidth()) {
-                Text("Nutrition per serving", color = MealsTint, style = MaterialTheme.typography.labelLarge)
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Nutrition per serving", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 recipe.nutrition.lines().filter { it.isNotBlank() }.forEach { line ->
                     Row {
                         Text(line.substringBefore(':'), color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -285,7 +277,7 @@ internal fun RecipePage(state: MealsUi, recipe: Recipe?, on: MealsActions) {
 internal fun Stars(rating: Int, onRate: (Int) -> Unit) {
     Row {
         (1..5).forEach { star ->
-            IconButton(onClick = { onRate(star) }, modifier = Modifier.size(40.dp).testTag("star-$star")) {
+            IconButton(onClick = { onRate(star) }, modifier = Modifier.size(48.dp).testTag("star-$star")) {
                 Icon(
                     painterResource(if (star <= rating) MealsRes.drawable.ic_star else MealsRes.drawable.ic_star_outline),
                     contentDescription = if (star == 1) "1 star" else "$star stars",
@@ -298,26 +290,11 @@ internal fun Stars(rating: Int, onRate: (Int) -> Unit) {
 }
 
 @Composable
-private fun Fact(label: String, value: String) {
-    Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(CardColor).padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Text(label, color = TextTertiary, style = MaterialTheme.typography.labelSmall)
-        Text(value, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
-@Composable
-private fun Action(text: String, icon: DrawableResource, modifier: Modifier = Modifier, lit: Boolean = false, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = if (lit) MealsTint else CardColor,
-        modifier = modifier.heightIn(min = 56.dp),
-    ) {
-        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), contentDescription = null, tint = if (lit) Ink else MealsTint, modifier = Modifier.size(20.dp))
-            Text(text, color = if (lit) Ink else TextPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+private fun Action(text: String, icon: DrawableResource, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(24.dp), color = CardColor, modifier = modifier) {
+        Row(Modifier.heightIn(min = 48.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(icon), contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
+            Text(text, color = TextPrimary, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -330,16 +307,16 @@ private fun Step(number: Int, text: String, lit: Boolean, large: Boolean, onClic
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        color = if (lit) MealsTint.copy(alpha = 0.14f) else CardColor,
-        border = if (lit) BorderStroke(1.dp, MealsTint.copy(alpha = 0.6f)) else null,
+        color = if (lit) Accent.copy(alpha = 0.14f) else CardColor,
+        border = if (lit) BorderStroke(1.dp, Accent.copy(alpha = 0.6f)) else null,
         modifier = Modifier.fillMaxWidth().testTag("step-$number"),
     ) {
         Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                Modifier.size(28.dp).clip(CircleShape).background(if (lit) MealsTint else MealsTint.copy(alpha = 0.18f)),
+                Modifier.size(28.dp).clip(CircleShape).background(if (lit) Accent else Accent.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$number", color = if (lit) Ink else MealsTint, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("$number", color = if (lit) Ink else Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(

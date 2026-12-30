@@ -26,6 +26,8 @@ data class VitalsUi(
     val range: Int = 7,
     val loading: Boolean = true,
     val note: String? = null,
+    /** What the phone's health store still needs before its days can be read. */
+    val step: HealthStep? = null,
 )
 
 class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleController {
@@ -56,8 +58,10 @@ class VitalsViewModel(private val app: PlatformContext) : ViewModel(), ModuleCon
                 }
             }
             val night = withContext(Dispatchers.IO) { runCatching { HealthServer.gateway(app).readNightSleepHours(today) }.getOrNull() }
+            val step = withContext(Dispatchers.IO) { runCatching { HealthServer.gateway(app).stepToRead() }.getOrNull() }
             _ui.update {
                 it.copy(
+                    step = step,
                     days = loaded.days,
                     nightHours = night,
                     loading = false,

@@ -5,11 +5,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +22,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,18 +49,25 @@ import com.myselfmanager.app.platform.filesPath
 import com.myselfmanager.app.platform.preferences
 import com.myselfmanager.app.platform.randomUuid
 import com.myselfmanager.app.resources.Res
+import com.myselfmanager.app.resources.ic_check
 import com.myselfmanager.app.resources.ic_fitness
 import com.myselfmanager.app.resources.ic_health
 import com.myselfmanager.app.resources.ic_layers
 import com.myselfmanager.app.resources.ic_level
 import com.myselfmanager.app.resources.ic_mind
 import com.myselfmanager.app.resources.ic_target
+import com.myselfmanager.app.ui.theme.Accent
+import com.myselfmanager.app.ui.theme.AppCard
+import com.myselfmanager.app.ui.theme.CardEdge
 import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.DismissDialog
+import com.myselfmanager.app.ui.theme.FoldRow
 import com.myselfmanager.app.ui.theme.GradientBars
+import com.myselfmanager.app.ui.theme.IconPill
 import com.myselfmanager.app.ui.theme.Muted
 import com.myselfmanager.app.ui.theme.TextPrimary
 import com.myselfmanager.app.ui.theme.TextSecondary
+import com.myselfmanager.app.ui.theme.TextTertiary
 import com.myselfmanager.app.ui.theme.AccentSoft
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
@@ -298,6 +307,7 @@ fun MindScreen(onClose: () -> Unit, onSettings: (() -> Unit)? = null) {
         ) { Text(if (game) "This game won't be saved." else "This round won't be saved.", color = TextSecondary) }
     }
     if (state.page == "hub") {
+        val today = LisbonTime.today()
         MindHub(
             attempts = state.file.attempts,
             onClose = onClose,
@@ -306,9 +316,8 @@ fun MindScreen(onClose: () -> Unit, onSettings: (() -> Unit)? = null) {
             onPlay = model::play,
             onInfo = model::info,
             games = state.file.games,
-            sound = state.sound,
-            onSound = model::setSound,
             onGame = model::playGame,
+            sessionDone = remember(state.file, today) { sessionDone(state.file, today) },
         )
     }
 }
@@ -324,9 +333,10 @@ private val GAME_GROUPS = mapOf(
 
 private val HUB_FILTERS = listOf(
     "all" to "All",
+    "games" to "Games",
     "essentials" to "Essentials",
-    "attention" to "Attention",
     "memory" to "Memory",
+    "attention" to "Attention",
     "reasoning" to "Reasoning",
     "coordination" to "Coordination",
     "wellbeing" to "Wellbeing",
@@ -334,7 +344,7 @@ private val HUB_FILTERS = listOf(
 
 /**
  * Mind: the daily session, then one list of games — the arcade games and the
- * research-based exercises side by side, with the same card.
+ * research-based exercises side by side, with the same card. A tap starts one.
  */
 @Composable
 fun MindHub(
@@ -345,42 +355,23 @@ fun MindHub(
     onInfo: (String) -> Unit,
     initialFilter: String = "all",
     games: Map<String, GameBest> = emptyMap(),
-    sound: Boolean = true,
-    onSound: (Boolean) -> Unit = {},
     onGame: (String) -> Unit = {},
+    /** Today's session is done: its card says so and stops inviting. */
+    sessionDone: Boolean = false,
     /** Opens Mind's settings (the gear beside its title). */
     onSettings: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Mind", color = TextPrimary, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-            SoundButton(sound, onSound)
             if (onSettings != null) com.myselfmanager.app.ui.theme.SettingsButton(onClick = onSettings, contentDescription = "Mind settings")
             CloseButton(onClick = onClose)
         }
-        var filter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialFilter) }
-        com.myselfmanager.app.ui.theme.AccentCard(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
-            androidx.compose.material3.Icon(
-                painterResource(Res.drawable.ic_mind),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-            )
-            Text("Today's session", style = MaterialTheme.typography.headlineSmall)
-            Text("About 10 min, one game at a time.", style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.Surface(
-                onClick = onSession,
-                shape = RoundedCornerShape(28.dp),
-                color = com.myselfmanager.app.ui.theme.Ink,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("Start", color = AccentSoft, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        }
+        var filter by rememberSaveable { mutableStateOf(initialFilter) }
+        SessionCard(sessionDone, onSession)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HUB_FILTERS.forEach { (id, label) ->
                 androidx.compose.material3.FilterChip(
@@ -390,10 +381,7 @@ fun MindHub(
                 )
             }
         }
-        if (filter == "wellbeing") {
-            Text("Stays on this phone only.", color = TextSecondary)
-        }
-        GAMES.filter { filter == "all" || GAME_GROUPS[it.id] == filter }.forEach { game ->
+        GAMES.filter { filter == "all" || filter == "games" || GAME_GROUPS[it.id] == filter }.forEach { game ->
             GameCard(game, games[game.id]) { onGame(game.id) }
         }
         MIND_EXERCISES.filter { exercise ->
@@ -405,15 +393,39 @@ fun MindHub(
         }.forEach { exercise ->
             MindGameCard(exercise, attempts.lastOrNull { it.exercise == exercise.id }, { onPlay(exercise.id) }, { onInfo(exercise.id) })
         }
-        val plays = games.values.sumOf { it.plays }
-        if (plays > 0) {
-            Text(
-                "${plural(plays, "arcade game", "arcade games")} played. Records are kept in the backup.",
-                color = Muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         Text(MIND_FOOTER, color = Muted, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Today's session: the one thing Mind asks for. Once [done] it says so, and playing it again is a quiet button. */
+@Composable
+private fun SessionCard(done: Boolean, onSession: () -> Unit) {
+    if (done) {
+        AppCard(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconPill(Res.drawable.ic_check, Accent)
+                Column(Modifier.weight(1f)) {
+                    Text("Today's session", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text("Done today", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                }
+                TextButton(onClick = onSession, modifier = Modifier.heightIn(min = 48.dp)) { Text("Play again") }
+            }
+        }
+        return
+    }
+    com.myselfmanager.app.ui.theme.AccentCard(color = AccentSoft, modifier = Modifier.fillMaxWidth()) {
+        Text("Today's session", style = MaterialTheme.typography.headlineSmall)
+        Text("About 10 min, one exercise at a time.", style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.Surface(
+            onClick = onSession,
+            shape = RoundedCornerShape(28.dp),
+            color = com.myselfmanager.app.ui.theme.Ink,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("Start", color = AccentSoft, style = MaterialTheme.typography.titleMedium)
+            }
+        }
     }
 }
 
@@ -427,63 +439,64 @@ private fun groupIcon(group: String) = when (group) {
 }
 
 /**
- * A card on the Mind list, the same for an arcade game and an exercise: [icon] on a tile in its
- * [accent], its lines of [text], then [action].
+ * A row of the Mind list, the same for an arcade game and an exercise: [icon] on a tile in its
+ * [accent], its [title] and one [line]. A tap starts it; [action] is only for what has something to say.
  */
 @Composable
 internal fun MindListCard(
+    title: String,
+    line: String,
     accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
     icon: @Composable () -> Unit,
-    action: @Composable () -> Unit,
-    text: @Composable ColumnScope.() -> Unit,
 ) {
     androidx.compose.material3.Surface(
         onClick = onClick,
-        shape = com.myselfmanager.app.ui.theme.CardShape,
+        shape = RoundedCornerShape(24.dp),
         color = com.myselfmanager.app.ui.theme.Surface,
+        border = CardEdge,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.padding(14.dp),
+            Modifier.heightIn(min = 64.dp).padding(start = 12.dp, end = if (action == null) 12.dp else 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(accent.copy(alpha = 0.14f)),
+                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) { icon() }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp), content = text)
-            action()
+            Column(Modifier.weight(1f)) {
+                Text(title, color = TextPrimary, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            action?.invoke()
         }
     }
 }
 
-/** A research-based exercise on the Mind list. */
+/** A research-based exercise on the Mind list. What it trains and how strong the evidence is live behind the "i". */
 @Composable
 private fun MindGameCard(exercise: MindExercise, last: MindAttempt?, onPlay: () -> Unit, onInfo: () -> Unit) {
     MindListCard(
+        title = exercise.title,
+        line = if (last == null) exercise.minutes else "Last: ${englishMindDetail(last.detail)}",
         accent = AccentSoft,
         onClick = onPlay,
-        icon = { androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = AccentSoft, modifier = Modifier.size(30.dp)) },
         action = {
-            androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
-                androidx.compose.material3.Icon(painterResource(MindRes.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextSecondary)
+            androidx.compose.material3.IconButton(onClick = onInfo, modifier = Modifier.size(48.dp)) {
+                androidx.compose.material3.Icon(painterResource(MindRes.drawable.ic_info), contentDescription = "About ${exercise.title}", tint = TextTertiary)
             }
         },
-    ) {
-        Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        // How strong the evidence is lives behind the "i".
-        Text(exercise.minutes, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-        if (last != null) {
-            Text("Last: ${englishMindDetail(last.detail)}", color = AccentSoft, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+        icon = { androidx.compose.material3.Icon(painterResource(groupIcon(exercise.group)), contentDescription = null, tint = AccentSoft, modifier = Modifier.size(24.dp)) },
+    )
 }
 
+/** An exercise: what it trains, what the evidence says and how it has gone. The papers and the disclaimer fold away. */
 @Composable
-fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> Unit) {
+fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> Unit, initialMore: Boolean = false) {
     val mine = attempts.filter { it.exercise == exercise.id }.takeLast(8)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -493,30 +506,31 @@ fun MindInfo(exercise: MindExercise, attempts: List<MindAttempt>, onBack: () -> 
             Text(exercise.title, color = TextPrimary, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             CloseButton(onClick = onBack)
         }
-        Text(evidenceLabel(exercise.evidence), color = AccentSoft, style = MaterialTheme.typography.titleMedium)
-        Text(exercise.trains, color = TextPrimary)
+        Text(exercise.trains, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+        Text(evidenceLabel(exercise.evidence), color = AccentSoft, style = MaterialTheme.typography.labelLarge)
         Text(exercise.honest, color = TextSecondary)
-        if (mine.isEmpty()) {
-            Text("No sessions of this exercise yet.", color = Muted)
-        } else {
-            Text(exercise.metric, color = TextSecondary, style = MaterialTheme.typography.labelLarge)
-            val scores = mine.map { it.score.toFloat() }
+        val scores = mine.map { it.score.toFloat() }
+        if (scores.isNotEmpty()) Text(exercise.metric, color = TextSecondary, style = MaterialTheme.typography.labelLarge)
+        if (scores.size == 1) {
+            Text(chartScoreLabel(chartScores(scores).single(), scores), color = TextPrimary, style = MaterialTheme.typography.headlineMedium)
+        } else if (scores.size > 1) {
             GradientBars(
                 values = chartScores(scores),
                 labels = mine.map { "" },
-                start = com.myselfmanager.app.ui.theme.Accent,
+                start = Accent,
                 end = AccentSoft,
                 modifier = Modifier.fillMaxWidth(),
                 valueText = { chartScoreLabel(it, scores) },
             )
             if (exercise.lowerBetter) Text("On this chart, lower is better.", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        Text("References", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-        exercise.citations.forEach { cite ->
-            Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-        }
-        androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = com.myselfmanager.app.ui.theme.SurfaceLow) {
-            Text(MIND_DISCLAIMER, color = TextSecondary, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+        var more by rememberSaveable { mutableStateOf(initialMore) }
+        FoldRow("References and limits", more, { more = !more })
+        if (more) {
+            exercise.citations.forEach { cite ->
+                Text(cite.text, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(MIND_DISCLAIMER, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

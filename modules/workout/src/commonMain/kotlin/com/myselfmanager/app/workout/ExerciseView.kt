@@ -5,8 +5,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,10 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.myselfmanager.app.platform.PlatformBackHandler
-import com.myselfmanager.app.resources.Res
-import com.myselfmanager.app.resources.ic_fitness
-import com.myselfmanager.app.resources.ic_layers
-import com.myselfmanager.app.resources.ic_level
 import com.myselfmanager.app.ui.theme.Background
 import com.myselfmanager.app.ui.theme.CloseButton
 import com.myselfmanager.app.ui.theme.Ink
@@ -52,32 +46,23 @@ import com.myselfmanager.app.ui.theme.Accent
 import com.myselfmanager.app.ui.theme.Muted
 import com.myselfmanager.app.ui.theme.SurfaceHigh
 import com.myselfmanager.app.ui.theme.TextSecondary
-import com.myselfmanager.app.workout.resources.Res as WorkoutRes
-import com.myselfmanager.app.workout.resources.ic_timer
 
 /**
  * How to do one exercise: dose, rest, effort and equipment, then every step.
  * The workout's "More" sheet and the read-only exercise view both show this block.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExerciseInfo(
     cue: ExerciseCue,
     dose: Prescription?,
     modifier: Modifier = Modifier,
-    chipColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val hasFacts = dose != null || cue.equip.isNotBlank()
-        if (hasFacts) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (dose != null) {
-                    MetaChip(Res.drawable.ic_layers, "${dose.sets} × ${dose.reps}", chipColor)
-                    MetaChip(WorkoutRes.drawable.ic_timer, durationLabel(exerciseSeconds(dose)), chipColor)
-                    if (restSeconds(dose.rest) != null) MetaChip(WorkoutRes.drawable.ic_timer, "Rest ${dose.rest}", chipColor)
-                    effortTextOrNull(dose.rpe)?.let { MetaChip(Res.drawable.ic_level, it, chipColor) }
-                }
-                if (cue.equip.isNotBlank()) MetaChip(Res.drawable.ic_fitness, cue.equip, chipColor)
+        val kit = kitLine(cue.equip, dose?.rpe.orEmpty())
+        if (dose != null || kit.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (dose != null) Text(dose.doseLine(), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium)
+                if (kit.isNotEmpty()) Text(kit, color = Muted, style = MaterialTheme.typography.bodyMedium)
             }
         }
         cue.note?.let { note ->

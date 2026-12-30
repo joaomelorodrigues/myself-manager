@@ -72,6 +72,9 @@ data class VitalsDay(
     val body: BodyView = BodyView(),
     val food: FoodView = FoodView(),
 ) {
+    /** Nothing at all was recorded. */
+    val blank: Boolean get() = this == empty(date)
+
     companion object {
         fun empty(date: LocalDate) = VitalsDay(date)
     }

@@ -4,12 +4,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.myselfmanager.app.platform.filesPath
 import com.myselfmanager.app.ui.theme.HealthSyncTheme
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -91,19 +92,30 @@ class PickerScrollTest {
     }
 
     @Test
-    fun theChipsStayWhereTheyWereScrolledTo() {
-        openEditor()
+    fun theFiltersStayOnAndEachComesOffFromItsMenu() {
+        val model = openEditor()
         openPicker("Workout A")
-        val lastMuscle = catalog.targetOptions(CatalogFilter()).last().label
-        rule.onNodeWithTag("filter-muscle").performScrollToNode(hasText(lastMuscle))
-        settle()
-        rule.onNode(inRow("filter-muscle", lastMuscle)).assertIsDisplayed()
+        val muscle = catalog.targetOptions(CatalogFilter()).last().label
+        pick("filter-muscle", muscle)
+        rule.onNodeWithTag("filter-clear").assertDoesNotExist()
 
-        val first = catalog.search(CatalogFilter()).first()
+        val first = catalog.search(CatalogFilter(target = muscle)).first()
         rule.onNodeWithTag("catalog-${first.id}").tap()
         rule.onNodeWithContentDescription("Close").tap()
+        rule.onNodeWithTag("filter-muscle").assertTextContains(muscle, substring = true)
 
-        rule.onNode(inRow("filter-muscle", lastMuscle)).assertIsDisplayed()
+        rule.onNodeWithTag("filter-muscle").tap()
+        rule.onNodeWithText("Any muscle").tap()
+        assertEquals(CatalogFilter(), model.ui.value.picker?.filter)
+
+        // Two of them: "Clear" takes both off and leaves the search.
+        model.setQuery("press")
+        settle()
+        pick("filter-body", "Chest")
+        pick("filter-equipment", "Barbell")
+        assertEquals(CatalogFilter("press", bodyPart = "Chest", equipment = "Barbell"), model.ui.value.picker?.filter)
+        rule.onNodeWithTag("filter-clear").tap()
+        assertEquals(CatalogFilter("press"), model.ui.value.picker?.filter)
     }
 
     @Test
@@ -116,8 +128,7 @@ class PickerScrollTest {
         rule.onNodeWithTag("catalog-${far.id}").tap()
         rule.onNodeWithContentDescription("Close").tap()
 
-        rule.onNodeWithTag("filter-body").performScrollToNode(hasText("Chest"))
-        rule.onNode(inRow("filter-body", "Chest")).tap()
+        pick("filter-body", "Chest")
         val firstChest = catalog.search(CatalogFilter(bodyPart = "Chest")).first()
         rule.onNodeWithTag("catalog-${firstChest.id}").assertIsDisplayed()
     }
@@ -147,8 +158,11 @@ class PickerScrollTest {
         rule.onNodeWithTag("add-to-Workout C").assertIsDisplayed()
     }
 
-    /** The chip [label] of one filter row: "Chest" is both an area and a muscle. */
-    private fun inRow(row: String, label: String) = hasText(label) and hasAnyAncestor(hasTestTag(row))
+    /** Opens one filter and picks [label] in its menu. */
+    private fun pick(filter: String, label: String) {
+        rule.onNodeWithTag(filter).tap()
+        rule.onNodeWithText(label).tap()
+    }
 
     private fun settle() {
         Snapshot.sendApplyNotifications()

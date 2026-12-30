@@ -2,6 +2,7 @@ package com.myselfmanager.app.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.myselfmanager.app.platform.isoDateOrNull
 import com.myselfmanager.app.export.LisbonTime
 import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.filesPath
@@ -42,7 +43,16 @@ data class QuickAdd(
     val due: String? = null,
     val projectId: String? = null,
     val sectionId: String? = null,
-)
+    /** The description, when it came with something shared from another app. */
+    val notes: String = "",
+    /** Words that say a day ("tomorrow") the person asked to keep in the name. */
+    val keptWords: String? = null,
+    /** The name the sheet opened with. */
+    val start: String = name,
+) {
+    /** The due day said by the name's last words, unless a day was picked or the words are to stay. */
+    fun said(today: LocalDate): DueWords? = if (due != null) null else dueWords(name, today)?.takeIf { it.words != keptWords }
+}
 
 data class TasksUi(
     val projects: List<Project> = emptyList(),
@@ -252,18 +262,40 @@ class TasksViewModel(
     override fun confirmAdd() {
         val draft = _ui.value.quickAdd ?: return
         if (draft.name.isBlank()) return
+        create(draft)
+        _ui.update { it.copy(quickAdd = null, note = "Task created.") }
+    }
+
+    private fun create(draft: QuickAdd): Task {
         val project = _ui.value.projects.firstOrNull { it.id == draft.projectId }
         val section = project?.sections?.firstOrNull { it.id == draft.sectionId } ?: project?.sections?.firstOrNull()
+        val said = draft.said(today())
         val task = Task(
             id = randomUuid(),
-            name = draft.name.trim(),
-            due = draft.due,
+            name = said?.name ?: draft.name.trim(),
+            notes = draft.notes,
+            due = said?.due?.toString() ?: draft.due,
             projectId = project?.id,
             sectionId = section?.id,
             createdOn = today().toString(),
         )
         change { TaskEdits.add(it, task) }
-        _ui.update { it.copy(quickAdd = null, note = "Task created.") }
+        return task
+    }
+
+    /** Written in Home's "+": a task at once, on the day its last words say. A link alone still needs a name. */
+    override fun keep(text: String): String? {
+        val draft = sharedTask(text)
+        if (draft.name.isBlank()) return null
+        val task = create(draft)
+        return listOfNotNull("Task added: ${task.name}", isoDateOrNull(task.due)?.let { dueLabel(it, today()) }).joinToString(" · ")
+    }
+
+    /** Text or a link shared from another app: the "New task" sheet, filled in. */
+    override fun receiveShared(text: String) {
+        if (text.isBlank()) return
+        openStart()
+        _ui.update { it.copy(quickAdd = sharedTask(text), note = null) }
     }
 
     // ------------------------------------------------------------------ Tasks

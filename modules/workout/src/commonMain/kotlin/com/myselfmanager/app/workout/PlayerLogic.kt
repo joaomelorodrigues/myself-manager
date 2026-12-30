@@ -261,9 +261,9 @@ fun homeRecap(session: WorkoutSession, earlier: List<WorkoutSession>): HomeRecap
     val records = session.exercises.mapNotNull { exercise ->
         val best = exercise.sets.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull() ?: return@mapNotNull null
         val previous = earlier.flatMap { it.exercises }.filter { it.id == exercise.id }
-            .flatMap { it.sets }.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull()
-        if (previous == null || best > previous) "${exercise.name} · ${if (best == 1) "1 rep" else "$best reps"}" else null
-    }
+            .flatMap { it.sets }.filter { it.done && it.seconds == null }.mapNotNull { it.reps }.maxOrNull() ?: return@mapNotNull null
+        if (best > previous) "${exercise.name} · ${if (best == 1) "1 rep" else "$best reps"}" to best.toDouble() / previous else null
+    }.sortedByDescending { it.second }.map { it.first }
     return HomeRecap(
         reps = done.filter { it.seconds == null }.sumOf { it.reps ?: 0 },
         seconds = done.sumOf { it.seconds ?: 0 },

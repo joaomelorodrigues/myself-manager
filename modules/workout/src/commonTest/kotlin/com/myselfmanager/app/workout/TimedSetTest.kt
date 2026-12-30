@@ -43,13 +43,22 @@ class TimedSetTest {
         val recap = homeRecap(today, earlier)
         assertEquals(31, recap.reps)
         assertEquals(60, recap.seconds)
-        assertEquals(listOf("Push-up · 12 reps", "Towel row · 10 reps"), recap.records)
+        // The towel row is done for the first time: no record to beat yet.
+        assertEquals(listOf("Push-up · 12 reps"), recap.records)
         assertEquals(emptyList(), homeRecap(today, earlier + today).records.filter { it.startsWith("Push-up") })
 
         val weeks = weeklySets(earlier + today)
         assertEquals(1.0, weeks[0].second)
         assertEquals(5.0, weeks[1].second)
         assertEquals(listOf("Push-up" to 12, "Towel row" to 10), bestReps(earlier + today))
+    }
+
+    @Test
+    fun theKitLineSaysOnlyWhatThereIs() {
+        assertEquals("Barbell · effort 6–7 of 10", kitLine("Barbell", "6–7"))
+        assertEquals("Effort 8 of 10", kitLine("", "8"))
+        assertEquals("Body weight", kitLine("Body weight", ""))
+        assertEquals("", kitLine("", ""))
     }
 
     @Test
