@@ -278,10 +278,10 @@ class ListsViewModel(
             state.searchUi.query.isNotEmpty() && state.page is ListsPage.OpenList -> clearSearch()
             state.shared != null -> dismissShared()
             state.stack.isNotEmpty() -> {
-                searching?.cancel()
+                // An item opened from a search closes back onto its results.
                 _ui.update {
                     val stack = it.stack.dropLast(1)
-                    it.copy(stack = stack, searchUi = SearchUi(), filter = if (stack.isEmpty()) null else it.filter)
+                    it.copy(stack = stack, filter = if (stack.isEmpty()) null else it.filter)
                 }
             }
             else -> return false
@@ -296,12 +296,10 @@ class ListsViewModel(
 
     override fun openItem(id: String) {
         val item = _ui.value.items.firstOrNull { it.id == id } ?: return
-        searching?.cancel()
         _ui.update { state ->
-            // From a search result: the item's own list goes underneath, so closing it lands there.
-            val base = state.stack.filterIsInstance<ListsPage.OpenList>().lastOrNull()?.takeIf { it.id == item.listId }
-                ?: ListsPage.OpenList(item.listId)
-            state.copy(stack = listOf(base, ListsPage.OpenItem(id)), searchUi = SearchUi(), recordFor = null)
+            // From a search result: the search stays underneath, even when the item is in another list.
+            val searched = state.page?.takeIf { it is ListsPage.OpenList && state.searchUi.query.isNotEmpty() }
+            state.copy(stack = listOf(searched ?: ListsPage.OpenList(item.listId), ListsPage.OpenItem(id)), recordFor = null)
         }
     }
 
@@ -387,7 +385,10 @@ class ListsViewModel(
         _ui.update { it.copy(searchUi = SearchUi()) }
     }
 
-    /** A result tapped: into the open list (or onto the item whose record was being looked for). */
+    /**
+     * A result tapped: into the open list (or onto the item whose record was being looked for). The
+     * search stays, so more of its results can be added; a link has only the one.
+     */
     override fun addFound(hit: Hit) {
         val state = _ui.value
         state.recordFor?.let { id ->
@@ -395,9 +396,11 @@ class ListsViewModel(
             return
         }
         val list = state.currentList ?: return
+        // A second tap before the result shows as added.
+        if (findDuplicate(state.file, list.id, hit.title, hit.record) != null) return
         val item = newItem(newId(), list, hit.title, hit.record, today())
         change { it.copy(items = it.items + item) }
-        clearSearch()
+        if (isLink(state.searchUi.query)) clearSearch()
         val where = list.listKind?.itemState(item.status)?.label
         note(if (where != null) "“${item.title}” added: $where." else "“${item.title}” added.")
         complete(item.id, hit)
@@ -478,6 +481,7 @@ class ListsViewModel(
         val before = _ui.value.items.firstOrNull { it.id == id }?.listId
         change { it.updateItem(id) { item -> item.movedTo(target, today()) } }
         if (_ui.value.items.firstOrNull { it.id == id }?.listId == before) return
+        clearSearch()
         _ui.update { state ->
             state.copy(stack = listOf(ListsPage.OpenList(listId), ListsPage.OpenItem(id)), note = "Moved to “${target.name}”.")
         }
@@ -501,7 +505,7 @@ class ListsViewModel(
     /** "Find details" on an item without a record: the search opens on its page with its title. */
     override fun findRecord(id: String) {
         val item = _ui.value.items.firstOrNull { it.id == id } ?: return
-        _ui.update { it.copy(recordFor = id) }
+        _ui.update { it.copy(recordFor = id, searchUi = SearchUi()) }
         search(item.title)
     }
 

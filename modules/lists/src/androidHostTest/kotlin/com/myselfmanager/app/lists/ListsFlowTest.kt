@@ -91,6 +91,38 @@ class ListsFlowTest {
         assertNull(model.ui.value.items.single().record)
     }
 
+    @Test
+    fun aSearchStaysWhileItsResultsAreAddedAndOpened() {
+        val model = model()
+        val films = model.ui.value.lists.single().id
+        val hits = listOf("Dune", "Dune: Part Two").map { Hit(it, SiteRecord("tmdb", sourceId = it)) }
+        model.search("dune")
+        hits.forEach(model::addFound)
+        model.addFound(hits.first())
+        assertEquals(hits.map { it.title }, model.ui.value.items.map { it.title })
+        assertEquals("dune", model.ui.value.searchUi.query)
+
+        // Opened from another list's search, the item closes back onto that search.
+        model.createList("Seen", ListKind.FILMS, color = 1)
+        val seen = model.ui.value.lists.first { it.id != films }.id
+        model.search("dune")
+        model.openItem(model.ui.value.items.first().id)
+        model.back()
+        assertEquals(ListsPage.OpenList(seen), model.ui.value.page)
+        assertEquals("dune", model.ui.value.searchUi.query)
+        model.back()
+        assertEquals("", model.ui.value.searchUi.query)
+        assertEquals(ListsPage.OpenList(seen), model.ui.value.page)
+    }
+
+    @Test
+    fun aLinkAddedFromItsResultClosesTheSearch() {
+        val model = model()
+        model.search("https://letterboxd.com/film/dune-part-two/")
+        model.addFound(Hit("Dune: Part Two", SiteRecord("tmdb", sourceId = "1")))
+        assertEquals("", model.ui.value.searchUi.query)
+    }
+
     /** Lets the model's coroutines run on the main looper until [done], or fails after ~4 s. */
     private fun waitUntil(done: () -> Boolean) {
         repeat(400) {
