@@ -108,12 +108,21 @@ class RecordServer(
         return SyncOutcome(success = true, retry = false, message = "${module.title}: ${parts.joinToString(", ")}.")
     }
 
-    private companion object {
-        /** Per account and module: whether the phone's own records were queued, and how far (`|seq`) the server's were read. */
-        const val FIRST_FILE = "record_server"
+    companion object {
+        /**
+         * Per account and module: whether the phone's own records were queued, and how far (`|seq`) the
+         * server's were read. Under a new name since December 2026: before, a backup imported after the
+         * first sync never went up, so every phone looks once more.
+         */
+        private const val FIRST_FILE = "record_server_2"
 
-        val EntryChange.key get() = EntryKey(collection, id)
+        /** Records came to the phone from a backup: the next sync of each module sends those the server lacks. */
+        fun lookAgain(context: PlatformContext) {
+            context.preferences(FIRST_FILE).edit().clear().commit()
+        }
 
-        fun hashes(records: List<EntryChange>): Map<EntryKey, String> = records.associate { it.key to entryHash(it.data!!) }
+        private val EntryChange.key get() = EntryKey(collection, id)
+
+        private fun hashes(records: List<EntryChange>): Map<EntryKey, String> = records.associate { it.key to entryHash(it.data!!) }
     }
 }

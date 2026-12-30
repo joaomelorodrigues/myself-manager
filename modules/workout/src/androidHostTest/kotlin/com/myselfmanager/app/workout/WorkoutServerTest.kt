@@ -11,6 +11,10 @@ import com.myselfmanager.app.server.ServerWiring
 import com.myselfmanager.app.server.SignInProvider
 import com.myselfmanager.app.server.Tokens
 import com.myselfmanager.app.server.serverSettings
+import com.myselfmanager.app.settings.BackupFile
+import com.myselfmanager.app.settings.BackupPart
+import com.myselfmanager.app.settings.encodeBackup
+import com.myselfmanager.app.settings.importBackup
 import com.myselfmanager.app.sharelink.AuthConfig
 import com.myselfmanager.app.sharelink.EntryChange
 import com.myselfmanager.app.testing.FAKE_SERVER_URL
@@ -129,6 +133,20 @@ class WorkoutServerTest {
         store().save(session("2026-12-12", "B"))
         sync()
         assertTrue("Edited" in server.content(own).getValue("session/2026-12-10_A").toString())
+    }
+
+    @Test
+    fun aBackupImportedAfterTheFirstSyncGoesUpToo() {
+        // Signed in first, with nothing on the phone but what was done since.
+        store().save(session("2026-12-12", "B"))
+        sync()
+        // Sent once before, to another server: the backup says so.
+        val sections = listOf(WorkoutBackupSection)
+        val old = WorkoutBackup(workouts = listOf(session("2026-12-10", "A", uploaded = true), session("2026-12-12", "B", uploaded = true)))
+        importBackup(app, encodeBackup(BackupFile(parts = listOf(BackupPart(WorkoutBackupSection, old)))), sections)
+        assertEquals("Workout: 1 sent.", sync()?.message)
+        assertEquals(setOf("session/2026-12-10_A", "session/2026-12-12_B"), server.content(server.personal("alex", WorkoutModule.id)).keys)
+        assertNull(sync())
     }
 
     @Test

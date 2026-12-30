@@ -2,6 +2,7 @@ package com.myselfmanager.app.settings
 
 import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.filesPath
+import com.myselfmanager.app.server.RecordServer
 import com.myselfmanager.app.migration.LegacyBackupFields
 import com.myselfmanager.app.modules.Modules
 import kotlinx.serialization.Serializable
@@ -84,6 +85,7 @@ fun importBackup(context: PlatformContext, text: String, sections: List<BackupSe
     val profiles = ProfileStore(context.filesPath)
     profiles.write((file.profile ?: profiles.read()).copy(onboarded = true))
     file.parts.forEach { it.restore(context) }
+    RecordServer.lookAgain(context)
     return file
 }
 
