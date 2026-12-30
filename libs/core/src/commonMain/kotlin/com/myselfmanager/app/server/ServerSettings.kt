@@ -17,6 +17,10 @@ data class ServerSettings(val address: String = "") {
     val isSet: Boolean get() = address.isNotBlank()
 }
 
+/** The server the app offers to whoever doesn't run one. */
+const val CLOUD_ADDRESS = "https://api.myselfmanager.com"
+const val CLOUD_NAME = "Myself Manager Cloud"
+
 /** Each module's server, by module id. Nothing secret: the tokens are in [ServerAccounts]. */
 class ServerSettingsStore(private val prefs: Prefs) {
     fun get(moduleId: String): ServerSettings = ServerSettings(address = prefs.getString(ADDRESS + moduleId, null).orEmpty())

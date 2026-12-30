@@ -179,6 +179,9 @@ class UiShots {
         rule.onRoot().captureRoboImage(File(dir, "onboarding-goal-other.png"))
     }
 
+    @Test
+    fun onboardingAccount() = shot("onboarding-account") { OnboardingFlow({}, OnboardingStep.Account, SHOT_TODAY) }
+
     /** Which modules to use; Lists and Network turned off. */
     @Test
     fun onboardingModules() {

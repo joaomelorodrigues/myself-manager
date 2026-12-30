@@ -117,6 +117,13 @@ import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import com.myselfmanager.app.server.CLOUD_NAME
+import com.myselfmanager.app.server.CLOUD_ADDRESS
+import com.myselfmanager.app.server.AddressKeyboard
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.OutlinedTextField
 
 /** "What's your *name*?": the word between asterisks is drawn in orange. */
 internal fun accentTitle(text: String, accent: Color = Accent): AnnotatedString = buildAnnotatedString {
@@ -186,7 +193,7 @@ internal fun WelcomePage() {
         Text("Welcome to Myself Manager", style = MaterialTheme.typography.headlineSmall, color = TextPrimary, textAlign = TextAlign.Center)
         Spacer(Modifier.height(14.dp))
         Text(
-            "Workouts, meals, mind and health in one place, kept on your own server.",
+            "Workouts, meals, mind and health in one place, and yours.",
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
             textAlign = TextAlign.Center,
@@ -265,7 +272,7 @@ private fun NameField(
 internal fun SexPage(sex: String, greetName: String, onPick: (String) -> Unit, onPreferNot: () -> Unit) {
     val first = greetName.trim().substringBefore(' ')
     val hello = if (first.isEmpty()) "" else "Nice to meet you, $first! "
-    QuestionPage("Tell us about *you*", "${hello}It helps get calories, protein and training loads right.") {
+    QuestionPage("Tell us about *you*", "${hello}Health uses it to work out the calories you need.") {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val gap = 20.dp
             // Side by side: width sets the size, with room for the selected circle to grow.
@@ -340,7 +347,7 @@ private fun SexSymbol(male: Boolean, colour: Color, modifier: Modifier) {
 @Composable
 internal fun BirthPage(date: LocalDate, today: LocalDate, onDate: (LocalDate) -> Unit, onTick: () -> Unit) {
     val range = remember(today) { birthRange(today) }
-    QuestionPage("When were you *born*?", "Your age helps set calorie and training targets.") {
+    QuestionPage("When were you *born*?", "Your age changes the calories you need.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
             DateWheelPicker(
                 date = date,
@@ -378,7 +385,7 @@ internal fun WeightPage(
     problem: String? = null,
     onTypedDone: () -> Unit = {},
 ) {
-    QuestionPage("What's your *weight*?", "It sets protein targets and lets you see your progress.") {
+    QuestionPage("What's your *weight*?", "It sets your protein target.") {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val big = MaterialTheme.typography.displaySmall.copy(fontSize = 76.sp, lineHeight = 80.sp)
             val unit = MaterialTheme.typography.headlineSmall
@@ -630,7 +637,7 @@ private val GOAL_CARDS = listOf(
 internal fun GoalPage(choice: String, other: String, onChoice: (String) -> Unit, onOther: (String) -> Unit, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(12.dp))
-        QuestionHeader("What's your *goal*?", "Pick what matters most to you now. You can change it any time.")
+        QuestionHeader("What's your *goal*?", "Your targets follow it. You can change it any time.")
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val minHeight = maxHeight
             val scroll = rememberScrollState()
@@ -803,5 +810,57 @@ private fun ModuleChoice(module: AppModule, on: Boolean, onClick: () -> Unit) {
             Text(module.summary, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         RadioMark(on)
+    }
+}
+
+/** The optional account: what it is for, and where it is ([server]); once signed in, as whom. */
+@Composable
+internal fun AccountPage(signedInAs: String?, returning: Boolean, begun: Boolean, server: String, onServer: (String) -> Unit) {
+    var other by rememberSaveable { mutableStateOf(server != CLOUD_ADDRESS) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+        Spacer(Modifier.height(12.dp))
+        QuestionHeader(
+            if (signedInAs == null) "Want an *account*?" else "You're *in*!",
+            if (signedInAs == null) "It's optional. Without one, everything stays on this phone, and you can add one later in a module's settings."
+            else if (returning) "Welcome back, $signedInAs. What you keep on the server is on its way to this phone."
+            else "Signed in as $signedInAs. A few quick questions, and it's ready.",
+        )
+        Spacer(Modifier.height(28.dp))
+        listOf(
+            "Your phones stay in step, and a new one gets everything back.",
+            "Share lists and meals with other people.",
+            "Health data isn't sent unless you turn it on in Health's settings.",
+        ).forEach { line ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RadioMark(selected = true)
+                Text(line, color = TextPrimary, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            }
+        }
+        if (signedInAs != null) return@Column
+        if (begun) {
+            Spacer(Modifier.height(20.dp))
+            Text("Created your account already? Choose “I have an account” to sign in.", color = Accent, style = MaterialTheme.typography.bodyLarge)
+        }
+        Spacer(Modifier.height(20.dp))
+        if (other) {
+            OutlinedTextField(
+                server,
+                onServer,
+                label = { Text("Server address") },
+                singleLine = true,
+                keyboardOptions = AddressKeyboard,
+                modifier = Modifier.fillMaxWidth().testTag("onboarding-server"),
+            )
+        } else {
+            Text("On $CLOUD_NAME, the server we run.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(
+            onClick = {
+                other = !other
+                onServer(if (other) "" else CLOUD_ADDRESS)
+            },
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) { Text(if (other) "Use $CLOUD_NAME" else "Use another server") }
     }
 }

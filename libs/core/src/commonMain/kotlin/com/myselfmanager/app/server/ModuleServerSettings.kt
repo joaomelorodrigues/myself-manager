@@ -39,6 +39,7 @@ import com.myselfmanager.app.modules.Modules
 import com.myselfmanager.app.modules.SyncHistory
 import com.myselfmanager.app.modules.ModuleProblems
 import com.myselfmanager.app.modules.moduleProblems
+import com.myselfmanager.app.modules.modulesOn
 import com.myselfmanager.app.notify.ReminderPrefs
 import com.myselfmanager.app.platform.LocalPlatformContext
 import com.myselfmanager.app.platform.PlatformContext
@@ -195,8 +196,10 @@ private fun ServerForm(module: AppModule, settings: ServerSettings, onSaved: () 
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val copies = others.filter { (_, other) -> other.address != address }
-        if (copies.isNotEmpty()) {
+        val cloud = address != CLOUD_ADDRESS && copies.none { (_, other) -> other.address == CLOUD_ADDRESS }
+        if (copies.isNotEmpty() || cloud) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (cloud) FilterChip(selected = false, onClick = { address = CLOUD_ADDRESS }, label = { Text(CLOUD_NAME) })
                 copies.forEach { (other, server) ->
                     FilterChip(
                         selected = false,
@@ -324,6 +327,16 @@ fun saveModuleServer(context: PlatformContext, moduleId: String, address: String
 }
 
 /**
+ * Puts every module that keeps data on [address], but those that have a server already, and syncs
+ * the ones that are on: the end of an onboarding that signed in.
+ */
+internal fun useServerEverywhere(context: PlatformContext, address: String) {
+    val servers = context.serverSettings()
+    Modules.all.filter { it.server != null && !servers.get(it.id).isSet }.forEach { servers.save(it.id, ServerSettings(address)) }
+    context.modulesOn().filter { it.server != null }.forEach { ServerSyncs.sync(context, it) }
+}
+
+/**
  * The sign-ins and sign-outs, run in the app's scope so leaving the settings doesn't stop them,
  * and what each last said (by server address). A sign-in that works syncs every module on that
  * server and clears what they showed about the connection.
@@ -342,13 +355,13 @@ internal object ServerSignIns {
     private val _notes = MutableStateFlow<Map<String, Note>>(emptyMap())
     val notes: StateFlow<Map<String, Note>> = _notes.asStateFlow()
 
-    fun signIn(context: PlatformContext, settings: ServerSettings) {
+    fun signIn(context: PlatformContext, settings: ServerSettings, create: Boolean = false) {
         val address = settings.address
         if (_notes.value[address]?.text == SIGNING_IN) return
         _notes.update { it + (address to Note(SIGNING_IN)) }
         scope.launch {
             val note = try {
-                val account = context.serverAccounts().signIn(address)
+                val account = context.serverAccounts().signIn(address, create)
                 val modules = onServer(context, address)
                 context.moduleProblems().connectionWorks(modules.map { it.id })
                 modules.forEach { ServerSyncs.sync(context, it) }

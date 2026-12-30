@@ -15,6 +15,11 @@ import com.myselfmanager.app.ui.theme.HomeIcon
 import com.myselfmanager.app.ui.theme.HomeItem
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.flow.drop
+import com.myselfmanager.app.settings.ProfileStore
+import com.myselfmanager.app.server.ServerSyncs
+import com.myselfmanager.app.platform.LocalPlatformContext
+import androidx.compose.runtime.LaunchedEffect
 
 /**
  * Health (the days read from the phone and the server) as a module: its card on Home, its page, its
@@ -35,6 +40,14 @@ object VitalsModule : AppModule {
     override val server = HealthServer
     override val reminders = VitalsReminders.all
     override val hasSettings = true
+    override val needsAboutYou = true
+
+    /** The person's measurements changed: they go up too. */
+    @Composable
+    override fun AppEffects(open: () -> Unit) {
+        val context = LocalPlatformContext.current
+        LaunchedEffect(context) { ProfileStore.changes.drop(1).collect { ServerSyncs.saved(context, id) } }
+    }
 
     @Composable
     override fun controller(): ModuleController = vitalsViewModel()

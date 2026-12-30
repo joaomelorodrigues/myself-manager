@@ -23,7 +23,7 @@ class ServerAccountsTest {
         var signedOut = mutableListOf<String>()
         var configs = mutableListOf<AuthConfig>()
 
-        override suspend fun signIn(config: AuthConfig): Tokens {
+        override suspend fun signIn(config: AuthConfig, create: Boolean): Tokens {
             configs += config
             return Tokens("alex", "refresh-1", "id-1", expiresIn = 300)
         }

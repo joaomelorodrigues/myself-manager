@@ -516,4 +516,42 @@ class ModulesFlowTest {
             dir.mkdirs()
         }
     }
+
+    /** Health needs to know the person: asked for as it is turned on, and not again once answered. */
+    @Test
+    fun turningHealthOnAsksWhatItsTargetsNeedOnce() {
+        val profiles = com.myselfmanager.app.settings.ProfileStore(app.filesPath)
+        val before = profiles.read()
+        try {
+            profiles.write(com.myselfmanager.app.settings.UserProfile("Alex", onboarded = true))
+            app.moduleSwitches().set("vitals", false)
+            rule.setContent { Shell() }
+            settle()
+            switchModule("Health")
+            rule.onNodeWithContentDescription("Step 1 of 5").assertExists()
+            rule.onNodeWithText("Male").tap()
+            rule.mainClock.advanceTimeBy(600)
+            rule.waitForIdle()
+            repeat(3) {
+                rule.onNodeWithText("Continue").tap()
+                rule.waitForIdle()
+            }
+            rule.onNodeWithText("Lose fat").tap()
+            rule.onNodeWithText("Done").tap()
+            rule.waitForIdle()
+            val saved = profiles.read()
+            assertEquals("Alex", saved.name)
+            assertTrue(saved.knowsYou)
+            assertEquals("Lose fat", saved.goal)
+
+            // Back in Settings, where it was.
+            repeat(2) { rule.onNodeWithContentDescription("Health").tap() }
+            assertTrue(app.moduleSwitches().isOn("vitals"))
+            rule.onNodeWithContentDescription("Step 1 of 5").assertDoesNotExist()
+        } finally {
+            com.myselfmanager.app.ui.AppEvents.aboutYou.value = false
+            app.moduleSwitches().set("vitals", true)
+            profiles.write(before)
+        }
+    }
 }

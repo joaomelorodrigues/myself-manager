@@ -47,6 +47,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.time.Clock
 import kotlin.time.Instant
+import com.myselfmanager.app.platform.preferences
+import com.myselfmanager.app.settings.UserProfile
+import com.myselfmanager.app.settings.ProfileStore
 
 /** Health on the Myself Manager Server: the phone's days go up, the food an assistant logged comes down, and the page reads the days the phone doesn't have. */
 @RunWith(RobolectricTestRunner::class)
@@ -55,7 +58,7 @@ class HealthServerTest {
     private val app get() = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val server = FakeServer()
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signIn(config: AuthConfig, create: Boolean) = Tokens("alex", "refresh", null, 300)
         override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
         override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
     }, http = { _ -> server.http() })
@@ -112,13 +115,47 @@ class HealthServerTest {
         HealthConsent.set(app, false)
         assertNull(sync())
         assertTrue(server.requests.none { it.endsWith("/entries") })
-        assertEquals(HealthConsent.NEEDED, app.moduleProblems().of(VitalsModule.id))
+        assertNull(app.moduleProblems().of(VitalsModule.id))
 
         // A yes for one account isn't one for the next.
         HealthConsent.set(app, true)
         assertTrue(HealthConsent.given(app))
         runBlocking { accounts.signOut(FAKE_SERVER_URL) }
         assertTrue(!HealthConsent.given(app))
+    }
+
+    @Test
+    fun theMeasurementsGoUpOnlyWithAYesAndComeToANewPhone() {
+        val profiles = ProfileStore(app.filesPath)
+        val mine = UserProfile("Alex", "M", "1990-01-01", "180", "80", "Stay fit", onboarded = true)
+        val own = server.personal("alex", VitalsModule.id)
+        app.preferences("health_about_you").edit().clear().commit()
+        try {
+            HealthConsent.set(app, false)
+            profiles.write(mine)
+            sync()
+            assertTrue("profile/me" !in server.content(own))
+
+            HealthConsent.set(app, true)
+            sync()
+            assertTrue("profile/me" in server.content(own))
+
+            // Another phone: nothing here, no yes given yet. The name is this phone's.
+            HealthConsent.set(app, false)
+            app.preferences("health_about_you").edit().clear().commit()
+            profiles.write(UserProfile("Lee", onboarded = true))
+            sync()
+            assertEquals(mine.copy(name = "Lee"), profiles.read())
+
+            // Changed here since: it goes up, and isn't undone.
+            HealthConsent.set(app, true)
+            profiles.write(mine.copy(weightKg = "82"))
+            sync()
+            assertEquals("82", profiles.read().weightKg)
+            assertTrue("82" in server.content(own).getValue("profile/me").toString())
+        } finally {
+            profiles.write(UserProfile())
+        }
     }
 
     @Test

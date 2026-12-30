@@ -60,6 +60,11 @@ import com.myselfmanager.app.ui.theme.TextTertiary
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlin.math.roundToInt
+import com.myselfmanager.app.export.LisbonTime
+import androidx.compose.ui.platform.testTag
+import com.myselfmanager.app.ui.AppEvents
+import com.myselfmanager.app.settings.ProfileStore
+import com.myselfmanager.app.platform.filesPath
 
 /** The [VitalsViewModel] of the current screen, built with the application context. */
 @Composable
@@ -76,10 +81,14 @@ fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
         model.shown()
         onPauseOrDispose {}
     }
+    val context = LocalPlatformContext.current
+    val saves by ProfileStore.changes.collectAsStateWithLifecycle()
+    val profile = remember(saves) { ProfileStore(context.filesPath).read() }
+    val targets = healthTargets(profile, state.days.lastOrNull { it.body.weightKg != null }?.body?.weightKg, LisbonTime.today())
     val topic = state.detail
     PlatformBackHandler(enabled = topic != null) { model.close() }
     if (topic == null) {
-        VitalsScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose, onSettings)
+        VitalsScreen(state.days, state.selected, state.loading, state.note, model::select, model::open, onClose, onSettings, targets, onAboutYou = { AppEvents.aboutYou.value = true }.takeIf { !profile.knowsYou })
     } else {
         VitalsDetail(
             topic = topic,
@@ -88,6 +97,7 @@ fun VitalsTab(onClose: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
             range = state.range,
             onRange = model::setRange,
             onBack = model::close,
+            targets = targets,
         )
     }
 }
@@ -102,7 +112,11 @@ fun VitalsScreen(
     onOpen: (VitalsTopic) -> Unit,
     onClose: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    targets: HealthTargets? = null,
+    /** Asks for what the person's own targets need; null when it is known. */
+    onAboutYou: (() -> Unit)? = null,
 ) {
+    val protein = targets?.proteinG ?: PROTEIN_MIN_G
     val recent = days.takeLast(7).ifEmpty { listOf(VitalsDay.empty(selected)) }
     val day = days.find { it.date == selected } ?: recent.last()
     val week = windowEnding(days, day.date, 7)
@@ -151,7 +165,13 @@ fun VitalsScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricRing(formatHours(day.sleep.hours), (day.sleep.hours ?: 0.0).toFloat() / SLEEP_TARGET_HOURS.toFloat(), "Sleep", "target 7 h", SleepStart, SleepEnd, { onOpen(VitalsTopic.SLEEP) }, Modifier.weight(1f))
             MetricRing(formatSteps(day.activity.steps), (day.activity.steps ?: 0L).toFloat() / STEP_TARGET, "Steps", "target 9,000", ActivityStart, ActivityEnd, { onOpen(VitalsTopic.ACTIVITY) }, Modifier.weight(1f))
-            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / PROTEIN_MIN_G).toFloat(), "Protein", "target 120 g", FoodStart, FoodEnd, { onOpen(VitalsTopic.FOOD) }, Modifier.weight(1f))
+            MetricRing(formatGrams(day.food.proteinG), ((day.food.proteinG ?: 0.0) / protein).toFloat(), "Protein", "target $protein g", FoodStart, FoodEnd, { onOpen(VitalsTopic.FOOD) }, Modifier.weight(1f))
+        }
+        onAboutYou?.let {
+            AppCard(onClick = it, accent = FoodStart, modifier = Modifier.fillMaxWidth().testTag("about-you")) {
+                Text("Get targets made for you", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+                Text("Five quick questions, for your protein and calories.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         TrendCard(
             title = "Heart",
@@ -212,7 +232,9 @@ fun VitalsDetail(
     range: Int,
     onRange: (Int) -> Unit,
     onBack: () -> Unit,
+    targets: HealthTargets? = null,
 ) {
+    val protein = targets?.proteinG ?: PROTEIN_MIN_G
     val series = windowEnding(days, selected, range)
     Column(
         Modifier
@@ -255,14 +277,15 @@ fun VitalsDetail(
             }
             VitalsTopic.FOOD -> {
                 val day = series.last()
-                Headline(formatKcal(day.food.kcal), "Protein ${formatGrams(day.food.proteinG)} · target 120–165 g")
+                Headline(formatKcal(day.food.kcal), listOfNotNull(targets?.kcal?.let { "target ${formatKcal(it)}" }, "protein ${formatGrams(day.food.proteinG)} of $protein g").joinToString(" · "))
                 if (!day.food.logged) {
                     EmptyLine("No food logged on this day.")
                 } else {
                     day.food.meals.forEach { MealRow(it) }
                 }
-                ChartCard("kcal", series.map { (it.food.kcal ?: 0).toFloat() }, series, FoodStart, FoodEnd) { "${it.roundToInt()} kcal" }
-                ChartCard("Protein (g)", series.map { (it.food.proteinG ?: 0.0).toFloat() }, series, FoodStart, FoodEnd, PROTEIN_MIN_G.toFloat(), "target 120 g") { "${it.roundToInt()} g" }
+                ChartCard("kcal", series.map { (it.food.kcal ?: 0).toFloat() }, series, FoodStart, FoodEnd, targets?.kcal?.toFloat(), targets?.kcal?.let { "target ${formatKcal(it)}" }) { "${it.roundToInt()} kcal" }
+                ChartCard("Protein (g)", series.map { (it.food.proteinG ?: 0.0).toFloat() }, series, FoodStart, FoodEnd, protein.toFloat(), "target $protein g") { "${it.roundToInt()} g" }
+                if (targets != null) Text("Targets are estimates from your profile, not medical advice.", color = TextTertiary, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

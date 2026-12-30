@@ -65,7 +65,7 @@ class DocumentServerTest {
     private val shares = Shares()
     private lateinit var module: FakeModule
     private val accounts = ServerAccounts(MemoryPrefs(), object : SignInProvider {
-        override suspend fun signIn(config: AuthConfig) = Tokens("alex", "refresh", null, 300)
+        override suspend fun signIn(config: AuthConfig, create: Boolean) = Tokens("alex", "refresh", null, 300)
         override suspend fun refresh(config: AuthConfig, refreshToken: String) = Tokens("alex", "refresh", null, 300)
         override suspend fun signOut(config: AuthConfig, refreshToken: String) {}
     }, http = { _ -> server.http() })

@@ -185,9 +185,10 @@ class OnboardingModelTest {
 
     @Test
     fun everyQuestionButTheWelcomeCanBeSkipped() {
-        assertEquals(7, OnboardingStep.counted)
+        assertEquals(9, OnboardingStep.screens(asks = true).size)
+        assertEquals(listOf(OnboardingStep.Welcome, OnboardingStep.Account, OnboardingStep.Name, OnboardingStep.Modules), OnboardingStep.screens(asks = false))
         assertEquals(
-            listOf(OnboardingStep.Name, OnboardingStep.Sex, OnboardingStep.Birth, OnboardingStep.Weight, OnboardingStep.Height, OnboardingStep.Goal, OnboardingStep.Modules),
+            listOf(OnboardingStep.Account, OnboardingStep.Name, OnboardingStep.Modules) + OnboardingStep.ABOUT_YOU,
             OnboardingStep.entries.filter { it.skippable },
         )
     }

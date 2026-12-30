@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 
 const val SLEEP_TARGET_HOURS = 7.0
 const val STEP_TARGET = 9_000
-const val PROTEIN_MIN_G = 120.0
+/** Until the person's own is known ([healthTargets]). */
+const val PROTEIN_MIN_G = 120
 const val BED_TARGET_MINUTES = 23 * 60 + 30
 const val SPO2_DIP = 88.0
 

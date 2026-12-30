@@ -104,7 +104,8 @@ fun HealthSettingsContent(
         var consent by remember { mutableStateOf(HealthConsent.given(context)) }
         NoticeRow(
             "Send my health data",
-            "Every record of each day, such as sleep, heart rate and weight, goes to this server, which keeps it until you delete your account. " +
+            "Every record of each day, such as sleep, heart rate and weight, and the measurements and goal in your profile go to this server, " +
+                "which keeps them until you delete your account. " +
                 "Off, no more is sent.",
             consent,
             {

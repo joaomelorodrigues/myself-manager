@@ -31,12 +31,12 @@ object OidcSignIn : SignInProvider {
     /** The client for an issuer; a test gives its own. */
     internal var http: (issuer: String) -> HttpClient = ServerHttp::signInClient
 
-    override suspend fun signIn(config: AuthConfig): Tokens = oidc {
+    override suspend fun signIn(config: AuthConfig, create: Boolean): Tokens = oidc {
         val client = client(config)
         // The browser is opened from the app's screen, on its thread.
         withContext(Dispatchers.Main) {
             val flow = authFlowFactory().createAuthFlow(client)
-            flow.getAccessToken(configureAuthUrl = { parameters.append("prompt", "login") }).toTokens()
+            flow.getAccessToken(configureAuthUrl = { parameters.append("prompt", if (create) "create" else "login") }).toTokens()
         }
     }
 

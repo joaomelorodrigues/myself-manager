@@ -50,10 +50,10 @@ data class Tokens(val access: String, val refresh: String?, val idToken: String?
 /** The sign-in provider (Keycloak) as the app uses it: [OidcSignIn] in the app, a fake in tests. */
 interface SignInProvider {
     /**
-     * The sign-in (or sign-up) in the system browser, at [config]'s issuer. Throws
+     * The sign-in in the system browser, at [config]'s issuer; [create] opens it on a new account. Throws
      * [SignInCancelled] when the person closes it, [ServerUnreachable] when the issuer doesn't answer.
      */
-    suspend fun signIn(config: AuthConfig): Tokens
+    suspend fun signIn(config: AuthConfig, create: Boolean = false): Tokens
 
     /** New tokens for [refreshToken]; [SignInNeeded] when the issuer no longer takes it. */
     suspend fun refresh(config: AuthConfig, refreshToken: String): Tokens
@@ -81,10 +81,10 @@ class ServerAccounts(
      * Signs in on [server] in the system browser and keeps the account: the server tells where
      * its sign-in is ([ServerClient.authConfig]) and who that is ([ServerClient.me]).
      */
-    suspend fun signIn(server: String): ServerAccount {
+    suspend fun signIn(server: String, create: Boolean = false): ServerAccount {
         val open = ServerClient(server, http(server)) { throw SignInNeeded() }
         val config = open.authConfig()
-        val tokens = provider.signIn(config)
+        val tokens = provider.signIn(config, create)
         val me = ServerClient(server, http(server)) { tokens.access }.me()
         val account = ServerAccount(
             server = server,

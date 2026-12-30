@@ -39,6 +39,12 @@ interface AppModule {
     /** What it keeps on the Myself Manager Server and does in a sync, or null for a module that keeps nothing there. */
     val server: ModuleServer? get() = null
 
+    /**
+     * It works things out from the person's measurements and goal ([com.myselfmanager.app.settings.UserProfile]):
+     * they are asked for when it is chosen or turned on without them, and for no other module.
+     */
+    val needsAboutYou: Boolean get() = false
+
     /** Its live side, one for the whole app. Asked for whether the module is on or off. */
     @Composable
     fun controller(): ModuleController

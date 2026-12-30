@@ -85,10 +85,9 @@ object HealthServer : ModuleServer {
     override suspend fun sync(context: PlatformContext, kind: String, backfillDays: Int?): SyncOutcome? {
         val gateway = gateway(context)
         val ready = context.serverClient(VitalsModule) != null
-        if (ready && !HealthConsent.given(context)) {
-            context.moduleProblems().set(VitalsModule.id, HealthConsent.NEEDED)
-            return null
-        }
+        if (ready) syncAboutYou(context)
+        // Not a problem to show: the person hasn't asked for it, and its settings offer it.
+        if (ready && !HealthConsent.given(context)) return null
         val store = LocalHealthStore(context.filesPath)
         // First: once a day was read from the phone's health store, its file would no longer go.
         if (ready) queueLeftovers(store, records.queue(context), LisbonTime.format(Clock.System.now()))

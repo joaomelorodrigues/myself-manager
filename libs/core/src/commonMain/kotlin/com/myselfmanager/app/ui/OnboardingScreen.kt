@@ -78,6 +78,17 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.floor
+import androidx.compose.runtime.collectAsState
+import com.myselfmanager.app.platform.appContext
+import com.myselfmanager.app.server.CLOUD_ADDRESS
+import com.myselfmanager.app.server.clientFor
+import androidx.compose.runtime.LaunchedEffect
+import com.myselfmanager.app.server.ServerAccounts
+import com.myselfmanager.app.server.ServerSettings
+import com.myselfmanager.app.server.ServerSignIns
+import com.myselfmanager.app.server.normalizeServerUrl
+import com.myselfmanager.app.server.serverAccounts
+import com.myselfmanager.app.server.useServerEverywhere
 
 /** Returns the first problem with the profile fields, or null when they can be saved. */
 internal fun profileProblem(birth: String, height: String, weight: String): String? {
@@ -126,23 +137,28 @@ fun OnboardingScreen(onDone: () -> Unit) {
 }
 
 /**
- * One question per screen: welcome, name, sex, birth date, weight, height, goal, modules.
+ * One question per screen: welcome, account, name, modules, and, when a module
+ * chosen needs them, sex, birth date, weight, height and goal.
  * "Continue" keeps the answer, "Skip" leaves that question blank, the arrow and the
- * system back go one screen back. The modules chosen are switched on and off as the person
- * leaves their screen ("Skip" keeps them all), and the app opens from there ([onDone]).
+ * system back go one screen back. "Skip" on the modules keeps them all. The account is optional:
+ * signed in, every module goes on that server; skipped, everything stays on the phone. One that
+ * has data there already goes straight into the app; anyone else does after the last question ([onDone]).
+ *
+ * [aboutYou]: only the questions about the person, for a module turned on later; the rest of the
+ * profile stays as it is.
  */
 @Composable
 fun OnboardingFlow(
     onDone: () -> Unit,
     start: OnboardingStep = OnboardingStep.Welcome,
     today: LocalDate = LisbonTime.today(),
+    aboutYou: Boolean = false,
 ) {
     val context = LocalPlatformContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    var stepIndex by rememberSaveable { mutableIntStateOf(start.ordinal) }
+    var stepIndex by rememberSaveable { mutableIntStateOf((if (aboutYou) OnboardingStep.ABOUT_YOU.first() else start).ordinal) }
     val step = OnboardingStep.entries[stepIndex]
-    var answers by rememberSaveable(stateSaver = AnswersSaver) { mutableStateOf(OnboardingAnswers()) }
     // The modules turned off on the Modules screen (as a list, so it survives a rotation).
     var modulesOff by rememberSaveable { mutableStateOf(context.moduleSwitches().off.value.sorted()) }
     val chosen = Modules.all.filter { it.id !in modulesOff }
@@ -150,6 +166,10 @@ fun OnboardingFlow(
     // Where each input stands; "Continue" copies it into the answers. A profile left
     // from before (an older version, a restored copy) only sets where the inputs start.
     val earlier = remember { runCatching { ProfileStore(context.filesPath).read() }.getOrDefault(UserProfile()) }
+    // A question that isn't asked keeps what was answered before.
+    var answers by rememberSaveable(stateSaver = AnswersSaver) {
+        mutableStateOf(OnboardingAnswers(earlier.name, earlier.sex, earlier.birthDate, earlier.weightKg, earlier.heightCm, earlier.goal))
+    }
     var nameDraft by rememberSaveable { mutableStateOf(earlier.name.trim()) }
     var birthDraft by rememberSaveable { mutableStateOf(birthStart(earlier.birthDate, today).toString()) }
     var weightDraft by rememberSaveable { mutableFloatStateOf(weightStart(earlier.weightKg)) }
@@ -164,6 +184,42 @@ fun OnboardingFlow(
     var typedTried by rememberSaveable { mutableStateOf(false) }
 
     var note by rememberSaveable { mutableStateOf<String?>(null) }
+
+    // The account: which server, as typed, and who is signed in there.
+    var server by rememberSaveable { mutableStateOf(CLOUD_ADDRESS) }
+    // A new account was begun: it may have been finished in another browser, from the email's link.
+    var begun by rememberSaveable { mutableStateOf(false) }
+    val serverUrl = runCatching { normalizeServerUrl(server) }.getOrNull()
+    val accountsTick by ServerAccounts.changes.collectAsState()
+    val account = remember(serverUrl, accountsTick) {
+        serverUrl
+            // The encrypted store can fail to open (a keystore that was reset): the account is optional, so go on without.
+            ?.let { runCatching { context.serverAccounts().account(it) }.getOrNull() }?.takeIf { it.signedIn }
+    }
+    // Whether the account has been used before; null while the server is asked.
+    var returning by remember(account?.userId) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(account?.userId) {
+        val signedIn = account ?: return@LaunchedEffect
+        if (nameDraft.isBlank()) nameDraft = signedIn.name
+        // Out of reach: the questions, as for a new one.
+        returning = runCatching { clientFor(ServerSettings(signedIn.server), context.serverAccounts()).spaces().isNotEmpty() }.getOrDefault(false)
+    }
+    val signIns by ServerSignIns.notes.collectAsState()
+    val signInNote = serverUrl?.let(signIns::get)
+    val signingIn = signInNote?.text == ServerSignIns.SIGNING_IN
+
+    fun signIn(create: Boolean) {
+        focus.clearFocus()
+        note = null
+        val address = try {
+            normalizeServerUrl(server)
+        } catch (e: IllegalArgumentException) {
+            note = e.message
+            return
+        }
+        begun = create
+        ServerSignIns.signIn(context.appContext, ServerSettings(address), create)
+    }
 
     val tick: () -> Unit = { runCatching { context.vibrate(5) } }
 
@@ -181,12 +237,14 @@ fun OnboardingFlow(
         stepIndex = target.ordinal
     }
 
-    fun next() {
-        if (step != OnboardingStep.entries.last()) goTo(OnboardingStep.entries[step.ordinal + 1])
-    }
+    fun screens() = if (aboutYou) OnboardingStep.ABOUT_YOU
+    else OnboardingStep.screens(Modules.all.any { it.needsAboutYou && it.id !in modulesOff })
 
     fun back() {
-        if (step != OnboardingStep.Welcome) goTo(OnboardingStep.entries[step.ordinal - 1])
+        val screens = screens()
+        val at = screens.indexOf(step)
+        // Before the first question asked on its own: out, with nothing changed.
+        if (at > 0) goTo(screens[at - 1]) else if (aboutYou) onDone()
     }
 
     PlatformBackHandler(enabled = step != OnboardingStep.Welcome) { back() }
@@ -203,10 +261,18 @@ fun OnboardingFlow(
         runCatching { ReminderScheduler.reschedule(context) }
     }
 
-    /** Past the Modules screen: the modules as chosen, then into the app. */
-    fun leaveModules() {
+    /** Past the last screen: the modules as chosen, on the server signed in to, then into the app. */
+    fun finish() {
+        if (aboutYou) return complete()
         applyModules()
+        if (account != null) useServerEverywhere(context.appContext, account.server)
         complete()
+    }
+
+    fun next() {
+        val screens = screens()
+        val at = screens.indexOf(step)
+        if (at < screens.lastIndex) goTo(screens[at + 1]) else finish()
     }
 
     /** OK on a typed weight or height: keep it when it can be used, otherwise say why. */
@@ -246,14 +312,22 @@ fun OnboardingFlow(
                 next()
             }
             OnboardingStep.Goal -> { answers = answers.copy(goal = goalValue(goalPick, goalOther)); next() }
-            OnboardingStep.Modules -> if (chosen.isNotEmpty()) leaveModules()
+            OnboardingStep.Modules -> if (chosen.isNotEmpty()) next()
+            OnboardingStep.Account -> when {
+                account == null -> signIn(create = true)
+                returning == true -> {
+                    answers = answers.copy(name = nameDraft.trim())
+                    finish()
+                }
+                else -> next()
+            }
         }
     }
 
     fun skip() {
         if (step == OnboardingStep.Modules) {
             modulesOff = emptyList()
-            leaveModules()
+            next()
             return
         }
         answers = answers.skip(step)
@@ -265,7 +339,7 @@ fun OnboardingFlow(
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        TopBar(step, onBack = ::back, onSkip = ::skip)
+        TopBar(step, screens(), skippable = step.skippable && (step != OnboardingStep.Account || account == null), onBack = ::back, onSkip = ::skip)
         AnimatedContent(
             targetState = step,
             transitionSpec = {
@@ -352,13 +426,23 @@ fun OnboardingFlow(
                     off = modulesOff.toSet(),
                     onToggle = { id -> modulesOff = if (id in modulesOff) modulesOff - id else (modulesOff + id).sorted() },
                 )
+                OnboardingStep.Account -> AccountPage(
+                    signedInAs = account?.label,
+                    returning = returning == true,
+                    begun = begun && !signingIn,
+                    server = server,
+                    onServer = {
+                        server = it
+                        note = null
+                    },
+                )
             }
         }
         Column(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            note?.let {
+            (note ?: signInNote?.takeIf { step == OnboardingStep.Account && it.error }?.text)?.let {
                 Text(
                     it,
                     color = HeartStart,
@@ -374,18 +458,29 @@ fun OnboardingFlow(
                 OnboardingStep.Sex -> answers.sex.isNotEmpty()
                 OnboardingStep.Goal -> goalValue(goalPick, goalOther).isNotEmpty()
                 OnboardingStep.Modules -> chosen.isNotEmpty()
+                OnboardingStep.Account -> !signingIn && (account == null || returning != null)
                 else -> true
             }
             GlowButton(onClick = ::proceed, enabled = enabled, modifier = Modifier.fillMaxWidth().height(58.dp)) {
                 Text(
                     when (step) {
                         OnboardingStep.Welcome -> "Let's start"
-                        OnboardingStep.Modules -> "Start"
-                        else -> "Continue"
+                        OnboardingStep.Account -> when {
+                            signingIn -> ServerSignIns.SIGNING_IN
+                            account == null -> "Create account"
+                            returning == true -> "Start"
+                            else -> "Continue"
+                        }
+                        else -> if (step == screens().last()) (if (aboutYou) "Done" else "Start") else "Continue"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
+            }
+            if (step == OnboardingStep.Account && account == null) {
+                TextButton(onClick = { signIn(create = false) }, enabled = !signingIn, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("I have an account", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
@@ -393,7 +488,7 @@ fun OnboardingFlow(
 
 /** Back arrow, a thin progress bar and "Skip". Nothing on the welcome screen. */
 @Composable
-private fun TopBar(step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit) {
+private fun TopBar(step: OnboardingStep, screens: List<OnboardingStep>, skippable: Boolean, onBack: () -> Unit, onSkip: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -413,11 +508,12 @@ private fun TopBar(step: OnboardingStep, onBack: () -> Unit, onSkip: () -> Unit)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Fading(step != OnboardingStep.Welcome) {
-                StepProgress(step)
+                // The welcome screen isn't a step.
+                StepProgress((screens - OnboardingStep.Welcome).indexOf(step) + 1, screens.count { it != OnboardingStep.Welcome })
             }
         }
         Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterEnd) {
-            Fading(step.skippable) {
+            Fading(skippable) {
                 TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Skip", color = TextSecondary, style = MaterialTheme.typography.labelLarge)
                 }
@@ -432,16 +528,15 @@ private fun Fading(visible: Boolean, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun StepProgress(step: OnboardingStep) {
-    val total = OnboardingStep.counted
-    val shown by animateFloatAsState(step.ordinal / total.toFloat(), tween(380, easing = FastOutSlowInEasing), label = "progress")
+private fun StepProgress(at: Int, total: Int) {
+    val shown by animateFloatAsState(at / total.toFloat(), tween(380, easing = FastOutSlowInEasing), label = "progress")
     Box(
         Modifier
             .fillMaxWidth()
             .height(6.dp)
             .clip(CircleShape)
             .background(SurfaceHigh)
-            .semantics { contentDescription = "Step ${step.ordinal} of $total" },
+            .semantics { contentDescription = "Step $at of $total" },
     ) {
         Box(
             Modifier

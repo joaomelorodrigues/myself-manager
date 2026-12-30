@@ -60,6 +60,9 @@ object AppEvents {
      */
     val join = kotlinx.coroutines.flow.MutableStateFlow<JoinLink?>(null)
 
+    /** The questions about the person ([OnboardingStep.ABOUT_YOU]) are asked for: a module that needs them was turned on, or its page offers them. */
+    val aboutYou = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     /** An opened link that may be an invite: [join] when it is one. */
     fun open(url: String): Boolean {
         val link = parseJoinLink(url) ?: return false

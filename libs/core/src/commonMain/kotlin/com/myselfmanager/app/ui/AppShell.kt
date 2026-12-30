@@ -58,6 +58,7 @@ import com.myselfmanager.app.ui.theme.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.consumeWindowInsets
 
 /**
  * The skeleton the modules are installed in: Home (the greeting, "Your day", a card for each
@@ -127,6 +128,8 @@ fun AppShell(
     val setModule = { id: String, on: Boolean ->
         switches.set(id, on)
         ReminderScheduler.reschedule(ctx)
+        val asks = on && Modules.all.any { it.id == id && it.needsAboutYou }
+        if (asks && !ProfileStore(ctx.filesPath).read().knowsYou) AppEvents.aboutYou.value = true
     }
     // "Share → Myself Manager" from another app: the module that takes shares opens and asks where it goes.
     // With more than one on (Lists, Meal Planner), the person picks which one keeps it first.
@@ -159,6 +162,7 @@ fun AppShell(
     }
     // What each module does while the app is open, on or off (it checks its own switch).
     Modules.all.forEach { module -> key(module.id) { module.AppEffects(open = { AppEvents.openModule.value = module.id }) } }
+    val askingAboutYou by AppEvents.aboutYou.collectAsStateWithLifecycle()
     PlatformBackHandler(enabled = settingsOf != null || settings || openModule != null || addingOpen) {
         when {
             settingsOf != null -> moduleSettings = null
@@ -174,6 +178,10 @@ fun AppShell(
     ) { padding ->
         androidx.compose.foundation.layout.Box(Modifier.padding(padding)) {
             when {
+                // A module that needs them was turned on, or its page asks: then back where the person was.
+                askingAboutYou -> androidx.compose.foundation.layout.Box(Modifier.consumeWindowInsets(padding)) {
+                    OnboardingFlow(onDone = { AppEvents.aboutYou.value = false }, aboutYou = true)
+                }
                 // Over the page that opened it (the module's, or Settings), which is there again when it closes.
                 settingsOf != null -> pages.SaveableStateProvider("settings:${settingsOf.id}") {
                     ModuleSettingsPage(settingsOf, onClose = { moduleSettings = null })
@@ -231,7 +239,8 @@ fun AppShell(
             val dismissModuleNote: () -> Unit = { moduleNote?.first?.let { controllers[it]?.dismissNote() } }
             val healthNote = health.banner
             Toast(
-                message = healthNote ?: shellNote ?: moduleNote?.second,
+                // Not over the questions' button: it waits for them.
+                message = if (askingAboutYou) null else healthNote ?: shellNote ?: moduleNote?.second,
                 onDismiss = when {
                     healthNote != null -> onClearBanner
                     shellNote != null -> clearShellNote

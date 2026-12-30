@@ -62,7 +62,7 @@ The phone and the watch talk through the Wearable Data Layer:
    adb install -r apps/android/build/outputs/apk/debug/app-debug.apk
    ```
 
-3. Open Myself Manager. The first run asks for your profile and your modules. Then, in a module's settings, set its server (the platform's `API_URL`, such as `https://api.example.com`) and **Sign in**.
+3. Open Myself Manager. The first run offers an account, then asks for your name and your modules, and, with Health on, for what its protein and calorie targets need (they are asked for when Health is turned on later, too). The account is optional: on Myself Manager Cloud, or on another server (the platform's `API_URL`, such as `https://api.example.com`). Signed in there, every module goes on it, and an account already in use skips the questions. Skipped, a module's settings have it under **Server**.
 4. In Health's settings, tap **Review permissions** and allow every type, including history and background read.
 5. Tap **Allow in the background** in a module's Server group, so Android doesn't hold the syncs back.
 

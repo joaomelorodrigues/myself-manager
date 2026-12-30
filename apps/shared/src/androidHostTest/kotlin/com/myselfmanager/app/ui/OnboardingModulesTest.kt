@@ -53,7 +53,9 @@ class OnboardingModulesTest {
         start { done = true }
         tap("Lists")
         tap("Mind")
-        tap("Start")
+        tap("Continue")
+        assertFalse(done)
+        repeat(5) { tap("Skip") } // Health's questions
 
         val switches = app.moduleSwitches()
         assertFalse(switches.isOn(ListsModule.id))
@@ -82,6 +84,7 @@ class OnboardingModulesTest {
         rule.onNodeWithText("Start").assertIsEnabled() // one is enough
 
         tap("Skip")
+        repeat(5) { tap("Skip") } // Health's questions
         assertTrue(Modules.all.all { app.moduleSwitches().isOn(it.id) })
     }
 

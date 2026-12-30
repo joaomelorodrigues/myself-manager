@@ -11,14 +11,17 @@ import com.myselfmanager.app.platform.isoDateOrNull
 
 /** The onboarding screens, one question each, in order. */
 enum class OnboardingStep {
-    Welcome, Name, Sex, Birth, Weight, Height, Goal, Modules;
+    Welcome, Account, Name, Modules, Sex, Birth, Weight, Height, Goal;
 
     /** Screens with a question that "Skip" can skip (all but the welcome). */
     val skippable: Boolean get() = this != Welcome
 
     companion object {
-        /** Steps counted by the progress bar (the welcome screen is not one). */
-        val counted: Int = entries.size - 1
+        /** The questions only a module that needs them asks. */
+        val ABOUT_YOU = listOf(Sex, Birth, Weight, Height, Goal)
+
+        /** The screens to go through: [ABOUT_YOU] only when a module chosen [asks] for them. */
+        fun screens(asks: Boolean): List<OnboardingStep> = if (asks) entries else entries - ABOUT_YOU.toSet()
     }
 }
 
@@ -44,7 +47,7 @@ data class OnboardingAnswers(
         OnboardingStep.Height -> copy(heightCm = "")
         OnboardingStep.Goal -> copy(goal = "")
         // Skipping the modules keeps every one on: that is in the module switches, not here.
-        OnboardingStep.Welcome, OnboardingStep.Modules -> this
+        OnboardingStep.Welcome, OnboardingStep.Modules, OnboardingStep.Account -> this
     }
 
     fun toProfile(): UserProfile = onboardingProfile(name, sex, birth, heightCm, weightKg, goal)
