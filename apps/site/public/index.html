@@ -398,7 +398,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
       <figure class="ph">
         <img class="on" src="screens/health-sleep.webp" alt="Health: 7h37 of sleep with its stages, and a week of hours against a 7-hour target" width="780" height="1688">
         <img fetchpriority="low" src="screens/tasks-board.webp" alt="Tasks: the board of a project called New home, with its columns" width="780" height="1688">
-        <img fetchpriority="low" src="screens/meals-plan.webp" alt="Meal Planner: the week, with lunches and dinners ticked off" width="780" height="1688">
+        <img fetchpriority="low" src="screens/meals-plan.webp" alt="Meal Planner: the week from today, with each day's meals" width="780" height="1688">
         <img fetchpriority="low" src="screens/workout-player.webp" alt="Workout player: barbell squat with its animation, set 1 of 3 at 40 kg by 8, and Done" width="780" height="1688">
         <img fetchpriority="low" src="screens/network-map.webp" alt="Network: a map of the people around you and who knows whom" width="780" height="1688">
         <img fetchpriority="low" src="screens/lists-collection.webp" alt="Lists: a collection of films with covers, stars and what is still to watch" width="780" height="1688">
@@ -423,14 +423,14 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
   <ol class="cards steps io">
     <li class="card"><h3>1. Create your account</h3><p>One account for every module. See <a href="privacy.html">what we keep</a>.</p><a class="btn orange" href="https://auth.myselfmanager.com/realms/myself-manager/protocol/openid-connect/registrations?client_id=account-console&amp;response_type=code&amp;scope=openid&amp;redirect_uri=https%3A%2F%2Fauth.myselfmanager.com%2Frealms%2Fmyself-manager%2Faccount%2F&amp;code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&amp;code_challenge_method=S256">Create account</a></li>
     <li class="card"><h3>2. Install the app</h3><p>The Android download is on its way. Until then, build it from the code, for Android or iPhone.</p><a class="btn soft" href="#install">See how</a></li>
-    <li class="card"><h3>3. Sign in</h3><p>The app asks on its first run: choose “I have an account”. Later, it's under Server in a module's settings, at this address.</p><code>api.myselfmanager.com</code></li>
+    <li class="card"><h3>3. Sign in</h3><p>The app asks on its first run: choose “I have an account”. Later, it's in Settings → Account. On your own server, type its address in place of this one.</p><code>api.myselfmanager.com</code></li>
   </ol>
 </section>
 
 <section class="wrap sec" id="modules">
   <div class="head io">
     <h2>Seven modules. Keep the ones you want.</h2>
-    <p>Each part of Myself Manager is a module. One that's on gets a card on Today, its own page, its reminders and its own server. Turn it off and its card goes, but nothing is deleted.</p>
+    <p>Each part of Myself Manager is a module. One that's on gets a card on Today, its own page and its reminders, and one account keeps them all in step. Turn it off and its card goes, but nothing is deleted.</p>
   </div>
   <nav class="chips" aria-label="Modules">
     <a class="c-workout" href="#workout"><span class="tile"><svg><use href="#i-fitness"/></svg></span>Workout</a>
@@ -459,7 +459,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
       <div class="shots">
         <figure class="ph"><img loading="lazy" src="screens/workout-plan.webp" alt="Workout: Workout A ready to start, with its exercises" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/workout-exercise.webp" alt="Barbell incline bench press: animation, muscles and how to do it" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/workout-progress.webp" alt="Progress: workouts, streak, weekly volume, best loads and a calendar" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/workout-progress.webp" alt="Progress: workouts, weekly volume and best loads" width="780" height="1688"></figure>
       </div>
     </article>
 
@@ -472,13 +472,13 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         <ul class="pts">
           <li>Paste or share a recipe page: its ingredients, steps, times and photo come by themselves.</li>
           <li>Plan the week's breakfasts, lunches and dinners, from a recipe or a few words.</li>
-          <li>Groceries by aisle, from a recipe or the whole week, leaving out what's in the pantry.</li>
+          <li>Groceries by aisle, from a recipe or the whole week, leaving out what you have at home.</li>
           <li>Cook with the screen on, the ingredients to tick and timers from the steps.</li>
         </ul>
       </div>
       <div class="shots">
         <figure class="ph"><img loading="lazy" src="screens/meals-recipes.webp" alt="Meal Planner: a grid of recipes with photos, times and stars" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/meals-plan.webp" alt="The week's plan: each day's meals, ticked when cooked" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/meals-plan.webp" alt="The week's plan: today first, with each day's meals to tick" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/meals-groceries.webp" alt="Groceries by aisle, each with its amount and the recipes it's for" width="780" height="1688"></figure>
       </div>
     </article>
@@ -497,7 +497,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         </ul>
       </div>
       <div class="shots">
-        <figure class="ph"><img loading="lazy" src="screens/mind-start.webp" alt="Mind: today's session and the exercises, grouped into essentials, attention and memory" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/mind-start.webp" alt="Mind: today's session, and the games and exercises under it" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/mind-odd-one-out.webp" alt="Odd one out: a grid of squares where one shade is different" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/mind-results.webp" alt="True colour results: a new record of 431 points and each round's score" width="780" height="1688"></figure>
       </div>
@@ -519,7 +519,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
       <div class="shots">
         <svg class="fx" viewBox="0 0 600 420" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M-30 210H70l12-22 12 22h16l14-120 20 200 14-80h42l14-20 14 20h64l12-22 12 22h16l14-120 20 200 14-80h42l14-20 14 20h34l12-22 12 22h16l14-120 20 200 14-80h52"/></svg>
         <figure class="ph"><img loading="lazy" src="screens/health-sleep.webp" alt="Sleep: 7h37 with its stages and a week of hours against a 7-hour target" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/health-heart.webp" alt="Heart: resting 56 bpm, HRV and SpO2, and a week of resting heart rate" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/health-heart.webp" alt="Heart: 56 bpm resting, 2 above the week, with a chart of the week" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/health-food.webp" alt="Food: 2,410 kcal over the day's meals, and a week of calories and protein" width="780" height="1688"></figure>
       </div>
     </article>
@@ -533,14 +533,14 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         <ul class="pts">
           <li>Your tasks, grouped into today, this week, later and no date.</li>
           <li>Projects as a list or a board, with sections.</li>
-          <li>Due dates, repeats, priority and subtasks.</li>
+          <li>Type “Call Rita tomorrow” and the date is set. Repeats, priority and subtasks too.</li>
           <li>Today shows what's next.</li>
         </ul>
       </div>
       <div class="shots">
         <figure class="ph"><img loading="lazy" src="screens/tasks-mine.webp" alt="My tasks: due today, this week, later and with no date" width="780" height="1688"></figure>
         <figure class="ph"><img loading="lazy" src="screens/tasks-board.webp" alt="A project as a board, with To do and In progress columns" width="780" height="1688"></figure>
-        <figure class="ph"><img loading="lazy" src="screens/tasks-detail.webp" alt="A task: due today, its project, section, priority and subtasks" width="780" height="1688"></figure>
+        <figure class="ph"><img loading="lazy" src="screens/tasks-detail.webp" alt="A task: due today, its project and section, and its subtasks" width="780" height="1688"></figure>
       </div>
     </article>
 
@@ -629,7 +629,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         <div class="card"><h3>No one in between</h3><p>No ads, no analytics. One sign-in serves every module, and the backup covers them all, on or off.</p></div>
       </div>
     </div>
-    <figure class="ph io"><img loading="lazy" src="screens/settings-workout.webp" alt="Workout settings: its reminders, and its own Myself Manager Server's address" width="780" height="1688"></figure>
+    <figure class="ph io"><img loading="lazy" src="screens/settings-account.webp" alt="Settings: one account for the whole app, on Myself Manager Cloud or another server" width="780" height="1688"></figure>
   </div>
 </section>
 
