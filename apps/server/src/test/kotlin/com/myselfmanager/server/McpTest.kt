@@ -4,6 +4,9 @@ import com.myselfmanager.app.sharelink.EntryChange
 import com.myselfmanager.app.sharelink.KIND_PERSONAL
 import com.myselfmanager.app.sharelink.Role
 import com.myselfmanager.app.sharelink.Space
+import io.ktor.http.contentType
+import io.ktor.client.request.delete
+import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -55,6 +58,19 @@ class McpTest {
         }
         // There is no stream to open: every answer comes back with its question.
         assertEquals(HttpStatusCode.MethodNotAllowed, client.get("/mcp") { signedInAs("ana") }.status)
+    }
+
+    @Test
+    fun anAssistantsTokenOpensOnlyTheMcp() = serverTest {
+        val token = TestServer.token("ana", client = "some-assistant")
+        val started = client.post("/mcp") {
+            bearerAuth(token)
+            contentType(ContentType.Application.Json)
+            setBody("""{"jsonrpc":"2.0","id":1,"method":"ping"}""")
+        }
+        assertEquals(HttpStatusCode.OK, started.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/me") { bearerAuth(token) }.status)
+        assertEquals(HttpStatusCode.Unauthorized, client.delete("/me") { bearerAuth(token) }.status)
     }
 
     @Test

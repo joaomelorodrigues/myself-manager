@@ -69,10 +69,54 @@
       "clientRoles": { "realm-management": ["manage-users"] }
     }
   ],
+  "roles": {
+    "realm": [
+      { "name": "offline_access" },
+      { "name": "uma_authorization" },
+      {
+        "name": "default-roles-myself-manager",
+        "composite": true,
+        "composites": {
+          "realm": ["offline_access", "uma_authorization"],
+          "client": { "account": ["view-profile", "manage-account"], "myself-manager-server": ["use"] }
+        }
+      }
+    ],
+    "client": {
+      "myself-manager-server": [{ "name": "use", "description": "Everyone's: a client with it in scope gets tokens the server takes (their audience)." }]
+    }
+  },
+  "defaultRole": { "name": "default-roles-myself-manager" },
+  "components": {
+    "org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy": [
+      {"name": "Trusted Hosts", "providerId": "trusted-hosts", "subType": "anonymous", "config": {"trusted-hosts": ["localhost", "127.0.0.1", "[::1]", "claude.ai", "claude.com", "chatgpt.com", "*.cursor.com", "anysphere.cursor-mcp", "anysphere.cursor-retrieval", "vscode.dev", "insiders.vscode.dev", "oauth.n8n.cloud"], "host-sending-registration-request-must-match": ["false"], "client-uris-must-match": ["true"]}},
+      {"name": "Consent Required", "providerId": "consent-required", "subType": "anonymous", "config": {}},
+      {"name": "Full Scope Disabled", "providerId": "scope", "subType": "anonymous", "config": {}},
+      {"name": "Max Clients Limit", "providerId": "max-clients", "subType": "anonymous", "config": {"max-clients": ["10000"]}},
+      {"name": "Allowed Client Scopes", "providerId": "allowed-client-templates", "subType": "anonymous", "config": {"allow-default-scopes": ["true"], "allowed-client-scopes": ["openid"]}},
+      {"name": "Allowed Protocol Mapper Types", "providerId": "allowed-protocol-mappers", "subType": "anonymous", "config": {"allowed-protocol-mapper-types": ["oidc-usermodel-property-mapper", "oidc-full-name-mapper"]}},
+      {"name": "Default Roles Disabled", "providerId": "default-roles", "subType": "anonymous", "config": {}},
+      {"name": "Allowed Registration Web Origins", "providerId": "registration-web-origins", "subType": "anonymous", "config": {}},
+      {"name": "Full Scope Disabled", "providerId": "scope", "subType": "authenticated", "config": {}},
+      {"name": "Allowed Client Scopes", "providerId": "allowed-client-templates", "subType": "authenticated", "config": {"allow-default-scopes": ["true"], "allowed-client-scopes": ["openid"]}},
+      {"name": "Allowed Protocol Mapper Types", "providerId": "allowed-protocol-mappers", "subType": "authenticated", "config": {"allowed-protocol-mapper-types": ["oidc-usermodel-property-mapper", "oidc-full-name-mapper"]}},
+      {"name": "Default Roles Disabled", "providerId": "default-roles", "subType": "authenticated", "config": {}},
+      {"name": "Allowed Registration Web Origins", "providerId": "registration-web-origins", "subType": "authenticated", "config": {}}
+    ]
+  },
   "clientScopeMappings": {
+    "myself-manager-server": [{ "clientScope": "roles", "roles": ["use"] }],
     "realm-management": [{ "client": "myself-manager-api", "roles": ["manage-users"] }]
   },
   "clients": [
+    {
+      "clientId": "myself-manager-server",
+      "name": "Myself Manager Server",
+      "description": "The server, as what tokens are for. No one signs in with it.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "bearerOnly": true
+    },
     {
       "clientId": "myself-manager-api",
       "name": "Myself Manager Server",

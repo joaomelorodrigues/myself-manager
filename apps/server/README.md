@@ -55,7 +55,7 @@ The server that keeps every module's data and lets people share it. It runs as t
 
 ## The MCP
 
-An assistant such as Claude Code reaches Myself Manager through `POST /mcp`. This is the Model Context Protocol over Streamable HTTP, without a stream: each message gets its answer in JSON, and `GET /mcp` is `405`. The assistant acts as the person who signed in, with that person's role in each space.
+An assistant (Claude, ChatGPT, Cursor, or any other MCP client) reaches Myself Manager through `POST /mcp`. This is the Model Context Protocol over Streamable HTTP, without a stream: each message gets its answer in JSON, and `GET /mcp` is `405`. The assistant acts as the person who signed in, with that person's role in each space.
 
 | Tool | What |
 | --- | --- |
@@ -73,15 +73,18 @@ An assistant such as Claude Code reaches Myself Manager through `POST /mcp`. Thi
 - **Pages in a browser.** A request from a page on another origin (`Origin` other than `PUBLIC_URL`) is refused.
 - **Sign-in.**
   - A request without a token gets `401` with `WWW-Authenticate: Bearer resource_metadata="PUBLIC_URL/.well-known/oauth-protected-resource"`. That page (RFC 9728) names Keycloak as the place to sign in.
-  - The realm has a client for this, `myself-manager-mcp`: public, authorization code with PKCE, back to `http://localhost:33418/callback`.
+  - An assistant registers itself (RFC 7591), and Keycloak asks the person whether to let it in, saying what it can do. They take it out again in their account page, under **Applications**.
+  - Who may register: any program on the person's own computer (it comes back to `localhost`), and the assistants on the web in the realm's list (Claude, ChatGPT, Cursor, VS Code, n8n). Another one is added in Keycloak: **Clients → Client registration → Anonymous access policies → Trusted Hosts**. The list is what keeps a made-up "Claude" from sending someone's sign-in elsewhere.
+  - An assistant's token opens only `/mcp`. The rest of the api takes the app's own (`azp`), so an assistant can't delete the account.
+  - A realm made before December 2026 doesn't have this: see [Updating](../../platform/README.md#updating).
 
-To add it to Claude Code, with the server's `API_URL`:
+To add it to an assistant, give it the address `API_URL/mcp`; it opens the sign-in by itself. In Claude and ChatGPT it is a custom connector, in their settings. In Claude Code:
 
 ```bash
-claude mcp add --transport http --client-id myself-manager-mcp --callback-port 33418 myself-manager https://api.example.com/mcp
+claude mcp add --transport http myself-manager https://api.example.com/mcp
 ```
 
-Then, in Claude Code, `/mcp`, **myself-manager**, **Authenticate**. Keycloak opens in the browser.
+Then, in Claude Code, `/mcp`, **myself-manager**, **Authenticate**.
 
 ## Backups
 

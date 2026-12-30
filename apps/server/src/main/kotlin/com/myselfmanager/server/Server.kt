@@ -108,8 +108,8 @@ fun Application.myselfManagerServer(services: Services) {
         }
         mcpPublic(config)
 
-        authenticate(AUTH) {
-            mcp(services)
+        authenticate(AUTH) { mcp(services) }
+        authenticate(APP) {
             get("/me") { call.respond(io { store.me(call.caller.id) }) }
             // The account and everything only they had. The sign-in goes first: if it can't, nothing is lost.
             delete("/me") {

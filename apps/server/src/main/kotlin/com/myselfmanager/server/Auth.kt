@@ -20,7 +20,11 @@ import java.util.concurrent.TimeUnit
 /** The person behind a request: the token's subject, and their names at the identity provider. */
 data class Caller(val id: String, val username: String, val name: String)
 
+/** Anyone signed in, whatever they came through: the app or an assistant. */
 const val AUTH = "oidc"
+
+/** Signed in through the app itself. An assistant's token only opens `/mcp`: not the api, where an account is deleted. */
+const val APP = "app"
 
 /**
  * Requests carry an access token from the identity provider (Keycloak, or any OpenID Connect
@@ -30,7 +34,11 @@ const val AUTH = "oidc"
  */
 fun AuthenticationConfig.oidc(config: Config, keys: JwkProvider, store: Store) {
     val seen = SeenUsers(store)
-    jwt(AUTH) {
+    listOf(AUTH, APP).forEach { oidc(it, config, keys, store, seen) }
+}
+
+private fun AuthenticationConfig.oidc(provider: String, config: Config, keys: JwkProvider, store: Store, seen: SeenUsers) {
+    jwt(provider) {
         realm = "myself-manager"
         verifier(keys, config.oidcIssuer) {
             acceptLeeway(30)
@@ -38,6 +46,7 @@ fun AuthenticationConfig.oidc(config: Config, keys: JwkProvider, store: Store) {
         }
         validate { credential ->
             val id = credential.payload.subject?.takeIf { it.isNotBlank() } ?: return@validate null
+            if (provider == APP && credential.payload.getClaim("azp").asString() != config.oidcClientId) return@validate null
             // Deleted a moment ago: a token lasts a few minutes more, and must not make them again.
             if (store.isDeleted(id)) return@validate null
             val username = credential.payload.getClaim("preferred_username").asString()?.takeIf { it.isNotBlank() } ?: id

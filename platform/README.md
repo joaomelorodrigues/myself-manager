@@ -158,6 +158,8 @@ docker compose up -d --build --wait
 
 The data, accounts and sessions stay. Keycloak reads `apps/server/keycloak/myself-manager-realm.json` only the first time, when the realm doesn't exist yet. A change to that file later has to be made by hand in the console too. The themes come with the image, so they update.
 
+The last such change, in December 2026, lets any assistant sign in to the MCP. A realm from before needs what the file has under `components` (the registration policies), the client `myself-manager-server` with its role `use`, that role in `default-roles-myself-manager`, and in the scope mappings of the client scope `roles`.
+
 ## Deploying from your computer
 
 `deploy.sh` does the same on a server over SSH. It sends only what the images are built from, builds them there and starts the stack. It keeps the server's `platform/.env` up to date and leaves its data alone. It reads two files in this folder, neither of them in git:

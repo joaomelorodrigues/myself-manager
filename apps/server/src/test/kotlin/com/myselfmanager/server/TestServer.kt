@@ -91,6 +91,7 @@ object TestServer {
         issuer: String = ISSUER,
         audience: String = AUDIENCE,
         expires: Instant = Instant.now().plusSeconds(300),
+        client: String = "myself-manager-app",
     ): String = JWT.create()
         .withKeyId(KID)
         .withIssuer(issuer)
@@ -98,7 +99,7 @@ object TestServer {
         .withSubject(sub)
         .withClaim("preferred_username", username)
         .withClaim("name", name)
-        .withClaim("azp", "myself-manager-app")
+        .withClaim("azp", client)
         .withIssuedAt(Date.from(Instant.now()))
         .withExpiresAt(Date.from(expires))
         .sign(algorithm)
