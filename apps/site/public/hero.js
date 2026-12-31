@@ -8,13 +8,16 @@
   const ctx = canvas.getContext('2d');
   const buttons = [...hero.querySelectorAll('.day [data-hour]')];
   const shots = [...hero.querySelectorAll('.ph img')];
+  const faces = [...hero.querySelectorAll('.wrist img')];
   const play = hero.querySelector('.play');
   const intro = hero.querySelector('.intro');
   const demo = hero.querySelector('.demo');
   const stacked = matchMedia('(max-width: 1000px)');
   const HOURS = buttons.map(b => +b.dataset.hour);
   const TRAVEL = 2.2;
-  const STAY = 4.3;
+  // The workout is the longest stop: the watch goes through a set, its rest and a timed hold.
+  const WORKOUT = 3;
+  const stay = i => i === WORKOUT ? 7.8 : 4.3;
 
   // ---------------------------------------------------------------- Helpers
 
@@ -405,7 +408,7 @@
       for (let j = -tall; j <= tall; j++) for (let i = -wide; i <= wide; i++) {
         const v = 1 - (i / wide) ** 2 - (j / tall) ** 2 - fractal((i + c * 90) / 9, j / 2.4) * .95 + .12;
         // Not behind the words: a cloud there reads as a line through them.
-        if (v > dither(i & 3, j & 3) * .35 + (narrow ? 0 : 1 - smooth(gap - 34, gap - 12, x + i))) inSky(x + i, y + j, j < 0 ? top : under);
+        if (v > dither(i & 3, j & 3) * .35 + (narrow ? 0 : 1 - smooth(gap, gap + 10, x + i))) inSky(x + i, y + j, j < 0 ? top : under);
       }
     }
     // Birds while it is light.
@@ -569,6 +572,11 @@
     buttons.forEach((b, n) => b.setAttribute('aria-pressed', n === i));
     shots.forEach((s, n) => s.classList.toggle('on', n === i));
   };
+  // The workout on the wrist: waiting before it, step by step during it, finished after it.
+  const wrist = () => {
+    const on = stop < WORKOUT ? 0 : stop > WORKOUT ? 4 : 1 + clamp(Math.floor((clock - TRAVEL) / 2.6), 0, 2);
+    faces.forEach((f, n) => f.classList.toggle('on', n === on));
+  };
   const go = i => {
     from = { hour: hour % 24, x: places.stand[stop] };
     clock = 0;
@@ -578,10 +586,11 @@
   const tick = dt => {
     now += dt;
     clock += dt;
-    if (clock > TRAVEL + STAY) return go((stop + 1) % HOURS.length);
+    if (clock > TRAVEL + stay(stop)) return go((stop + 1) % HOURS.length);
     const to = HOURS[stop] + (HOURS[stop] < from.hour ? 24 : 0);
     hour = mix(from.hour, to, smooth(0, TRAVEL, clock));
-    hero.style.setProperty('--done', clamp(clock / (TRAVEL + STAY)));
+    hero.style.setProperty('--done', clamp(clock / (TRAVEL + stay(stop))));
+    wrist();
     frame();
   };
 

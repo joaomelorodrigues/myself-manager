@@ -53,7 +53,7 @@ class WatchShots {
             shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
             // Two animations as the phone sends them; the row's has not arrived yet.
             val gifs = File(app.filesDir, "gifs").apply { mkdirs() }
-            listOf(bench.gif, plank.gif).forEach { name -> File(BUNDLED_GIFS, name!!).copyTo(File(gifs, name), overwrite = true) }
+            listOf(squat.gif, plank.gif).forEach { name -> File(BUNDLED_GIFS, name!!).copyTo(File(gifs, name), overwrite = true) }
             WatchGifs.init(app)
         }
     }
@@ -61,14 +61,15 @@ class WatchShots {
     @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    private val bench = WearExercise(
-        id = "0025", name = "Bench press", reps = "8–10", rest = "2 min", restSeconds = 120,
-        sets = listOf(WearSet(60.0, 10), WearSet(60.0, 10), WearSet(60.0, 10)), hint = "Go up to 62.5 kg (+2.5).",
-        gif = "0025-EIeI8Vf.gif", muscles = "Chest · triceps, shoulders",
+    /** As in the phone's shot of the player: the site shows the two side by side. */
+    private val squat = WearExercise(
+        id = "0043", name = "Barbell squat", reps = "8–10", rest = "2 min", restSeconds = 120,
+        sets = List(3) { WearSet(40.0, 8) }, hint = "Go up to 42.5 kg (+2.5).",
+        gif = "0043-qXTaZnJ.gif", muscles = "Glutes · quads, hamstrings, calves, core",
         steps = listOf(
-            "Lie back, feet on the floor, grip slightly wider than shoulders.",
-            "Lower the bar slowly to your chest, elbows close to your body.",
-            "Push up until your arms are straight.",
+            "Bar on your upper back, feet shoulder-width apart.",
+            "Hips back and down until your thighs are parallel.",
+            "Knees in line with your feet; drive up through your heels.",
         ),
     )
     private val row = WearExercise(
@@ -79,7 +80,7 @@ class WatchShots {
         id = "0705", name = "Side plank", reps = "30 s per side", rest = "60 s", restSeconds = 60, timedSeconds = 60, sides = 2,
         load = false, sets = List(2) { WearSet() }, gif = "0705-RKjH6Lt.gif", muscles = "Obliques · abs, glutes",
     )
-    private val dayA = WearDay("UA", "Workout A", minutes = 55, exercises = listOf(bench, row, plank))
+    private val dayA = WearDay("UA", "Workout A", minutes = 55, exercises = listOf(squat, row, plank))
     private val dayB = WearDay("UB", "Workout B", minutes = 48, exercises = listOf(row, plank))
     private val dayC = WearDay("UC", "Easy cardio", easy = true, minutes = 30, exercises = listOf(plank))
     private val plan = WearPlan(
@@ -131,7 +132,7 @@ class WatchShots {
     fun day() = shot("day") { DayScreen(dayA, otherInProgress = false, onStart = {}) }
 
     @Test
-    fun exercise() = shot("exercise") { ExerciseScreen(bench, onList = {}) }
+    fun exercise() = shot("exercise") { ExerciseScreen(squat, onList = {}) }
 
     /** How a workout opens: its exercises, to pick one. */
     @Test
@@ -201,7 +202,7 @@ class WatchShots {
         SessionScreen(workout.completeSet(t0).cancelExercise().copy(rest = null), t0, SessionActions(), startOnList = false)
     }
 
-    /** Back on the list after the bench press: ticked, the side plank left out, the rest counting. */
+    /** Back on the list after the squat: ticked, the side plank left out, the rest counting. */
     @Test
     fun list() = shot("exercises") {
         var done = workout

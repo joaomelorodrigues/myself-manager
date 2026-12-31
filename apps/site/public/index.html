@@ -50,12 +50,15 @@ main{overflow-x:clip}
 .sep{width:1px;height:34px;background:var(--line)}
 .hero{position:relative;overflow:hidden;margin-top:-92px;padding-top:92px;min-height:min(100svh,1100px);display:grid}
 .hero canvas{position:absolute;left:0;top:0;image-rendering:pixelated}
-.scene{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,4vw,64px);align-items:start;padding-block:clamp(20px,5vh,56px) clamp(110px,17vh,180px)}
+.scene{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,3vw,44px);align-items:start;padding-block:clamp(20px,5vh,56px) clamp(110px,17vh,180px)}
 .intro{padding-top:clamp(0px,3vh,32px)}
 .demo{display:flex;gap:18px;align-items:center}
-.demo .ph{height:clamp(440px,calc(100svh - 325px),640px);width:auto;flex:none}
-.demo .ph img{opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
-.demo .ph img.on{opacity:1;visibility:visible}
+.demo .ph{height:clamp(440px,min(100svh - 325px,46vw),640px);width:auto;flex:none}
+.demo .ph img,.wrist img{opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
+.demo .ph img.on,.wrist img.on{opacity:1;visibility:visible}
+.pair{position:relative;margin-right:56px}
+.wrist{position:absolute;right:-56px;bottom:7%;width:clamp(128px,18.5svh,176px);margin:0}
+.wrist .face{box-shadow:0 0 0 3px #2a2927,0 0 0 9px rgba(5,5,5,.55),0 24px 40px -14px #000}
 .day{display:none;width:212px;padding:8px;gap:2px;border-radius:26px;background:rgba(13,13,12,.86);border:1px solid var(--line)}
 .js .day{display:grid}
 .day button{position:relative;overflow:hidden;display:flex;align-items:center;gap:11px;min-height:50px;padding:6px 10px 6px 7px;border:0;border-radius:18px;background:none;color:var(--t1);font:inherit;text-align:left;cursor:pointer;transition:background .3s}
@@ -71,7 +74,7 @@ main{overflow-x:clip}
 .play svg{width:16px;height:16px;fill:currentColor}
 .play .go,.paused .play .ii{display:none}
 .paused .play .go{display:inline}
-h1{margin:0;font-size:clamp(46px,min(6.6vw,11vh),104px);line-height:1.04;letter-spacing:-.045em;font-weight:780}
+h1{margin:0;font-size:clamp(46px,min(6.6vw,11vh),98px);line-height:1.04;letter-spacing:-.045em;font-weight:780}
 h1 .tile{width:.92em;height:.92em;border-radius:.25em;vertical-align:middle;position:relative;top:-.08em;margin-inline:.04em}
 h1 .ln{display:block}
 .sub{margin:clamp(16px,2.6vh,28px) 0 0;max-width:31em;font-size:clamp(17px,1.4vw,20px);line-height:1.5;font-weight:500;color:#fff;text-wrap:pretty}
@@ -185,9 +188,11 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 .hero .btn{min-height:52px;padding:0 20px;font-size:17px}
 .demo{flex-direction:column;gap:14px}
 .demo .ph{height:auto;width:min(62vw,270px)}
+.pair{margin:0}
+.wrist{right:min(-13vw,-44px);width:min(33vw,150px)}
 .js .day{display:flex;width:auto;gap:0;padding:5px;border-radius:20px}
 .day button{min-height:44px;padding:4px;border-radius:15px}
-.day .what{display:none}
+.day .what{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .day .play{width:40px}
 }
 @media(max-width:600px){
@@ -223,6 +228,7 @@ h1 .tile{animation:pop 1.1s var(--spring) calc(.35s + var(--i)*.14s) both}
 .sub{animation:up .9s var(--ease) .45s both}
 .hero .ctas{animation:up .9s var(--ease) .55s both}
 .demo .ph,.js .day{animation:up 1.1s var(--ease) .35s both}
+.wrist{animation:pop 1.1s var(--spring) 1s both}
 .day{animation-delay:.6s!important}
 
 /* Numbers roll like a counter (the script makes the strip) */
@@ -395,15 +401,24 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         <button type="button" class="c-mind" data-hour="23" aria-pressed="false"><span class="tile" aria-hidden="true"><svg><use href="#i-mind"/></svg></span><span class="what"><b>Mind</b> <small>23:00 <i>· breathe</i></small></span></button>
         <button type="button" class="play" aria-label="Pause the day"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="ii" d="M4 2h3v12H4zm5 0h3v12H9z"/><path class="go" d="M4 2l10 6-10 6z"/></svg></button>
       </div>
-      <figure class="ph">
-        <img class="on" src="screens/health-sleep.webp" alt="Health: 7h37 of sleep with its stages, and a week of hours against a 7-hour target" width="780" height="1688">
-        <img fetchpriority="low" src="screens/tasks-board.webp" alt="Tasks: the board of a project called New home, with its columns" width="780" height="1688">
-        <img fetchpriority="low" src="screens/meals-plan.webp" alt="Meal Planner: the week from today, with each day's meals" width="780" height="1688">
-        <img fetchpriority="low" src="screens/workout-player.webp" alt="Workout player: barbell squat with its animation, set 1 of 3 at 40 kg by 8, and Done" width="780" height="1688">
-        <img fetchpriority="low" src="screens/network-map.webp" alt="Network: a map of the people around you and who knows whom" width="780" height="1688">
-        <img fetchpriority="low" src="screens/lists-collection.webp" alt="Lists: a collection of films with covers, stars and what is still to watch" width="780" height="1688">
-        <img fetchpriority="low" src="screens/mind-breathe.webp" alt="Mind: the breathing exercise, a glowing sphere that says breathe in" width="780" height="1688">
-      </figure>
+      <div class="pair">
+        <figure class="ph">
+          <img class="on" src="screens/health-sleep.webp" alt="Health: 7h37 of sleep with its stages, and a week of hours against a 7-hour target" width="780" height="1688">
+          <img fetchpriority="low" src="screens/tasks-board.webp" alt="Tasks: the board of a project called New home, with its columns" width="780" height="1688">
+          <img fetchpriority="low" src="screens/meals-plan.webp" alt="Meal Planner: the week from today, with each day's meals" width="780" height="1688">
+          <img fetchpriority="low" src="screens/workout-player.webp" alt="Workout player: barbell squat with its animation, set 1 of 3 at 40 kg by 8, and Done" width="780" height="1688">
+          <img fetchpriority="low" src="screens/network-map.webp" alt="Network: a map of the people around you and who knows whom" width="780" height="1688">
+          <img fetchpriority="low" src="screens/lists-collection.webp" alt="Lists: a collection of films with covers, stars and what is still to watch" width="780" height="1688">
+          <img fetchpriority="low" src="screens/mind-breathe.webp" alt="Mind: the breathing exercise, a glowing sphere that says breathe in" width="780" height="1688">
+        </figure>
+        <figure class="wrist"><span class="face">
+          <img class="on" src="screens/wear-day.webp" alt="Watch: Workout A, waiting for its Start" width="431" height="431">
+          <img fetchpriority="low" src="screens/wear-set.webp" alt="Watch: barbell squat, set 1 of 3 at 40 kg by 8, and Done" width="431" height="431">
+          <img fetchpriority="low" src="screens/wear-rest.webp" alt="Watch: 1:24 of rest before the next set" width="431" height="431">
+          <img fetchpriority="low" src="screens/wear-timed.webp" alt="Watch: a side plank timed for 0:19, on the second side" width="431" height="431">
+          <img fetchpriority="low" src="screens/wear-summary.webp" alt="Watch: workout finished, 52 minutes and 8 sets" width="431" height="431">
+        </span></figure>
+      </div>
     </div>
   </div>
 </section>
@@ -513,7 +528,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
           <li>Rings for sleep, steps and protein against your targets.</li>
           <li>7- and 30-day charts of sleep, steps, resting heart rate, calories and protein.</li>
           <li>On Android, Samsung Health comes in through Health Connect.</li>
-          <li>Every record of the day goes to your server, with its unit and source.</li>
+          <li>It stays on your phone until you turn on “Send my health data”. Then every record of the day goes to your server too.</li>
         </ul>
       </div>
       <div class="shots">
@@ -601,8 +616,8 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
     </div>
     <div class="watches io">
       <figure><span class="face"><img loading="lazy" src="screens/wear-day.webp" alt="Watch: Workout A, three exercises in about 55 minutes, with Start" width="431" height="431"></span><figcaption>Your plan, without the phone</figcaption></figure>
-      <figure><span class="face"><img loading="lazy" src="screens/wear-set.webp" alt="Watch: the workout's exercises, bench press done and a bent-over dumbbell row one set in" width="431" height="431"></span><figcaption>Set by set</figcaption></figure>
-      <figure><span class="face"><img loading="lazy" src="screens/wear-rest.webp" alt="Watch: 1:24 of rest, with the next set of bench press" width="431" height="431"></span><figcaption>Rest, then what's next</figcaption></figure>
+      <figure><span class="face"><img loading="lazy" src="screens/wear-set.webp" alt="Watch: barbell squat, set 1 of 3 at 40 kg by 8, and Done" width="431" height="431"></span><figcaption>Set by set</figcaption></figure>
+      <figure><span class="face"><img loading="lazy" src="screens/wear-rest.webp" alt="Watch: 1:24 of rest, with the next set of barbell squat" width="431" height="431"></span><figcaption>Rest, then what's next</figcaption></figure>
       <figure><span class="face"><img loading="lazy" src="screens/wear-timed.webp" alt="Watch: a side plank timed for 0:19, on the second side" width="431" height="431"></span><figcaption>Timed holds, each side</figcaption></figure>
     </div>
   </div>
@@ -620,7 +635,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
         <div class="row"><svg><use href="#i-folder"/></svg><b>Lists</b><span>Each list and item, shared with the people you invite</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Meal Planner</b><span>Recipes, meals and groceries, yours or your household's</span></div>
         <div class="row"><svg><use href="#i-folder"/></svg><b>Workout</b><span>Each session, from the phone or the watch</span></div>
-        <div class="row"><svg><use href="#i-folder"/></svg><b>Health</b><span>Every record of each day, with its unit and source</span></div>
+        <div class="row"><svg><use href="#i-folder"/></svg><b>Health</b><span>Only if you turn it on: every record of each day</span></div>
       </div>
       <div class="cards io">
         <div class="card"><h3>Shared with your people</h3><p>Invite someone to a list or to the meal plan as an editor or a viewer. The link opens Myself Manager, and changes show up live.</p></div>

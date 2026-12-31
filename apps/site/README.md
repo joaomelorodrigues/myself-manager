@@ -26,7 +26,7 @@ Each section moves like what it shows, in plain CSS with a short script and no l
 - **With the scroll:** scroll timelines open the bands and pile up the modules. The pile needs a window of 1100 × 720 or more; the cards must stay under 600 px tall there.
 - **A new module:** give it an `.at` anchor with the next `--n`, and add its `--m` timeline.
 
-- **The hero:** `hero.js` draws one day in a pixel-art valley, with a place for each module and no images. The `.day` buttons in the page are the stops, in order, with their hour; a new one also needs a place in `foreground()`, its spot in `stand` and what the person does there in `person()`. It stops when paused, off screen or in a hidden tab.
+- **The hero:** `hero.js` draws one day in a pixel-art valley, with a place for each module and no images. The `.day` buttons in the page are the stops, in order, with their hour; a new one also needs a place in `foreground()`, its spot in `stand` and what the person does there in `person()`. The watch follows the workout: waiting before that stop, a set, its rest and a timed hold during it, finished after it. It stops when paused, off screen or in a hidden tab.
 
 With reduced motion the page is whole and still, and the buttons go straight to each hour.
 
