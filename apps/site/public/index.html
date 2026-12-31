@@ -178,6 +178,20 @@ dialog{padding:0;border:0;background:transparent;max-width:none;max-height:none;
 dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 #lb-img{display:block;max-height:86vh;max-width:min(92vw,560px);border-radius:28px}
 #lb .btn{margin:16px auto 0;display:flex}
+.txt .pts a{text-decoration:underline;text-underline-offset:3px}
+.chat{list-style:none;margin:0;padding:clamp(18px,2.4vw,28px);display:grid;gap:10px}
+.chat li{max-width:88%;padding:11px 16px;border-radius:20px;font-size:16px;line-height:1.45}
+.chat .you{justify-self:end;background:var(--orange);color:var(--ink);font-weight:600;border-bottom-right-radius:6px}
+.chat .did{justify-self:start;background:var(--s2);border-bottom-left-radius:6px;margin-bottom:8px}
+.chat code{display:block;margin-bottom:2px;color:var(--t3);font-size:12.5px}
+.connect{padding:18px clamp(18px,2.4vw,28px) 22px;border-top:1px solid var(--line)}
+.connect>span{font-weight:650}
+.connect>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding:6px 6px 6px 16px;border:1px solid var(--line);border-radius:999px}
+.connect>div code{color:var(--apricot);font-size:14.5px;overflow-wrap:anywhere}
+.connect .btn{justify-content:center;min-height:44px;padding:0 18px;font-size:15px}
+.code .connect p{margin-top:12px;padding:0;border:0;font-size:14px}
+.connect p code{color:var(--t2);overflow-wrap:anywhere}
+@media(max-width:1200px){.nav{gap:28px}.links{gap:22px}}
 @media(max-width:1000px){.split,.data{grid-template-columns:minmax(0,1fr)}.data .ph{width:min(70%,300px)}}
 @media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}.mod,.mod:nth-of-type(even){grid-template-columns:minmax(0,1fr)}.mod:nth-of-type(even) .txt{order:0}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1000px){.links,.sep{display:none}.nav{height:76px}
@@ -202,6 +216,8 @@ dialog::backdrop{background:rgba(6,6,5,.88);backdrop-filter:blur(6px)}
 .shots{display:flex;overflow:auto hidden;scroll-snap-type:x mandatory;margin-inline:calc(-1 * var(--pad));padding-inline:var(--pad);scroll-padding-inline:var(--pad);padding-bottom:6px;scrollbar-width:none}
 .shots .ph{flex:0 0 64%;scroll-snap-align:start}
 .cards,.techs{grid-template-columns:minmax(0,1fr)}
+.connect>div{flex-direction:column;align-items:stretch;gap:8px;padding:12px;border-radius:18px;text-align:center}
+.connect>div code{font-size:13px}
 .btn{min-height:56px;font-size:18px;padding:0 24px}
 .lead,.head p,.txt>p{font-size:18px}
 }
@@ -289,6 +305,9 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
 .face::after{content:"";position:absolute;inset:7%;border-radius:50%;pointer-events:none;background:conic-gradient(transparent var(--a),#000 0);mask:radial-gradient(closest-side,transparent 91%,#000 91.5%);animation:wind 2.2s cubic-bezier(.4,0,.2,1) .7s both}
 @keyframes wind{from{--a:0deg}}
 
+/* Assistants: the conversation goes on, one line at a time */
+.chat li{animation:up .6s var(--ease) calc(.2s + var(--i)*.4s) both}
+
 /* Your data: each row arrives from the phone and is stored */
 .data>.ph{animation:arrive 1.1s var(--ease) both}
 @keyframes arrive{from{opacity:0;transform:translateX(26%) rotate(6deg)}}
@@ -370,7 +389,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
 
 <header class="wrap nav">
   <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36">Myself Manager</a>
-  <nav class="links" aria-label="Sections"><a href="#modules">Modules</a><a href="#watch">Watch</a><a href="#data">Your data</a><a href="#open-source">Open source</a></nav>
+  <nav class="links" aria-label="Sections"><a href="#modules">Modules</a><a href="#watch">Watch</a><a href="#assistants">Assistants</a><a href="#data">Your data</a><a href="#open-source">Open source</a></nav>
   <div class="right">
     <a class="icon" href="https://github.com/joaomelorodrigues/myself-manager" aria-label="Myself Manager on GitHub"><svg><use href="#i-gh"/></svg></a>
     <span class="sep"></span>
@@ -623,6 +642,36 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
   </div>
 </section>
 
+<section class="wrap sec" id="assistants">
+  <div class="split">
+    <div class="txt io">
+      <h2>Ask your assistant.</h2>
+      <p>Myself Manager has an MCP server, so Claude, ChatGPT, Cursor or any other MCP client can work with your account.</p>
+      <ul class="pts">
+        <li>It adds tasks, list items, recipes and workouts to your plan, and logs meals and workouts done.</li>
+        <li>It reads and searches what you keep: “What did I lift last week?”</li>
+        <li>You sign in and approve it yourself. Take it out any time in your account, under Applications.</li>
+        <li>It only reaches the server: Network stays on your phone, and health data is there only if you send it. <a href="privacy.html">What we keep</a></li>
+      </ul>
+    </div>
+    <div class="code talk io">
+      <ul class="chat" aria-label="Examples of what to ask">
+      <li class="you" style="--i:0">Add a workout I can do at home.</li>
+      <li class="did" style="--i:1"><code>add_workout</code> Added “Home” to your plan, 7 exercises.</li>
+      <li class="you" style="--i:2">I had a tuna salad for lunch.</li>
+      <li class="did" style="--i:3"><code>log_food</code> Logged lunch today. It’s in Health.</li>
+      <li class="you" style="--i:4">Put Dune: Part Two on my films.</li>
+      <li class="did" style="--i:5"><code>add_to_list</code> Added “Dune: Part Two” to Films.</li>
+      </ul>
+      <div class="connect">
+        <span>Give your assistant this address</span>
+        <div><code id="mcp">https://api.myselfmanager.com/mcp</code><button class="btn soft" data-copy="mcp" type="button">Copy</button></div>
+        <p>A custom connector in Claude and ChatGPT. In Claude Code: <code>claude mcp add --transport http myself-manager https://api.myselfmanager.com/mcp</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="wrap sec" id="data">
   <div class="head io">
     <h2>Your data stays with you.</h2>
@@ -661,7 +710,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
       </div>
     </div>
     <div class="code io" id="install">
-      <div class="code-top"><span>Build it for your Android phone</span><button class="btn soft" id="copy" type="button">Copy</button></div>
+      <div class="code-top"><span>Build it for your Android phone</span><button class="btn soft" data-copy="cmds" type="button">Copy</button></div>
 <pre><code id="cmds"><span class="l" style="--i:0"><i># JDK 17+ and the Android SDK</i></span>
 <span class="l" style="--i:1">git clone https://github.com/joaomelorodrigues/myself-manager.git</span>
 <span class="l" style="--i:2">cd myself-manager</span>
@@ -697,7 +746,7 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
 
 <footer class="wrap foot">
   <a class="brand" href="#top"><img src="favicon.svg" alt="" width="36" height="36">Myself Manager</a>
-  <nav aria-label="Footer"><a href="#modules">Modules</a><a href="#watch">Watch</a><a href="#data">Your data</a><a href="https://github.com/joaomelorodrigues/myself-manager">GitHub</a><a href="https://github.com/joaomelorodrigues/myself-manager#readme">README</a><a href="privacy.html">Privacy</a></nav>
+  <nav aria-label="Footer"><a href="#modules">Modules</a><a href="#watch">Watch</a><a href="#assistants">Assistants</a><a href="#data">Your data</a><a href="https://github.com/joaomelorodrigues/myself-manager">GitHub</a><a href="https://github.com/joaomelorodrigues/myself-manager#readme">README</a><a href="privacy.html">Privacy</a></nav>
   <p class="credits">The code is under the <a href="https://github.com/joaomelorodrigues/myself-manager/blob/main/LICENSE">MIT licence</a>. Exercise animations and thumbnails © <a href="https://gymvisual.com/">Gym visual</a>. Exercise names and steps from the <a href="https://github.com/hasaneyldrm/exercises-dataset">exercises-dataset</a> (MIT). The screens on this page show sample data.</p>
 </footer>
 
@@ -772,10 +821,8 @@ h2 .w{display:inline-block;animation:word .8s var(--ease) calc(var(--i)*.07s) bo
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(mark); } }, { passive: true });
   mark();
 
-  const btn = document.getElementById('copy');
-  const cmds = document.getElementById('cmds');
-  btn.addEventListener('click', async () => {
-    const text = cmds.textContent.split('\n').filter(l => !l.startsWith('#')).join('\n');
+  for (const btn of document.querySelectorAll('[data-copy]')) btn.addEventListener('click', async () => {
+    const text = document.getElementById(btn.dataset.copy).textContent.split('\n').filter(l => !l.startsWith('#')).join('\n');
     try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
     catch (err) { btn.textContent = 'Select and copy'; }
     setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
