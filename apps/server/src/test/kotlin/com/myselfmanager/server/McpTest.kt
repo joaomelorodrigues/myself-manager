@@ -87,7 +87,7 @@ class McpTest {
 
         val tools = answer(rpc("ana", "tools/list")).result.getValue("tools").jsonArray.map { it.jsonObject }
         assertEquals(
-            listOf("list_spaces", "get_entries", "get_entry", "search", "put_entry", "delete_entry", "add_task", "add_to_list", "log_food", "log_workout", "add_recipe"),
+            listOf("list_spaces", "get_entries", "get_entry", "search", "put_entry", "delete_entry", "add_task", "add_to_list", "log_food", "log_workout", "get_workout_plan", "find_exercises", "add_workout", "edit_workout", "remove_workout", "add_recipe"),
             tools.map { it.text("name") },
         )
         tools.forEach { tool -> assertEquals("object", tool.getValue("inputSchema").jsonObject.text("type")) }
@@ -312,6 +312,93 @@ class McpTest {
             add(buildJsonObject { put("id", "0662"); put("name", "Push-up") })
         }).failed)
         assertTrue(tool("ana", "log_workout", "exercises" to JsonArray(emptyList())).failed)
+    }
+
+    private fun exercises(vararg wanted: Map<String, Any>) = JsonArray(wanted.map { one -> JsonObject(one.mapValues { (_, value) -> value.toJson() }) })
+
+    private suspend fun ServerTestScope.workouts(user: String): List<JsonObject> =
+        json(tool(user, "get_workout_plan").text).getValue("workouts").jsonArray.map { it.jsonObject }
+
+    @Test
+    fun aWorkoutToDoGoesIntoThePlan() = serverTest {
+        // The first one makes the plan.
+        val added = tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "0662", "reps" to "8-12"), mapOf("exercise" to "Mountain Climber", "sets" to 4, "reps" to "30 s", "rest" to "45 s")))
+        assertFalse(added.failed, added.text)
+        val space = own("ana", "workout")
+        val kept = pull("ana", space.id).entries.associateBy { it.collection }
+        val planId = kept.getValue("plan").id
+        assertTrue(planId.startsWith("my-"))
+        assertEquals(planId, kept.getValue("active").data!!.jsonObject.text("planId"))
+        val data = kept.getValue("workout").data!!.jsonObject
+        assertEquals(planId, data.text("planId"))
+        val items = data.getValue("items").jsonArray.map { it.jsonObject }
+        assertEquals(listOf("0662" to "Push-up", "0630" to "Mountain climber"), items.map { it.text("exerciseId") to it.text("name") })
+        assertEquals(listOf("3" to "60 s", "4" to "45 s"), items.map { it.text("sets") to it.text("rest") })
+
+        // Another goes in the same plan, where it is asked for.
+        assertFalse(tool("ana", "add_workout", "name" to "Legs", "position" to 1, "exercises" to exercises(mapOf("exercise" to "0043"))).failed)
+        assertEquals(listOf("Legs", "Home"), workouts("ana").map { it.text("name") })
+        assertEquals(1, pull("ana", space.id).entries.count { it.collection == "plan" })
+        assertTrue(tool("ana", "add_workout", "name" to "home", "exercises" to exercises(mapOf("exercise" to "0043"))).failed)
+
+        // Nobody else's.
+        assertTrue("no workout plan" in tool("bob", "get_workout_plan").text)
+    }
+
+    @Test
+    fun aWorkoutOfThePlanIsChangedAndTakenOut() = serverTest {
+        // As the phone sent it, with what only it knows.
+        val space = own("ana", "workout")
+        fun day(id: String, label: String, pos: Int) = EntryChange("workout", id, json("""{"id":"$id","planId":"my-1","label":"$label","pos":$pos,"items":[{"exerciseId":"0662","name":"Push-up","gif":"0662-x.gif","sets":3,"reps":"10–12","rest":"60 s","note":"Slow"}]}"""))
+        push("ana", space.id, EntryChange("plan", "my-1", json("""{"id":"my-1","name":"My plan"}""")), EntryChange("active", "plan", json("""{"planId":"my-1","start":"2026-11-23"}""")), day("Ua", "Push", 1), day("Ub", "Pull", 2))
+
+        val changed = tool("ana", "edit_workout", "workout" to "push", "name" to "Chest", "position" to 2, "exercises" to exercises(mapOf("exercise" to "0662", "sets" to 5), mapOf("exercise" to "0025")))
+        assertFalse(changed.failed, changed.text)
+        assertEquals(listOf("Pull", "Chest"), workouts("ana").map { it.text("name") })
+        val items = pull("ana", space.id).entries.last { it.id == "Ua" }.data!!.jsonObject.getValue("items").jsonArray.map { it.jsonObject }
+        // The one it had keeps what wasn't said again.
+        assertEquals(listOf("5", "10–12", "Slow", "0662-x.gif"), listOf("sets", "reps", "note", "gif").map { items[0].text(it) })
+        assertEquals("0025", items[1].text("exerciseId"))
+
+        assertFalse(tool("ana", "remove_workout", "workout" to "Pull").failed)
+        assertEquals(listOf("Chest"), workouts("ana").map { it.text("name") })
+        assertTrue(tool("ana", "remove_workout", "workout" to "Pull").failed)
+    }
+
+    @Test
+    fun aWorkoutThePhoneCouldntTrainIsRefused() = serverTest {
+        val unknown = tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "push up on the moon")))
+        assertTrue(unknown.failed && "find_exercises" in unknown.text, unknown.text)
+        val near = tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "goblet squat")))
+        assertTrue(near.failed && "goblet squat" in near.text, near.text)
+        assertTrue(tool("ana", "add_workout", "name" to "Home", "exercises" to JsonArray(emptyList())).failed)
+        assertTrue(tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "0662", "reps" to "many"))).failed)
+        assertTrue(tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "0662"), mapOf("exercise" to "push-up"))).failed)
+        // Nor whole, through put_entry; and the plan itself is the phone's.
+        val space = own("ana", "workout")
+        fun put(id: String, exercise: String) = arrayOf("space_id" to space.id, "collection" to "workout", "id" to id, "data" to json("""{"id":"$id","planId":"my-1","label":"Home","items":[{"exerciseId":"$exercise","name":"X"}]}"""))
+        assertTrue(tool("ana", "put_entry", *put("Ua", "9999")).failed)
+        assertTrue(tool("ana", "put_entry", *put("../a", "0662")).failed)
+        assertFalse(tool("ana", "put_entry", *put("Ua", "0662")).failed)
+        assertTrue(tool("ana", "put_entry", "space_id" to space.id, "collection" to "plan", "id" to "my-1", "data" to json("""{"id":"my-1","name":"X"}""")).failed)
+    }
+
+    @Test
+    fun aPlanStillOnThePhoneIsNotDoubled() = serverTest {
+        // Workouts done with a plan of theirs, from an app that didn't send the plan yet.
+        push("ana", own("ana", "workout").id, EntryChange("session", "2026-12-20_Ua", json("""{"date":"2026-12-20","week":4,"day":"Ua","planId":"my-1","planName":"My plan","exercises":[]}""")))
+        val added = tool("ana", "add_workout", "name" to "Home", "exercises" to exercises(mapOf("exercise" to "0662")))
+        assertTrue(added.failed && "latest version" in added.text, added.text)
+        assertTrue("only on the phone" in tool("ana", "get_workout_plan").text)
+    }
+
+    @Test
+    fun exercisesAreFoundByWordsAndFilters() = serverTest {
+        val pushUps = tool("ana", "find_exercises", "query" to "push up", "equipment" to "body weight", "limit" to 5)
+        assertEquals("0662 | Push-up | body weight | pectorals | triceps, deltoids, core", pushUps.text.lines()[1])
+        assertEquals(6, pushUps.text.lines().size)
+        assertTrue(tool("ana", "find_exercises", "muscle" to "glutes", "equipment" to "body weight").text.lines().drop(1).all { "| body weight | glutes |" in it })
+        assertTrue("No exercise" in tool("ana", "find_exercises", "query" to "teleport").text)
     }
 
     @Test

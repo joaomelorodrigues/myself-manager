@@ -26,8 +26,8 @@ import kotlinx.serialization.json.put
  * like: a JSON Schema per module and collection, as the module writes it. Each module has a test
  * that its own entries pass, with every field it writes and no other.
  *
- * Only what a person edits is here: Tasks, Lists, Meal Planner, Health's food and Workout's
- * sessions. A day of Mind or of health is the phone's record, and is only read from outside.
+ * Only what a person edits is here: Tasks, Lists, Meal Planner, Health's food, and Workout's
+ * sessions and the workouts of its plan. A day of Mind or of health is the phone's record, and is only read from outside.
  */
 object EntrySchemas {
     /** A task's priorities. */
@@ -201,6 +201,34 @@ object EntrySchemas {
         "leftOut" to boolean(),
     )
 
+    private val planned = obj(
+        required = listOf("exerciseId", "name"),
+        "exerciseId" to string(minLength = 1),
+        "name" to string(minLength = 1),
+        "datasetName" to string(),
+        "target" to string(),
+        "secondary" to string(),
+        "equip" to string(),
+        "steps" to array(string()),
+        "gif" to string(),
+        "legs" to boolean(),
+        "sets" to integer(minimum = 1, maximum = 20),
+        "reps" to string(minLength = 1),
+        "rest" to string(),
+        "rpe" to string(),
+        "note" to string(),
+    )
+
+    /** A workout of the plan, to do. The phone fills in what the catalogue knows of an exercise. */
+    private val workout = obj(
+        required = listOf("id", "planId", "label", "items"),
+        "id" to string(minLength = 1),
+        "planId" to string(minLength = 1),
+        "label" to string(minLength = 1),
+        "items" to array(planned),
+        "pos" to nullable("number"),
+    )
+
     /** A finished workout, as the phone writes it (without `uploaded`). */
     private val session = obj(
         required = listOf("date", "week", "day", "finishedAt"),
@@ -233,6 +261,7 @@ object EntrySchemas {
         ("meals" to "aisle") to aisle,
         ("vitals" to "food") to food,
         ("workout" to "session") to session,
+        ("workout" to "workout") to workout,
     )
 
     fun of(module: String, collection: String): JsonObject? = all[module to collection]

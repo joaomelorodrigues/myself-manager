@@ -5,6 +5,8 @@ import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.filesPath
 import com.myselfmanager.app.server.RecordQueue
 import com.myselfmanager.app.server.RecordServer
+import com.myselfmanager.app.server.forgetSpace
+import com.myselfmanager.app.server.knownPersonalSpace
 import com.myselfmanager.app.sharelink.Entry
 import com.myselfmanager.app.sharelink.EntryChange
 import com.myselfmanager.app.watch.WatchLink
@@ -17,6 +19,7 @@ const val ENTRY_SESSION = "session"
 /**
  * Workout on the Myself Manager Server: each finished session (on the phone or on the watch) goes up to
  * the person's own space, and a phone gets back those it lacks, including one an assistant logged.
+ * Your plan is there too, the same on every phone ([WorkoutPlanEntries]).
  * A sync also refreshes the watch's copy of the plan, which follows the calendar (week, suggestion)
  * even with the app closed.
  */
@@ -30,6 +33,11 @@ val WorkoutServer = RecordServer(
         // One on the phone stays as it is: it may be under way.
         val here = store.list().map { it.fileName() }.toSet()
         entries.sessions().filter { it.fileName() !in here }.onEach(store::save).size
+    },
+    document = { context ->
+        // A plan file that can't be read isn't a plan emptied: the server's copy is taken as on a new phone.
+        if (!CustomPlanStore(context.filesPath).readable()) context.knownPersonalSpace(WorkoutModule)?.let { context.forgetSpace(WorkoutModule, it) }
+        WorkoutPlanEntries(context)
     },
     alwaysRestore = true,
     before = { context, queue ->

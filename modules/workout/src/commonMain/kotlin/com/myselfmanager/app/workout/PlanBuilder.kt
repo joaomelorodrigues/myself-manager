@@ -3,6 +3,8 @@ package com.myselfmanager.app.workout
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myselfmanager.app.export.LisbonTime
+import com.myselfmanager.app.server.ServerSyncs
+import com.myselfmanager.app.server.mergeById
 import com.myselfmanager.app.platform.PlatformContext
 import com.myselfmanager.app.platform.filesPath
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +65,11 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         if (plan != null) open(plan, stored = true) else open(blankCustomPlan(), stored = false)
     }
 
+    /** The plan as it was when it was opened or last saved: what the draft changed is what differs from it. */
+    private var base: CustomPlan? = null
+
     private fun open(plan: CustomPlan, stored: Boolean) {
+        base = plan.takeIf { stored }
         _ui.value = BuilderUi(draft = plan, stored = stored, dirty = !stored)
     }
 
@@ -181,13 +187,22 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
             _ui.update { it.copy(problems = problems, message = null) }
             return false
         }
-        store.save(cleaned)
         val workouts = WorkoutStore(root)
-        if (workouts.readActive()?.planId != cleaned.id) {
-            workouts.writeActive(ActivePlan(cleaned.id, LisbonTime.today().toString()))
+        val active = workouts.readActive()
+        // Onto the plan as it is now: a workout that came from the server while this was open stays.
+        store.update { plans ->
+            val now = plans.firstOrNull { it.id == cleaned.id }
+            val merged = (now ?: cleaned).let { cleaned.copy(days = mergeById(it.days, base?.days.orEmpty(), cleaned.days) { day -> day.id }) }
+            val saved = merged.inOrderOf(cleaned).ranked()
+            val next = if (now == null) plans + saved else plans.map { if (it.id == saved.id) saved else it }
+            if (active != null && active.planId != saved.id) next.joining(active.planId, saved.id) else next
         }
-        _ui.update { it.copy(draft = cleaned, stored = true, dirty = false, problems = emptyList(), message = null) }
-        prefetch(cleaned)
+        if (active?.planId != cleaned.id) workouts.writeActive(ActivePlan(cleaned.id, LisbonTime.today().toString()))
+        val saved = store.find(cleaned.id) ?: cleaned
+        base = saved
+        _ui.update { it.copy(draft = saved, stored = true, dirty = false, problems = emptyList(), message = null) }
+        ServerSyncs.saved(app, WorkoutModule.id)
+        prefetch(saved)
         return true
     }
 
@@ -195,6 +210,15 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
     fun prefetch(plan: CustomPlan) {
         ExerciseGifs.cache(app).prefetchInBackground(plan.id, plan.gifs())
     }
+}
+
+/** The workouts in [order]'s order; those it doesn't have (they came meanwhile) after the one they followed. */
+internal fun CustomPlan.inOrderOf(order: CustomPlan): CustomPlan {
+    val out = order.days.mapNotNull { wanted -> days.firstOrNull { it.id == wanted.id } }.toMutableList()
+    days.forEachIndexed { index, day ->
+        if (out.none { it.id == day.id }) out.add(out.indexOfFirst { it.id == days.getOrNull(index - 1)?.id } + 1, day)
+    }
+    return copy(days = out)
 }
 
 /** The editor's changes to a plan, as plain functions. */
@@ -245,19 +269,14 @@ object PlanEdits {
     /** Trims names and writes reps and rest the way the player reads them. */
     fun cleaned(plan: CustomPlan): CustomPlan = plan.copy(
         name = plan.name.trim(),
-        days = plan.days.map { day ->
-            day.copy(
-                label = day.label.trim(),
-                items = day.items.map { item ->
-                    item.copy(
-                        reps = normalizeReps(item.reps),
-                        rest = normalizeRest(item.rest),
-                        note = item.note.trim(),
-                        sets = item.sets.coerceIn(1, 20),
-                    )
-                },
-            )
-        },
+        days = plan.days.map { day -> day.copy(label = day.label.trim(), items = day.items.map(::cleaned)) },
+    )
+
+    fun cleaned(item: CustomItem): CustomItem = item.copy(
+        reps = normalizeReps(item.reps),
+        rest = normalizeRest(item.rest),
+        note = item.note.trim(),
+        sets = item.sets.coerceIn(1, 20),
     )
 
     private fun onDay(plan: CustomPlan, dayId: String, block: (List<CustomItem>) -> List<CustomItem>): CustomPlan =

@@ -26,6 +26,9 @@ kotlin {
 sourceSets {
     main {
         kotlin.srcDir("../../libs/sharelink/src/commonMain/kotlin")
+        // The exercises an assistant can put in a workout: the app's own catalogue, without its pictures.
+        resources.srcDir("../../modules/workout/src/commonMain/composeResources/files/catalog")
+        resources.exclude("thumbs/**")
     }
 }
 

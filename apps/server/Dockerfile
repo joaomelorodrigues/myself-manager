@@ -9,6 +9,7 @@ COPY gradlew ./
 COPY gradle/ gradle/
 COPY apps/server/docker.settings.gradle.kts settings.gradle.kts
 COPY libs/sharelink/src/commonMain/ libs/sharelink/src/commonMain/
+COPY modules/workout/src/commonMain/composeResources/files/catalog/exercises.json modules/workout/src/commonMain/composeResources/files/catalog/
 COPY apps/server/build.gradle.kts apps/server/
 COPY apps/server/src/main/ apps/server/src/main/
 # Gradle and the libraries stay in a cache between builds.

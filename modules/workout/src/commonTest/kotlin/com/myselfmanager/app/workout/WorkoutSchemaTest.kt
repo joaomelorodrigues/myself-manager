@@ -53,4 +53,17 @@ class WorkoutSchemaTest {
             exercise.getValue("sets").jsonArray.single().jsonObject.keys,
         )
     }
+
+    @Test
+    fun theSchemaIsThePlansOwnWorkout() {
+        val item = CustomItem(exerciseId = "0662", name = "Push-up", steps = listOf("Down", "Up"), gif = "0662-x.gif")
+        val data = CustomDay(id = "Ua1", label = "Home", items = listOf(item), pos = 1.5).entry("my-1")
+        assertEquals(emptyList(), EntrySchemas.check("workout", ENTRY_WORKOUT, "Ua1", data))
+        assertEquals(EntrySchemas.fields("workout", ENTRY_WORKOUT), data.keys)
+        assertEquals(
+            EntrySchemas.of("workout", ENTRY_WORKOUT)!!.getValue("properties").jsonObject
+                .getValue("items").jsonObject.getValue("items").jsonObject.getValue("properties").jsonObject.keys,
+            data.getValue("items").jsonArray.single().jsonObject.keys,
+        )
+    }
 }

@@ -3,6 +3,7 @@ package com.myselfmanager.server
 import com.myselfmanager.app.sharelink.Entry
 import com.myselfmanager.app.sharelink.EntryChange
 import com.myselfmanager.app.sharelink.EntrySchemas
+import com.myselfmanager.app.sharelink.ExerciseDose
 import com.myselfmanager.app.sharelink.JsonSchema
 import com.myselfmanager.app.sharelink.JsonSchema.array
 import com.myselfmanager.app.sharelink.JsonSchema.integer
@@ -46,6 +47,7 @@ import org.slf4j.LoggerFactory
 import java.net.URI
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 import kotlin.math.roundToLong
 
 /**
@@ -55,7 +57,7 @@ import kotlin.math.roundToLong
  * found through `/.well-known/oauth-protected-resource`.
  *
  * What it writes is checked against the module's own shape ([EntrySchemas]); a day of Mind or of
- * health is the phone's, and is only read. A finished workout may be written.
+ * health is the phone's, and is only read. A finished workout may be written, and the workouts of the plan.
  */
 object Mcp {
     /** The protocol versions it speaks, newest first. */
@@ -219,7 +221,7 @@ private class McpCall(private val services: Services, private val caller: Caller
             "get_entries",
             "A space's entries, oldest change first, a page at a time: give `since` the `seq` the last page ended at for the next. " +
                 "Collections: tasks project/task; lists list/item; meals recipe/meal/grocery/pantry/aisle; vitals day/food; " +
-                "workout session; mind day.",
+                "workout session (done), workout (in the plan, to do), plan, active; mind day.",
             input(
                 required = mapOf("space_id" to string("From list_spaces.")),
                 optional = mapOf(
@@ -245,8 +247,8 @@ private class McpCall(private val services: Services, private val caller: Caller
         Tool(
             "put_entry",
             "Writes an entry, new or changed, whole: its data must have the module's shape (a task, a list item, a recipe…). " +
-                "Read it first (get_entry) to change one, and keep the fields you don't change. A workout session may be " +
-                "written; Mind's days and Health's days are the phone's and can't.",
+                "Read it first (get_entry) to change one, and keep the fields you don't change. A workout session and a workout of " +
+                "the plan may be written; Mind's days and Health's days are the phone's and can't.",
             input(
                 required = mapOf(
                     "space_id" to string(),
@@ -297,7 +299,7 @@ private class McpCall(private val services: Services, private val caller: Caller
         ) { args -> logFood(args) },
         Tool(
             "log_workout",
-            "Logs a finished workout in the person's own Workout. The phone brings it down on the next sync. " +
+            "Logs a workout the person has done in their own Workout (for one to do, add_workout). The phone brings it down on the next sync. " +
                 "Without a plan it is a home session (home-12). The id is <date>_<day>.",
             input(
                 required = mapOf("exercises" to array(workoutExerciseSchema())),
@@ -315,6 +317,52 @@ private class McpCall(private val services: Services, private val caller: Caller
                 ),
             ),
         ) { args -> logWorkout(args) },
+        Tool(
+            "get_workout_plan",
+            "The person's workout plan: its workouts in order, each with its exercises, sets, reps and rest. These are workouts to do; " +
+                "the ones done are Workout's session entries.",
+            input(),
+        ) { workoutPlan() },
+        Tool(
+            "find_exercises",
+            "Exercises of the app's catalogue (${Exercises.all.size}), to put in a workout: their ids, names, equipment and muscles. " +
+                "Give words, or any of the filters.",
+            input(
+                optional = mapOf(
+                    "query" to string("Words, in English: \"push-up\", \"dumbbell row\"."),
+                    "body_part" to string(enum = Exercises.bodyParts),
+                    "equipment" to string("\"body weight\" needs none.", enum = Exercises.equipment),
+                    "muscle" to string("The main one.", enum = Exercises.muscles),
+                    "limit" to integer("At most this many (1 to 100, 25 if not given).", minimum = 1, maximum = 100),
+                ),
+            ),
+        ) { args -> findExercises(args) },
+        Tool(
+            "add_workout",
+            "Adds a workout to do to the person's plan, which the phone and the watch then have. Find the exercises first (find_exercises). " +
+                "It makes the plan if they have none.",
+            input(
+                required = mapOf("name" to string("As the app shows it: \"Home\", \"Legs\"."), "exercises" to array(plannedExerciseSchema())),
+                optional = mapOf("position" to integer("Its place in the plan, from 1. Last if left out.", minimum = 1)),
+            ),
+        ) { args -> addWorkout(args) },
+        Tool(
+            "edit_workout",
+            "Changes a workout of the person's plan: its name, its exercises or its place. What is left out stays as it is.",
+            input(
+                required = mapOf("workout" to string("Its name or its id, from get_workout_plan.")),
+                optional = mapOf(
+                    "name" to string("Its new name."),
+                    "exercises" to array(plannedExerciseSchema()),
+                    "position" to integer("Its place in the plan, from 1.", minimum = 1),
+                ),
+            ),
+        ) { args -> editWorkout(args) },
+        Tool(
+            "remove_workout",
+            "Takes a workout out of the person's plan. The times it was done stay in the history.",
+            input(required = mapOf("workout" to string("Its name or its id, from get_workout_plan."))),
+        ) { args -> removeWorkout(args.need("workout")) },
         Tool(
             "add_recipe",
             "Adds a recipe to the Meal Planner the person uses (their household's when they are in one). Read the recipe " +
@@ -525,6 +573,158 @@ private class McpCall(private val services: Services, private val caller: Caller
         return "Logged workout $id (${exercises.size} exercises) in Workout."
     }
 
+    /** The person's plan: which one, and its workouts in order. */
+    private class Plan(val space: Space, val id: String?, val workouts: List<Kept>)
+
+    private suspend fun plan(): Plan {
+        val space = own("workout")
+        val plans = all(space, "plan").filter { (it.data["deleted"] as? JsonPrimitive)?.booleanOrNull != true }
+        val active = all(space, "active").firstOrNull()?.data?.string("planId")
+        val id = plans.firstOrNull { it.id == active }?.id ?: plans.firstOrNull()?.id
+        val workouts = all(space, "workout").filter { it.data.string("planId") == id }
+            .sortedWith(compareBy<Kept, Double?>(nullsLast()) { it.data.number("pos") }.thenBy { it.id })
+        return Plan(space, id, if (id == null) emptyList() else workouts)
+    }
+
+    private fun Plan.workout(wanted: String): Kept {
+        val matches = workouts.filter { it.id == wanted.trim() }.ifEmpty { workouts.filter { it.data.string("label").equals(wanted.trim(), ignoreCase = true) } }
+        return when (matches.size) {
+            1 -> matches.single()
+            0 -> throw ToolError("No workout called ‘$wanted’ in the plan. Workouts: ${workouts.joinToString { it.data.string("label").orEmpty() }.ifEmpty { "none" }}.")
+            else -> throw ToolError("More than one workout is called ‘$wanted’: give its id (${matches.joinToString { it.id }}).")
+        }
+    }
+
+    private suspend fun workoutPlan(): String {
+        val plan = plan()
+        if (plan.id == null) return if (planOnPhoneOnly(plan.space)) PLAN_ON_PHONE else "They have no workout plan yet. add_workout makes one."
+        return pretty(buildJsonObject {
+            put("planId", plan.id)
+            put("workouts", JsonArray(plan.workouts.map { workout ->
+                buildJsonObject {
+                    put("id", workout.id)
+                    put("name", workout.data.string("label").orEmpty())
+                    put("exercises", JsonArray((workout.data["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map { item ->
+                        buildJsonObject {
+                            put("exercise", item.string("exerciseId").orEmpty())
+                            listOf("name", "sets", "reps", "rest", "note").forEach { key -> item[key]?.takeIf { it != JsonPrimitive("") }?.let { put(key, it) } }
+                        }
+                    }))
+                }
+            }))
+        })
+    }
+
+    /** They train a plan of their own (a workout done with it says so), but no phone has sent it yet. */
+    private suspend fun planOnPhoneOnly(space: Space): Boolean = all(space, "session").any { it.data.string("planId").orEmpty().startsWith("my-") }
+
+    private fun findExercises(args: JsonObject): String {
+        val found = Exercises.search(args.text("query").orEmpty(), args.text("body_part"), args.text("equipment"), args.text("muscle"))
+        if (found.isEmpty()) return "No exercise like that. Try fewer words, or only a filter."
+        val shown = found.take((args.int("limit") ?: 25).coerceIn(1, 100))
+        return "${found.size} found${if (shown.size < found.size) ", the first ${shown.size}" else ""} (id | name | equipment | main muscle | others):\n" +
+            shown.joinToString("\n") { "${it.id} | ${it.title} | ${it.equipment} | ${it.target} | ${it.secondary.joinToString(", ")}" }
+    }
+
+    /** [args]' exercises as the plan keeps them; one it [had] keeps what isn't said again. */
+    private fun items(args: JsonObject, had: List<JsonObject> = emptyList()): JsonArray {
+        val wanted = (args["exercises"] as? JsonArray).orEmpty()
+        if (wanted.isEmpty()) throw ToolError("Give at least one exercise.")
+        val items = wanted.mapIndexed { index, element ->
+            val item = element as? JsonObject ?: throw ToolError("exercises[$index] should be an object.")
+            val asked = item.need("exercise")
+            val before = had.firstOrNull { it.string("exerciseId") == asked.trim() || it.string("name").equals(asked.trim(), ignoreCase = true) }
+            val exercise = (before?.string("exerciseId")?.let(Exercises::byId) ?: Exercises.find(asked)) ?: throw ToolError(
+                "No exercise ‘$asked’ in the catalogue." +
+                    Exercises.search(asked).take(5).joinToString { "${it.title} (${it.id})" }.let { if (it.isEmpty()) " Look with find_exercises." else " Like it: $it." },
+            )
+            val dose = ExerciseDose.of(exercise.bodyPart, exercise.name)
+            val reps = item.text("reps") ?: before?.string("reps") ?: dose.reps
+            if (reps.none(Char::isDigit)) throw ToolError("exercises[$index].reps should have a number: \"8-10\", \"10/side\", \"30 s\".")
+            JsonObject(before.orEmpty() + buildJsonObject {
+                put("exerciseId", exercise.id)
+                put("name", before?.string("name") ?: exercise.title)
+                put("sets", item.int("sets") ?: before?.int("sets") ?: dose.sets)
+                put("reps", reps)
+                put("rest", item.text("rest") ?: before?.string("rest") ?: dose.rest)
+                (item.string("note") ?: before?.string("note"))?.let { put("note", it) }
+            })
+        }
+        items.groupBy { it.string("exerciseId") }.values.firstOrNull { it.size > 1 }?.let { throw ToolError("${it.first().string("name")} is there twice: give it once, with all its sets.") }
+        return JsonArray(items)
+    }
+
+    /** A place for the [position]th workout among [others], between its neighbours; the last without one. */
+    private fun place(others: List<Kept>, position: Int?): Double {
+        val places = others.mapIndexed { index, it -> it.data.number("pos") ?: (index + 1.0) }
+        val at = ((position ?: Int.MAX_VALUE) - 1).coerceIn(0, places.size)
+        val before = places.getOrNull(at - 1)
+        val after = places.getOrNull(at)
+        return when {
+            before != null && after != null -> (before + after) / 2
+            before != null -> before + 1
+            after != null -> after - 1
+            else -> 1.0
+        }
+    }
+
+    private suspend fun addWorkout(args: JsonObject): String {
+        val name = args.need("name").trim()
+        val items = items(args)
+        val plan = plan()
+        if (plan.id == null && planOnPhoneOnly(plan.space)) throw ToolError(PLAN_ON_PHONE)
+        if (plan.workouts.any { it.data.string("label").equals(name, ignoreCase = true) }) {
+            throw ToolError("There is already a workout called ‘$name’: give another name, or change it with edit_workout.")
+        }
+        val planId = plan.id ?: "my-${newKey(8)}"
+        val id = "U${newKey(6)}"
+        val workout = EntryChange("workout", id, buildJsonObject {
+            put("id", id)
+            put("planId", planId)
+            put("label", name)
+            put("items", items)
+            put("pos", place(plan.workouts, args.int("position")))
+        })
+        check(plan.space, workout)
+        // The first one comes with its plan, which only the phone and this write.
+        val first = if (plan.id != null) emptyList() else listOf(
+            EntryChange("plan", planId, buildJsonObject {
+                put("id", planId)
+                put("name", "My plan")
+            }),
+            EntryChange("active", "plan", buildJsonObject {
+                put("planId", planId)
+                put("start", today().toString())
+            }),
+        )
+        tell(plan.space, io { store.push(me, plan.space.id, first + workout) })
+        return "Added ‘$name’ to the workout plan, with ${items.size} ${if (items.size == 1) "exercise" else "exercises"} (workout/$id). The phone has it on its next sync."
+    }
+
+    private suspend fun editWorkout(args: JsonObject): String {
+        val plan = plan()
+        val found = plan.workout(args.need("workout"))
+        val written = io {
+            store.edit(me, plan.space.id, "workout", found.id) { now ->
+                val before = now as? JsonObject ?: throw ToolError("That workout is no longer in the plan.")
+                JsonObject(before + buildJsonObject {
+                    args.text("name")?.let { put("label", it.trim()) }
+                    if ("exercises" in args) put("items", items(args, (before["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }))
+                    args.int("position")?.let { put("pos", place(plan.workouts - found, it)) }
+                }).also { check(plan.space, EntryChange("workout", found.id, it)) }
+            }
+        }
+        tell(plan.space, written)
+        return "Changed ‘${args.text("name")?.trim() ?: found.data.string("label")}’ in the workout plan (workout/${found.id})."
+    }
+
+    private suspend fun removeWorkout(wanted: String): String {
+        val plan = plan()
+        val found = plan.workout(wanted)
+        write(plan.space, EntryChange("workout", found.id, deleted = true))
+        return "Took ‘${found.data.string("label")}’ out of the workout plan."
+    }
+
     private suspend fun addRecipe(args: JsonObject): String {
         val spaces = io { store.spaces(me, "meals") }
         // The Meal Planner they use: their household's when they are in one.
@@ -556,6 +756,18 @@ private class McpCall(private val services: Services, private val caller: Caller
     private fun check(space: Space, change: EntryChange) {
         val problems = change.data?.let { EntrySchemas.check(space.module, change.collection, change.id, it) }.orEmpty()
         if (problems.isNotEmpty()) throw ToolError(problems.joinToString(" "))
+        if (space.module == "workout" && change.collection == "workout") (change.data as? JsonObject)?.let { checkWorkout(change.id, it) }
+    }
+
+    /** What its shape can't say: exercises the app has, and an id the phone can keep it under. */
+    private fun checkWorkout(id: String, workout: JsonObject) {
+        if (!Regex("[A-Za-z0-9-]{1,40}").matches(id)) throw ToolError("A workout's id has only letters, digits and hyphens.")
+        val items = (workout["items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        if (items.isEmpty()) throw ToolError("A workout needs at least one exercise.")
+        items.firstOrNull { Exercises.byId(it.string("exerciseId").orEmpty()) == null }?.let {
+            throw ToolError("No exercise ${it.string("exerciseId")} in the catalogue: look with find_exercises.")
+        }
+        items.firstOrNull { item -> item.string("reps")?.none(Char::isDigit) == true }?.let { throw ToolError("${it.string("name")}'s reps should have a number.") }
     }
 
     private fun tell(space: Space, written: Pair<PushResult, List<String>>) {
@@ -599,6 +811,11 @@ private class McpCall(private val services: Services, private val caller: Caller
         /** About this much data in one page for the assistant. */
         const val PAGE_BUDGET = 200_000
 
+        const val PLAN_ON_PHONE = "Their workout plan is still only on the phone: once they open the latest version of the app there, signed in, it comes up and can be changed here."
+
+        /** As the phone names its plans and workouts: short, and safe in a file's name. */
+        fun newKey(length: Int): String = UUID.randomUUID().toString().replace("-", "").take(length)
+
         private val prettyJson = Json { prettyPrint = true }
 
         private val log = LoggerFactory.getLogger(Mcp::class.java)
@@ -606,8 +823,8 @@ private class McpCall(private val services: Services, private val caller: Caller
         const val INSTRUCTIONS =
             "Myself Manager is one person's app: Tasks, Lists, Meal Planner, Health, Workout and Mind, each module with the person's " +
                 "own space and the spaces shared with them. You act as the person, with their role in each space. Use the " +
-                "add_ tools, log_food and log_workout for everyday things; list_spaces, get_entries and search to read; put_entry to change " +
-                "an entry whole (read it first)."
+                "add_ tools, log_food and log_workout for everyday things (add_workout for a workout to do, log_workout for one done); " +
+                "list_spaces, get_entries, get_workout_plan and search to read; put_entry to change an entry whole (read it first)."
 
         /** 300, not 300.0. */
         fun plain(value: Double): JsonPrimitive = if (value % 1.0 == 0.0) JsonPrimitive(value.toLong()) else JsonPrimitive(value)
@@ -636,6 +853,15 @@ private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimiti
 
 private fun input(required: Map<String, JsonObject> = emptyMap(), optional: Map<String, JsonObject> = emptyMap()) =
     JsonSchema.obj(required.keys.toList(), *(required + optional).toList().toTypedArray(), open = null)
+
+private fun plannedExerciseSchema() = JsonSchema.obj(
+    required = listOf("exercise"),
+    "exercise" to string("Its id from find_exercises, or its exact name."),
+    "sets" to integer(minimum = 1, maximum = 20),
+    "reps" to string("\"8-10\", \"10/side\", or a time: \"30 s\", \"5 min\"."),
+    "rest" to string("Between sets: \"60 s\", \"2 min\"."),
+    "note" to string(),
+)
 
 private fun workoutExerciseSchema() = JsonSchema.obj(
     required = listOf("id", "name"),

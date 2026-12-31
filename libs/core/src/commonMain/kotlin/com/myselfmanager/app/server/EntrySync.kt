@@ -74,6 +74,13 @@ class EntrySync(private val states: SpaceStates) {
     suspend fun sync(client: ServerClient, spaceId: String, source: EntrySource, canEdit: Boolean): EntrySyncResult =
         lockFor(spaceId).withLock { run(client, spaceId, source, canEdit, mirror = false) }
 
+    /** The phone changed something in the space since they last agreed (or they never did). */
+    fun hasChanges(spaceId: String, source: EntrySource): Boolean {
+        val before = states.read(spaceId) ?: return true
+        val local = source.read().filterKeys { it.collection in source.collections }
+        return localChanges(local, local.mapValues { entryHash(it.value) }, before.agreed).isNotEmpty()
+    }
+
     /** Forgets the space (left, removed, or it stopped being shared). */
     fun forget(spaceId: String) = states.remove(spaceId)
 

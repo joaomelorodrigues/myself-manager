@@ -7,6 +7,8 @@ import com.myselfmanager.app.platform.delete
 import com.myselfmanager.app.platform.fileSystem
 import com.myselfmanager.app.platform.isFile
 import com.myselfmanager.app.platform.randomUuid
+import com.myselfmanager.app.server.ranked
+import com.myselfmanager.app.sharelink.ExerciseDose
 import com.myselfmanager.app.platform.readText
 import com.myselfmanager.app.platform.writeTextAtomically
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -69,12 +71,16 @@ data class CustomItem(
  * One workout of the plan. The list order is the plan's order, which the suggestion follows (after
  * A comes B). Files from before workouts left the weekdays carry a "weekday" too, which is ignored.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CustomDay(
     /** Stable id, also in the session file name (workout_<date>_<id>.json). */
     val id: String,
     val label: String,
     val items: List<CustomItem> = emptyList(),
+    /** Its place in the plan, so moving one sends only that one to the server. Null before it was ever sent. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val pos: Double? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
@@ -94,7 +100,9 @@ data class CustomPlan(
     /** The library plan it was copied from, if any. */
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val copiedFrom: String? = null,
-)
+) {
+    val live: Boolean get() = !deleted && days.isNotEmpty()
+}
 
 @Serializable
 data class CustomPlansFile(
@@ -146,13 +154,7 @@ fun CustomItem.toPlanExercise(): PlanExercise = PlanExercise(
 
 /** A catalogue exercise as a new item of your plan, with a dose that suits its kind. */
 fun CatalogExercise.toCustomItem(): CustomItem {
-    val lower = name.lowercase()
-    val (sets, reps, rest) = when {
-        bodyPart == "cardio" -> Triple(1, "10 min", "—")
-        "stretch" in lower -> Triple(1, "30 s", "—")
-        "plank" in lower || "hold" in lower || "wall sit" in lower -> Triple(3, "30 s", "45 s")
-        else -> Triple(3, "10–12", "60 s")
-    }
+    val (sets, reps, rest) = ExerciseDose.of(bodyPart, name)
     return CustomItem(
         exerciseId = id,
         name = title,
@@ -234,6 +236,28 @@ fun duplicateDay(plan: CustomPlan, day: CustomDay): CustomPlan {
     if (index < 0) return plan
     val copy = day.copy(id = newCustomDayId(), label = nextDayLabel(plan.days))
     return plan.copy(days = plan.days.toMutableList().also { it.add(index + 1, copy) })
+}
+
+/** The workouts with a place each that agrees with the order they are in. */
+fun CustomPlan.ranked(): CustomPlan = copy(days = days.ranked({ id }, { it.pos }) { day, pos -> day.copy(pos = pos) })
+
+/**
+ * There is one plan: when [current] takes the place of [before] (this phone's own, when it joins an
+ * account that has one already), the workouts [before] has and [current] hasn't go at its end, under
+ * ids of their own. [before] stays, deleted, for the names of the workouts done with it.
+ */
+fun List<CustomPlan>.joining(before: String, current: String): List<CustomPlan> {
+    val old = firstOrNull { it.id == before && it.live } ?: return this
+    val new = firstOrNull { it.id == current } ?: return this
+    val here = new.days.map { it.label to it.items }.toSet()
+    val added = old.days.filter { it.label to it.items !in here }.map { it.copy(id = newCustomDayId(), pos = null) }
+    return map { plan ->
+        when (plan.id) {
+            current -> plan.copy(days = plan.days + added).ranked()
+            before -> plan.copy(deleted = true)
+            else -> plan
+        }
+    }
 }
 
 /**
@@ -322,6 +346,18 @@ class CustomPlanStore(private val root: Path) {
         CustomPlanRegistry.publish(root, plans)
     }
 
+    /** [change] made to the plans as they are now, with nothing else writing them meanwhile. */
+    fun update(change: (List<CustomPlan>) -> List<CustomPlan>) {
+        val plans = synchronized(storeLock) {
+            val current = readLocked()
+            change(current).takeIf { it != current }?.also(::writeLocked)
+        }
+        if (plans != null) CustomPlanRegistry.publish(root, plans)
+    }
+
+    /** False when there is a file the app can't read (damaged): what [all] says is then not what the person has. */
+    fun readable(): Boolean = synchronized(storeLock) { !file.isFile || runCatching { decodeCustomPlans(file.readText()) }.isSuccess }
+
     /** For a backup import: the backup's plans replace the phone's. */
     fun replaceAll(plans: List<CustomPlan>) {
         synchronized(storeLock) { writeLocked(plans) }
@@ -386,11 +422,11 @@ object CustomPlanRegistry {
 
     fun definition(id: String): CustomPlan? = synchronized(lock) { definitions[id] }
 
-    /** A plan of yours that is not deleted. */
-    fun isLive(id: String): Boolean = synchronized(lock) { definitions[id]?.deleted == false }
+    /** A plan of yours to train: not deleted, and with a workout in it (another phone may have removed them all). */
+    fun isLive(id: String): Boolean = synchronized(lock) { definitions[id]?.live == true }
 
     /** Your plan when workout-active.json does not name it: the first one not deleted, or null. */
-    fun firstLive(): CustomPlan? = synchronized(lock) { _plans.value.firstOrNull { !it.deleted } }
+    fun firstLive(): CustomPlan? = synchronized(lock) { _plans.value.firstOrNull { it.live } }
 
     /** The plans not deleted, as programs. */
     fun livePrograms(): List<TrainingProgram> = synchronized(lock) {

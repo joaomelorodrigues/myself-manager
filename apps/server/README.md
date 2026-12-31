@@ -67,9 +67,12 @@ An assistant (Claude, ChatGPT, Cursor, or any other MCP client) reaches Myself M
 | `add_to_list` | An item in a list, by its name. A collection's item gets the state the list adds with |
 | `log_food` | A meal on a day in Health, then the day's totals again. Health's page shows it |
 | `log_workout` | A finished workout in the person's own Workout. Without a plan it is a home session. The phone brings it down on the next sync |
+| `get_workout_plan` | The workout plan: its workouts in order, with their exercises, sets, reps and rest |
+| `find_exercises` | Exercises of the app's catalogue, by words, part of the body, equipment or muscle |
+| `add_workout`, `edit_workout`, `remove_workout` | A workout to do, in the plan. The phone and the watch have it on the next sync |
 | `add_recipe` | A recipe in the person's household's Meal Planner, or their own. The assistant reads the recipe page and gives its parts: the server fetches nothing |
 
-- **What may be written.** Each write must have its module's shape (`EntrySchemas`, in `:sharelink`). That covers Tasks, Lists, Meal Planner, Health's food and Workout's sessions. A day of Mind and a day of health are the phone's records: the assistant can read them, but can't write or delete them.
+- **What may be written.** Each write must have its module's shape (`EntrySchemas`, in `:sharelink`). That covers Tasks, Lists, Meal Planner, Health's food, Workout's sessions and the workouts of its plan. A day of Mind and a day of health are the phone's records: the assistant can read them, but can't write or delete them.
 - **What is refused.** A viewer's write and an entry that doesn't fit are refused. The tool answers with what is wrong, and the assistant can try again.
 - **Pages in a browser.** A request from a page on another origin (`Origin` other than `PUBLIC_URL`) is refused.
 - **Sign-in.**

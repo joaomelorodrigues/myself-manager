@@ -98,10 +98,14 @@ class WorkoutViewModel(private val app: PlatformContext) : ViewModel(), ModuleCo
         }
         WatchLink.planChanged(app)
         viewModelScope.launch { refreshSleep() }
-        // Brought back from the server (a phone that had none): the history shows them.
+        // Brought from the server: the history shows the workouts done, and the plan its changes. A
+        // workout under way goes on as it started.
         viewModelScope.launch {
             ModuleData.changes.collect { id ->
-                if (id == WorkoutModule.id) _ui.update { it.copy(history = finishedSessions()) }
+                if (id != WorkoutModule.id) return@collect
+                _ui.update { it.copy(history = finishedSessions()) }
+                val session = _ui.value.session
+                if (session.startedAt == null || session.finishedAt != null) refreshPlan()
             }
         }
     }

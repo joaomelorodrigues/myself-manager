@@ -97,7 +97,7 @@ for service in $SERVICES; do
     website) build myself-manager-website apps/site Dockerfile . ;;
     db) build myself-manager-db apps/server/db Dockerfile . ;;
     keycloak) build myself-manager-keycloak apps/server/keycloak Dockerfile . ;;
-    api) build myself-manager-server . apps/server/Dockerfile gradlew gradle libs/sharelink/src/commonMain apps/server ;;
+    api) build myself-manager-server . apps/server/Dockerfile gradlew gradle libs/sharelink/src/commonMain modules/workout/src/commonMain/composeResources/files/catalog/exercises.json apps/server ;;
     *) echo "No image to build for '${service}': website, db, keycloak, api" >&2; exit 1 ;;
   esac
 done

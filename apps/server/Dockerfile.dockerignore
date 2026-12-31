@@ -4,6 +4,7 @@
 !gradlew
 !gradle/
 !libs/sharelink/src/commonMain/
+!modules/workout/src/commonMain/composeResources/files/catalog/exercises.json
 !apps/server/docker.settings.gradle.kts
 !apps/server/build.gradle.kts
 !apps/server/src/main/

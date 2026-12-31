@@ -23,6 +23,8 @@ import com.myselfmanager.app.sync.SyncOutcome
  *   before goes missing.
  * - [before] runs before each sync: what the module queues first (Workout's sessions from the
  *   watch, Health's days an older version left on the phone).
+ * - [document] is what the person edits beside the records (Workout's plan), kept the same both
+ *   ways in the same space ([EntrySync]), and live while the app is open.
  * - [after] runs after each send, in the same session: what the module reads from its space
  *   (Health, the food an assistant logged), in a few words for the sync's line; null for nothing.
  */
@@ -40,6 +42,7 @@ class RecordServer(
     private val restore: (suspend (PlatformContext, List<Entry>) -> Int)?,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
     private val after: suspend (PlatformContext, ServerSession, String) -> String? = { _, _, _ -> null },
+    private val document: ((PlatformContext) -> EntrySource)? = null,
     /** Restore on every sync, not only when the phone is empty, first here, or has something to send. */
     private val alwaysRestore: Boolean = false,
     /** What its alerts are about, in its Sync group. */
@@ -60,13 +63,21 @@ class RecordServer(
 
     override suspend fun sendNow(context: PlatformContext): SyncOutcome? = syncNow(context)
 
-    override fun hasChanges(context: PlatformContext): Boolean = queue(context).waiting()
+    override fun hasChanges(context: PlatformContext): Boolean {
+        if (queue(context).waiting()) return true
+        val own = context.knownPersonalSpace(module()) ?: return false
+        return document?.let { EntrySync(context.spaceStates(module())).hasChanges(own, it(context)) } == true
+    }
+
+    override fun follows(context: PlatformContext): Set<String> =
+        if (document == null) emptySet() else setOfNotNull(context.knownPersonalSpace(module()))
 
     /** One sync now: what waits goes up, and a phone with nothing gets its records back. Null when there was nothing to do. */
     suspend fun syncNow(context: PlatformContext): SyncOutcome? {
         val module = module()
         val queue = queue(context)
         before(context, queue)
+        var edited = EntrySyncResult(0, 0)
         val (counts, read) = withModuleServer(context, module) { session ->
             val own = session.personalSpace(module.id)
             val prefs = context.preferences(FIRST_FILE)
@@ -98,17 +109,27 @@ class RecordServer(
                 prefs.edit().putBoolean(key, true).putLong("$key|seq", missing?.minus(1) ?: read).commit()
             }
             val sent = queue.send(session.client, own)
+            document?.let { edited = syncDocument(session, own, EntrySync(context.spaceStates(module)), it(context)) }
             (sent to restored) to after(context, session, own)
         } ?: return null
         val (sent, restored) = counts
-        if (restored > 0) ModuleData.changed(module.id)
-        if (sent == 0 && restored == 0 && read == null) return null
+        if (restored > 0 || edited.taken > 0) ModuleData.changed(module.id)
+        if (sent == 0 && restored == 0 && edited == EntrySyncResult(0, 0) && read == null) return null
         val parts = listOfNotNull(
             sent.takeIf { it > 0 }?.let { "$it sent" },
             restored.takeIf { it > 0 }?.let { "$it brought back from the server" },
+            edited.takeIf { it != EntrySyncResult(0, 0) }?.let { "plan: ${syncLine(it).replaceFirstChar(Char::lowercase)}" },
             read,
         )
         return SyncOutcome(success = true, retry = false, message = "${module.title}: ${parts.joinToString(", ")}.")
+    }
+
+    /** [source] the same on both sides; once more when taking the server's made the phone change something of its own. */
+    private suspend fun syncDocument(session: ServerSession, own: String, engine: EntrySync, source: EntrySource): EntrySyncResult {
+        val first = engine.sync(session.client, own, source, canEdit = true)
+        if (first.taken == 0 || !engine.hasChanges(own, source)) return first
+        val second = engine.sync(session.client, own, source, canEdit = true)
+        return EntrySyncResult(first.sent + second.sent, first.taken + second.taken)
     }
 
     companion object {
