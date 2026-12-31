@@ -192,7 +192,7 @@ private fun EditorBody(
 ) {
     val program = remember(draft) { draft.toProgram() }
     // Kept above the layers, so closing an exercise brings you back to where it was in the list.
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(draft.days.indexOfFirst { it.id == ui.openAt }.coerceAtLeast(0))
     // Workout (with exercises) about to leave the plan.
     var dropDay by rememberSaveable { mutableStateOf<String?>(null) }
     var editItem by remember { mutableStateOf<Pair<String, Int>?>(null) }
@@ -242,6 +242,24 @@ private fun EditorBody(
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        // Always there, whichever workout it opens on.
+        topBar = {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Your plan",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    if (ui.dirty && ui.stored) {
+                        Text("Unsaved changes", style = MaterialTheme.typography.bodyMedium, color = AccentSoft)
+                    } else if (draft.days.all { it.items.isEmpty() }) {
+                        Text("Add your workouts and pick one when it's time.", style = MaterialTheme.typography.bodyMedium, color = Muted)
+                    }
+                }
+                CloseButton(onClick = onLeave)
+            }
+        },
         bottomBar = {
             EditorBottomBar(ui = ui, onSave = { if (model.save()) onSaved() })
         },
@@ -252,23 +270,6 @@ private fun EditorBody(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            item(key = "top") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Your plan",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        if (ui.dirty && ui.stored) {
-                            Text("Unsaved changes", style = MaterialTheme.typography.bodyMedium, color = AccentSoft)
-                        } else if (draft.days.all { it.items.isEmpty() }) {
-                            Text("Add your workouts and pick one when it's time.", style = MaterialTheme.typography.bodyMedium, color = Muted)
-                        }
-                    }
-                    CloseButton(onClick = onLeave)
-                }
-            }
             draft.days.forEachIndexed { position, day ->
                 item(key = "day-${day.id}") {
                     val exercises = program.days.firstOrNull { it.id == day.id }?.exercises.orEmpty()

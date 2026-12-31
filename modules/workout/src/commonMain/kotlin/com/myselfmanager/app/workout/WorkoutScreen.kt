@@ -131,7 +131,7 @@ fun WorkoutScreen(
         // the state has already moved to.
         val builder = planBuilder()
         val editPlan = {
-            builder.editPlan()
+            builder.editPlan(state.day)
             onOpenEditor()
         }
         when {

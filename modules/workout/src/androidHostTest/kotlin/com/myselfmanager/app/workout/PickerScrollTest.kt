@@ -55,10 +55,10 @@ class PickerScrollTest {
     }
 
     /** The editor on a saved plan of three days ("Workout A", "Workout B", "Workout C"). */
-    private fun openEditor(): PlanBuilderViewModel {
+    private fun openEditor(on: String? = null): PlanBuilderViewModel {
         val plan = CustomPlanFixtures.plan(catalog).also { CustomPlanStore(app.filesPath).save(it) }
         val model = PlanBuilderViewModel(app)
-        model.editPlan()
+        model.editPlan(on)
         rule.setContent {
             HealthSyncTheme {
                 PlanEditor(model, onClose = {}, onSaved = {})
@@ -72,6 +72,15 @@ class PickerScrollTest {
         rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-to-$day"))
         rule.onNodeWithTag("add-to-$day").tap()
         rule.onNodeWithTag("exercise-picker").assertExists()
+    }
+
+    @Test
+    fun theEditorOpensOnTheWorkoutPicked() {
+        openEditor(on = "Uforca3")
+        rule.onNodeWithTag("add-to-Workout C").assertIsDisplayed()
+        // Its title and X are there too, and the others above.
+        rule.onNodeWithText("Your plan").assertIsDisplayed()
+        rule.onNodeWithTag("plan-editor").performScrollToNode(hasTestTag("add-to-Workout A"))
     }
 
     @Test

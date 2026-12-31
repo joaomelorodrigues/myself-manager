@@ -27,6 +27,8 @@ data class PickerUi(
 data class BuilderUi(
     /** The plan being edited. Null when the editor is closed. */
     val draft: CustomPlan? = null,
+    /** The workout it opens on; the first without one. */
+    val openAt: String? = null,
     /** The draft was saved at least once. */
     val stored: Boolean = false,
     /** Changed since it was opened or last saved. */
@@ -58,19 +60,19 @@ class PlanBuilderViewModel(private val app: PlatformContext) : ViewModel() {
         }
     }
 
-    /** Opens your plan, or a new one (one empty workout) before there is any. */
-    fun editPlan() {
+    /** Opens your plan, on the workout [dayId], or a new one (one empty workout) before there is any. */
+    fun editPlan(dayId: String? = null) {
         val id = WorkoutStore(root).peekActive()?.planId
         val plan = id?.let { store.find(it) }?.takeIf { !it.deleted }
-        if (plan != null) open(plan, stored = true) else open(blankCustomPlan(), stored = false)
+        if (plan != null) open(plan, stored = true, openAt = dayId) else open(blankCustomPlan(), stored = false)
     }
 
     /** The plan as it was when it was opened or last saved: what the draft changed is what differs from it. */
     private var base: CustomPlan? = null
 
-    private fun open(plan: CustomPlan, stored: Boolean) {
+    private fun open(plan: CustomPlan, stored: Boolean, openAt: String? = null) {
         base = plan.takeIf { stored }
-        _ui.value = BuilderUi(draft = plan, stored = stored, dirty = !stored)
+        _ui.value = BuilderUi(draft = plan, openAt = openAt, stored = stored, dirty = !stored)
     }
 
     fun close() {
