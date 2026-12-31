@@ -26,8 +26,8 @@ import kotlinx.serialization.json.put
  * like: a JSON Schema per module and collection, as the module writes it. Each module has a test
  * that its own entries pass, with every field it writes and no other.
  *
- * Only what a person edits is here: Tasks, Lists, Meal Planner and Health's food. A workout, a day
- * of Mind or of health is the phone's record, and is only read from outside.
+ * Only what a person edits is here: Tasks, Lists, Meal Planner, Health's food and Workout's
+ * sessions. A day of Mind or of health is the phone's record, and is only read from outside.
  */
 object EntrySchemas {
     /** A task's priorities. */
@@ -183,6 +183,43 @@ object EntrySchemas {
         open = true,
     )
 
+    private val loggedSet = obj(
+        required = emptyList(),
+        "kg" to nullable("number", minimum = 0),
+        "reps" to nullable("integer", minimum = 0),
+        "done" to boolean(),
+        "seconds" to nullable("integer", minimum = 0),
+    )
+
+    private val loggedExercise = obj(
+        required = listOf("id", "name", "datasetName"),
+        "id" to string(minLength = 1),
+        "name" to string(minLength = 1),
+        "datasetName" to string(minLength = 1),
+        "substitute" to boolean(),
+        "sets" to array(loggedSet),
+        "leftOut" to boolean(),
+    )
+
+    /** A finished workout, as the phone writes it (without `uploaded`). */
+    private val session = obj(
+        required = listOf("date", "week", "day", "finishedAt"),
+        "date" to day,
+        "week" to integer(minimum = 1),
+        "day" to string(minLength = 1),
+        "walkInstead" to boolean(),
+        "startedAt" to nullable("string"),
+        "finishedAt" to string(minLength = 1),
+        "durationMinutes" to nullable("integer", minimum = 0),
+        "notes" to string(),
+        "sleepHours" to nullable("number", minimum = 0),
+        "hrvMs" to nullable("number", minimum = 0),
+        "restingHr" to nullable("integer", minimum = 0),
+        "exercises" to array(loggedExercise),
+        "planId" to string(minLength = 1),
+        "planName" to string(minLength = 1),
+    )
+
     /** The schema of each (module, collection) that may be written from outside. */
     val all: Map<Pair<String, String>, JsonObject> = mapOf(
         ("tasks" to "project") to project,
@@ -195,6 +232,7 @@ object EntrySchemas {
         ("meals" to "pantry") to pantry,
         ("meals" to "aisle") to aisle,
         ("vitals" to "food") to food,
+        ("workout" to "session") to session,
     )
 
     fun of(module: String, collection: String): JsonObject? = all[module to collection]
@@ -214,6 +252,14 @@ object EntrySchemas {
         if ("id" in fields(module, collection)) {
             val own = (data as? JsonObject)?.get("id")?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
             if (own != null && own != id) problems += "$collection.id is \"$own\", but the entry is \"$id\"."
+        }
+        if (module == "workout" && collection == "session") {
+            val body = data as? JsonObject
+            val date = body?.get("date")?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+            val day = body?.get("day")?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+            if (date != null && day != null && id != "${date}_$day") {
+                problems += "session id should be ${date}_$day."
+            }
         }
         return problems
     }

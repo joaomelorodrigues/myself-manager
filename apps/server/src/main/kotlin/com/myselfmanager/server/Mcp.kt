@@ -32,6 +32,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -43,6 +44,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.slf4j.LoggerFactory
 import java.net.URI
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.roundToLong
 
@@ -52,8 +54,8 @@ import kotlin.math.roundToLong
  * `/mcp` is one JSON-RPC message, answered in JSON. Signing in is OAuth at the identity provider,
  * found through `/.well-known/oauth-protected-resource`.
  *
- * What it writes is checked against the module's own shape ([EntrySchemas]); a workout, a day of
- * Mind or of health is the phone's, and is only read.
+ * What it writes is checked against the module's own shape ([EntrySchemas]); a day of Mind or of
+ * health is the phone's, and is only read. A finished workout may be written.
  */
 object Mcp {
     /** The protocol versions it speaks, newest first. */
@@ -243,8 +245,8 @@ private class McpCall(private val services: Services, private val caller: Caller
         Tool(
             "put_entry",
             "Writes an entry, new or changed, whole: its data must have the module's shape (a task, a list item, a recipe…). " +
-                "Read it first (get_entry) to change one, and keep the fields you don't change. Workouts, Mind's days and " +
-                "Health's days are the phone's and can't be written.",
+                "Read it first (get_entry) to change one, and keep the fields you don't change. A workout session may be " +
+                "written; Mind's days and Health's days are the phone's and can't.",
             input(
                 required = mapOf(
                     "space_id" to string(),
@@ -256,7 +258,7 @@ private class McpCall(private val services: Services, private val caller: Caller
         ) { args -> putEntry(args.need("space_id"), args.need("collection"), args.need("id"), args["data"] as? JsonObject ?: throw ToolError("data must be a JSON object.")) },
         Tool(
             "delete_entry",
-            "Deletes an entry (a task, a list item, a recipe…). The phone's records can't be deleted from here.",
+            "Deletes an entry (a task, a list item, a recipe, a workout…). Mind's days and Health's days can't be deleted from here.",
             input(required = mapOf("space_id" to string(), "collection" to string(), "id" to string())),
         ) { args -> deleteEntry(args.need("space_id"), args.need("collection"), args.need("id")) },
         Tool(
@@ -293,6 +295,26 @@ private class McpCall(private val services: Services, private val caller: Caller
                 optional = mapOf("time" to string("As 13:00.")) + EntrySchemas.MACROS.associateWith { number() },
             ),
         ) { args -> logFood(args) },
+        Tool(
+            "log_workout",
+            "Logs a finished workout in the person's own Workout. The phone brings it down on the next sync. " +
+                "Without a plan it is a home session (home-12). The id is <date>_<day>.",
+            input(
+                required = mapOf("exercises" to array(workoutExerciseSchema())),
+                optional = mapOf(
+                    "date" to string("The day, as 2026-12-14 (${services.config.zone.id}). Today if left out."),
+                    "day" to string("The day's id in the plan, or home. home if left out."),
+                    "week" to integer("Week of the plan, 1 if left out.", minimum = 1),
+                    "plan" to string("home, gym, or a plan id. home if left out."),
+                    "planName" to string("Shown in history when plan is a custom id."),
+                    "durationMinutes" to integer("How long it took.", minimum = 0),
+                    "notes" to string(),
+                    "startedAt" to string("When it started, ISO."),
+                    "finishedAt" to string("When it finished, ISO. Now if left out."),
+                    "replace" to JsonSchema.boolean(),
+                ),
+            ),
+        ) { args -> logWorkout(args) },
         Tool(
             "add_recipe",
             "Adds a recipe to the Meal Planner the person uses (their household's when they are in one). Read the recipe " +
@@ -446,6 +468,63 @@ private class McpCall(private val services: Services, private val caller: Caller
         return "Logged ${args.need("meal").trim()} on $date." + if (said.isEmpty()) "" else " The day so far: ${said.joinToString(", ")}."
     }
 
+    private suspend fun logWorkout(args: JsonObject): String {
+        val date = (args.text("date") ?: today().toString()).let {
+            runCatching { LocalDate.parse(it.trim()) }.getOrNull() ?: throw ToolError("date should be a day, as 2026-12-14.")
+        }
+        val day = (args.text("day") ?: "home").trim()
+        if (day.isEmpty()) throw ToolError("day is missing.")
+        val id = "${date}_$day"
+        val space = own("workout")
+        val already = io { store.entry(me, space.id, "session", id) }?.takeIf { !it.deleted }
+        val replace = (args["replace"] as? JsonPrimitive)?.booleanOrNull == true
+        if (already != null && !replace) throw ToolError("There is already a workout $id. Pass replace to overwrite it.")
+        val exercises = (args["exercises"] as? JsonArray)?.mapIndexed { index, element ->
+            val item = element as? JsonObject ?: throw ToolError("exercises[$index] should be an object.")
+            val exerciseId = item.text("id") ?: throw ToolError("exercises[$index].id is missing.")
+            val name = item.text("name") ?: throw ToolError("exercises[$index].name is missing.")
+            buildJsonObject {
+                put("id", exerciseId)
+                put("name", name)
+                put("datasetName", item.text("datasetName") ?: name)
+                put("substitute", false)
+                putJsonArray("sets") {
+                    (item["sets"] as? JsonArray).orEmpty().forEachIndexed { setIndex, setElement ->
+                        val set = setElement as? JsonObject ?: throw ToolError("exercises[$index].sets[$setIndex] should be an object.")
+                        add(buildJsonObject {
+                            set.number("kg")?.let { put("kg", plain(it)) }
+                            set.int("reps")?.let { put("reps", it) }
+                            set.int("seconds")?.let { put("seconds", it) }
+                            put("done", (set["done"] as? JsonPrimitive)?.booleanOrNull ?: true)
+                        })
+                    }
+                }
+            }
+        } ?: throw ToolError("exercises is missing.")
+        if (exercises.isEmpty()) throw ToolError("Give at least one exercise.")
+        val plan = (args.text("plan") ?: "home").trim()
+        val (planId, planName) = when (plan.lowercase()) {
+            "home", "home-12" -> "home-12" to (args.text("planName") ?: "Full body at home")
+            "gym", "gym-12" -> "gym-12" to (args.text("planName") ?: "Full body at the gym")
+            else -> plan to (args.text("planName") ?: plan)
+        }
+        val finishedAt = args.text("finishedAt") ?: Instant.now().toString()
+        write(space, EntryChange("session", id, buildJsonObject {
+            put("date", date.toString())
+            put("week", args.int("week") ?: 1)
+            put("day", day)
+            put("walkInstead", false)
+            args.text("startedAt")?.let { put("startedAt", it) }
+            put("finishedAt", finishedAt)
+            args.int("durationMinutes")?.let { put("durationMinutes", it) }
+            put("notes", args.text("notes").orEmpty())
+            put("exercises", JsonArray(exercises))
+            put("planId", planId)
+            put("planName", planName)
+        }))
+        return "Logged workout $id (${exercises.size} exercises) in Workout."
+    }
+
     private suspend fun addRecipe(args: JsonObject): String {
         val spaces = io { store.spaces(me, "meals") }
         // The Meal Planner they use: their household's when they are in one.
@@ -527,7 +606,7 @@ private class McpCall(private val services: Services, private val caller: Caller
         const val INSTRUCTIONS =
             "Myself Manager is one person's app: Tasks, Lists, Meal Planner, Health, Workout and Mind, each module with the person's " +
                 "own space and the spaces shared with them. You act as the person, with their role in each space. Use the " +
-                "add_ tools and log_food for everyday things; list_spaces, get_entries and search to read; put_entry to change " +
+                "add_ tools, log_food and log_workout for everyday things; list_spaces, get_entries and search to read; put_entry to change " +
                 "an entry whole (read it first)."
 
         /** 300, not 300.0. */
@@ -557,3 +636,19 @@ private fun JsonObject.number(key: String): Double? = (this[key] as? JsonPrimiti
 
 private fun input(required: Map<String, JsonObject> = emptyMap(), optional: Map<String, JsonObject> = emptyMap()) =
     JsonSchema.obj(required.keys.toList(), *(required + optional).toList().toTypedArray(), open = null)
+
+private fun workoutExerciseSchema() = JsonSchema.obj(
+    required = listOf("id", "name"),
+    "id" to string("Catalogue id, as 0662."),
+    "name" to string(),
+    "datasetName" to string("Catalogue name; the shown name if left out."),
+    "sets" to array(
+        JsonSchema.obj(
+            required = emptyList(),
+            "kg" to number(),
+            "reps" to integer(),
+            "seconds" to integer("Work seconds, for a timed set."),
+            "done" to JsonSchema.boolean(),
+        ),
+    ),
+)

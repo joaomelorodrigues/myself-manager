@@ -16,9 +16,9 @@ const val ENTRY_SESSION = "session"
 
 /**
  * Workout on the Myself Manager Server: each finished session (on the phone or on the watch) goes up to
- * the person's own space, and a phone gets back those it lacks. A sync also refreshes
- * the watch's copy of the plan, which follows the calendar (week, suggestion) even with the app
- * closed.
+ * the person's own space, and a phone gets back those it lacks, including one an assistant logged.
+ * A sync also refreshes the watch's copy of the plan, which follows the calendar (week, suggestion)
+ * even with the app closed.
  */
 val WorkoutServer = RecordServer(
     module = { WorkoutModule },
@@ -31,6 +31,7 @@ val WorkoutServer = RecordServer(
         val here = store.list().map { it.fileName() }.toSet()
         entries.sessions().filter { it.fileName() !in here }.onEach(store::save).size
     },
+    alwaysRestore = true,
     before = { context, queue ->
         WatchLink.planChanged(context)
         queuePending(context, queue)

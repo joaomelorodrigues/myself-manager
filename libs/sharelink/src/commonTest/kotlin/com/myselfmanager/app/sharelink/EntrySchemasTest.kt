@@ -32,6 +32,16 @@ class EntrySchemasTest {
     fun theFoodKeepsWhatElseTheAssistantWritesAndRecordsAreThePhones() {
         assertEquals(emptyList(), check("food", """{"date":"2026-12-14","meals":[{"meal":"lunch","items":[{"name":"Soup"}],"totals":{"kcal":420}}],"day_totals":{"kcal":420,"protein_g":20}}""", module = "vitals", id = "2026-12-14"))
         assertEquals(listOf("vitals's day entries are written by the phone only."), check("day", "{}", module = "vitals"))
-        assertEquals(emptySet(), EntrySchemas.fields("workout", "session"))
+        assertEquals(
+            emptyList(),
+            check(
+                "session",
+                """{"date":"2026-12-14","week":1,"day":"home","finishedAt":"2026-12-14T19:00:00Z","exercises":[{"id":"0662","name":"Push-up","datasetName":"push-up","sets":[{"reps":10,"done":true}]}],"planId":"home-12","planName":"Full body at home"}""",
+                module = "workout",
+                id = "2026-12-14_home",
+            ),
+        )
+        assertEquals(listOf("session.finishedAt is missing."), check("session", """{"date":"2026-12-14","week":1,"day":"home"}""", module = "workout", id = "2026-12-14_home"))
+        assertEquals(listOf("session id should be 2026-12-14_home."), check("session", """{"date":"2026-12-14","week":1,"day":"home","finishedAt":"2026-12-14T19:00:00Z"}""", module = "workout", id = "other"))
     }
 }

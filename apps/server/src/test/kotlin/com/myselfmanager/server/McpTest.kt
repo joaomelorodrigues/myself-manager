@@ -87,7 +87,7 @@ class McpTest {
 
         val tools = answer(rpc("ana", "tools/list")).result.getValue("tools").jsonArray.map { it.jsonObject }
         assertEquals(
-            listOf("list_spaces", "get_entries", "get_entry", "search", "put_entry", "delete_entry", "add_task", "add_to_list", "log_food", "add_recipe"),
+            listOf("list_spaces", "get_entries", "get_entry", "search", "put_entry", "delete_entry", "add_task", "add_to_list", "log_food", "log_workout", "add_recipe"),
             tools.map { it.text("name") },
         )
         tools.forEach { tool -> assertEquals("object", tool.getValue("inputSchema").jsonObject.text("type")) }
@@ -160,14 +160,28 @@ class McpTest {
         assertTrue("task.title isn't one of its fields" in wrong.text, wrong.text)
         assertTrue(pull("ana", tasks.id).entries.isEmpty())
 
-        // A workout is the phone's record.
-        val workout = own("ana", "workout")
-        val record = tool("ana", "put_entry", "space_id" to workout.id, "collection" to "session", "id" to "2026-12-14_a", "data" to buildJsonObject { put("day", "a") })
+        // A day of Mind is the phone's record.
+        val mind = own("ana", "mind")
+        val record = tool("ana", "put_entry", "space_id" to mind.id, "collection" to "day", "id" to "2026-12-14", "data" to buildJsonObject { put("date", "2026-12-14") })
         assertTrue(record.failed)
-        assertEquals("workout's session entries are written by the phone only.", record.text)
-        push("ana", workout.id, EntryChange("session", "2026-12-14_a", buildJsonObject { put("day", "a") }))
-        assertTrue(tool("ana", "delete_entry", "space_id" to workout.id, "collection" to "session", "id" to "2026-12-14_a").failed)
-        assertFalse(pull("ana", workout.id).entries.single().deleted)
+        assertEquals("mind's day entries are written by the phone only.", record.text)
+        push("ana", mind.id, EntryChange("day", "2026-12-14", buildJsonObject { put("date", "2026-12-14") }))
+        assertTrue(tool("ana", "delete_entry", "space_id" to mind.id, "collection" to "day", "id" to "2026-12-14").failed)
+        assertFalse(pull("ana", mind.id).entries.single().deleted)
+
+        // A finished workout may be written, then deleted.
+        val workout = own("ana", "workout")
+        val session = buildJsonObject {
+            put("date", "2026-12-14")
+            put("week", 1)
+            put("day", "home")
+            put("finishedAt", "2026-12-14T19:00:00Z")
+            put("planId", "home-12")
+            put("planName", "Full body at home")
+        }
+        assertFalse(tool("ana", "put_entry", "space_id" to workout.id, "collection" to "session", "id" to "2026-12-14_home", "data" to session).failed)
+        assertFalse(tool("ana", "delete_entry", "space_id" to workout.id, "collection" to "session", "id" to "2026-12-14_home").failed)
+        assertTrue(pull("ana", workout.id).entries.single().deleted)
 
         // A good one, changed and deleted.
         val task = buildJsonObject {
@@ -261,6 +275,43 @@ class McpTest {
         val day = pull("ana", own("ana", "vitals").id).entries.single().data!!.jsonObject
         assertEquals(8, day.getValue("meals").jsonArray.size)
         assertEquals(800, day.getValue("day_totals").jsonObject.getValue("kcal").jsonPrimitive.int)
+    }
+
+    @Test
+    fun aHomeWorkoutIsLoggedAndThePhoneCanReadIt() = serverTest {
+        val added = tool(
+            "ana", "log_workout",
+            "date" to "2026-12-14",
+            "durationMinutes" to 40,
+            "notes" to "At home",
+            "exercises" to buildJsonArray {
+                add(buildJsonObject {
+                    put("id", "0662")
+                    put("name", "Push-up")
+                    put("sets", buildJsonArray {
+                        add(buildJsonObject { put("reps", 10) })
+                        add(buildJsonObject { put("reps", 8) })
+                    })
+                })
+            },
+        )
+        assertFalse(added.failed, added.text)
+        assertEquals("Logged workout 2026-12-14_home (1 exercises) in Workout.", added.text)
+        val workout = own("ana", "workout")
+        val data = pull("ana", workout.id).entries.single { !it.deleted }.data!!.jsonObject
+        assertEquals("home-12", data.text("planId"))
+        assertEquals("Full body at home", data.text("planName"))
+        assertEquals("At home", data.text("notes"))
+        assertEquals(40, data.getValue("durationMinutes").jsonPrimitive.int)
+        assertEquals("Push-up", data.getValue("exercises").jsonArray.single().jsonObject.text("name"))
+        assertEquals(2, data.getValue("exercises").jsonArray.single().jsonObject.getValue("sets").jsonArray.size)
+        assertTrue(tool("ana", "log_workout", "date" to "2026-12-14", "exercises" to buildJsonArray {
+            add(buildJsonObject { put("id", "0662"); put("name", "Push-up") })
+        }).failed)
+        assertFalse(tool("ana", "log_workout", "date" to "2026-12-14", "replace" to true, "exercises" to buildJsonArray {
+            add(buildJsonObject { put("id", "0662"); put("name", "Push-up") })
+        }).failed)
+        assertTrue(tool("ana", "log_workout", "exercises" to JsonArray(emptyList())).failed)
     }
 
     @Test

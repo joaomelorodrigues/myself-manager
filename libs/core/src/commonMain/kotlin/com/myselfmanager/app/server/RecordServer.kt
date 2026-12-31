@@ -17,7 +17,8 @@ import com.myselfmanager.app.sync.SyncOutcome
  *
  * - Before it sends, it gets back from the server what it lacks ([restore]): the first time and
  *   when the phone has none ([isEmpty]: reset), everything; then what changed since. A record that
- *   others add to (a day of Mind, on two phones) goes up with both.
+ *   others add to (a day of Mind, on two phones) goes up with both. [alwaysRestore] does that on
+ *   every sync, so a session an assistant logged comes down even when the phone has nothing to send.
  * - The first time on the server, every record the phone has ([all]) is queued, so nothing made
  *   before goes missing.
  * - [before] runs before each sync: what the module queues first (Workout's sessions from the
@@ -39,6 +40,8 @@ class RecordServer(
     private val restore: (suspend (PlatformContext, List<Entry>) -> Int)?,
     private val before: suspend (PlatformContext, RecordQueue) -> Unit = { _, _ -> },
     private val after: suspend (PlatformContext, ServerSession, String) -> String? = { _, _, _ -> null },
+    /** Restore on every sync, not only when the phone is empty, first here, or has something to send. */
+    private val alwaysRestore: Boolean = false,
     /** What its alerts are about, in its Sync group. */
     override val alerts: String = "When syncing with the server needs you",
 ) : ModuleServer {
@@ -70,7 +73,7 @@ class RecordServer(
             val key = "${session.account.server}|${session.account.userId}|${module.id}"
             val empty = isEmpty(context)
             var restored = 0
-            if (restore != null && (empty || !prefs.contains("$key|seq") || queue.waiting())) {
+            if (restore != null && (alwaysRestore || empty || !prefs.contains("$key|seq") || queue.waiting())) {
                 val before = hashes(all(context))
                 val reached = prefs.getLong("$key|seq", 0L)
                 val there = mutableMapOf<EntryKey, Pair<String, Long>>()

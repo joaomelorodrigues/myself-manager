@@ -150,6 +150,18 @@ class WorkoutServerTest {
     }
 
     @Test
+    fun aSessionTheAssistantLoggedComesDownOnTheNextSync() {
+        store().save(session("2026-12-10", "A"))
+        sync()
+        val own = server.personal("alex", WorkoutModule.id)
+        server.put(own, "assistant", session("2026-12-14", "home").entry())
+        assertEquals("Workout: 1 brought back from the server.", sync()?.message)
+        assertEquals("home", store().find("2026-12-14", "home")!!.day)
+        assertTrue(store().find("2026-12-14", "home")!!.uploaded)
+        assertNull(sync())
+    }
+
+    @Test
     fun aPhoneWithNoneGetsItsSessionsBack() {
         val own = server.personal("alex", WorkoutModule.id)
         listOf(session("2026-12-10", "A"), session("2026-12-12", "B")).forEach { server.put(own, "alex", it.entry()) }
